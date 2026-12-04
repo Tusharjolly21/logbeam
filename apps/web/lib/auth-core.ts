@@ -1,4 +1,4 @@
-import { createAuthService, createMemoryStore, createPostgresStore, type AuthError } from "@logbeam/auth";
+import { createAuthService, createMemoryStore, createPostgresStore, type AuthError, type AuthStore } from "@logbeam/auth";
 import { poolFor } from "./db";
 
 export const SESSION_COOKIE = "lb_session";
@@ -11,11 +11,15 @@ export type AuthService = ReturnType<typeof createAuthService>;
  * Postgres when DATABASE_URL is set (apply db/postgres/001_auth.sql first). In demo mode without a
  * database, an in-memory store is used: accounts last until the server restarts.
  */
-export function createAuthFromEnv(env: Env = process.env): { service: AuthService; persistent: boolean } {
+export function createAuthFromEnv(env: Env = process.env): { service: AuthService; store: AuthStore; persistent: boolean } {
   if (env.DATABASE_URL) {
-    return { service: createAuthService({ store: createPostgresStore(poolFor(env.DATABASE_URL)) }), persistent: true };
+    const store = createPostgresStore(poolFor(env.DATABASE_URL));
+    return { service: createAuthService({ store }), store, persistent: true };
   }
-  if (env.LOGBEAM_DEMO_DATA === "1") return { service: createAuthService({ store: createMemoryStore() }), persistent: false };
+  if (env.LOGBEAM_DEMO_DATA === "1") {
+    const store = createMemoryStore();
+    return { service: createAuthService({ store }), store, persistent: false };
+  }
   throw new Error("No account database configured: set DATABASE_URL (or LOGBEAM_DEMO_DATA=1 for a throwaway in-memory store)");
 }
 

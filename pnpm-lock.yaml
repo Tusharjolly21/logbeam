@@ -48,12 +48,18 @@ importers:
       '@clickhouse/client':
         specifier: ^1.25.0
         version: 1.25.0
+      '@logbeam/access-tokens':
+        specifier: workspace:*
+        version: link:../../packages/access-tokens
       '@logbeam/auth':
         specifier: workspace:*
         version: link:../../packages/auth
       '@logbeam/billing':
         specifier: workspace:*
         version: link:../../packages/billing
+      '@logbeam/mcp':
+        specifier: workspace:*
+        version: link:../../packages/mcp
       '@logbeam/shared':
         specifier: workspace:*
         version: link:../../packages/shared
