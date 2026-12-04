@@ -13,6 +13,32 @@ const PAGE_WEIGHTS = [30, 14, 10, 9, 7, 6, 6, 3, 3, 2];
 const REFERRERS = ["", "www.google.com", "news.ycombinator.com", "x.com", "www.reddit.com", "github.com", "duckduckgo.com", "www.linkedin.com", "chatgpt.com"];
 const REF_WEIGHTS = [34, 30, 9, 7, 6, 5, 4, 3, 2];
 
+const COUNTRIES = ["US", "DE", "GB", "IN", "FR", "CA", "NL", "BR", "AU", "ES", "JP", ""];
+const COUNTRY_WEIGHTS = [32, 11, 9, 9, 6, 5, 4, 4, 3, 3, 2, 2];
+/** [device, browser, os] combinations, so the three breakdowns stay consistent with each other. */
+const CLIENTS: [string, string, string][] = [
+  ["desktop", "Chrome", "Windows"],
+  ["desktop", "Chrome", "macOS"],
+  ["desktop", "Safari", "macOS"],
+  ["desktop", "Firefox", "Windows"],
+  ["desktop", "Edge", "Windows"],
+  ["desktop", "Firefox", "Linux"],
+  ["mobile", "Safari", "iOS"],
+  ["mobile", "Chrome", "Android"],
+  ["mobile", "Samsung Internet", "Android"],
+  ["tablet", "Safari", "iOS"],
+];
+const CLIENT_WEIGHTS = [22, 14, 10, 5, 5, 3, 20, 14, 3, 4];
+/** Campaign traffic: [utm_source, utm_medium, utm_campaign]. Most visits carry no UTM tags. */
+const CAMPAIGNS: ([string, string, string] | null)[] = [
+  null,
+  ["newsletter", "email", "december-launch"],
+  ["twitter", "social", "december-launch"],
+  ["producthunt", "referral", "launch-day"],
+  ["google", "cpc", "brand"],
+];
+const CAMPAIGN_WEIGHTS = [82, 6, 5, 4, 3];
+
 function pick<T>(items: T[], weights: number[], r: number): T {
   const total = weights.reduce((a, b) => a + b, 0);
   let x = r * total;
@@ -39,6 +65,10 @@ export function demoEvents(siteId: string, now: Date = new Date(), days = 90): S
     for (let v = 0; v < visitors; v++) {
       const visitor = `v${d}-${v}`;
       const referrer = pick(REFERRERS, REF_WEIGHTS, rand());
+      const country = pick(COUNTRIES, COUNTRY_WEIGHTS, rand());
+      const [device, browser, os] = pick(CLIENTS, CLIENT_WEIGHTS, rand());
+      const campaign = pick(CAMPAIGNS, CAMPAIGN_WEIGHTS, rand());
+      const utm: Record<string, string> = campaign ? { utm_source: campaign[0], utm_medium: campaign[1], utm_campaign: campaign[2] } : {};
       // Traffic peaks in the afternoon UTC.
       let t = dayStart + Math.floor((6 + rand() * 16) * 3_600_000);
       const views = 1 + Math.floor(rand() * rand() * 5);
@@ -52,6 +82,12 @@ export function demoEvents(siteId: string, now: Date = new Date(), days = 90): S
           host: "example.com",
           path: pick(PAGES, PAGE_WEIGHTS, rand()),
           referrer: p === 0 ? referrer : "example.com",
+          // UTM tags are only on the landing URL.
+          utm: p === 0 ? utm : {},
+          country,
+          device,
+          browser,
+          os,
           visitor_id: visitor,
         });
         t += Math.floor(rand() * 240_000);

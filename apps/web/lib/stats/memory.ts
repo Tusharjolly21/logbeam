@@ -1,4 +1,5 @@
 import type { DateRange } from "../range";
+import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { fillSeries } from "./series";
 import type { Point, Row, StatsSource, Summary } from "./types";
 
@@ -11,8 +12,28 @@ export interface StoredEvent {
   host: string;
   path: string;
   referrer: string;
+  /** UTM tags of the page URL, keyed "utm_source", "utm_medium"... */
+  utm: Record<string, string>;
+  /** ISO 3166-1 alpha-2, or "" when unknown. */
+  country: string;
+  device: string;
+  browser: string;
+  os: string;
   visitor_id: string;
 }
+
+/** How each dimension is read from an event. Mirrors COLUMN in clickhouse.ts. */
+const READ: Record<Dimension, (ev: StoredEvent) => string> = {
+  page: (ev) => ev.path,
+  source: (ev) => (ev.referrer === ev.host ? "" : ev.referrer),
+  utm_source: (ev) => ev.utm.utm_source ?? "",
+  utm_medium: (ev) => ev.utm.utm_medium ?? "",
+  utm_campaign: (ev) => ev.utm.utm_campaign ?? "",
+  device: (ev) => ev.device,
+  browser: (ev) => ev.browser,
+  os: (ev) => ev.os,
+  country: (ev) => ev.country,
+};
 
 /**
  * In-memory implementation with the same counting rules as ClickHouseStats:
@@ -45,28 +66,30 @@ export class MemoryStats implements StatsSource {
     return fillSeries(range, points, now);
   }
 
-  async topPages(siteId: string, range: DateRange, limit: number): Promise<Row[]> {
-    return this.breakdown((ev) => ev.path, siteId, range, limit);
+  async breakdown(siteId: string, range: DateRange, dimension: Dimension, limit: number): Promise<Row[]> {
+    const read = READ[dimension];
+    const events = this.select(siteId, range);
+    return ATTRIBUTION[dimension] === "entry" ? rank(byEntry(events, read), limit) : rank(byEvent(events, read), limit);
   }
+}
 
-  /** Entry source per visitor per day; self-referrals count as direct. */
-  async topReferrers(siteId: string, range: DateRange, limit: number): Promise<Row[]> {
-    const visits = groupBy(this.select(siteId, range), (ev) => `${ev.ts.slice(0, 10)}|${ev.visitor_id}`);
-    const totals = new Map<string, Row>();
-    for (const evs of visits.values()) {
-      const first = evs.reduce((a, b) => (Date.parse(b.ts) < Date.parse(a.ts) ? b : a));
-      const key = first.referrer === first.host ? "" : first.referrer;
-      const row = totals.get(key) ?? { key, pageviews: 0, visitors: 0 };
-      row.visitors += 1;
-      row.pageviews += new Set(evs.map((e) => e.event_id)).size;
-      totals.set(key, row);
-    }
-    return rank([...totals.values()], limit);
-  }
+/** Each page view grouped by its own value. */
+function byEvent(events: StoredEvent[], read: (ev: StoredEvent) => string): Row[] {
+  return [...groupBy(events, read)].map(([key, evs]) => ({ key, ...count(evs) }));
+}
 
-  private breakdown(key: (ev: StoredEvent) => string, siteId: string, range: DateRange, limit: number): Row[] {
-    return rank([...groupBy(this.select(siteId, range), key)].map(([k, evs]) => ({ key: k, ...count(evs) })), limit);
+/** Each visitor-day grouped by the value on its first page view. */
+function byEntry(events: StoredEvent[], read: (ev: StoredEvent) => string): Row[] {
+  const totals = new Map<string, Row>();
+  for (const evs of groupBy(events, (ev) => `${ev.ts.slice(0, 10)}|${ev.visitor_id}`).values()) {
+    const first = evs.reduce((a, b) => (Date.parse(b.ts) < Date.parse(a.ts) ? b : a));
+    const key = read(first);
+    const row = totals.get(key) ?? { key, pageviews: 0, visitors: 0 };
+    row.visitors += 1;
+    row.pageviews += new Set(evs.map((e) => e.event_id)).size;
+    totals.set(key, row);
   }
+  return [...totals.values()];
 }
 
 function rank(rows: Row[], limit: number): Row[] {
