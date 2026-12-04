@@ -1,0 +1,175 @@
+import { readFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { createSiteService, createPostgresSiteStore } from "@logbeam/sites";
+import { Pool } from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { buildDeps, readConfig, type RuntimeConfig } from "./runtime";
+import { createHandler } from "./server";
+
+describe("readConfig", () => {
+  const base = { DATABASE_URL: "postgres://x", CLICKHOUSE_URL: "http://ch:8123", LOGBEAM_HASH_SECRET: "s".repeat(32) };
+  it("fails fast on missing or weak settings", () => {
+    expect(() => readConfig({})).toThrow(/DATABASE_URL, CLICKHOUSE_URL, LOGBEAM_HASH_SECRET/);
+    expect(() => readConfig({ ...base, LOGBEAM_HASH_SECRET: "short" })).toThrow(/32/);
+  });
+  it("defaults to no plan limits and a 60s site cache", () => {
+    expect(readConfig(base)).toMatchObject({ port: 8787, billing: false, siteCacheMs: 60_000, clickhouse: { user: "default", database: "logbeam" } });
+    expect(readConfig({ ...base, LOGBEAM_BILLING: "1", LOGBEAM_SITE_CACHE_MS: "0" })).toMatchObject({ billing: true, siteCacheMs: 0 });
+  });
+});
+
+// End to end over HTTP: real Postgres (own schema, so it can run beside other packages' tests),
+// a fake ClickHouse that records inserts and answers the usage query.
+const url = process.env.TEST_DATABASE_URL;
+describe.skipIf(!url)("collector server", () => {
+  const ORIGIN = "https://example.com";
+  let pool: Pool;
+  let ch: Server;
+  let chUrl = "";
+  const inserted: Record<string, unknown>[] = [];
+  let chDown = false;
+  const sql = (f: string) => readFileSync(new URL(`../../../db/postgres/${f}`, import.meta.url), "utf8");
+
+  beforeAll(async () => {
+    const setup = new Pool({ connectionString: url });
+    await setup.query("DROP SCHEMA IF EXISTS collector_test CASCADE; CREATE SCHEMA collector_test");
+    await setup.end();
+    pool = new Pool({ connectionString: url, options: "-c search_path=collector_test" });
+    for (const f of ["001_auth.sql", "002_sites.sql", "003_billing.sql"]) await pool.query(sql(f));
+
+    ch = createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        if (chDown) return void res.writeHead(500).end();
+        if (req.url?.includes("INSERT")) {
+          for (const line of body.split("\n").filter(Boolean)) inserted.push(JSON.parse(line));
+          return void res.writeHead(200).end();
+        }
+        res.writeHead(200).end('{"events":"0"}\n'); // usage query
+      });
+    });
+    await new Promise<void>((r) => ch.listen(0, r));
+    chUrl = `http://127.0.0.1:${(ch.address() as AddressInfo).port}`;
+  });
+
+  beforeEach(async () => {
+    inserted.length = 0;
+    chDown = false;
+    await pool.query("TRUNCATE subscriptions, sites, workspaces CASCADE");
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ('w1', 'one')");
+  });
+
+  afterAll(async () => {
+    await pool?.end();
+    await new Promise((r) => ch?.close(r));
+  });
+
+  async function start(cfg: Partial<RuntimeConfig> = {}, db: Pool = pool) {
+    const config: RuntimeConfig = {
+      port: 0,
+      databaseUrl: url!,
+      clickhouse: { url: chUrl, user: "default", password: "", database: "logbeam" },
+      hashSecret: "h".repeat(32),
+      billing: false,
+      siteCacheMs: 60_000,
+      ...cfg,
+    };
+    const logs: string[] = [];
+    const server = createServer(createHandler(buildDeps(config, db, (m) => logs.push(m))));
+    await new Promise<void>((r) => server.listen(0, r));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    let n = 0;
+    const send = (key: string, origin = ORIGIN) =>
+      fetch(`${base}/v1/events?key=${key}`, {
+        method: "POST",
+        headers: { origin, "content-type": "text/plain", "user-agent": "Mozilla/5.0 (Macintosh) AppleWebKit/605 Safari/605" },
+        body: JSON.stringify({
+          schema_version: 1,
+          events: [{ event_id: `123e4567-e89b-42d3-a456-${String(++n).padStart(12, "0")}`, type: "pageview", url: `${origin}/pricing` }],
+        }),
+      });
+    return { send, base, logs, close: () => new Promise((r) => server.close(r)) };
+  }
+
+  const svc = () => createSiteService(createPostgresSiteStore(pool));
+  async function newSite(domain = "example.com") {
+    const r = await svc().create("w1", { domain }, { maxSites: 10 });
+    if (!r.ok) throw new Error(r.error);
+    return r.value;
+  }
+
+  it("accepts events for a site created after startup and writes them to ClickHouse", async () => {
+    const app = await start();
+    const site = await newSite();
+    const res = await app.send(site.publicKey);
+    expect(res.status).toBe(202);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({ site_id: site.id, path: "/pricing", type: "pageview" });
+    expect((await app.send(site.publicKey, "https://evil.com")).status).toBe(403);
+    expect((await app.send("lb_live_AAAAAAAAAAAAAAAAAAAAAAAA")).status).toBe(401);
+    await app.close();
+  });
+
+  it.each([
+    [60_000, 1],
+    [0, 21], // control: without the cache every event reads the sites table
+  ])("with a %ims site cache, 21 events make %i site queries", async (siteCacheMs, expected) => {
+    let siteQueries = 0;
+    const counting = Object.assign(Object.create(pool), {
+      query: (text: string, params?: unknown[]) => {
+        if (/FROM sites WHERE public_key/.test(text)) siteQueries++;
+        return pool.query(text, params);
+      },
+    });
+    const app = await start({ siteCacheMs }, counting);
+    const site = await newSite();
+    for (let i = 0; i < 21; i++) expect((await app.send(site.publicKey)).status).toBe(202);
+    expect(siteQueries).toBe(expected);
+    await app.close();
+  });
+
+  it("rejects a deleted site once the cache expires", async () => {
+    const app = await start({ siteCacheMs: 50 });
+    const site = await newSite();
+    expect((await app.send(site.publicKey)).status).toBe(202);
+    await svc().remove("w1", site.id);
+    await new Promise((r) => setTimeout(r, 80));
+    expect((await app.send(site.publicKey)).status).toBe(401);
+    await app.close();
+  });
+
+  it("answers 503 when ClickHouse is down so the browser retries", async () => {
+    const app = await start();
+    const site = await newSite();
+    chDown = true;
+    const res = await app.send(site.publicKey);
+    expect(res.status).toBe(503);
+    expect(res.headers.get("retry-after")).toBe("5");
+    await app.close();
+  });
+
+  it("applies plan limits when billing is on", async () => {
+    const app = await start({ billing: true });
+    const site = await newSite();
+    // No trial or subscription: zero allowance, so the hard cap is reached.
+    expect((await app.send(site.publicKey)).status).toBe(402);
+    await app.close();
+
+    await pool.query(
+      `INSERT INTO subscriptions (workspace_id, plan_id, billing_interval, status, trial_ends_at, last_event_at)
+       SELECT 'w1', plan_id, 'month', 'trialing', now() + interval '7 days', now() FROM (SELECT $1::text AS plan_id) p`,
+      [(await import("@logbeam/billing")).DEFAULT_CATALOG.trial.planId],
+    );
+    const app2 = await start({ billing: true });
+    expect((await app2.send(site.publicKey)).status).toBe(202);
+    await app2.close();
+  });
+
+  it("serves health checks", async () => {
+    const app = await start();
+    expect(await (await fetch(`${app.base}/healthz`)).text()).toBe("ok");
+    await app.close();
+  });
+});

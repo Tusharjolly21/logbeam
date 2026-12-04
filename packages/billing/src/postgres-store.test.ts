@@ -7,6 +7,7 @@ import type { Subscription } from "./subscription";
 // Runs against a real Postgres when TEST_DATABASE_URL is set (CI does); skipped otherwise.
 const url = process.env.TEST_DATABASE_URL;
 const sql = (f: string) => readFileSync(new URL(`../../../db/postgres/${f}`, import.meta.url), "utf8");
+const SCHEMA = "billing_test";
 const T0 = new Date("2026-12-04T10:00:00Z");
 
 const sub = (over: Partial<Subscription> = {}): Subscription => ({
@@ -18,8 +19,12 @@ const sub = (over: Partial<Subscription> = {}): Subscription => ({
 describe.skipIf(!url)("postgres billing store", () => {
   let pool: Pool;
   beforeAll(async () => {
-    pool = new Pool({ connectionString: url });
-    await pool.query("DROP TABLE IF EXISTS billing_events, subscriptions, sessions, memberships, workspaces, users CASCADE");
+    // Own schema, so this suite never races other packages' Postgres tests (pnpm runs packages in parallel).
+    const setup = new Pool({ connectionString: url });
+    await setup.query(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE`);
+    await setup.query(`CREATE SCHEMA ${SCHEMA}`);
+    await setup.end();
+    pool = new Pool({ connectionString: url, options: `-c search_path=${SCHEMA}` });
     await pool.query(sql("001_auth.sql"));
     await pool.query(sql("003_billing.sql"));
   });
