@@ -18,8 +18,11 @@ const sub = (over: Partial<Subscription> = {}): Subscription => ({
 describe.skipIf(!url)("postgres billing store", () => {
   let pool: Pool;
   beforeAll(async () => {
-    pool = new Pool({ connectionString: url });
-    await pool.query("DROP TABLE IF EXISTS billing_events, subscriptions, sessions, memberships, workspaces, users CASCADE");
+    // Own schema, so this can run in parallel with other packages' tests on the same database.
+    const setup = new Pool({ connectionString: url });
+    await setup.query("DROP SCHEMA IF EXISTS billing_test CASCADE; CREATE SCHEMA billing_test");
+    await setup.end();
+    pool = new Pool({ connectionString: url, options: "-c search_path=billing_test" });
     await pool.query(sql("001_auth.sql"));
     await pool.query(sql("003_billing.sql"));
   });

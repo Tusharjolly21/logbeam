@@ -38,7 +38,7 @@ export interface EventRow {
 }
 
 export interface CollectorDeps {
-  /** Looks up a site by its public project key. */
+  /** Looks up a site by its public project key. Throwing answers 503 so the client retries. */
   getSite(projectKey: string): Promise<Site | null>;
   /** Hands accepted rows to the queue. Throwing means "not accepted". */
   enqueue(rows: EventRow[]): Promise<void>;
@@ -81,7 +81,13 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   if (url.pathname !== "/v1/events") return json(404, { error: "not_found" });
 
   const projectKey = request.headers.get("x-logbeam-key") ?? url.searchParams.get("key") ?? "";
-  const site = projectKey ? await deps.getSite(projectKey) : null;
+  let site: Site | null = null;
+  try {
+    site = projectKey ? await deps.getSite(projectKey) : null;
+  } catch {
+    // Site lookup is down and nothing is cached: ask the client to retry rather than drop events.
+    return json(503, { error: "site_lookup_unavailable" }, { "retry-after": "5" });
+  }
   const originAllowed = !!site && !!origin && site.allowedOrigins.includes(origin);
 
   if (request.method === "OPTIONS") {
