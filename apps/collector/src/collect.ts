@@ -1,0 +1,144 @@
+import {
+  isBot,
+  privateVisitorId,
+  sanitizeUrl,
+  validateBatch,
+  type IncomingEvent,
+} from "@logbeam/shared";
+
+export type CollectionMode = "private" | "product";
+
+export interface Site {
+  id: string;
+  mode: CollectionMode;
+  /** Exact origins allowed to send events, e.g. "https://example.com". */
+  allowedOrigins: string[];
+}
+
+/** One row as stored in the analytics database. Never contains the IP address. */
+export interface EventRow {
+  event_id: string;
+  site_id: string;
+  ts: string;
+  type: IncomingEvent["type"];
+  name: string;
+  host: string;
+  path: string;
+  referrer: string;
+  utm: Record<string, string>;
+  country: string;
+  visitor_id: string;
+  session_id: string;
+  user_id: string;
+  props: Record<string, unknown>;
+}
+
+export interface CollectorDeps {
+  /** Looks up a site by its public project key. */
+  getSite(projectKey: string): Promise<Site | null>;
+  /** Hands accepted rows to the queue. Throwing means "not accepted". */
+  enqueue(rows: EventRow[]): Promise<void>;
+  /** Secret for the cookieless visitor hash. Rotate by deploying a new value. */
+  hashSecret: string;
+  now?: () => Date;
+}
+
+const MAX_BODY_BYTES = 256 * 1024;
+
+function cors(origin: string | null, allowed: boolean): Record<string, string> {
+  const h: Record<string, string> = { "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type, x-logbeam-key", "access-control-max-age": "86400", vary: "origin" };
+  if (allowed && origin) h["access-control-allow-origin"] = origin;
+  return h;
+}
+
+function json(status: number, body: unknown, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...extra } });
+}
+
+/**
+ * POST /v1/events
+ * Header x-logbeam-key: public project key. Body: { schema_version: 1, events: [...] }.
+ * Returns 202 with { accepted, receipt_version } once the rows are queued.
+ */
+export async function handleCollect(request: Request, deps: CollectorDeps): Promise<Response> {
+  const origin = request.headers.get("origin");
+  const url = new URL(request.url);
+  if (url.pathname !== "/v1/events") return json(404, { error: "not_found" });
+
+  const projectKey = request.headers.get("x-logbeam-key") ?? "";
+  const site = projectKey ? await deps.getSite(projectKey) : null;
+  const originAllowed = !!site && !!origin && site.allowedOrigins.includes(origin);
+
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: originAllowed ? 204 : 403, headers: cors(origin, originAllowed) });
+  }
+  if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
+  if (!site) return json(401, { error: "unknown_project_key" });
+  if (!originAllowed) return json(403, { error: "origin_not_allowed" }, cors(origin, false));
+
+  const headers = cors(origin, true);
+  const ua = request.headers.get("user-agent") ?? "";
+  // Bots get a quiet success so they do not retry, but nothing is stored.
+  if (isBot(ua)) return json(202, { accepted: 0, receipt_version: 1 }, headers);
+
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) return json(413, { error: "payload_too_large" }, headers);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return json(400, { error: "invalid_json" }, headers);
+  }
+  const batch = validateBatch(parsed);
+  if (!batch.ok) return json(400, { error: "invalid_batch", detail: batch.error }, headers);
+
+  const now = (deps.now ?? (() => new Date()))();
+  const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  const country = request.headers.get("x-logbeam-country") ?? request.headers.get("cf-ipcountry") ?? "";
+
+  const rows: EventRow[] = [];
+  for (const e of batch.value.events) {
+    if (site.mode === "private" && (e.type === "identify" || e.user_id || e.anonymous_id)) {
+      return json(400, { error: "not_allowed_in_private_mode", detail: "identify and client ids need product mode" }, headers);
+    }
+    const clean = sanitizeUrl(e.url);
+    // The event must belong to the origin that sent it.
+    if (`${new URL(e.url).origin}` !== origin) return json(400, { error: "url_origin_mismatch" }, headers);
+    const visitor =
+      site.mode === "private"
+        ? await privateVisitorId(deps.hashSecret, site.id, ip, ua, now)
+        : (e.anonymous_id ?? "");
+    if (site.mode === "product" && !visitor) return json(400, { error: "anonymous_id_required" }, headers);
+    rows.push({
+      event_id: e.event_id,
+      site_id: site.id,
+      ts: now.toISOString(),
+      type: e.type,
+      name: e.type === "event" ? (e.name ?? "") : e.type === "pageview" ? "page_view" : "identify",
+      host: clean.host,
+      path: clean.path,
+      referrer: e.referrer ? safeReferrerHost(e.referrer) : "",
+      utm: clean.utm,
+      country,
+      visitor_id: visitor,
+      session_id: e.session_id ?? "",
+      user_id: e.user_id ?? "",
+      props: e.props ?? {},
+    });
+  }
+
+  try {
+    await deps.enqueue(rows);
+  } catch {
+    return json(503, { error: "queue_unavailable" }, { ...headers, "retry-after": "5" });
+  }
+  return json(202, { accepted: rows.length, receipt_version: 1 }, headers);
+}
+
+function safeReferrerHost(ref: string): string {
+  try {
+    return new URL(ref).hostname;
+  } catch {
+    return "";
+  }
+}
