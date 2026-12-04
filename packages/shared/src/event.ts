@@ -31,7 +31,10 @@ export const LIMITS = {
   maxEventBytes: 16 * 1024,
 } as const;
 
-const NAME_RE = /^[A-Za-z][A-Za-z0-9._:-]{0,99}$/;
+/** Valid custom event name: starts with a letter, then letters, digits, `.`, `_`, `:` or `-`, at most 100 chars. */
+export const EVENT_NAME_RE = /^[A-Za-z][A-Za-z0-9._:-]{0,99}$/;
+/** Names the tracker uses itself; custom events cannot take them. */
+export const RESERVED_EVENT_NAMES: readonly string[] = ["identify", "page_view"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -73,8 +76,8 @@ export function validateEvent(input: unknown): Validation<IncomingEvent> {
     return { ok: false, error: "invalid url" };
   }
   if (e.type === "event") {
-    if (typeof e.name !== "string" || !NAME_RE.test(e.name)) return { ok: false, error: "invalid event name" };
-    if (e.name === "identify" || e.name === "page_view") return { ok: false, error: "reserved event name" };
+    if (typeof e.name !== "string" || !EVENT_NAME_RE.test(e.name)) return { ok: false, error: "invalid event name" };
+    if (RESERVED_EVENT_NAMES.includes(e.name)) return { ok: false, error: "reserved event name" };
   }
   if (e.referrer !== undefined && (typeof e.referrer !== "string" || e.referrer.length > 2048))
     return { ok: false, error: "invalid referrer" };

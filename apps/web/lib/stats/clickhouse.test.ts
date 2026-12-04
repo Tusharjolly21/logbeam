@@ -92,4 +92,27 @@ describe("ClickHouseStats", () => {
     expect(calls[0]!.query).toContain("JSONExtractKeys(props)");
     expect(calls[0]!.query_params).toMatchObject({ name: "signup" });
   });
+
+  it("computes every goal in one query with patterns and names bound as parameters", async () => {
+    const { client, calls } = fakeClient([{ v0: "3", c0: "5", v1: "2", c1: "2" }]);
+    const goals = [
+      { kind: "page" as const, match: "/blog/*" },
+      { kind: "event" as const, match: "signup' OR 1=1" },
+    ];
+    expect(await new ClickHouseStats(client).goalConversions("s1", range, goals)).toEqual([
+      { visitors: 3, conversions: 5 },
+      { visitors: 2, conversions: 2 },
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.query).toContain("match(path, {g0:String})");
+    expect(calls[0]!.query).toContain("name = {g1:String}");
+    expect(calls[0]!.query).not.toContain("OR 1=1");
+    expect(calls[0]!.query_params).toMatchObject({ g0: "^/blog/[^/]*$", g1: "signup' OR 1=1" });
+  });
+
+  it("skips the query when there are no goals", async () => {
+    const { client, calls } = fakeClient([]);
+    expect(await new ClickHouseStats(client).goalConversions("s1", range, [])).toEqual([]);
+    expect(calls).toHaveLength(0);
+  });
 });
