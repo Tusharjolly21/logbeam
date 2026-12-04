@@ -7,6 +7,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 export const TABS: { path: string; label: string }[] = [
   { path: "", label: "Overview" },
   { path: "goals", label: "Goals" },
+  { path: "funnels", label: "Funnels" },
   { path: "settings", label: "Settings" },
 ];
 

@@ -6,7 +6,7 @@ import type { Dimension } from "./dimensions";
 import type { AnalyticsStore, Overview, Row, StatsSource } from "./types";
 
 export { DIMENSIONS, isDimension, type Dimension } from "./dimensions";
-export type { AnalyticsStore, EventRow, EventStats, GoalResult, GoalStats, Overview, Point, Row, StatsSource, Summary } from "./types";
+export type { AnalyticsStore, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Overview, Point, Row, StatsSource, Summary } from "./types";
 
 let source: AnalyticsStore | null = null;
 

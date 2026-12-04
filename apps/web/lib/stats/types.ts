@@ -73,5 +73,14 @@ export interface GoalStats {
   goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]>;
 }
 
+export interface FunnelStats {
+  /**
+   * Visitors who reached each step, in order. A visitor reaches step N when they completed
+   * steps 1..N in that order on the same UTC day (private-mode ids rotate daily), with any
+   * other page views or events in between. Result has one number per step, non-increasing.
+   */
+  funnel(siteId: string, range: DateRange, steps: readonly GoalMatcher[]): Promise<number[]>;
+}
+
 /** Everything the dashboard reads. Both adapters implement all of it. */
-export type AnalyticsStore = StatsSource & EventStats & GoalStats;
+export type AnalyticsStore = StatsSource & EventStats & GoalStats & FunnelStats;

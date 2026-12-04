@@ -1,10 +1,11 @@
 import { createClient, type ClickHouseClient } from "@clickhouse/client";
 import type { DateRange } from "../range";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
+import { reachedPerStep } from "./funnel";
 import { fillSeries } from "./series";
 import type { GoalMatcher } from "../goals/types";
 import { pathPatternToRegex } from "../goals/pattern";
-import type { EventRow, EventStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
+import type { EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
 
 /**
  * Queries the `events` table written by the ingestion consumer:
@@ -61,7 +62,15 @@ function goalCondition(goal: GoalMatcher, param: string): string {
   return goal.kind === "page" ? `(type = 'pageview' AND match(path, {${param}:String}))` : `(type = 'event' AND name = {${param}:String})`;
 }
 
-export class ClickHouseStats implements StatsSource, EventStats, GoalStats {
+/** Binds each matcher as {gN:String} and returns its SQL condition. */
+function goalConditions(goals: readonly GoalMatcher[], values: Record<string, string>): string[] {
+  return goals.map((g, i) => {
+    values[`g${i}`] = g.kind === "page" ? pathPatternToRegex(g.match) : g.match;
+    return goalCondition(g, `g${i}`);
+  });
+}
+
+export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -166,11 +175,7 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats {
   async goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]> {
     if (goals.length === 0) return [];
     const values: Record<string, string> = {};
-    const columns = goals.map((g, i) => {
-      values[`g${i}`] = g.kind === "page" ? pathPatternToRegex(g.match) : g.match;
-      const cond = goalCondition(g, `g${i}`);
-      return `uniqExactIf(visitor_id, ${cond}) AS v${i}, uniqExactIf(event_id, ${cond}) AS c${i}`;
-    });
+    const columns = goalConditions(goals, values).map((cond, i) => `uniqExactIf(visitor_id, ${cond}) AS v${i}, uniqExactIf(event_id, ${cond}) AS c${i}`);
     const sums = goals.map((_, i) => `sum(v${i}) AS v${i}, sum(c${i}) AS c${i}`);
     // Inner query: per-day uniques, so visitors follow the same daily rule as everywhere else.
     const [r] = await this.rows<Record<string, string>>(
@@ -182,6 +187,28 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats {
       params(siteId, range, values),
     );
     return goals.map((_, i) => ({ visitors: Number(r?.[`v${i}`] ?? 0), conversions: Number(r?.[`c${i}`] ?? 0) }));
+  }
+
+  /**
+   * windowFunnel per visitor-day gives the deepest step reached in order. The window is a full
+   * day; grouping by day already bounds it. Retried duplicates do not matter: a repeated
+   * step event cannot advance the level twice.
+   */
+  async funnel(siteId: string, range: DateRange, steps: readonly GoalMatcher[]): Promise<number[]> {
+    if (steps.length === 0) return [];
+    const values: Record<string, string> = {};
+    const conds = goalConditions(steps, values);
+    const rows = await this.rows<{ level: string; visitors: string }>(
+      `SELECT level, count() AS visitors FROM (
+         SELECT visitor_id, toDate(ts) AS d, windowFunnel(86400)(toDateTime(ts), ${conds.join(", ")}) AS level
+         FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
+         GROUP BY visitor_id, d
+       )
+       WHERE level > 0
+       GROUP BY level`,
+      params(siteId, range, values),
+    );
+    return reachedPerStep(steps.length, rows.map((r) => [Number(r.level), Number(r.visitors)]));
   }
 
   /** Events and daily-unique visitors per value of `expr`. */
