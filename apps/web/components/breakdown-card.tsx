@@ -15,7 +15,7 @@ export function BreakdownCard({ panel, tab, rows, params, basePath }: { panel: P
   }));
   return (
     <Card title={panel.title} tabs={tabs}>
-      <BarList rows={rows} keyLabel={tab.keyLabel} emptyLabel={tab.emptyLabel} label={(key) => dimensionLabel(tab.dimension, key)} />
+      <BarList rows={rows.map((r) => ({ key: r.key, visitors: r.visitors, count: r.pageviews }))} keyLabel={tab.keyLabel} emptyLabel={tab.emptyLabel} label={(key) => dimensionLabel(tab.dimension, key)} />
     </Card>
   );
 }

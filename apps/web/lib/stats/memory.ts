@@ -1,7 +1,10 @@
 import type { DateRange } from "../range";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { fillSeries } from "./series";
-import type { Point, Row, StatsSource, Summary } from "./types";
+import { pathPatternToRegex } from "../goals/pattern";
+import type { GoalMatcher } from "../goals/types";
+import { funnelLevel, reachedPerStep } from "./funnel";
+import type { EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
 
 /** The columns the dashboard reads. A subset of the ClickHouse events table. */
 export interface StoredEvent {
@@ -9,6 +12,8 @@ export interface StoredEvent {
   site_id: string;
   ts: string;
   type: string;
+  /** "page_view" for pageviews, the event name for custom events. */
+  name: string;
   host: string;
   path: string;
   referrer: string;
@@ -20,6 +25,8 @@ export interface StoredEvent {
   browser: string;
   os: string;
   visitor_id: string;
+  /** JSON object text, as stored by the collector. */
+  props: string;
 }
 
 /** How each dimension is read from an event. Mirrors COLUMN in clickhouse.ts. */
@@ -40,16 +47,20 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per UTC day summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource {
+export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats {
   constructor(private readonly events: StoredEvent[]) {}
 
-  private select(siteId: string, range: DateRange): StoredEvent[] {
+  private select(siteId: string, range: DateRange, type = "pageview"): StoredEvent[] {
     const s = range.start.getTime();
     const e = range.end.getTime();
     return this.events.filter((ev) => {
       const t = Date.parse(ev.ts);
-      return ev.site_id === siteId && ev.type === "pageview" && t >= s && t < e;
+      return ev.site_id === siteId && ev.type === type && t >= s && t < e;
     });
+  }
+
+  private customEvents(siteId: string, range: DateRange, name: string): StoredEvent[] {
+    return this.select(siteId, range, "event").filter((ev) => ev.name === name);
   }
 
   async summary(siteId: string, range: DateRange): Promise<Summary> {
@@ -70,6 +81,44 @@ export class MemoryStats implements StatsSource {
     const read = READ[dimension];
     const events = this.select(siteId, range);
     return ATTRIBUTION[dimension] === "entry" ? rank(byEntry(events, read), limit) : rank(byEvent(events, read), limit);
+  }
+
+  async goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]> {
+    const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
+    return goals.map((goal) => {
+      const { pageviews, visitors } = count(events.filter(goalPredicate(goal)));
+      return { visitors, conversions: pageviews };
+    });
+  }
+
+  async funnel(siteId: string, range: DateRange, steps: readonly GoalMatcher[]): Promise<number[]> {
+    if (steps.length === 0) return [];
+    const matches = steps.map(goalPredicate);
+    const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
+    const levels = new Map<number, number>();
+    for (const day of groupBy(events, (ev) => `${ev.ts.slice(0, 10)}|${ev.visitor_id}`).values()) {
+      const timeline = day.map((ev) => ({ ev, t: Date.parse(ev.ts) })).sort((a, b) => a.t - b.t);
+      const level = funnelLevel(timeline, (x) => x.t, matches.map((m) => (x: { ev: StoredEvent }) => m(x.ev)), 86_400_000);
+      if (level > 0) levels.set(level, (levels.get(level) ?? 0) + 1);
+    }
+    return reachedPerStep(steps.length, levels);
+  }
+
+  async eventNames(siteId: string, range: DateRange, limit: number): Promise<EventRow[]> {
+    return rankEvents(eventRows(this.select(siteId, range, "event"), (ev) => ev.name), limit);
+  }
+
+  async eventPropertyKeys(siteId: string, range: DateRange, name: string, limit: number): Promise<string[]> {
+    const counts = new Map<string, number>();
+    for (const ev of this.customEvents(siteId, range, name)) for (const k of Object.keys(parseProps(ev.props))) counts.set(k, (counts.get(k) ?? 0) + 1);
+    return [...counts]
+      .sort(([a, x], [b, y]) => y - x || compare(a, b))
+      .slice(0, limit)
+      .map(([k]) => k);
+  }
+
+  async eventProperty(siteId: string, range: DateRange, name: string, prop: string, limit: number): Promise<EventRow[]> {
+    return rankEvents(eventRows(this.customEvents(siteId, range, name), (ev) => propValue(ev.props, prop)), limit);
   }
 }
 
@@ -92,9 +141,47 @@ function byEntry(events: StoredEvent[], read: (ev: StoredEvent) => string): Row[
   return [...totals.values()];
 }
 
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 function rank(rows: Row[], limit: number): Row[] {
-  rows.sort((a, b) => b.visitors - a.visitors || b.pageviews - a.pageviews || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  rows.sort((a, b) => b.visitors - a.visitors || b.pageviews - a.pageviews || compare(a.key, b.key));
   return rows.slice(0, limit);
+}
+
+function rankEvents(rows: EventRow[], limit: number): EventRow[] {
+  rows.sort((a, b) => b.visitors - a.visitors || b.events - a.events || compare(a.key, b.key));
+  return rows.slice(0, limit);
+}
+
+function eventRows(events: StoredEvent[], key: (ev: StoredEvent) => string): EventRow[] {
+  return [...groupBy(events, key)].map(([k, evs]) => {
+    const { pageviews, visitors } = count(evs);
+    return { key: k, events: pageviews, visitors };
+  });
+}
+
+/** Mirrors goalCondition in clickhouse.ts. */
+export function goalPredicate(goal: GoalMatcher): (ev: StoredEvent) => boolean {
+  if (goal.kind === "event") return (ev) => ev.type === "event" && ev.name === goal.match;
+  const re = new RegExp(pathPatternToRegex(goal.match));
+  return (ev) => ev.type === "pageview" && re.test(ev.path);
+}
+
+function parseProps(text: string): Record<string, unknown> {
+  try {
+    const v: unknown = JSON.parse(text);
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Mirrors PROP_VALUE in clickhouse.ts. */
+function propValue(text: string, prop: string): string {
+  const props = parseProps(text);
+  if (!Object.hasOwn(props, prop)) return "";
+  const v = props[prop];
+  return typeof v === "string" ? v : JSON.stringify(v);
 }
 
 function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {

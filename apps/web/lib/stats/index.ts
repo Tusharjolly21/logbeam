@@ -3,15 +3,15 @@ import { ClickHouseStats } from "./clickhouse";
 import { demoEvents } from "./demo";
 import { MemoryStats } from "./memory";
 import type { Dimension } from "./dimensions";
-import type { Overview, Row, StatsSource } from "./types";
+import type { AnalyticsStore, Overview, Row, StatsSource } from "./types";
 
 export { DIMENSIONS, isDimension, type Dimension } from "./dimensions";
-export type { Overview, Point, Row, StatsSource, Summary } from "./types";
+export type { AnalyticsStore, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Overview, Point, Row, StatsSource, Summary } from "./types";
 
-let source: StatsSource | null = null;
+let source: AnalyticsStore | null = null;
 
 /** ClickHouse when CLICKHOUSE_URL is set, generated sample data when LOGBEAM_DEMO_DATA=1. */
-export function getStatsSource(env: NodeJS.ProcessEnv = process.env): StatsSource {
+export function getStatsSource(env: NodeJS.ProcessEnv = process.env): AnalyticsStore {
   if (source) return source;
   if (env.CLICKHOUSE_URL) source = ClickHouseStats.fromEnv(env);
   else if (env.LOGBEAM_DEMO_DATA === "1") source = everySiteIsDemo(new MemoryStats(demoEvents("demo")));

@@ -1,4 +1,5 @@
 import type { DateRange } from "../range";
+import type { GoalMatcher } from "../goals/types";
 import type { Dimension } from "./dimensions";
 
 export interface Summary {
@@ -40,3 +41,46 @@ export interface StatsSource {
   /** Top values of a dimension, ranked by visitors, then page views, then value. */
   breakdown(siteId: string, range: DateRange, dimension: Dimension, limit: number): Promise<Row[]>;
 }
+
+export interface EventRow {
+  /** Event name, or a property value ("" means the property is not set). */
+  key: string;
+  /** Distinct events. */
+  events: number;
+  /** Unique visitors, summed per day. */
+  visitors: number;
+}
+
+/** Custom events sent with `track(name, props)`. */
+export interface EventStats {
+  /** Event names ranked by visitors, then events, then name. */
+  eventNames(siteId: string, range: DateRange, limit: number): Promise<EventRow[]>;
+  /** Top-level property keys seen on one event, most frequent first. */
+  eventPropertyKeys(siteId: string, range: DateRange, name: string, limit: number): Promise<string[]>;
+  /** Values of one property of one event. Strings as-is, other JSON values as JSON text. */
+  eventProperty(siteId: string, range: DateRange, name: string, prop: string, limit: number): Promise<EventRow[]>;
+}
+
+export interface GoalResult {
+  /** Unique visitors who converted, summed per day. */
+  visitors: number;
+  /** Distinct matching page views or events. */
+  conversions: number;
+}
+
+export interface GoalStats {
+  /** One result per goal, in the same order. Computed in one pass over the range. */
+  goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]>;
+}
+
+export interface FunnelStats {
+  /**
+   * Visitors who reached each step, in order. A visitor reaches step N when they completed
+   * steps 1..N in that order on the same UTC day (private-mode ids rotate daily), with any
+   * other page views or events in between. Result has one number per step, non-increasing.
+   */
+  funnel(siteId: string, range: DateRange, steps: readonly GoalMatcher[]): Promise<number[]>;
+}
+
+/** Everything the dashboard reads. Both adapters implement all of it. */
+export type AnalyticsStore = StatsSource & EventStats & GoalStats & FunnelStats;

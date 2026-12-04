@@ -1,6 +1,6 @@
 # @logbeam/web
 
-The LogBeam dashboard (Next.js App Router, Tailwind): accounts, sites per workspace with an install snippet, and per-site unique visitors and pageviews over a date range, with breakdowns by page, source, UTM tags, device, browser, OS and country.
+The LogBeam dashboard (Next.js App Router, Tailwind): accounts, sites per workspace with an install snippet, and per-site unique visitors and pageviews over a date range, with breakdowns by page, source, UTM tags, device, browser, OS and country, a custom events report, goals with conversion rates, and funnels.
 
 ## Run it on sample data
 
@@ -29,6 +29,9 @@ All query rules live in `lib/stats/clickhouse.ts`, mirrored by `lib/stats/memory
 - **Pageviews**: distinct `event_id` of `type = 'pageview'`, so a retried batch is not double counted. No `FINAL`.
 - **Unique visitors**: distinct `visitor_id` per UTC day, summed over the range. Private-mode visitor ids rotate daily, so one person on two days counts twice.
 - **Breakdowns** (`lib/stats/dimensions.ts`): pages, device, browser, OS and country group each pageview by its own value. Referrers and UTM source, medium and campaign use the value on each visitor's first pageview of the day (their entry source), because those only appear on the landing URL. Internal navigation and self-referrals count as "Direct / none".
+- **Custom events**: `type = 'event'` rows grouped by `name`, counted as distinct `event_id` and daily-unique visitors. Clicking an event breaks it down by one top-level property; string values are shown as-is, other JSON values as JSON text (`42`, `true`), and events without the property as "(not set)".
+- **Goals** (`/dashboard/<siteId>/goals`): a page pattern (`/pricing`, `/blog/*` for one segment, `/docs/**` for any depth) or a custom event name. Visitors = daily-unique visitors with a matching page view or event; conversions = distinct matching events; rate = converting visitors / all visitors in the range. All goals of a site are computed in one ClickHouse scan. Definitions live in Postgres (`db/postgres/004_goals.sql`), or in memory in demo mode, where each site starts with a few sample goals.
+- **Funnels** (`/dashboard/<siteId>/funnels`): 2 to 8 steps picked from goals (copied when saved, so deleting a goal later does not break a funnel). A visitor reaches step N when they completed steps 1..N in order on the same UTC day, with anything in between; ClickHouse `windowFunnel` per visitor-day, mirrored in `lib/stats/funnel.ts`. Same-day only because private-mode visitor ids rotate daily; product-mode sites can widen this later. Definitions in Postgres (`db/postgres/006_funnels.sql`) or memory in demo mode.
 - **Change vs previous period**: compares with the period just before, up to the same point in time, so "today so far" is compared with "yesterday up to now".
 - Days and hours are UTC for now. A per-site time zone comes with the sites table.
 
