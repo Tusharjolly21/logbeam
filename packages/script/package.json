@@ -4,6 +4,15 @@
   "private": true,
   "type": "module",
   "main": "src/index.ts",
-  "scripts": { "test": "vitest run", "typecheck": "tsc -p ." },
-  "dependencies": { "@logbeam/shared": "workspace:*" }
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p .",
+    "build": "esbuild src/embed.ts --bundle --minify --format=iife --target=es2017 --outfile=dist/script.js && node scripts/size.mjs"
+  },
+  "dependencies": {
+    "@logbeam/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  }
 }

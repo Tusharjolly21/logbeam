@@ -4,6 +4,14 @@
   "private": true,
   "type": "module",
   "main": "src/index.ts",
-  "scripts": { "test": "vitest run", "typecheck": "tsc -p ." },
-  "dependencies": { "@logbeam/shared": "workspace:*" }
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@logbeam/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@logbeam/script": "workspace:*"
+  }
 }
