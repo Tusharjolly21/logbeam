@@ -50,6 +50,11 @@ export interface CollectorDeps {
    * The ip is passed for limiting only; keep it in memory, never persist it.
    */
   allowRequest?(siteId: string, ip: string): boolean | Promise<boolean>;
+  /**
+   * Optional plan limit, called once per request after the rate limit. Return false to answer 402
+   * (the workspace is past its hard cap). Omit on self-hosted builds, which have no limits.
+   */
+  allowCollection?(siteId: string): boolean | Promise<boolean>;
 }
 
 const MAX_BODY_BYTES = 256 * 1024;
@@ -94,6 +99,9 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
   if (deps.allowRequest && !(await deps.allowRequest(site.id, ip))) {
     return json(429, { error: "rate_limited" }, { ...headers, "retry-after": "10" });
+  }
+  if (deps.allowCollection && !(await deps.allowCollection(site.id))) {
+    return json(402, { error: "plan_limit_reached" }, headers);
   }
 
   const text = await request.text();
