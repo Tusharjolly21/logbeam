@@ -4,7 +4,7 @@ import type { EventRow } from "./collect";
 
 const row: EventRow = {
   event_id: "123e4567-e89b-42d3-a456-426614174000", site_id: "s1", ts: "2026-12-04T10:00:00.123Z", type: "pageview",
-  name: "page_view", host: "example.com", path: "/", referrer: "", utm: { utm_source: "x" }, country: "IN",
+  name: "page_view", host: "example.com", path: "/", referrer: "", utm: { utm_source: "x" }, country: "IN", device: "desktop", browser: "Chrome", os: "macOS",
   visitor_id: "v", session_id: "", user_id: "", props: { a: 1 },
 };
 
