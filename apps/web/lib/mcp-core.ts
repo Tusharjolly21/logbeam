@@ -38,11 +38,11 @@ export function createAnalyticsReader(stats: StatsSource, now: () => Date = () =
     },
     async topPages(siteId, period, limit) {
       const range = toDateRange(period, now());
-      return { period: resolved(range), rows: rows(await stats.topPages(siteId, range, limit)) };
+      return { period: resolved(range), rows: rows(await stats.breakdown(siteId, range, "page", limit)) };
     },
     async topSources(siteId, period, limit) {
       const range = toDateRange(period, now());
-      return { period: resolved(range), rows: rows(await stats.topReferrers(siteId, range, limit)) };
+      return { period: resolved(range), rows: rows(await stats.breakdown(siteId, range, "source", limit)) };
     },
   };
 }
