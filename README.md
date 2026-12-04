@@ -44,4 +44,4 @@ Calls made before the script loads are queued if you add this stub first:
 
 `POST /v1/events` with the public project key in header `x-logbeam-key` or in `?key=` (the browser script uses `?key=` with a `text/plain` body, which needs no CORS preflight and works with `sendBeacon`), and body `{ "schema_version": 1, "events": [...] }`. Responds `202 { accepted, receipt_version }` once rows are queued. The request origin must be in the site's allowed origins. Private mode sites reject `identify` and client-supplied ids. IP addresses are used only as hash input (and passed to the optional `allowRequest` rate-limit hook) and are never stored. The user agent is reduced to device, browser and OS. Referrers are stored as a hostname, blank for internal navigation.
 
-Product and architecture notes live in the project spec (not yet in this repo).
+Product spec: [docs/spec/v1.md](docs/spec/v1.md).
