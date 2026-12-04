@@ -35,6 +35,19 @@ All query rules live in `lib/stats/clickhouse.ts`, mirrored by `lib/stats/memory
 - **Change vs previous period**: compares with the period just before, up to the same point in time, so "today so far" is compared with "yesterday up to now".
 - Days and hours are UTC for now. A per-site time zone comes with the sites table.
 
+## Realtime
+
+`/dashboard/<siteId>/realtime` shows who is on the site now and a live feed. The page renders a first snapshot on the server, then polls `GET /api/sites/<siteId>/realtime` every 5 seconds while the tab is visible (backing off to 60 seconds on errors, pausing when hidden). The endpoint needs a session and returns 404 for sites outside the user's workspace.
+
+Rules live in `lib/realtime/clickhouse.ts`, mirrored by `lib/realtime/memory.ts`:
+
+- **Active visitors**: distinct `visitor_id` with a `pageview` or custom `event` in the last 5 minutes (`identify` does not count).
+- **Active pages**: each active visitor counted once, on the path of their latest page view.
+- **Per-minute strip**: visitors and pageviews per minute for the last 30 minutes.
+- **Live feed**: the 50 newest page views and events from the last 30 minutes, newest first, one row per `event_id`. Visitors show as the first 8 characters of their hashed id; self-referrals show no source.
+
+In demo mode the feed is generated per minute from a fixed seed, so visitors keep their pages between polls and new ones keep arriving.
+
 ## Accounts
 
 Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATABASE_URL` and apply `db/postgres/001_auth.sql`. Each sign-up gets its own workspace as owner. Sessions are opaque 30-day tokens in the `lb_session` cookie (httpOnly, sameSite lax, secure in production); only their hash is stored, and logging out deletes the session row. Failed logins are limited per IP and email (5 per 15 minutes, per server process for now).
