@@ -1,4 +1,5 @@
 import { installSnippet } from "@logbeam/sites";
+import Link from "next/link";
 import { CopyButton } from "@/components/copy-button";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { scriptUrl } from "@/lib/sites-core";
@@ -61,6 +62,16 @@ export default async function SiteSettingsPage({
         ) : (
           <p className="mt-2 text-sm text-muted">Viewers cannot change settings.</p>
         )}
+      </section>
+
+      <section className="rounded-xl border border-line bg-surface-1 p-5">
+        <h2 className="text-sm font-semibold">AI access</h2>
+        <p className="mt-1 text-sm text-muted">
+          Ask Claude, Cursor or Codex about this site&apos;s traffic with a read-only token.{" "}
+          <Link href="/settings/ai-access" className="text-accent hover:underline">
+            Manage AI access
+          </Link>
+        </p>
       </section>
 
       {(workspace.role === "owner" || workspace.role === "admin") && (

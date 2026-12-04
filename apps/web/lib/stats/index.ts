@@ -2,14 +2,16 @@ import { previousRange, type DateRange } from "../range";
 import { ClickHouseStats } from "./clickhouse";
 import { demoEvents } from "./demo";
 import { MemoryStats } from "./memory";
-import type { Overview, StatsSource } from "./types";
+import type { Dimension } from "./dimensions";
+import type { AnalyticsStore, Overview, Row, StatsSource } from "./types";
 
-export type { Overview, Point, Row, StatsSource, Summary } from "./types";
+export { DIMENSIONS, isDimension, type Dimension } from "./dimensions";
+export type { AnalyticsStore, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Overview, Point, Row, StatsSource, Summary } from "./types";
 
-let source: StatsSource | null = null;
+let source: AnalyticsStore | null = null;
 
 /** ClickHouse when CLICKHOUSE_URL is set, generated sample data when LOGBEAM_DEMO_DATA=1. */
-export function getStatsSource(env: NodeJS.ProcessEnv = process.env): StatsSource {
+export function getStatsSource(env: NodeJS.ProcessEnv = process.env): AnalyticsStore {
   if (source) return source;
   if (env.CLICKHOUSE_URL) source = ClickHouseStats.fromEnv(env);
   else if (env.LOGBEAM_DEMO_DATA === "1") source = everySiteIsDemo(new MemoryStats(demoEvents("demo")));
@@ -17,15 +19,25 @@ export function getStatsSource(env: NodeJS.ProcessEnv = process.env): StatsSourc
   return source;
 }
 
-export async function loadOverview(stats: StatsSource, siteId: string, range: DateRange, limit = 10, now: Date = new Date()): Promise<Overview> {
-  const [summary, previous, series, topPages, topReferrers] = await Promise.all([
+/** Everything the overview page needs, fetched in parallel. `dimensions` are the breakdowns on screen. */
+export async function loadOverview(
+  stats: StatsSource,
+  siteId: string,
+  range: DateRange,
+  dimensions: readonly Dimension[],
+  limit = 10,
+  now: Date = new Date(),
+): Promise<Overview> {
+  const unique = [...new Set(dimensions)];
+  const [summary, previous, series, ...rows] = await Promise.all([
     stats.summary(siteId, range),
     stats.summary(siteId, previousRange(range, now)),
     stats.series(siteId, range, now),
-    stats.topPages(siteId, range, limit),
-    stats.topReferrers(siteId, range, limit),
+    ...unique.map((d) => stats.breakdown(siteId, range, d, limit)),
   ]);
-  return { summary, previous, series, topPages, topReferrers };
+  const breakdowns: Partial<Record<Dimension, Row[]>> = {};
+  unique.forEach((d, i) => (breakdowns[d] = rows[i]));
+  return { summary, previous, series, breakdowns };
 }
 
 /** Demo mode: every site shows the same generated data, whatever its id. */

@@ -1,7 +1,11 @@
 import { createClient, type ClickHouseClient } from "@clickhouse/client";
 import type { DateRange } from "../range";
+import { ATTRIBUTION, type Dimension } from "./dimensions";
+import { reachedPerStep } from "./funnel";
 import { fillSeries } from "./series";
-import type { Point, Row, StatsSource, Summary } from "./types";
+import type { GoalMatcher } from "../goals/types";
+import { pathPatternToRegex } from "../goals/pattern";
+import type { EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
 
 /**
  * Queries the `events` table written by the ingestion consumer:
@@ -17,14 +21,56 @@ import type { Point, Row, StatsSource, Summary } from "./types";
 
 const ts = (d: Date) => d.toISOString().replace("T", " ").replace("Z", "");
 
-/** Shared WHERE clause; uses the (site_id, ts) primary key. */
-const WHERE = `site_id = {site:String} AND ts >= {start:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')} AND type = 'pageview'`;
+/** Site and time range; uses the (site_id, ts) primary key. */
+const IN_RANGE = `site_id = {site:String} AND ts >= {start:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')}`;
+const WHERE = `${IN_RANGE} AND type = 'pageview'`;
+/** One custom event name in range. */
+const EVENT_WHERE = `${IN_RANGE} AND type = 'event' AND name = {name:String}`;
+
+/**
+ * A top-level property as text: strings unquoted, anything else as its JSON text
+ * (42, true, {"a":1}). Missing properties are "".
+ */
+const PROP_VALUE = `if(JSONType(props, {prop:String}) = 'String', JSONExtractString(props, {prop:String}), JSONExtractRaw(props, {prop:String}))`;
+
+/**
+ * SQL expression for each dimension. These are constants, never user input: the dimension
+ * name is validated by `isDimension` before it reaches the adapter.
+ * Self-referrals (referrer = own host) count as direct.
+ */
+const COLUMN: Record<Dimension, string> = {
+  page: "path",
+  source: "if(referrer = host, '', referrer)",
+  utm_source: "utm['utm_source']",
+  utm_medium: "utm['utm_medium']",
+  utm_campaign: "utm['utm_campaign']",
+  device: "device",
+  browser: "browser",
+  os: "os",
+  country: "country",
+};
 
 function params(siteId: string, range: DateRange, extra: Record<string, unknown> = {}) {
   return { site: siteId, start: ts(range.start), end: ts(range.end), ...extra };
 }
 
-export class ClickHouseStats implements StatsSource {
+/**
+ * SQL condition for one goal. Only the parameter name is put into the SQL text; the pattern
+ * or event name itself is bound as {gN:String}.
+ */
+function goalCondition(goal: GoalMatcher, param: string): string {
+  return goal.kind === "page" ? `(type = 'pageview' AND match(path, {${param}:String}))` : `(type = 'event' AND name = {${param}:String})`;
+}
+
+/** Binds each matcher as {gN:String} and returns its SQL condition. */
+function goalConditions(goals: readonly GoalMatcher[], values: Record<string, string>): string[] {
+  return goals.map((g, i) => {
+    values[`g${i}`] = g.kind === "page" ? pathPatternToRegex(g.match) : g.match;
+    return goalCondition(g, `g${i}`);
+  });
+}
+
+export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -73,42 +119,110 @@ export class ClickHouseStats implements StatsSource {
     return fillSeries(range, rows.map((r) => ({ t: r.t, pageviews: Number(r.pageviews), visitors: Number(r.visitors) })), now);
   }
 
-  /** Visitors and pageviews per path. Visitors summed per day like everywhere else. */
-  async topPages(siteId: string, range: DateRange, limit: number): Promise<Row[]> {
-    return this.breakdown("path", siteId, range, limit);
+  async breakdown(siteId: string, range: DateRange, dimension: Dimension, limit: number): Promise<Row[]> {
+    const query = ATTRIBUTION[dimension] === "entry" ? this.entryQuery(COLUMN[dimension]) : this.eventQuery(COLUMN[dimension]);
+    const rows = await this.rows<{ key: string; pageviews: string; visitors: string }>(query, params(siteId, range, { limit }));
+    return rows.map((r) => ({ key: r.key, pageviews: Number(r.pageviews), visitors: Number(r.visitors) }));
+  }
+
+  /** Each page view grouped by its own value. Visitors summed per day like everywhere else. */
+  private eventQuery(expr: string): string {
+    return `SELECT key, sum(pv) AS pageviews, sum(v) AS visitors FROM (
+         SELECT ${expr} AS key, toDate(ts) AS d, uniqExact(event_id) AS pv, uniqExact(visitor_id) AS v
+         FROM ${this.table} WHERE ${WHERE}
+         GROUP BY key, d
+       )
+       GROUP BY key ORDER BY visitors DESC, pageviews DESC, key ASC
+       LIMIT {limit:UInt32}`;
   }
 
   /**
-   * Referrer of each visitor's first pageview of the day (their entry source), so later
-   * internal page views are not counted as "direct". Self-referrals (referrer = own host) count as direct.
+   * Each visitor-day grouped by the value on its first page view (its entry source), so later
+   * internal page views are not counted as "direct".
    */
-  async topReferrers(siteId: string, range: DateRange, limit: number): Promise<Row[]> {
-    const rows = await this.rows<{ key: string; pageviews: string; visitors: string }>(
-      `SELECT key, count() AS visitors, sum(pv) AS pageviews FROM (
+  private entryQuery(expr: string): string {
+    return `SELECT key, count() AS visitors, sum(pv) AS pageviews FROM (
          SELECT toDate(ts) AS d, visitor_id,
-                argMin(if(referrer = host, '', referrer), ts) AS key,
+                argMin(${expr}, ts) AS key,
                 uniqExact(event_id) AS pv
          FROM ${this.table} WHERE ${WHERE}
          GROUP BY d, visitor_id
        )
        GROUP BY key ORDER BY visitors DESC, pageviews DESC, key ASC
-       LIMIT {limit:UInt32}`,
-      params(siteId, range, { limit }),
-    );
-    return rows.map((r) => ({ key: r.key, pageviews: Number(r.pageviews), visitors: Number(r.visitors) }));
+       LIMIT {limit:UInt32}`;
   }
 
-  private async breakdown(column: "path", siteId: string, range: DateRange, limit: number): Promise<Row[]> {
-    const rows = await this.rows<{ key: string; pageviews: string; visitors: string }>(
-      `SELECT key, sum(pv) AS pageviews, sum(v) AS visitors FROM (
-         SELECT ${column} AS key, toDate(ts) AS d, uniqExact(event_id) AS pv, uniqExact(visitor_id) AS v
-         FROM ${this.table} WHERE ${WHERE}
+  async eventNames(siteId: string, range: DateRange, limit: number): Promise<EventRow[]> {
+    return this.eventRows("name", `${IN_RANGE} AND type = 'event'`, params(siteId, range, { limit }));
+  }
+
+  async eventPropertyKeys(siteId: string, range: DateRange, name: string, limit: number): Promise<string[]> {
+    const rows = await this.rows<{ key: string }>(
+      `SELECT key FROM (
+         SELECT arrayJoin(JSONExtractKeys(props)) AS key FROM ${this.table} WHERE ${EVENT_WHERE}
+       )
+       GROUP BY key ORDER BY count() DESC, key ASC
+       LIMIT {limit:UInt32}`,
+      params(siteId, range, { name, limit }),
+    );
+    return rows.map((r) => r.key);
+  }
+
+  async eventProperty(siteId: string, range: DateRange, name: string, prop: string, limit: number): Promise<EventRow[]> {
+    return this.eventRows(PROP_VALUE, EVENT_WHERE, params(siteId, range, { name, prop, limit }));
+  }
+
+  async goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]> {
+    if (goals.length === 0) return [];
+    const values: Record<string, string> = {};
+    const columns = goalConditions(goals, values).map((cond, i) => `uniqExactIf(visitor_id, ${cond}) AS v${i}, uniqExactIf(event_id, ${cond}) AS c${i}`);
+    const sums = goals.map((_, i) => `sum(v${i}) AS v${i}, sum(c${i}) AS c${i}`);
+    // Inner query: per-day uniques, so visitors follow the same daily rule as everywhere else.
+    const [r] = await this.rows<Record<string, string>>(
+      `SELECT ${sums.join(", ")} FROM (
+         SELECT toDate(ts) AS d, ${columns.join(", ")}
+         FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
+         GROUP BY d
+       )`,
+      params(siteId, range, values),
+    );
+    return goals.map((_, i) => ({ visitors: Number(r?.[`v${i}`] ?? 0), conversions: Number(r?.[`c${i}`] ?? 0) }));
+  }
+
+  /**
+   * windowFunnel per visitor-day gives the deepest step reached in order. The window is a full
+   * day; grouping by day already bounds it. Retried duplicates do not matter: a repeated
+   * step event cannot advance the level twice.
+   */
+  async funnel(siteId: string, range: DateRange, steps: readonly GoalMatcher[]): Promise<number[]> {
+    if (steps.length === 0) return [];
+    const values: Record<string, string> = {};
+    const conds = goalConditions(steps, values);
+    const rows = await this.rows<{ level: string; visitors: string }>(
+      `SELECT level, count() AS visitors FROM (
+         SELECT visitor_id, toDate(ts) AS d, windowFunnel(86400)(toDateTime(ts), ${conds.join(", ")}) AS level
+         FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
+         GROUP BY visitor_id, d
+       )
+       WHERE level > 0
+       GROUP BY level`,
+      params(siteId, range, values),
+    );
+    return reachedPerStep(steps.length, rows.map((r) => [Number(r.level), Number(r.visitors)]));
+  }
+
+  /** Events and daily-unique visitors per value of `expr`. */
+  private async eventRows(expr: string, where: string, query_params: Record<string, unknown>): Promise<EventRow[]> {
+    const rows = await this.rows<{ key: string; events: string; visitors: string }>(
+      `SELECT key, sum(c) AS events, sum(v) AS visitors FROM (
+         SELECT ${expr} AS key, toDate(ts) AS d, uniqExact(event_id) AS c, uniqExact(visitor_id) AS v
+         FROM ${this.table} WHERE ${where}
          GROUP BY key, d
        )
-       GROUP BY key ORDER BY visitors DESC, pageviews DESC, key ASC
+       GROUP BY key ORDER BY visitors DESC, events DESC, key ASC
        LIMIT {limit:UInt32}`,
-      params(siteId, range, { limit }),
+      query_params,
     );
-    return rows.map((r) => ({ key: r.key, pageviews: Number(r.pageviews), visitors: Number(r.visitors) }));
+    return rows.map((r) => ({ key: r.key, events: Number(r.events), visitors: Number(r.visitors) }));
   }
 }

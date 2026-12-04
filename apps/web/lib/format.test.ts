@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, niceTicks, percentChange } from "./format";
+import { formatCount, formatRate, niceTicks, percentChange } from "./format";
 
 describe("format", () => {
   it("formats counts", () => {
@@ -16,5 +16,15 @@ describe("format", () => {
     const t = niceTicks(1234);
     expect(t[0]).toBe(0);
     expect(t.at(-1)!).toBeGreaterThanOrEqual(1234);
+  });
+});
+
+describe("formatRate", () => {
+  it("shows one decimal under 10% and none above", () => {
+    expect(formatRate(0.0734)).toBe("7.3%");
+    expect(formatRate(0.256)).toBe("26%");
+    expect(formatRate(1)).toBe("100%");
+    expect(formatRate(0)).toBe("0%");
+    expect(formatRate(null)).toBe("–");
   });
 });

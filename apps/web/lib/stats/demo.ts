@@ -13,6 +13,41 @@ const PAGE_WEIGHTS = [30, 14, 10, 9, 7, 6, 6, 3, 3, 2];
 const REFERRERS = ["", "www.google.com", "news.ycombinator.com", "x.com", "www.reddit.com", "github.com", "duckduckgo.com", "www.linkedin.com", "chatgpt.com"];
 const REF_WEIGHTS = [34, 30, 9, 7, 6, 5, 4, 3, 2];
 
+const COUNTRIES = ["US", "DE", "GB", "IN", "FR", "CA", "NL", "BR", "AU", "ES", "JP", ""];
+const COUNTRY_WEIGHTS = [32, 11, 9, 9, 6, 5, 4, 4, 3, 3, 2, 2];
+/** [device, browser, os] combinations, so the three breakdowns stay consistent with each other. */
+const CLIENTS: [string, string, string][] = [
+  ["desktop", "Chrome", "Windows"],
+  ["desktop", "Chrome", "macOS"],
+  ["desktop", "Safari", "macOS"],
+  ["desktop", "Firefox", "Windows"],
+  ["desktop", "Edge", "Windows"],
+  ["desktop", "Firefox", "Linux"],
+  ["mobile", "Safari", "iOS"],
+  ["mobile", "Chrome", "Android"],
+  ["mobile", "Samsung Internet", "Android"],
+  ["tablet", "Safari", "iOS"],
+];
+const CLIENT_WEIGHTS = [22, 14, 10, 5, 5, 3, 20, 14, 3, 4];
+/** Campaign traffic: [utm_source, utm_medium, utm_campaign]. Most visits carry no UTM tags. */
+const CAMPAIGNS: ([string, string, string] | null)[] = [
+  null,
+  ["newsletter", "email", "december-launch"],
+  ["twitter", "social", "december-launch"],
+  ["producthunt", "referral", "launch-day"],
+  ["google", "cpc", "brand"],
+];
+const CAMPAIGN_WEIGHTS = [82, 6, 5, 4, 3];
+
+/** Custom events a page view may trigger: [chance, event name, property choices]. */
+const EVENTS: Record<string, [number, string, Record<string, [string[], number[]]>][]> = {
+  "/": [[0.12, "cta_click", { location: [["hero", "nav", "footer"], [6, 3, 1]] }]],
+  "/pricing": [[0.18, "cta_click", { location: [["pricing_table", "nav"], [8, 2]] }]],
+  "/signup": [[0.45, "signup", { plan: [["free", "pro", "team"], [14, 5, 1]], method: [["email", "google"], [6, 4]] }]],
+  "/docs/install": [[0.25, "copy_snippet", { framework: [["nextjs", "react", "html", "vue", "astro"], [9, 5, 3, 2, 1]] }]],
+  "/blog/utm-guide": [[0.06, "outbound_click", { url: [["github.com/logbeam/logbeam"], [1]] }]],
+};
+
 function pick<T>(items: T[], weights: number[], r: number): T {
   const total = weights.reduce((a, b) => a + b, 0);
   let x = r * total;
@@ -23,7 +58,7 @@ function pick<T>(items: T[], weights: number[], r: number): T {
   return items[items.length - 1]!;
 }
 
-/** About 90 days of plausible pageviews for one site, ending at `now`. */
+/** About 90 days of plausible pageviews and custom events for one site, ending at `now`. */
 export function demoEvents(siteId: string, now: Date = new Date(), days = 90): StoredEvent[] {
   const rand = rng(42);
   const out: StoredEvent[] = [];
@@ -39,21 +74,40 @@ export function demoEvents(siteId: string, now: Date = new Date(), days = 90): S
     for (let v = 0; v < visitors; v++) {
       const visitor = `v${d}-${v}`;
       const referrer = pick(REFERRERS, REF_WEIGHTS, rand());
+      const country = pick(COUNTRIES, COUNTRY_WEIGHTS, rand());
+      const [device, browser, os] = pick(CLIENTS, CLIENT_WEIGHTS, rand());
+      const campaign = pick(CAMPAIGNS, CAMPAIGN_WEIGHTS, rand());
+      const utm: Record<string, string> = campaign ? { utm_source: campaign[0], utm_medium: campaign[1], utm_campaign: campaign[2] } : {};
       // Traffic peaks in the afternoon UTC.
       let t = dayStart + Math.floor((6 + rand() * 16) * 3_600_000);
       const views = 1 + Math.floor(rand() * rand() * 5);
+      const id = () => `00000000-0000-4000-8000-${(++n).toString(16).padStart(12, "0")}`;
       for (let p = 0; p < views && t < end; p++) {
-        n++;
-        out.push({
-          event_id: `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`,
+        const view: StoredEvent = {
+          event_id: id(),
           site_id: siteId,
           ts: new Date(t).toISOString(),
           type: "pageview",
+          name: "page_view",
           host: "example.com",
           path: pick(PAGES, PAGE_WEIGHTS, rand()),
           referrer: p === 0 ? referrer : "example.com",
+          // UTM tags are only on the landing URL.
+          utm: p === 0 ? utm : {},
+          country,
+          device,
+          browser,
+          os,
           visitor_id: visitor,
-        });
+          props: "{}",
+        };
+        out.push(view);
+        for (const [chance, name, choices] of EVENTS[view.path] ?? []) {
+          const at = t + 5_000 + Math.floor(rand() * 60_000);
+          if (rand() >= chance || at >= end) continue;
+          const props = Object.fromEntries(Object.entries(choices).map(([k, [values, weights]]) => [k, pick(values, weights, rand())]));
+          out.push({ ...view, event_id: id(), ts: new Date(at).toISOString(), type: "event", name, referrer: "", utm: {}, props: JSON.stringify(props) });
+        }
         t += Math.floor(rand() * 240_000);
       }
     }

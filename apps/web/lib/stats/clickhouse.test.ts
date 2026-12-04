@@ -42,14 +42,93 @@ describe("ClickHouseStats", () => {
 
   it("passes the limit as a parameter for breakdowns", async () => {
     const { client, calls } = fakeClient([{ key: "/", pageviews: "3", visitors: "2" }]);
-    expect(await new ClickHouseStats(client).topPages("s1", range, 10)).toEqual([{ key: "/", pageviews: 3, visitors: 2 }]);
+    expect(await new ClickHouseStats(client).breakdown("s1", range, "page", 10)).toEqual([{ key: "/", pageviews: 3, visitors: 2 }]);
     expect(calls[0]!.query_params.limit).toBe(10);
     expect(calls[0]!.query).toContain("path AS key");
   });
 
   it("counts referrers by each visitor's entry source", async () => {
     const { client, calls } = fakeClient([{ key: "www.google.com", pageviews: "4", visitors: "2" }]);
-    expect(await new ClickHouseStats(client).topReferrers("s1", range, 5)).toEqual([{ key: "www.google.com", pageviews: 4, visitors: 2 }]);
+    expect(await new ClickHouseStats(client).breakdown("s1", range, "source", 5)).toEqual([{ key: "www.google.com", pageviews: 4, visitors: 2 }]);
     expect(calls[0]!.query).toContain("argMin(if(referrer = host, '', referrer), ts)");
+  });
+
+  it.each([
+    ["utm_source", "argMin(utm['utm_source'], ts)"],
+    ["utm_medium", "argMin(utm['utm_medium'], ts)"],
+    ["utm_campaign", "argMin(utm['utm_campaign'], ts)"],
+    ["device", "device AS key"],
+    ["browser", "browser AS key"],
+    ["os", "os AS key"],
+    ["country", "country AS key"],
+  ] as const)("groups %s with %s", async (dimension, sql) => {
+    const { client, calls } = fakeClient([]);
+    await new ClickHouseStats(client).breakdown("s1", range, dimension, 10);
+    expect(calls[0]!.query).toContain(sql);
+    expect(calls[0]!.query).toContain("type = 'pageview'");
+  });
+
+  it("counts custom events by name with the event type filter", async () => {
+    const { client, calls } = fakeClient([{ key: "signup", events: "9", visitors: "7" }]);
+    expect(await new ClickHouseStats(client).eventNames("s1", range, 20)).toEqual([{ key: "signup", events: 9, visitors: 7 }]);
+    expect(calls[0]!.query).toContain("type = 'event'");
+    expect(calls[0]!.query).toContain("name AS key");
+    expect(calls[0]!.query_params.limit).toBe(20);
+  });
+
+  it("binds event name and property as parameters", async () => {
+    const { client, calls } = fakeClient([{ key: "pro", events: "2", visitors: "2" }]);
+    const name = "x') OR 1=1 --";
+    expect(await new ClickHouseStats(client).eventProperty("s1", range, name, "plan'", 10)).toEqual([{ key: "pro", events: 2, visitors: 2 }]);
+    expect(calls[0]!.query).not.toContain("OR 1=1");
+    expect(calls[0]!.query).toContain("name = {name:String}");
+    expect(calls[0]!.query).toContain("JSONExtractString(props, {prop:String})");
+    expect(calls[0]!.query_params).toMatchObject({ name, prop: "plan'", limit: 10 });
+  });
+
+  it("lists property keys of one event", async () => {
+    const { client, calls } = fakeClient([{ key: "plan" }, { key: "seats" }]);
+    expect(await new ClickHouseStats(client).eventPropertyKeys("s1", range, "signup", 10)).toEqual(["plan", "seats"]);
+    expect(calls[0]!.query).toContain("JSONExtractKeys(props)");
+    expect(calls[0]!.query_params).toMatchObject({ name: "signup" });
+  });
+
+  it("computes every goal in one query with patterns and names bound as parameters", async () => {
+    const { client, calls } = fakeClient([{ v0: "3", c0: "5", v1: "2", c1: "2" }]);
+    const goals = [
+      { kind: "page" as const, match: "/blog/*" },
+      { kind: "event" as const, match: "signup' OR 1=1" },
+    ];
+    expect(await new ClickHouseStats(client).goalConversions("s1", range, goals)).toEqual([
+      { visitors: 3, conversions: 5 },
+      { visitors: 2, conversions: 2 },
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.query).toContain("match(path, {g0:String})");
+    expect(calls[0]!.query).toContain("name = {g1:String}");
+    expect(calls[0]!.query).not.toContain("OR 1=1");
+    expect(calls[0]!.query_params).toMatchObject({ g0: "^/blog/[^/]*$", g1: "signup' OR 1=1" });
+  });
+
+  it("skips the query when there are no goals", async () => {
+    const { client, calls } = fakeClient([]);
+    expect(await new ClickHouseStats(client).goalConversions("s1", range, [])).toEqual([]);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("runs windowFunnel per visitor-day and turns levels into visitors per step", async () => {
+    const { client, calls } = fakeClient([
+      { level: "1", visitors: "6" },
+      { level: "3", visitors: "2" },
+    ]);
+    const steps = [
+      { kind: "page" as const, match: "/pricing" },
+      { kind: "page" as const, match: "/signup" },
+      { kind: "event" as const, match: "signup" },
+    ];
+    expect(await new ClickHouseStats(client).funnel("s1", range, steps)).toEqual([8, 2, 2]);
+    expect(calls[0]!.query).toContain("windowFunnel(86400)(toDateTime(ts), (type = 'pageview' AND match(path, {g0:String}))");
+    expect(calls[0]!.query).toContain("GROUP BY visitor_id, d");
+    expect(calls[0]!.query_params).toMatchObject({ g0: "^/pricing$", g1: "^/signup$", g2: "signup" });
   });
 });

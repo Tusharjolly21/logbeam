@@ -11,10 +11,17 @@ const ev = (ts: string, visitor: string, path = "/", referrer = "", extra: Parti
   site_id: "s1",
   ts,
   type: "pageview",
+  name: "page_view",
   host: "example.com",
   path,
   referrer,
+  utm: {},
+  country: "",
+  device: "",
+  browser: "",
+  os: "",
   visitor_id: visitor,
+  props: "{}",
   ...extra,
 });
 
@@ -52,30 +59,131 @@ describe("MemoryStats", () => {
   });
 
   it("ranks top pages and referrers by visitors", async () => {
-    expect(await stats.topPages("s1", range, 10)).toEqual([
+    expect(await stats.breakdown("s1", range, "page", 10)).toEqual([
       { key: "/", pageviews: 3, visitors: 3 },
       { key: "/pricing", pageviews: 1, visitors: 1 },
     ]);
     // Entry source per visitor-day: a came from Google on Dec 3 (2 views), b from x.com, a direct on Dec 4.
-    expect(await stats.topReferrers("s1", range, 10)).toEqual([
+    expect(await stats.breakdown("s1", range, "source", 10)).toEqual([
       { key: "www.google.com", pageviews: 2, visitors: 1 },
       { key: "", pageviews: 1, visitors: 1 },
       { key: "x.com", pageviews: 1, visitors: 1 },
     ]);
-    expect(await stats.topReferrers("s1", range, 1)).toHaveLength(1);
+    expect(await stats.breakdown("s1", range, "source", 1)).toHaveLength(1);
+  });
+
+  it("attributes UTM tags to the visitor's entry page, not to every page view", async () => {
+    const tagged = new MemoryStats([
+      ev("2026-12-03T10:00:00Z", "a", "/", "", { utm: { utm_source: "newsletter", utm_campaign: "launch" } }),
+      ev("2026-12-03T10:01:00Z", "a", "/pricing"),
+      ev("2026-12-03T10:02:00Z", "a", "/signup"),
+      ev("2026-12-03T11:00:00Z", "b", "/"),
+    ]);
+    expect(await tagged.breakdown("s1", range, "utm_source", 10)).toEqual([
+      { key: "newsletter", pageviews: 3, visitors: 1 },
+      { key: "", pageviews: 1, visitors: 1 },
+    ]);
+    expect(await tagged.breakdown("s1", range, "utm_campaign", 10)).toContainEqual({ key: "launch", pageviews: 3, visitors: 1 });
+    expect(await tagged.breakdown("s1", range, "utm_medium", 10)).toEqual([{ key: "", pageviews: 4, visitors: 2 }]);
+  });
+
+  it("breaks page views down by device, browser, OS and country", async () => {
+    const clients = new MemoryStats([
+      ev("2026-12-03T10:00:00Z", "a", "/", "", { device: "mobile", browser: "Safari", os: "iOS", country: "DE" }),
+      ev("2026-12-03T10:01:00Z", "a", "/pricing", "", { device: "mobile", browser: "Safari", os: "iOS", country: "DE" }),
+      ev("2026-12-03T11:00:00Z", "b", "/", "", { device: "desktop", browser: "Chrome", os: "Windows", country: "US" }),
+      ev("2026-12-04T11:00:00Z", "c", "/", "", { device: "desktop", browser: "Firefox", os: "Windows", country: "US" }),
+    ]);
+    expect(await clients.breakdown("s1", range, "device", 10)).toEqual([
+      { key: "desktop", pageviews: 2, visitors: 2 },
+      { key: "mobile", pageviews: 2, visitors: 1 },
+    ]);
+    expect(await clients.breakdown("s1", range, "browser", 10)).toEqual([
+      { key: "Safari", pageviews: 2, visitors: 1 },
+      { key: "Chrome", pageviews: 1, visitors: 1 },
+      { key: "Firefox", pageviews: 1, visitors: 1 },
+    ]);
+    expect(await clients.breakdown("s1", range, "os", 10)).toEqual([
+      { key: "Windows", pageviews: 2, visitors: 2 },
+      { key: "iOS", pageviews: 2, visitors: 1 },
+    ]);
+    expect(await clients.breakdown("s1", range, "country", 10)).toEqual([
+      { key: "US", pageviews: 2, visitors: 2 },
+      { key: "DE", pageviews: 2, visitors: 1 },
+    ]);
   });
 
   it("loads the previous period for comparison", async () => {
-    const o = await loadOverview(stats, "s1", range, 10, now);
+    const o = await loadOverview(stats, "s1", range, ["page"], 10, now);
     expect(o.previous).toEqual({ pageviews: 1, visitors: 1 });
+  });
+
+  it("loads each requested breakdown once", async () => {
+    const o = await loadOverview(stats, "s1", range, ["page", "source", "page"], 10, now);
+    expect(Object.keys(o.breakdowns).sort()).toEqual(["page", "source"]);
+    expect(o.breakdowns.page).toHaveLength(2);
+  });
+});
+
+describe("MemoryStats custom events", () => {
+  const range = resolveRange({ range: "7d" }, now);
+  const custom = (ts: string, visitor: string, name: string, props: unknown) =>
+    ev(ts, visitor, "/signup", "", { type: "event", name, props: JSON.stringify(props) });
+  const stats = new MemoryStats([
+    custom("2026-12-03T10:00:00Z", "a", "signup", { plan: "pro", seats: 3 }),
+    custom("2026-12-03T10:01:00Z", "b", "signup", { plan: "free" }),
+    custom("2026-12-03T10:02:00Z", "c", "signup", { plan: "pro", trial: true }),
+    custom("2026-12-04T10:02:00Z", "c", "signup", {}), // next day: a new visitor
+    custom("2026-12-03T11:00:00Z", "a", "cta_click", { location: "hero" }),
+    custom("2026-12-03T11:01:00Z", "a", "cta_click", { location: "hero" }),
+    { ...custom("2026-12-03T11:01:00Z", "a", "cta_click", { location: "hero" }), event_id: "dup" },
+    { ...custom("2026-12-03T11:01:00Z", "a", "cta_click", { location: "hero" }), event_id: "dup" }, // retried
+    ev("2026-12-03T10:00:00Z", "a", "/signup"), // a pageview, not a custom event
+    { ...custom("2026-12-03T10:00:00Z", "z", "signup", { plan: "pro" }), site_id: "other" },
+  ]);
+
+  it("ranks event names by visitors, counting retried events once", async () => {
+    expect(await stats.eventNames("s1", range, 10)).toEqual([
+      { key: "signup", events: 4, visitors: 4 },
+      { key: "cta_click", events: 3, visitors: 1 },
+    ]);
+  });
+
+  it("lists property keys by frequency", async () => {
+    expect(await stats.eventPropertyKeys("s1", range, "signup", 10)).toEqual(["plan", "seats", "trial"]);
+    expect(await stats.eventPropertyKeys("s1", range, "signup", 1)).toEqual(["plan"]);
+    expect(await stats.eventPropertyKeys("s1", range, "missing", 10)).toEqual([]);
+  });
+
+  it("breaks an event down by property value, with non-strings as JSON and missing as empty", async () => {
+    expect(await stats.eventProperty("s1", range, "signup", "plan", 10)).toEqual([
+      { key: "pro", events: 2, visitors: 2 },
+      { key: "", events: 1, visitors: 1 },
+      { key: "free", events: 1, visitors: 1 },
+    ]);
+    expect(await stats.eventProperty("s1", range, "signup", "seats", 10)).toContainEqual({ key: "3", events: 1, visitors: 1 });
+    expect(await stats.eventProperty("s1", range, "signup", "trial", 10)).toContainEqual({ key: "true", events: 1, visitors: 1 });
+  });
+
+  it("treats malformed props as empty", async () => {
+    const bad = new MemoryStats([ev("2026-12-03T10:00:00Z", "a", "/", "", { type: "event", name: "x", props: "not json" })]);
+    expect(await bad.eventPropertyKeys("s1", range, "x", 10)).toEqual([]);
+    expect(await bad.eventProperty("s1", range, "x", "k", 10)).toEqual([{ key: "", events: 1, visitors: 1 }]);
   });
 });
 
 describe("demoEvents", () => {
-  it("is deterministic and only contains pageviews before now", () => {
+  it("is deterministic and only contains events before now", () => {
     const a = demoEvents("s1", now, 10);
     expect(a.length).toBeGreaterThan(500);
     expect(demoEvents("s1", now, 10)).toEqual(a);
     expect(a.every((e) => Date.parse(e.ts) < now.getTime())).toBe(true);
+    expect(new Set(a.map((e) => e.event_id)).size).toBe(a.length);
+  });
+
+  it("includes custom events with JSON props", () => {
+    const custom = demoEvents("s1", now, 10).filter((e) => e.type === "event");
+    expect(new Set(custom.map((e) => e.name))).toContain("signup");
+    expect(custom.every((e) => typeof JSON.parse(e.props) === "object")).toBe(true);
   });
 });

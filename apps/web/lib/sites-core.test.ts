@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createSiteService } from "@logbeam/sites";
-import { createSiteStoreFromEnv, scriptUrl, siteErrorMessage, siteLimit } from "./sites-core";
+import { createSiteStoreFromEnv, scriptUrl, selfHostedSiteLimit, siteErrorMessage } from "./sites-core";
 
 describe("sites-core", () => {
   it("uses memory in demo mode and needs a database otherwise", async () => {
@@ -10,9 +10,9 @@ describe("sites-core", () => {
   });
 
   it("reads the site limit with a default of 5", async () => {
-    expect(await siteLimit("w", {})).toBe(5);
-    expect(await siteLimit("w", { LOGBEAM_MAX_SITES: "0" })).toBe(0);
-    expect(await siteLimit("w", { LOGBEAM_MAX_SITES: "lots" })).toBe(5);
+    expect(selfHostedSiteLimit({})).toBe(5);
+    expect(selfHostedSiteLimit({ LOGBEAM_MAX_SITES: "0" })).toBe(0);
+    expect(selfHostedSiteLimit({ LOGBEAM_MAX_SITES: "lots" })).toBe(5);
   });
 
   it("formats errors and the script url", () => {

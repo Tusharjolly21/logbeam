@@ -12,7 +12,10 @@
   },
   "dependencies": {
     "@clickhouse/client": "^1.25.0",
+    "@logbeam/access-tokens": "workspace:*",
     "@logbeam/auth": "workspace:*",
+    "@logbeam/billing": "workspace:*",
+    "@logbeam/mcp": "workspace:*",
     "@logbeam/shared": "workspace:*",
     "@logbeam/sites": "workspace:*",
     "next": "16.5.0",

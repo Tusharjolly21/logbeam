@@ -1,0 +1,88 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { createMemoryRateLimiter, type RateLimiter } from "./limiter";
+import type { AnalyticsReader, Authenticator, Logger, Principal, SiteCatalog } from "./ports";
+import { registerTools } from "./tools";
+
+export const REQUIRED_SCOPE = "analytics:read";
+export const MAX_BODY_BYTES = 64 * 1024;
+
+const INSTRUCTIONS =
+  "Read-only access to LogBeam web analytics for the sites this token was given. Start with list_sites to get site ids. " +
+  "Days are UTC. Visitors are counted per day and summed over the window (LogBeam does not use cookies, so the same person on two days counts twice). " +
+  "Nothing here can change data.";
+
+export interface McpHandlerOptions {
+  auth: Authenticator;
+  reader: AnalyticsReader;
+  sites: SiteCatalog;
+  limiter?: RateLimiter;
+  logger?: Logger;
+  version?: string;
+}
+
+/** Builds one MCP server bound to a principal. Exposed for in-process use and tests. */
+export function createAnalyticsServer(principal: Principal, opts: Pick<McpHandlerOptions, "reader" | "sites" | "logger" | "version">): McpServer {
+  const server = new McpServer({ name: "logbeam", title: "LogBeam Analytics", version: opts.version ?? "0.1.0" }, { instructions: INSTRUCTIONS });
+  registerTools(server, { principal, reader: opts.reader, sites: opts.sites, logger: opts.logger ?? console });
+  return server;
+}
+
+function jsonError(status: number, message: string, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message }, id: null }), {
+    status,
+    headers: { "content-type": "application/json", ...headers },
+  });
+}
+
+function bearer(req: Request): string | null {
+  const m = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.get("authorization") ?? "");
+  return m?.[1] ?? null;
+}
+
+const CHALLENGE = 'Bearer realm="LogBeam", error="invalid_token"';
+
+/**
+ * Streamable HTTP endpoint (stateless, JSON responses) using web-standard Request/Response,
+ * so it mounts in a Next.js route handler, a Worker or any fetch-style server.
+ * Every request carries `Authorization: Bearer lb_at_…`; there are no sessions to hijack.
+ */
+export function createMcpHandler(opts: McpHandlerOptions): (req: Request) => Promise<Response> {
+  const limiter = opts.limiter ?? createMemoryRateLimiter();
+  const logger = opts.logger ?? console;
+
+  return async (req) => {
+    if (req.method !== "POST") return jsonError(405, "Method not allowed. This server is stateless: send JSON-RPC with POST.", { allow: "POST" });
+
+    const token = bearer(req);
+    const principal = token ? await opts.auth.verify(token) : null;
+    if (!principal) return jsonError(401, "Missing or invalid access token. Create one in LogBeam under Settings → AI access.", { "www-authenticate": CHALLENGE });
+    if (!principal.scopes.includes(REQUIRED_SCOPE)) return jsonError(403, "This token does not have analytics:read access.", { "www-authenticate": 'Bearer error="insufficient_scope"' });
+
+    const wait = limiter.hit(principal.tokenId);
+    if (wait > 0) return jsonError(429, "Too many requests. Slow down and retry shortly.", { "retry-after": String(wait) });
+
+    const length = Number(req.headers.get("content-length") ?? 0);
+    if (length > MAX_BODY_BYTES) return jsonError(413, "Request body too large.");
+    const body = await req.text();
+    if (body.length > MAX_BODY_BYTES) return jsonError(413, "Request body too large.");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32700, message: "Parse error" }, id: null }), { status: 400, headers: { "content-type": "application/json" } });
+    }
+
+    const server = createAnalyticsServer(principal, { ...opts, logger });
+    const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    try {
+      await server.connect(transport);
+      return await transport.handleRequest(req, { parsedBody: parsed });
+    } catch (err) {
+      logger.error("mcp request failed", { tokenId: principal.tokenId, error: String(err) });
+      return jsonError(500, "Internal error.");
+    } finally {
+      await server.close();
+    }
+  };
+}
