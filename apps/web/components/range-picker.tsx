@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { formatDay, PRESETS, type DateRange } from "@/lib/range";
 
-export function RangePicker({ range }: { range: DateRange }) {
+/** `basePath` is the page the links stay on, e.g. /dashboard/<siteId>. */
+export function RangePicker({ range, basePath }: { range: DateRange; basePath: string }) {
   const lastDay = new Date(range.end.getTime() - 86_400_000);
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -11,7 +12,7 @@ export function RangePicker({ range }: { range: DateRange }) {
           return (
             <Link
               key={p.value}
-              href={`/dashboard?range=${p.value}`}
+              href={`${basePath}?range=${p.value}`}
               aria-current={active ? "page" : undefined}
               className={`rounded-md px-3 py-1.5 ${active ? "bg-accent text-white" : "text-muted hover:text-ink"}`}
             >
@@ -20,7 +21,7 @@ export function RangePicker({ range }: { range: DateRange }) {
           );
         })}
       </nav>
-      <form action="/dashboard" method="get" className="flex w-full items-center gap-1.5 text-sm sm:w-auto">
+      <form action={basePath} method="get" className="flex w-full items-center gap-1.5 text-sm sm:w-auto">
         <input type="hidden" name="range" value="custom" />
         <input
           type="date"

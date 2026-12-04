@@ -36,6 +36,9 @@ importers:
       '@logbeam/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@logbeam/sites':
+        specifier: workspace:*
+        version: link:../../packages/sites
       next:
         specifier: 16.5.0
         version: 16.5.0(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -106,6 +109,18 @@ importers:
         version: 0.24.2
 
   packages/shared: {}
+
+  packages/sites:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
 
 packages:
 

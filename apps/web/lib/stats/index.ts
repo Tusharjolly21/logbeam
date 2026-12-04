@@ -12,7 +12,7 @@ let source: StatsSource | null = null;
 export function getStatsSource(env: NodeJS.ProcessEnv = process.env): StatsSource {
   if (source) return source;
   if (env.CLICKHOUSE_URL) source = ClickHouseStats.fromEnv(env);
-  else if (env.LOGBEAM_DEMO_DATA === "1") source = new MemoryStats(demoEvents(env.LOGBEAM_SITE_ID ?? "demo"));
+  else if (env.LOGBEAM_DEMO_DATA === "1") source = everySiteIsDemo(new MemoryStats(demoEvents("demo")));
   else throw new Error("No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data");
   return source;
 }
@@ -26,4 +26,14 @@ export async function loadOverview(stats: StatsSource, siteId: string, range: Da
     stats.topReferrers(siteId, range, limit),
   ]);
   return { summary, previous, series, topPages, topReferrers };
+}
+
+/** Demo mode: every site shows the same generated data, whatever its id. */
+function everySiteIsDemo<T extends object>(inner: T): T {
+  return new Proxy(inner, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? (_siteId: string, ...rest: unknown[]) => value.call(target, "demo", ...rest) : value;
+    },
+  });
 }

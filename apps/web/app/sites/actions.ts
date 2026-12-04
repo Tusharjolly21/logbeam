@@ -1,0 +1,46 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { getCurrentWorkspace } from "@/lib/auth";
+import { siteErrorMessage, siteLimit } from "@/lib/sites-core";
+import { sites } from "@/lib/sites";
+
+export interface SiteFormState {
+  error?: string;
+  saved?: boolean;
+  values?: Record<string, string>;
+}
+
+const str = (form: FormData, k: string) => String(form.get(k) ?? "");
+
+export async function createSite(_prev: SiteFormState, form: FormData): Promise<SiteFormState> {
+  const workspace = await getCurrentWorkspace();
+  if (workspace.role === "viewer") return { error: "Viewers cannot add sites." };
+  const values = { domain: str(form, "domain"), name: str(form, "name"), mode: str(form, "mode") || "private" };
+  const r = await sites().create(workspace.id, values, { maxSites: await siteLimit(workspace.id) });
+  if (!r.ok) return { error: siteErrorMessage(r.error, r.detail), values };
+  redirect(`/dashboard/${r.value.id}/settings?created=1`);
+}
+
+export async function updateSite(_prev: SiteFormState, form: FormData): Promise<SiteFormState> {
+  const workspace = await getCurrentWorkspace();
+  if (workspace.role === "viewer") return { error: "Viewers cannot change site settings." };
+  const siteId = str(form, "siteId");
+  const values = { name: str(form, "name"), mode: str(form, "mode"), allowedOrigins: str(form, "allowedOrigins") };
+  const r = await sites().update(workspace.id, siteId, values);
+  if (!r.ok) return { error: siteErrorMessage(r.error, r.detail), values };
+  revalidatePath(`/dashboard/${siteId}`, "layout");
+  return { saved: true, values };
+}
+
+export async function deleteSite(_prev: SiteFormState, form: FormData): Promise<SiteFormState> {
+  const workspace = await getCurrentWorkspace();
+  if (workspace.role !== "owner" && workspace.role !== "admin") return { error: "Only owners and admins can delete sites." };
+  const siteId = str(form, "siteId");
+  const site = await sites().get(workspace.id, siteId);
+  if (!site) return { error: siteErrorMessage("not_found") };
+  if (str(form, "confirm").trim().toLowerCase() !== site.domain) return { error: `Type ${site.domain} to confirm.` };
+  await sites().remove(workspace.id, siteId);
+  redirect("/dashboard");
+}
