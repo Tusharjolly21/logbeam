@@ -2,10 +2,10 @@ import "server-only";
 import { createGuards } from "@logbeam/auth";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createAuthFromEnv, SESSION_COOKIE, type AuthService } from "./auth-core";
+import { createAuthFromEnv, SESSION_COOKIE } from "./auth-core";
 
 // One service (and Postgres pool) per server process, kept across dev hot reloads.
-const g = globalThis as unknown as { __logbeamAuth?: { service: AuthService; persistent: boolean } };
+const g = globalThis as unknown as { __logbeamAuth?: ReturnType<typeof createAuthFromEnv> };
 export function auth() {
   g.__logbeamAuth ??= createAuthFromEnv();
   return g.__logbeamAuth;
