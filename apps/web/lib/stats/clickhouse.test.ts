@@ -115,4 +115,20 @@ describe("ClickHouseStats", () => {
     expect(await new ClickHouseStats(client).goalConversions("s1", range, [])).toEqual([]);
     expect(calls).toHaveLength(0);
   });
+
+  it("runs windowFunnel per visitor-day and turns levels into visitors per step", async () => {
+    const { client, calls } = fakeClient([
+      { level: "1", visitors: "6" },
+      { level: "3", visitors: "2" },
+    ]);
+    const steps = [
+      { kind: "page" as const, match: "/pricing" },
+      { kind: "page" as const, match: "/signup" },
+      { kind: "event" as const, match: "signup" },
+    ];
+    expect(await new ClickHouseStats(client).funnel("s1", range, steps)).toEqual([8, 2, 2]);
+    expect(calls[0]!.query).toContain("windowFunnel(86400)(toDateTime(ts), (type = 'pageview' AND match(path, {g0:String}))");
+    expect(calls[0]!.query).toContain("GROUP BY visitor_id, d");
+    expect(calls[0]!.query_params).toMatchObject({ g0: "^/pricing$", g1: "^/signup$", g2: "signup" });
+  });
 });

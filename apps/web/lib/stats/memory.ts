@@ -3,7 +3,8 @@ import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { fillSeries } from "./series";
 import { pathPatternToRegex } from "../goals/pattern";
 import type { GoalMatcher } from "../goals/types";
-import type { EventRow, EventStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
+import { funnelLevel, reachedPerStep } from "./funnel";
+import type { EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
 
 /** The columns the dashboard reads. A subset of the ClickHouse events table. */
 export interface StoredEvent {
@@ -46,7 +47,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per UTC day summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource, EventStats, GoalStats {
+export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats {
   constructor(private readonly events: StoredEvent[]) {}
 
   private select(siteId: string, range: DateRange, type = "pageview"): StoredEvent[] {
@@ -88,6 +89,19 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats {
       const { pageviews, visitors } = count(events.filter(goalPredicate(goal)));
       return { visitors, conversions: pageviews };
     });
+  }
+
+  async funnel(siteId: string, range: DateRange, steps: readonly GoalMatcher[]): Promise<number[]> {
+    if (steps.length === 0) return [];
+    const matches = steps.map(goalPredicate);
+    const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
+    const levels = new Map<number, number>();
+    for (const day of groupBy(events, (ev) => `${ev.ts.slice(0, 10)}|${ev.visitor_id}`).values()) {
+      const timeline = day.map((ev) => ({ ev, t: Date.parse(ev.ts) })).sort((a, b) => a.t - b.t);
+      const level = funnelLevel(timeline, (x) => x.t, matches.map((m) => (x: { ev: StoredEvent }) => m(x.ev)), 86_400_000);
+      if (level > 0) levels.set(level, (levels.get(level) ?? 0) + 1);
+    }
+    return reachedPerStep(steps.length, levels);
   }
 
   async eventNames(siteId: string, range: DateRange, limit: number): Promise<EventRow[]> {
