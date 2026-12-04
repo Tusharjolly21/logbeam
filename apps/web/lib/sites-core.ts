@@ -11,10 +11,10 @@ export function createSiteStoreFromEnv(env: Env = process.env): SiteStore {
 }
 
 /**
- * How many sites a workspace may have. Placeholder until @logbeam/billing lands, which will
- * supply entitlement.sites per workspace. Override with LOGBEAM_MAX_SITES; 5 matches the trial.
+ * Site limit when billing is off (self-hosted). On LogBeam Cloud the plan decides: see siteLimit in lib/billing.ts.
+ * Override with LOGBEAM_MAX_SITES; 5 matches the trial.
  */
-export async function siteLimit(_workspaceId: string, env: Env = process.env): Promise<number> {
+export function selfHostedSiteLimit(env: Env = process.env): number {
   const n = Number(env.LOGBEAM_MAX_SITES);
   return Number.isInteger(n) && n >= 0 ? n : 5;
 }

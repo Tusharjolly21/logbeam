@@ -3,6 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { billing } from "@/lib/billing";
 import { authErrorMessage, clientIp, SESSION_COOKIE, signupEnabled } from "@/lib/auth-core";
 
 export interface AuthFormState {
@@ -39,7 +40,20 @@ export async function signup(_prev: AuthFormState, form: FormData): Promise<Auth
   const result = await auth().service.signUp(email, password);
   if (!result.ok) return { error: authErrorMessage(result.error), email };
   await setSessionCookie(result.value.token, result.value.expiresAt);
+  await startTrial(result.value.token);
   redirect("/dashboard");
+}
+
+/** Starts the new workspace's trial. Best effort: the dashboard starts it too if this fails. */
+async function startTrial(token: string): Promise<void> {
+  try {
+    const b = billing();
+    if (!b.enabled) return;
+    const session = await auth().service.resolveSession(token);
+    if (session) await b.service.startTrial(session.workspace.id);
+  } catch (e) {
+    console.error("[billing] could not start trial at sign-up", e);
+  }
 }
 
 /** Revokes the session in the database, not just the cookie. */

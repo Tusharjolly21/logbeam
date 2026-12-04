@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getCurrentWorkspace, requireUser } from "@/lib/auth";
-import { siteLimit } from "@/lib/sites-core";
+import { siteLimit } from "@/lib/billing";
 import { sites } from "@/lib/sites";
 import { NewSiteForm } from "./new-site-form";
 
