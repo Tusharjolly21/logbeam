@@ -4,3 +4,4 @@ export * from "./service";
 export * from "./snippet";
 export * from "./memory-store";
 export * from "./postgres-store";
+export * from "./lookup";

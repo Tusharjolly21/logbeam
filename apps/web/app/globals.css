@@ -13,6 +13,7 @@
   --bar: rgba(37, 125, 224, 0.14);
   --good: #008a17;
   --critical: #c8282a;
+  --warning: #b25e00;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -28,6 +29,7 @@
     --bar: rgba(51, 140, 237, 0.2);
     --good: #0aac23;
     --critical: #eb6263;
+    --warning: #e8a23b;
   }
 }
 :root[data-theme="dark"] {
@@ -43,6 +45,7 @@
   --bar: rgba(51, 140, 237, 0.2);
   --good: #0aac23;
   --critical: #eb6263;
+  --warning: #e8a23b;
 }
 
 @theme inline {
@@ -54,6 +57,7 @@
   --color-accent: var(--accent);
   --color-good: var(--good);
   --color-critical: var(--critical);
+  --color-warning: var(--warning);
 }
 
 body {

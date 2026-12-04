@@ -1,0 +1,161 @@
+import { DEFAULT_CATALOG, createFixedUsage, sign, type BillingStatus, type Subscription } from "@logbeam/billing";
+import { describe, expect, it } from "vitest";
+import { canManageBilling, checkoutErrorMessage, parseCheckoutForm } from "./billing-actions-core";
+import { appUrl, createBillingFromEnv, dodoConfigFromEnv, statsUsage, webhookResponse } from "./billing-core";
+import { billingNotice, daysLeft, formatPrice, parseInterval, planCards, usagePercent } from "./billing-view";
+import { MemoryStats } from "./stats/memory";
+
+const NOW = new Date("2026-12-04T10:00:00Z");
+const DAY = 86_400_000;
+const SECRET = `whsec_${Buffer.from("web-test-signing-key").toString("base64")}`;
+const PRODUCTS = JSON.stringify(
+  DEFAULT_CATALOG.plans.flatMap((p) => (["month", "year"] as const).map((interval) => ({ productId: `pdt_${p.id}_${interval}`, planId: p.id, interval }))),
+);
+const DODO_ENV = { DODO_API_KEY: "test_key", DODO_WEBHOOK_SECRET: SECRET, DODO_PRODUCTS: PRODUCTS };
+const headers = (h: Record<string, string>) => ({ get: (k: string) => h[k] ?? null });
+
+function status(over: { sub?: Partial<Subscription> | null; used?: number; source?: BillingStatus["entitlement"]["source"] } = {}): BillingStatus {
+  const plan = DEFAULT_CATALOG.plans[1]!;
+  const source = over.source ?? "paid";
+  const limit = source === "none" ? 0 : plan.monthlyEvents;
+  const used = over.used ?? 0;
+  const level = used >= limit * 1.2 ? "blocked" : used >= limit ? "over" : used >= limit * 0.8 ? "warning" : "ok";
+  const subscription: Subscription | null =
+    over.sub === null
+      ? null
+      : {
+          workspaceId: "w1", planId: plan.id, interval: "month", status: "active", provider: "dodo", providerSubscriptionId: "sub_1",
+          providerCustomerId: "cus_1", trialEndsAt: null, currentPeriodEnd: new Date("2027-01-04T00:00:00Z"), lastEventAt: NOW, ...over.sub,
+        };
+  return {
+    subscription,
+    entitlement: { source, plan: source === "none" ? null : plan, monthlyEvents: limit, sites: 5, seats: 1, retentionMonths: 12 },
+    usage: { used, limit, hardCap: Math.floor(limit * 1.2), level },
+    period: { start: new Date("2026-12-01T00:00:00Z"), end: new Date("2027-01-01T00:00:00Z") },
+  };
+}
+
+describe("dodoConfigFromEnv", () => {
+  it("is null on self-hosted builds and complete on Cloud", () => {
+    expect(dodoConfigFromEnv({})).toBeNull();
+    expect(dodoConfigFromEnv(DODO_ENV)).toMatchObject({ mode: "test", apiKey: "test_key" });
+    expect(dodoConfigFromEnv({ ...DODO_ENV, DODO_MODE: "live" })?.mode).toBe("live");
+  });
+  it("fails fast on partial or bad config", () => {
+    expect(() => dodoConfigFromEnv({ DODO_API_KEY: "k" })).toThrow(/missing DODO_WEBHOOK_SECRET, DODO_PRODUCTS/);
+    expect(() => dodoConfigFromEnv({ ...DODO_ENV, DODO_MODE: "prod" })).toThrow(/DODO_MODE/);
+  });
+});
+
+describe("createBillingFromEnv", () => {
+  it("is disabled without Dodo and enabled with it", () => {
+    expect(createBillingFromEnv({}, { usage: createFixedUsage() }).enabled).toBe(false);
+    expect(createBillingFromEnv(DODO_ENV, { usage: createFixedUsage() }).enabled).toBe(true);
+  });
+  it("refuses to boot when a plan has no Dodo product", () => {
+    const partial = JSON.stringify([{ productId: "p", planId: "300k", interval: "month" }]);
+    expect(() => createBillingFromEnv({ ...DODO_ENV, DODO_PRODUCTS: partial }, { usage: createFixedUsage() })).toThrow(/no product for 300k:year, 1m:month/);
+  });
+  it("applies a signed webhook end to end and maps it to HTTP", async () => {
+    const { service } = createBillingFromEnv(DODO_ENV, { usage: createFixedUsage() });
+    const body = JSON.stringify({
+      type: "subscription.active",
+      timestamp: new Date().toISOString(),
+      data: { subscription_id: "sub_1", status: "active", product_id: "pdt_2m_year", customer: { customer_id: "cus_1" }, metadata: { workspace_id: "w1" }, next_billing_date: "2027-12-04T00:00:00Z" },
+    });
+    const ts = String(Math.floor(Date.now() / 1000));
+    const h = new Headers({ "webhook-id": "msg_1", "webhook-timestamp": ts, "webhook-signature": `v1,${await sign(SECRET, "msg_1", ts, body)}` });
+    expect(webhookResponse(await service.handleWebhook(h, body))).toEqual({ status: 200, body: { outcome: "applied" } });
+    expect((await service.getStatus("w1")).entitlement).toMatchObject({ source: "paid", monthlyEvents: 2_000_000 });
+    expect(webhookResponse(await service.handleWebhook(new Headers(), body)).status).toBe(401);
+  });
+});
+
+describe("webhookResponse", () => {
+  it("retries only when a retry could help", () => {
+    expect(webhookResponse({ ok: true, value: "unmatched" }).status).toBe(200);
+    expect(webhookResponse({ ok: false, error: "invalid_signature" }).status).toBe(401);
+    expect(webhookResponse({ ok: false, error: "unknown_product" }).status).toBe(400);
+    expect(webhookResponse({ ok: false, error: "invalid_payload" }).status).toBe(400);
+    expect(webhookResponse({ ok: false, error: "billing_disabled" }).status).toBe(404);
+  });
+});
+
+describe("statsUsage", () => {
+  it("sums page views over the workspace's sites in the period", async () => {
+    const ev = (site: string, ts: string, id: string) => ({ event_id: id, site_id: site, ts, type: "pageview" as const, host: "x.com", path: "/", referrer: "", visitor_id: "v" });
+    const stats = new MemoryStats([ev("s1", "2026-12-02T00:00:00Z", "a"), ev("s2", "2026-12-03T00:00:00Z", "b"), ev("s1", "2026-11-30T00:00:00Z", "c")]);
+    const usage = statsUsage(stats, async () => ["s1", "s2"]);
+    expect(await usage.countEvents("w1", new Date("2026-12-01T00:00:00Z"), new Date("2027-01-01T00:00:00Z"))).toBe(2);
+  });
+});
+
+describe("appUrl", () => {
+  it("prefers LOGBEAM_APP_URL, requires it in production, and falls back to the host in development", () => {
+    expect(appUrl({ LOGBEAM_APP_URL: "https://app.logbeam.io/" }, headers({ host: "evil.example" }))).toBe("https://app.logbeam.io");
+    expect(() => appUrl({ NODE_ENV: "production" }, headers({ host: "evil.example" }))).toThrow(/LOGBEAM_APP_URL/);
+    expect(appUrl({}, headers({ host: "localhost:3000" }))).toBe("http://localhost:3000");
+    expect(appUrl({}, headers({ host: "dev.example", "x-forwarded-proto": "https" }))).toBe("https://dev.example");
+  });
+});
+
+describe("billing actions core", () => {
+  it("lets only owners and admins buy", () => {
+    expect([canManageBilling("owner"), canManageBilling("admin"), canManageBilling("viewer")]).toEqual([true, true, false]);
+  });
+  it("parses the checkout form strictly", () => {
+    const form = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
+    expect(parseCheckoutForm(form({ planId: "1m", interval: "year" }))).toEqual({ planId: "1m", interval: "year" });
+    expect(parseCheckoutForm(form({ planId: "1m", interval: "week" }))).toBeNull();
+    expect(parseCheckoutForm(form({ planId: "../x", interval: "month" }))).toBeNull();
+  });
+  it("maps only known error codes to messages", () => {
+    expect(checkoutErrorMessage("forbidden")).toMatch(/owners and admins/);
+    expect(checkoutErrorMessage("<script>")).toBeNull();
+    expect(checkoutErrorMessage(undefined)).toBeNull();
+  });
+});
+
+describe("billingNotice", () => {
+  it("says nothing when all is well", () => {
+    expect(billingNotice(status({ used: 100 }), NOW)).toBeNull();
+  });
+  it("escalates with usage: 80% info, 100% warning, 120% paused", () => {
+    expect(billingNotice(status({ used: 850_000 }), NOW)).toMatchObject({ tone: "info", title: "85% of this month's events used" });
+    expect(billingNotice(status({ used: 1_050_000 }), NOW)).toMatchObject({ tone: "warning", title: "You're over your plan" });
+    const paused = billingNotice(status({ used: 1_200_000 }), NOW)!;
+    expect(paused).toMatchObject({ tone: "critical", title: "Event collection is paused" });
+    expect(paused.body).toContain("Jan 1, 2027");
+  });
+  it("explains why there is no plan", () => {
+    expect(billingNotice(status({ source: "none", sub: { status: "trialing", provider: null } }), NOW)?.title).toBe("Your free trial has ended");
+    expect(billingNotice(status({ source: "none", sub: { status: "on_hold" } }), NOW)?.title).toBe("Your payment did not go through");
+    expect(billingNotice(status({ source: "none", sub: null }), NOW)?.title).toBe("No active plan");
+  });
+  it("warns on a failed renewal, a trial about to end, and a cancelled plan", () => {
+    expect(billingNotice(status({ sub: { status: "past_due" } }), NOW)?.tone).toBe("warning");
+    const trial = (days: number) => status({ source: "trial", sub: { status: "trialing", trialEndsAt: new Date(NOW.getTime() + days * DAY) } });
+    expect(billingNotice(trial(5), NOW)).toBeNull();
+    expect(billingNotice(trial(1), NOW)?.title).toBe("Your trial ends in 1 day");
+    expect(billingNotice(status({ sub: { status: "cancelled" } }), NOW)?.body).toContain("Jan 4, 2027");
+  });
+});
+
+describe("plan cards and formatting", () => {
+  it("prices by interval and marks the current plan", () => {
+    const month = planCards(DEFAULT_CATALOG, "month", status());
+    expect(month.map((c) => c.price)).toEqual(["$9", "$15", "$29", "$49", "$79", "$149"]);
+    expect(month.find((c) => c.current)?.plan.id).toBe("1m");
+    const year = planCards(DEFAULT_CATALOG, "year", status());
+    expect(year[0]).toMatchObject({ price: "$90", per: "/yr", note: "$7.50/mo billed yearly", current: false });
+    expect(planCards(DEFAULT_CATALOG, "month", status({ source: "trial" })).some((c) => c.current)).toBe(false);
+  });
+  it("formats prices, days and the meter", () => {
+    expect(formatPrice(149_000)).toBe("$1,490");
+    expect(formatPrice(750)).toBe("$7.50");
+    expect(daysLeft(new Date(NOW.getTime() + 1), NOW)).toBe(1);
+    expect(daysLeft(new Date(NOW.getTime() - DAY), NOW)).toBe(0);
+    expect([usagePercent(50, 100), usagePercent(500, 100), usagePercent(0, 0)]).toEqual([50, 120, 100]);
+    expect([parseInterval("year"), parseInterval("nope"), parseInterval(undefined)]).toEqual(["year", "month", "month"]);
+  });
+});

@@ -6,12 +6,20 @@
   "main": "src/index.ts",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "build": "esbuild src/server.ts --bundle --platform=node --target=node22 --format=esm --external:pg --outfile=dist/server.js",
+    "start": "node dist/server.js"
   },
   "dependencies": {
-    "@logbeam/shared": "workspace:*"
+    "@logbeam/billing": "workspace:*",
+    "@logbeam/shared": "workspace:*",
+    "@logbeam/sites": "workspace:*",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@logbeam/script": "workspace:*"
+    "@logbeam/script": "workspace:*",
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
+    "esbuild": "0.24.2"
   }
 }

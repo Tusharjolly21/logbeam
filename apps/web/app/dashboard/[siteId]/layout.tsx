@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { SiteSwitcher } from "@/components/site-switcher";
 import { SiteTabs } from "@/components/site-tabs";
+import { UsageBanner } from "@/components/usage-banner";
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { getSiteForPage, sites } from "@/lib/sites";
 import { logout } from "../../login/actions";
@@ -22,12 +24,16 @@ export default async function SiteLayout({ children, params }: { children: React
           {demo && <span className="rounded bg-accent/10 px-1.5 py-0.5 text-xs font-medium text-accent">Sample data</span>}
         </div>
         <form action={logout} className="flex items-center gap-3 text-sm text-muted">
+          <Link href="/billing" className="hover:text-ink">
+            Billing
+          </Link>
           <span className="hidden sm:inline">{user.email}</span>
           <button type="submit" className="hover:text-ink">
             Log out
           </button>
         </form>
       </header>
+      <UsageBanner workspaceId={workspaceId} />
       <div className="mb-5">
         <Suspense>
           <SiteTabs siteId={site.id} />

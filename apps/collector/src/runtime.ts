@@ -1,0 +1,73 @@
+import {
+  createBillingService,
+  createClickHouseUsage,
+  createPostgresBillingStore,
+  createQuotaGate,
+  DEFAULT_CATALOG,
+} from "@logbeam/billing";
+import { createPostgresSiteStore, createSiteLookup, type Pool as SitePool } from "@logbeam/sites";
+import type { CollectorDeps } from "./collect";
+import { createClickHouseQuery, insertEvents } from "./clickhouse";
+
+type Env = Record<string, string | undefined>;
+
+export interface RuntimeConfig {
+  port: number;
+  databaseUrl: string;
+  clickhouse: { url: string; user: string; password: string; database: string };
+  hashSecret: string;
+  /** Plan limits (hosted cloud). Off by default so self-hosted installs have no caps. */
+  billing: boolean;
+  siteCacheMs: number;
+}
+
+/** Reads and checks env once at startup, so a misconfigured collector fails fast instead of per request. */
+export function readConfig(env: Env = process.env): RuntimeConfig {
+  const missing = ["DATABASE_URL", "CLICKHOUSE_URL", "LOGBEAM_HASH_SECRET"].filter((k) => !env[k]);
+  if (missing.length) throw new Error(`collector: missing ${missing.join(", ")}`);
+  if (env.LOGBEAM_HASH_SECRET!.length < 32) throw new Error("collector: LOGBEAM_HASH_SECRET must be at least 32 characters");
+  const cache = Number(env.LOGBEAM_SITE_CACHE_MS ?? 60_000);
+  return {
+    port: Number(env.PORT ?? 8787),
+    databaseUrl: env.DATABASE_URL!,
+    clickhouse: {
+      url: env.CLICKHOUSE_URL!,
+      user: env.CLICKHOUSE_USER ?? "default",
+      password: env.CLICKHOUSE_PASSWORD ?? "",
+      database: env.CLICKHOUSE_DATABASE ?? "logbeam",
+    },
+    hashSecret: env.LOGBEAM_HASH_SECRET!,
+    billing: env.LOGBEAM_BILLING === "1",
+    siteCacheMs: Number.isFinite(cache) && cache >= 0 ? cache : 60_000,
+  };
+}
+
+/**
+ * Builds the collector's dependencies: sites from Postgres through a cache (no per-event query),
+ * rows inserted into ClickHouse, and, when billing is on, billing's quota gate (cached per workspace).
+ */
+export function buildDeps(cfg: RuntimeConfig, pool: SitePool, log: (msg: string, err?: unknown) => void = console.error): CollectorDeps {
+  const sites = createPostgresSiteStore(pool);
+  const lookup = createSiteLookup(sites, { ttlMs: cfg.siteCacheMs, onError: (e) => log("site lookup failed", e) });
+
+  const deps: CollectorDeps = {
+    getSite: (key) => lookup.get(key),
+    enqueue: (rows) => insertEvents(cfg.clickhouse, rows),
+    hashSecret: cfg.hashSecret,
+  };
+
+  if (cfg.billing) {
+    const billing = createBillingService({
+      store: createPostgresBillingStore(pool),
+      catalog: DEFAULT_CATALOG,
+      usage: createClickHouseUsage({ query: createClickHouseQuery(cfg.clickhouse), sitesOf: (ws) => sites.listSiteIds(ws) }),
+    });
+    const gate = createQuotaGate({
+      workspaceOfSite: (siteId) => sites.getWorkspaceIdForSite(siteId),
+      status: (ws) => billing.getStatus(ws),
+      onError: (e, siteId) => log(`quota check failed for ${siteId}`, e),
+    });
+    deps.allowCollection = (siteId) => gate.allows(siteId);
+  }
+  return deps;
+}
