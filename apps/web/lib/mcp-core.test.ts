@@ -17,7 +17,8 @@ import { MemoryStats, type StoredEvent } from "./stats/memory";
 const now = new Date("2026-12-04T15:30:00Z");
 let n = 0;
 const ev = (site: string, ts: string, visitor: string, path = "/", referrer = ""): StoredEvent => ({
-  event_id: `e${++n}`, site_id: site, ts, type: "pageview", host: "example.com", path, referrer, visitor_id: visitor,
+  event_id: `e${++n}`, site_id: site, ts, type: "pageview", name: "page_view", host: "example.com", path, referrer,
+  utm: {}, country: "", device: "", browser: "", os: "", visitor_id: visitor, props: "{}",
 });
 const EVENTS = [
   ev("s1", "2026-12-03T10:00:00Z", "a", "/", "www.google.com"),
