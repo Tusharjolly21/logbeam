@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { autoTrack, createLogBeam, type BrowserLike } from "@logbeam/script";
 import { handleCollect, type CollectorDeps, type EventRow, type Site } from "./collect";
 
 const UA = "Mozilla/5.0 (Macintosh) AppleWebKit/605 Safari/605";
@@ -86,5 +87,91 @@ describe("handleCollect", () => {
     const res = await handleCollect(post({ schema_version: 1, events: [pv()] }), deps);
     expect(res.status).toBe(503);
     expect(res.headers.get("retry-after")).toBe("5");
+  });
+
+  it("takes the key from ?key= with a text/plain body (beacon style)", async () => {
+    const { deps, queued } = setup();
+    const req = new Request("https://collect.logbeam.io/v1/events?key=lb_live_x", {
+      method: "POST",
+      headers: { origin: ORIGIN, "user-agent": UA, "content-type": "text/plain" },
+      body: JSON.stringify({ schema_version: 1, events: [pv()] }),
+    });
+    expect((await handleCollect(req, deps)).status).toBe(202);
+    expect(queued).toHaveLength(1);
+  });
+
+  it("stores device, browser and os, and blanks internal referrers", async () => {
+    const { deps, queued } = setup();
+    const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+    const events = [
+      { ...pv(1), referrer: "https://www.google.com/search?q=x" },
+      { ...pv(2), referrer: `${ORIGIN}/docs` },
+    ];
+    await handleCollect(post({ schema_version: 1, events }, { "user-agent": iphone }), deps);
+    expect(queued[0]).toMatchObject({ device: "mobile", browser: "Safari", os: "iOS", referrer: "www.google.com" });
+    expect(queued[1]!.referrer).toBe("");
+    expect(JSON.stringify(queued[0])).not.toContain("iPhone OS");
+  });
+
+  it("answers 429 when the rate limit hook says no", async () => {
+    const { deps, queued } = setup();
+    deps.allowRequest = () => false;
+    const res = await handleCollect(post({ schema_version: 1, events: [pv()] }), deps);
+    expect(res.status).toBe(429);
+    expect(queued).toHaveLength(0);
+  });
+});
+
+describe("browser script to collector, end to end", () => {
+  async function run(site: Site, mode: "private" | "product") {
+    const { deps, queued } = setup(site);
+    const pending: Promise<Response>[] = [];
+    let n = 0;
+    const env: BrowserLike = {
+      location: { href: `${ORIGIN}/` },
+      referrer: "https://news.ycombinator.com/",
+      doNotTrack: false,
+      uuid: () => id(n++ % 10).slice(0, -2) + String(10 + n).padStart(2, "0"),
+      now: () => 0,
+      storage: null,
+      setTimer: () => 0,
+      clearTimer: () => {},
+      send: (url, body) =>
+        void pending.push(handleCollect(new Request(url, { method: "POST", headers: { origin: ORIGIN, "user-agent": UA, "content-type": "text/plain" }, body }), deps)),
+    };
+    const listeners: Record<string, () => void> = {};
+    const win = {
+      history: {
+        pushState: (_s: unknown, _t: string, u: string) => void (env.location.href = new URL(u, env.location.href).href),
+        replaceState: () => {},
+      },
+      addEventListener: (t: string, fn: () => void) => void (listeners[t] = fn),
+      document: { visibilityState: "visible", addEventListener: () => {} },
+    };
+    const lb = createLogBeam({ projectKey: "lb_live_x", env, collectionMode: mode });
+    autoTrack(lb, win);
+    win.history.pushState({}, "", "/pricing?utm_source=hn");
+    lb.track("signup_completed", { plan: "pro" });
+    if (mode === "product") lb.identify("user_1");
+    lb.flush();
+    const statuses = await Promise.all(pending.map(async (p) => (await p).status));
+    return { queued, statuses };
+  }
+
+  it("private mode: SPA views and an event arrive with a hashed visitor", async () => {
+    const { queued, statuses } = await run({ id: "s1", mode: "private", allowedOrigins: [ORIGIN] }, "private");
+    expect(statuses).toEqual([202]);
+    expect(queued.map((r) => [r.name, r.path])).toEqual([["page_view", "/"], ["page_view", "/pricing"], ["signup_completed", "/pricing"]]);
+    expect(queued[0]!.referrer).toBe("news.ycombinator.com");
+    expect(queued[1]!.utm).toEqual({ utm_source: "hn" });
+    expect(new Set(queued.map((r) => r.visitor_id)).size).toBe(1);
+  });
+
+  it("product mode: ids and identify are accepted", async () => {
+    const { queued, statuses } = await run({ id: "s2", mode: "product", allowedOrigins: [ORIGIN] }, "product");
+    expect(statuses).toEqual([202]);
+    expect(queued.at(-1)).toMatchObject({ type: "identify", user_id: "user_1" });
+    expect(new Set(queued.map((r) => r.visitor_id)).size).toBe(1);
+    expect(queued[0]!.session_id).toBeTruthy();
   });
 });

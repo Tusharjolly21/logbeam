@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBot, privateVisitorId, sanitizeUrl, validateBatch, validateEvent } from "./index";
+import { isBot, parseUserAgent, privateVisitorId, sanitizeUrl, validateBatch, validateEvent } from "./index";
 
 const id = "123e4567-e89b-42d3-a456-426614174000";
 const base = { event_id: id, type: "pageview", url: "https://example.com/a?utm_source=x&token=secret#frag" };
@@ -47,4 +47,17 @@ describe("privacy", () => {
     expect(isBot(null)).toBe(true);
     expect(isBot("Mozilla/5.0 (Macintosh) AppleWebKit/605 Safari/605")).toBe(false);
   });
+});
+
+describe("parseUserAgent", () => {
+  const cases: [string, object][] = [
+    ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", { device: "desktop", browser: "Chrome", os: "Windows" }],
+    ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0", { browser: "Edge" }],
+    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15", { device: "desktop", browser: "Safari", os: "macOS" }],
+    ["Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36", { device: "mobile", browser: "Chrome", os: "Android" }],
+    ["Mozilla/5.0 (Linux; Android 13; SM-X700) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", { device: "tablet", os: "Android" }],
+    ["Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1", { device: "tablet", browser: "Chrome", os: "iOS" }],
+    ["Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0", { device: "desktop", browser: "Firefox", os: "Linux" }],
+  ];
+  it.each(cases)("%s", (ua, expected) => expect(parseUserAgent(ua)).toMatchObject(expected));
 });
