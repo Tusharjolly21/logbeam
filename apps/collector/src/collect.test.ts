@@ -120,6 +120,25 @@ describe("handleCollect", () => {
     expect(res.status).toBe(429);
     expect(queued).toHaveLength(0);
   });
+
+  it("answers 402 when the workspace is past its plan's hard cap, and asks per site", async () => {
+    const { deps, queued } = setup();
+    const asked: string[] = [];
+    deps.allowCollection = (siteId) => (asked.push(siteId), false);
+    const res = await handleCollect(post({ schema_version: 1, events: [pv()] }), deps);
+    expect(res.status).toBe(402);
+    expect(await res.json()).toEqual({ error: "plan_limit_reached" });
+    expect(res.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+    expect(asked).toEqual(["s1"]);
+    expect(queued).toHaveLength(0);
+  });
+
+  it("collects normally when the plan limit hook allows it", async () => {
+    const { deps, queued } = setup();
+    deps.allowCollection = async () => true;
+    expect((await handleCollect(post({ schema_version: 1, events: [pv()] }), deps)).status).toBe(202);
+    expect(queued).toHaveLength(1);
+  });
 });
 
 describe("browser script to collector, end to end", () => {
