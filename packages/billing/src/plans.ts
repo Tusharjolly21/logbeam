@@ -1,0 +1,67 @@
+export type BillingInterval = "month" | "year";
+
+/** A plan is a volume tier. Every plan has every feature; plans differ only in these limits. */
+export interface Plan {
+  id: string;
+  name: string;
+  /** Billable events per calendar month, pooled across all sites in the workspace. */
+  monthlyEvents: number;
+  sites: number;
+  seats: number;
+  retentionMonths: number;
+  /** Prices in US cents. Display only: the charged price lives in the payment provider's product. */
+  priceCents: Record<BillingInterval, number>;
+}
+
+export interface PlanCatalog {
+  /** Paid plans, smallest first. */
+  readonly plans: readonly Plan[];
+  /** No-card trial a new workspace gets once. */
+  readonly trial: { readonly days: number; readonly planId: string };
+  /** Optional permanent free plan used when there is no paid or trial entitlement. Undefined means "no free tier". */
+  readonly free?: Plan;
+}
+
+export class CatalogError extends Error {}
+
+/** Validates a catalog so a bad config fails at boot, not at checkout. */
+export function createCatalog(input: { plans: Plan[]; trial: { days: number; planId: string }; free?: Plan }): PlanCatalog {
+  const all = input.free ? [...input.plans, input.free] : input.plans;
+  if (input.plans.length === 0) throw new CatalogError("catalog needs at least one paid plan");
+  const ids = new Set<string>();
+  for (const p of all) {
+    if (!/^[a-z0-9_-]+$/.test(p.id)) throw new CatalogError(`invalid plan id "${p.id}"`);
+    if (ids.has(p.id)) throw new CatalogError(`duplicate plan id "${p.id}"`);
+    ids.add(p.id);
+    for (const n of [p.monthlyEvents, p.sites, p.seats, p.retentionMonths, p.priceCents.month, p.priceCents.year]) {
+      if (!Number.isInteger(n) || n < 0) throw new CatalogError(`plan "${p.id}" has a non-integer or negative limit or price`);
+    }
+  }
+  for (let i = 1; i < input.plans.length; i++) {
+    if (input.plans[i]!.monthlyEvents <= input.plans[i - 1]!.monthlyEvents) throw new CatalogError("paid plans must be ordered by increasing monthlyEvents");
+  }
+  if (!input.plans.some((p) => p.id === input.trial.planId)) throw new CatalogError(`trial plan "${input.trial.planId}" is not a paid plan`);
+  if (!Number.isInteger(input.trial.days) || input.trial.days < 0) throw new CatalogError("trial days must be a non-negative integer");
+  return Object.freeze({ plans: Object.freeze([...input.plans]), trial: Object.freeze({ ...input.trial }), ...(input.free ? { free: input.free } : {}) });
+}
+
+export function findPlan(catalog: PlanCatalog, id: string): Plan | undefined {
+  return catalog.plans.find((p) => p.id === id) ?? (catalog.free?.id === id ? catalog.free : undefined);
+}
+
+const tier = (id: string, name: string, monthlyEvents: number, month: number, sites: number, seats: number, retentionMonths: number): Plan => ({
+  id, name, monthlyEvents, sites, seats, retentionMonths, priceCents: { month, year: month * 10 },
+});
+
+/** Launch pricing from docs/spec/v1.md section 5. Yearly = 10 x monthly (2 months free). */
+export const DEFAULT_CATALOG: PlanCatalog = createCatalog({
+  plans: [
+    tier("300k", "300K", 300_000, 900, 5, 1, 12),
+    tier("1m", "1M", 1_000_000, 1500, 5, 1, 12),
+    tier("2m", "2M", 2_000_000, 2900, 20, 10, 24),
+    tier("5m", "5M", 5_000_000, 4900, 20, 10, 24),
+    tier("10m", "10M", 10_000_000, 7900, 50, 30, 48),
+    tier("20m", "20M", 20_000_000, 14900, 50, 30, 48),
+  ],
+  trial: { days: 7, planId: "300k" },
+});
