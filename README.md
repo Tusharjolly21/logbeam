@@ -11,8 +11,9 @@ Status: early scaffold. Nothing is deployed yet.
 | `packages/shared` | Event schema and validation, URL sanitizing, cookieless daily-rotating visitor hash, bot filter |
 | `packages/script` | Browser tracker: page views, `track()`, consent, Do Not Track, batching |
 | `apps/collector` | `POST /v1/events` handler (runs on a Cloudflare Worker or plain Node), validates, checks origin, queues rows |
+| `apps/web` | Dashboard (Next.js): visitors, pageviews, top pages and referrers for a date range, behind a login. See [apps/web/README.md](apps/web/README.md) |
 
-Planned: `apps/web` (dashboard, Next.js), ClickHouse ingestion consumer, auth, billing (Dodo Payments).
+Planned: multiple sites and accounts, more reports, billing (Dodo Payments).
 
 ## Develop
 
