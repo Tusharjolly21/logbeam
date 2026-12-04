@@ -14,6 +14,11 @@ const ev = (ts: string, visitor: string, path = "/", referrer = "", extra: Parti
   host: "example.com",
   path,
   referrer,
+  utm: {},
+  country: "",
+  device: "",
+  browser: "",
+  os: "",
   visitor_id: visitor,
   ...extra,
 });
@@ -52,22 +57,69 @@ describe("MemoryStats", () => {
   });
 
   it("ranks top pages and referrers by visitors", async () => {
-    expect(await stats.topPages("s1", range, 10)).toEqual([
+    expect(await stats.breakdown("s1", range, "page", 10)).toEqual([
       { key: "/", pageviews: 3, visitors: 3 },
       { key: "/pricing", pageviews: 1, visitors: 1 },
     ]);
     // Entry source per visitor-day: a came from Google on Dec 3 (2 views), b from x.com, a direct on Dec 4.
-    expect(await stats.topReferrers("s1", range, 10)).toEqual([
+    expect(await stats.breakdown("s1", range, "source", 10)).toEqual([
       { key: "www.google.com", pageviews: 2, visitors: 1 },
       { key: "", pageviews: 1, visitors: 1 },
       { key: "x.com", pageviews: 1, visitors: 1 },
     ]);
-    expect(await stats.topReferrers("s1", range, 1)).toHaveLength(1);
+    expect(await stats.breakdown("s1", range, "source", 1)).toHaveLength(1);
+  });
+
+  it("attributes UTM tags to the visitor's entry page, not to every page view", async () => {
+    const tagged = new MemoryStats([
+      ev("2026-12-03T10:00:00Z", "a", "/", "", { utm: { utm_source: "newsletter", utm_campaign: "launch" } }),
+      ev("2026-12-03T10:01:00Z", "a", "/pricing"),
+      ev("2026-12-03T10:02:00Z", "a", "/signup"),
+      ev("2026-12-03T11:00:00Z", "b", "/"),
+    ]);
+    expect(await tagged.breakdown("s1", range, "utm_source", 10)).toEqual([
+      { key: "newsletter", pageviews: 3, visitors: 1 },
+      { key: "", pageviews: 1, visitors: 1 },
+    ]);
+    expect(await tagged.breakdown("s1", range, "utm_campaign", 10)).toContainEqual({ key: "launch", pageviews: 3, visitors: 1 });
+    expect(await tagged.breakdown("s1", range, "utm_medium", 10)).toEqual([{ key: "", pageviews: 4, visitors: 2 }]);
+  });
+
+  it("breaks page views down by device, browser, OS and country", async () => {
+    const clients = new MemoryStats([
+      ev("2026-12-03T10:00:00Z", "a", "/", "", { device: "mobile", browser: "Safari", os: "iOS", country: "DE" }),
+      ev("2026-12-03T10:01:00Z", "a", "/pricing", "", { device: "mobile", browser: "Safari", os: "iOS", country: "DE" }),
+      ev("2026-12-03T11:00:00Z", "b", "/", "", { device: "desktop", browser: "Chrome", os: "Windows", country: "US" }),
+      ev("2026-12-04T11:00:00Z", "c", "/", "", { device: "desktop", browser: "Firefox", os: "Windows", country: "US" }),
+    ]);
+    expect(await clients.breakdown("s1", range, "device", 10)).toEqual([
+      { key: "desktop", pageviews: 2, visitors: 2 },
+      { key: "mobile", pageviews: 2, visitors: 1 },
+    ]);
+    expect(await clients.breakdown("s1", range, "browser", 10)).toEqual([
+      { key: "Safari", pageviews: 2, visitors: 1 },
+      { key: "Chrome", pageviews: 1, visitors: 1 },
+      { key: "Firefox", pageviews: 1, visitors: 1 },
+    ]);
+    expect(await clients.breakdown("s1", range, "os", 10)).toEqual([
+      { key: "Windows", pageviews: 2, visitors: 2 },
+      { key: "iOS", pageviews: 2, visitors: 1 },
+    ]);
+    expect(await clients.breakdown("s1", range, "country", 10)).toEqual([
+      { key: "US", pageviews: 2, visitors: 2 },
+      { key: "DE", pageviews: 2, visitors: 1 },
+    ]);
   });
 
   it("loads the previous period for comparison", async () => {
-    const o = await loadOverview(stats, "s1", range, 10, now);
+    const o = await loadOverview(stats, "s1", range, ["page"], 10, now);
     expect(o.previous).toEqual({ pageviews: 1, visitors: 1 });
+  });
+
+  it("loads each requested breakdown once", async () => {
+    const o = await loadOverview(stats, "s1", range, ["page", "source", "page"], 10, now);
+    expect(Object.keys(o.breakdowns).sort()).toEqual(["page", "source"]);
+    expect(o.breakdowns.page).toHaveLength(2);
   });
 });
 

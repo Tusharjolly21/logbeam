@@ -42,14 +42,29 @@ describe("ClickHouseStats", () => {
 
   it("passes the limit as a parameter for breakdowns", async () => {
     const { client, calls } = fakeClient([{ key: "/", pageviews: "3", visitors: "2" }]);
-    expect(await new ClickHouseStats(client).topPages("s1", range, 10)).toEqual([{ key: "/", pageviews: 3, visitors: 2 }]);
+    expect(await new ClickHouseStats(client).breakdown("s1", range, "page", 10)).toEqual([{ key: "/", pageviews: 3, visitors: 2 }]);
     expect(calls[0]!.query_params.limit).toBe(10);
     expect(calls[0]!.query).toContain("path AS key");
   });
 
   it("counts referrers by each visitor's entry source", async () => {
     const { client, calls } = fakeClient([{ key: "www.google.com", pageviews: "4", visitors: "2" }]);
-    expect(await new ClickHouseStats(client).topReferrers("s1", range, 5)).toEqual([{ key: "www.google.com", pageviews: 4, visitors: 2 }]);
+    expect(await new ClickHouseStats(client).breakdown("s1", range, "source", 5)).toEqual([{ key: "www.google.com", pageviews: 4, visitors: 2 }]);
     expect(calls[0]!.query).toContain("argMin(if(referrer = host, '', referrer), ts)");
+  });
+
+  it.each([
+    ["utm_source", "argMin(utm['utm_source'], ts)"],
+    ["utm_medium", "argMin(utm['utm_medium'], ts)"],
+    ["utm_campaign", "argMin(utm['utm_campaign'], ts)"],
+    ["device", "device AS key"],
+    ["browser", "browser AS key"],
+    ["os", "os AS key"],
+    ["country", "country AS key"],
+  ] as const)("groups %s with %s", async (dimension, sql) => {
+    const { client, calls } = fakeClient([]);
+    await new ClickHouseStats(client).breakdown("s1", range, dimension, 10);
+    expect(calls[0]!.query).toContain(sql);
+    expect(calls[0]!.query).toContain("type = 'pageview'");
   });
 });

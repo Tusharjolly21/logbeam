@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { BarList } from "@/components/bar-list";
+import { BreakdownCard } from "@/components/breakdown-card";
 import { OverviewChart } from "@/components/overview-chart";
 import { RangePicker } from "@/components/range-picker";
+import { firstValues } from "@/lib/dashboard/href";
+import { selectTabs } from "@/lib/dashboard/panels";
 import { resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { getStatsSource, loadOverview } from "@/lib/stats";
@@ -10,19 +12,24 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard · LogBeam" };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function SiteOverviewPage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
-  const sp = await searchParams;
-  const range = resolveRange({ range: one(sp.range), from: one(sp.from), to: one(sp.to) });
+  const query = firstValues(await searchParams);
+  const range = resolveRange(query);
+  const panels = selectTabs(query);
   const basePath = `/dashboard/${site.id}`;
 
   let overview: Awaited<ReturnType<typeof loadOverview>> | null = null;
   let error: string | null = null;
   try {
-    overview = await loadOverview(getStatsSource(), site.id, range);
+    overview = await loadOverview(
+      getStatsSource(),
+      site.id,
+      range,
+      panels.map((p) => p.tab.dimension),
+    );
   } catch (e) {
     console.error("dashboard query failed", e);
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load analytics data. Check the server logs.";
@@ -32,7 +39,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   return (
     <>
       <div className="mb-4">
-        <RangePicker range={range} basePath={basePath} />
+        <RangePicker range={range} basePath={basePath} params={query} />
       </div>
 
       {empty && (
@@ -53,8 +60,9 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         <div className="space-y-4">
           <OverviewChart series={overview.series} summary={overview.summary} previous={overview.previous} interval={range.interval} />
           <div className="grid gap-4 md:grid-cols-2">
-            <BarList title="Top pages" keyLabel="Page" rows={overview.topPages} emptyKey="(unknown)" />
-            <BarList title="Top referrers" keyLabel="Source" rows={overview.topReferrers} emptyKey="Direct / none" />
+            {panels.map(({ panel, tab }) => (
+              <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} />
+            ))}
           </div>
         </div>
       )}

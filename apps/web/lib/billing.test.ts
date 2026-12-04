@@ -83,7 +83,7 @@ describe("webhookResponse", () => {
 
 describe("statsUsage", () => {
   it("sums page views over the workspace's sites in the period", async () => {
-    const ev = (site: string, ts: string, id: string) => ({ event_id: id, site_id: site, ts, type: "pageview" as const, host: "x.com", path: "/", referrer: "", visitor_id: "v" });
+    const ev = (site: string, ts: string, id: string) => ({ event_id: id, site_id: site, ts, type: "pageview" as const, host: "x.com", path: "/", referrer: "", utm: {}, country: "", device: "", browser: "", os: "", visitor_id: "v" });
     const stats = new MemoryStats([ev("s1", "2026-12-02T00:00:00Z", "a"), ev("s2", "2026-12-03T00:00:00Z", "b"), ev("s1", "2026-11-30T00:00:00Z", "c")]);
     const usage = statsUsage(stats, async () => ["s1", "s2"]);
     expect(await usage.countEvents("w1", new Date("2026-12-01T00:00:00Z"), new Date("2027-01-01T00:00:00Z"))).toBe(2);

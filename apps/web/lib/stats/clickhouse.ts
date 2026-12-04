@@ -1,5 +1,6 @@
 import { createClient, type ClickHouseClient } from "@clickhouse/client";
 import type { DateRange } from "../range";
+import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { fillSeries } from "./series";
 import type { Point, Row, StatsSource, Summary } from "./types";
 
@@ -19,6 +20,23 @@ const ts = (d: Date) => d.toISOString().replace("T", " ").replace("Z", "");
 
 /** Shared WHERE clause; uses the (site_id, ts) primary key. */
 const WHERE = `site_id = {site:String} AND ts >= {start:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')} AND type = 'pageview'`;
+
+/**
+ * SQL expression for each dimension. These are constants, never user input: the dimension
+ * name is validated by `isDimension` before it reaches the adapter.
+ * Self-referrals (referrer = own host) count as direct.
+ */
+const COLUMN: Record<Dimension, string> = {
+  page: "path",
+  source: "if(referrer = host, '', referrer)",
+  utm_source: "utm['utm_source']",
+  utm_medium: "utm['utm_medium']",
+  utm_campaign: "utm['utm_campaign']",
+  device: "device",
+  browser: "browser",
+  os: "os",
+  country: "country",
+};
 
 function params(siteId: string, range: DateRange, extra: Record<string, unknown> = {}) {
   return { site: siteId, start: ts(range.start), end: ts(range.end), ...extra };
@@ -73,42 +91,36 @@ export class ClickHouseStats implements StatsSource {
     return fillSeries(range, rows.map((r) => ({ t: r.t, pageviews: Number(r.pageviews), visitors: Number(r.visitors) })), now);
   }
 
-  /** Visitors and pageviews per path. Visitors summed per day like everywhere else. */
-  async topPages(siteId: string, range: DateRange, limit: number): Promise<Row[]> {
-    return this.breakdown("path", siteId, range, limit);
+  async breakdown(siteId: string, range: DateRange, dimension: Dimension, limit: number): Promise<Row[]> {
+    const query = ATTRIBUTION[dimension] === "entry" ? this.entryQuery(COLUMN[dimension]) : this.eventQuery(COLUMN[dimension]);
+    const rows = await this.rows<{ key: string; pageviews: string; visitors: string }>(query, params(siteId, range, { limit }));
+    return rows.map((r) => ({ key: r.key, pageviews: Number(r.pageviews), visitors: Number(r.visitors) }));
+  }
+
+  /** Each page view grouped by its own value. Visitors summed per day like everywhere else. */
+  private eventQuery(expr: string): string {
+    return `SELECT key, sum(pv) AS pageviews, sum(v) AS visitors FROM (
+         SELECT ${expr} AS key, toDate(ts) AS d, uniqExact(event_id) AS pv, uniqExact(visitor_id) AS v
+         FROM ${this.table} WHERE ${WHERE}
+         GROUP BY key, d
+       )
+       GROUP BY key ORDER BY visitors DESC, pageviews DESC, key ASC
+       LIMIT {limit:UInt32}`;
   }
 
   /**
-   * Referrer of each visitor's first pageview of the day (their entry source), so later
-   * internal page views are not counted as "direct". Self-referrals (referrer = own host) count as direct.
+   * Each visitor-day grouped by the value on its first page view (its entry source), so later
+   * internal page views are not counted as "direct".
    */
-  async topReferrers(siteId: string, range: DateRange, limit: number): Promise<Row[]> {
-    const rows = await this.rows<{ key: string; pageviews: string; visitors: string }>(
-      `SELECT key, count() AS visitors, sum(pv) AS pageviews FROM (
+  private entryQuery(expr: string): string {
+    return `SELECT key, count() AS visitors, sum(pv) AS pageviews FROM (
          SELECT toDate(ts) AS d, visitor_id,
-                argMin(if(referrer = host, '', referrer), ts) AS key,
+                argMin(${expr}, ts) AS key,
                 uniqExact(event_id) AS pv
          FROM ${this.table} WHERE ${WHERE}
          GROUP BY d, visitor_id
        )
        GROUP BY key ORDER BY visitors DESC, pageviews DESC, key ASC
-       LIMIT {limit:UInt32}`,
-      params(siteId, range, { limit }),
-    );
-    return rows.map((r) => ({ key: r.key, pageviews: Number(r.pageviews), visitors: Number(r.visitors) }));
-  }
-
-  private async breakdown(column: "path", siteId: string, range: DateRange, limit: number): Promise<Row[]> {
-    const rows = await this.rows<{ key: string; pageviews: string; visitors: string }>(
-      `SELECT key, sum(pv) AS pageviews, sum(v) AS visitors FROM (
-         SELECT ${column} AS key, toDate(ts) AS d, uniqExact(event_id) AS pv, uniqExact(visitor_id) AS v
-         FROM ${this.table} WHERE ${WHERE}
-         GROUP BY key, d
-       )
-       GROUP BY key ORDER BY visitors DESC, pageviews DESC, key ASC
-       LIMIT {limit:UInt32}`,
-      params(siteId, range, { limit }),
-    );
-    return rows.map((r) => ({ key: r.key, pageviews: Number(r.pageviews), visitors: Number(r.visitors) }));
+       LIMIT {limit:UInt32}`;
   }
 }

@@ -1,0 +1,33 @@
+/**
+ * Dimensions the dashboard can break page views down by.
+ *
+ * Each dimension is attributed in one of two ways:
+ * - "event": every page view is grouped by its own value (page path, device...).
+ * - "entry": every visitor-day is grouped by the value on its first page view. Referrers and
+ *   UTM tags only appear on the landing URL, so grouping later page views by them would put
+ *   most traffic under "direct / none".
+ *
+ * The storage adapters map each dimension to a column (ClickHouse) or a reader (memory);
+ * both use `Record<Dimension, ...>` so adding a dimension here fails type checking until
+ * every adapter supports it.
+ */
+export const DIMENSIONS = ["page", "source", "utm_source", "utm_medium", "utm_campaign", "device", "browser", "os", "country"] as const;
+
+export type Dimension = (typeof DIMENSIONS)[number];
+export type Attribution = "event" | "entry";
+
+export const ATTRIBUTION: Record<Dimension, Attribution> = {
+  page: "event",
+  source: "entry",
+  utm_source: "entry",
+  utm_medium: "entry",
+  utm_campaign: "entry",
+  device: "event",
+  browser: "event",
+  os: "event",
+  country: "event",
+};
+
+export function isDimension(value: unknown): value is Dimension {
+  return typeof value === "string" && (DIMENSIONS as readonly string[]).includes(value);
+}
