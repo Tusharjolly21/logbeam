@@ -6,12 +6,11 @@ The LogBeam dashboard (Next.js App Router, Tailwind). Today it shows one site: u
 
 ```sh
 cp .env.example .env.local
-pnpm hash-password 'a long password'   # paste into LOGBEAM_ADMIN_PASSWORD_HASH
-# set LOGBEAM_ADMIN_EMAIL, a 32+ character LOGBEAM_SESSION_SECRET, and LOGBEAM_DEMO_DATA=1
+# Quickest: leave DATABASE_URL and CLICKHOUSE_URL empty, set LOGBEAM_DEMO_DATA=1 and LOGBEAM_ALLOW_SIGNUP=1
 pnpm dev
 ```
 
-Open http://localhost:3000 and log in. With `LOGBEAM_DEMO_DATA=1` and no `CLICKHOUSE_URL`, the dashboard runs on 90 days of generated data and shows a "Sample data" badge.
+Open http://localhost:3000/signup and create an account. With `LOGBEAM_DEMO_DATA=1` and no `CLICKHOUSE_URL`, the dashboard runs on 90 days of generated data and shows a "Sample data" badge. Without `DATABASE_URL`, accounts are kept in memory and vanish on restart.
 
 ## Run it on real events
 
@@ -27,6 +26,10 @@ All query rules live in `lib/stats/clickhouse.ts`, mirrored by `lib/stats/memory
 - **Change vs previous period**: compares with the period just before, up to the same point in time, so "today so far" is compared with "yesterday up to now".
 - Days and hours are UTC for now. A per-site time zone comes with the sites table.
 
-## Login
+## Accounts
 
-A stopgap: one admin account from env (`LOGBEAM_ADMIN_EMAIL`, `LOGBEAM_ADMIN_PASSWORD_HASH`, `LOGBEAM_SESSION_SECRET`), a signed 7-day `lb_session` cookie, and a per-process limit of 10 failed attempts per 15 minutes. It will be replaced by `packages/auth` (users, workspaces, revocable sessions); pages only call `requireUser()` from `lib/auth.ts`, so the swap is in one file.
+Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATABASE_URL` and apply `db/postgres/001_auth.sql`. Each sign-up gets its own workspace as owner. Sessions are opaque 30-day tokens in the `lb_session` cookie (httpOnly, sameSite lax, secure in production); only their hash is stored, and logging out deletes the session row. Failed logins are limited per IP and email (5 per 15 minutes, per server process for now).
+
+`/signup` only exists when `LOGBEAM_ALLOW_SIGNUP=1`. Pages call `requireUser()` and `getCurrentWorkspace()` from `lib/auth.ts`.
+
+Not yet: password reset, email verification, Google sign-in, invitations. Sites are still one site from env (`LOGBEAM_SITE_ID`) rather than per workspace.

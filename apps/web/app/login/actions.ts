@@ -2,51 +2,51 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { authConfig } from "@/lib/auth";
-import { verifyPassword } from "@/lib/password";
-import { AttemptLimiter, createSessionToken, SESSION_COOKIE, SESSION_TTL_MS } from "@/lib/session";
+import { auth } from "@/lib/auth";
+import { authErrorMessage, clientIp, SESSION_COOKIE, signupEnabled } from "@/lib/auth-core";
 
-const limiter = new AttemptLimiter();
-
-export interface LoginState {
+export interface AuthFormState {
   error?: string;
   /** Echoed back so the form keeps the email after React resets it. */
   email?: string;
 }
 
-export async function login(_prev: LoginState, form: FormData): Promise<LoginState> {
-  const cfg = authConfig();
-  if (!cfg.configured) return { error: "Login is not set up on this server. See apps/web/README.md." };
-
-  const email = String(form.get("email") ?? "").trim().toLowerCase();
-  const password = String(form.get("password") ?? "");
-  const h = await headers();
-  const ip = h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  const key = `${ip}|${email}`;
-  if (limiter.blocked(key) || limiter.blocked(ip)) return { error: "Too many attempts. Try again in 15 minutes.", email };
-
-  // Always run the hash, so a wrong email takes as long as a wrong password.
-  const passwordOk = await verifyPassword(password, cfg.passwordHash);
-  if (!passwordOk || email !== cfg.email) {
-    limiter.fail(key);
-    limiter.fail(ip);
-    return { error: "Wrong email or password.", email };
-  }
-  limiter.reset(key);
-
-  const jar = await cookies();
-  jar.set(SESSION_COOKIE, createSessionToken(email, cfg.secret), {
+async function setSessionCookie(token: string, expiresAt: Date) {
+  (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: SESSION_TTL_MS / 1000,
+    expires: expiresAt,
   });
+}
+
+function fields(form: FormData) {
+  return { email: String(form.get("email") ?? "").trim(), password: String(form.get("password") ?? "") };
+}
+
+export async function login(_prev: AuthFormState, form: FormData): Promise<AuthFormState> {
+  const { email, password } = fields(form);
+  const result = await auth().service.signIn(email, password, clientIp(await headers()));
+  if (!result.ok) return { error: authErrorMessage(result.error), email };
+  await setSessionCookie(result.value.token, result.value.expiresAt);
   redirect("/dashboard");
 }
 
+export async function signup(_prev: AuthFormState, form: FormData): Promise<AuthFormState> {
+  const { email, password } = fields(form);
+  if (!signupEnabled()) return { error: "Sign-up is closed on this server.", email };
+  const result = await auth().service.signUp(email, password);
+  if (!result.ok) return { error: authErrorMessage(result.error), email };
+  await setSessionCookie(result.value.token, result.value.expiresAt);
+  redirect("/dashboard");
+}
+
+/** Revokes the session in the database, not just the cookie. */
 export async function logout(): Promise<void> {
   const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (token) await auth().service.signOut(token);
   jar.delete(SESSION_COOKIE);
   redirect("/login");
 }
