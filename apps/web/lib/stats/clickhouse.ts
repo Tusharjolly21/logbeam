@@ -2,7 +2,9 @@ import { createClient, type ClickHouseClient } from "@clickhouse/client";
 import type { DateRange } from "../range";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { fillSeries } from "./series";
-import type { EventRow, EventStats, Point, Row, StatsSource, Summary } from "./types";
+import type { GoalMatcher } from "../goals/types";
+import { pathPatternToRegex } from "../goals/pattern";
+import type { EventRow, EventStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
 
 /**
  * Queries the `events` table written by the ingestion consumer:
@@ -51,7 +53,15 @@ function params(siteId: string, range: DateRange, extra: Record<string, unknown>
   return { site: siteId, start: ts(range.start), end: ts(range.end), ...extra };
 }
 
-export class ClickHouseStats implements StatsSource, EventStats {
+/**
+ * SQL condition for one goal. Only the parameter name is put into the SQL text; the pattern
+ * or event name itself is bound as {gN:String}.
+ */
+function goalCondition(goal: GoalMatcher, param: string): string {
+  return goal.kind === "page" ? `(type = 'pageview' AND match(path, {${param}:String}))` : `(type = 'event' AND name = {${param}:String})`;
+}
+
+export class ClickHouseStats implements StatsSource, EventStats, GoalStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -151,6 +161,27 @@ export class ClickHouseStats implements StatsSource, EventStats {
 
   async eventProperty(siteId: string, range: DateRange, name: string, prop: string, limit: number): Promise<EventRow[]> {
     return this.eventRows(PROP_VALUE, EVENT_WHERE, params(siteId, range, { name, prop, limit }));
+  }
+
+  async goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]> {
+    if (goals.length === 0) return [];
+    const values: Record<string, string> = {};
+    const columns = goals.map((g, i) => {
+      values[`g${i}`] = g.kind === "page" ? pathPatternToRegex(g.match) : g.match;
+      const cond = goalCondition(g, `g${i}`);
+      return `uniqExactIf(visitor_id, ${cond}) AS v${i}, uniqExactIf(event_id, ${cond}) AS c${i}`;
+    });
+    const sums = goals.map((_, i) => `sum(v${i}) AS v${i}, sum(c${i}) AS c${i}`);
+    // Inner query: per-day uniques, so visitors follow the same daily rule as everywhere else.
+    const [r] = await this.rows<Record<string, string>>(
+      `SELECT ${sums.join(", ")} FROM (
+         SELECT toDate(ts) AS d, ${columns.join(", ")}
+         FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
+         GROUP BY d
+       )`,
+      params(siteId, range, values),
+    );
+    return goals.map((_, i) => ({ visitors: Number(r?.[`v${i}`] ?? 0), conversions: Number(r?.[`c${i}`] ?? 0) }));
   }
 
   /** Events and daily-unique visitors per value of `expr`. */

@@ -1,7 +1,9 @@
 import type { DateRange } from "../range";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { fillSeries } from "./series";
-import type { EventRow, EventStats, Point, Row, StatsSource, Summary } from "./types";
+import { pathPatternToRegex } from "../goals/pattern";
+import type { GoalMatcher } from "../goals/types";
+import type { EventRow, EventStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
 
 /** The columns the dashboard reads. A subset of the ClickHouse events table. */
 export interface StoredEvent {
@@ -44,7 +46,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per UTC day summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource, EventStats {
+export class MemoryStats implements StatsSource, EventStats, GoalStats {
   constructor(private readonly events: StoredEvent[]) {}
 
   private select(siteId: string, range: DateRange, type = "pageview"): StoredEvent[] {
@@ -78,6 +80,14 @@ export class MemoryStats implements StatsSource, EventStats {
     const read = READ[dimension];
     const events = this.select(siteId, range);
     return ATTRIBUTION[dimension] === "entry" ? rank(byEntry(events, read), limit) : rank(byEvent(events, read), limit);
+  }
+
+  async goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]> {
+    const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
+    return goals.map((goal) => {
+      const { pageviews, visitors } = count(events.filter(goalPredicate(goal)));
+      return { visitors, conversions: pageviews };
+    });
   }
 
   async eventNames(siteId: string, range: DateRange, limit: number): Promise<EventRow[]> {
@@ -134,6 +144,13 @@ function eventRows(events: StoredEvent[], key: (ev: StoredEvent) => string): Eve
     const { pageviews, visitors } = count(evs);
     return { key: k, events: pageviews, visitors };
   });
+}
+
+/** Mirrors goalCondition in clickhouse.ts. */
+export function goalPredicate(goal: GoalMatcher): (ev: StoredEvent) => boolean {
+  if (goal.kind === "event") return (ev) => ev.type === "event" && ev.name === goal.match;
+  const re = new RegExp(pathPatternToRegex(goal.match));
+  return (ev) => ev.type === "pageview" && re.test(ev.path);
 }
 
 function parseProps(text: string): Record<string, unknown> {

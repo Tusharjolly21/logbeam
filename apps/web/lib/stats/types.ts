@@ -1,4 +1,5 @@
 import type { DateRange } from "../range";
+import type { GoalMatcher } from "../goals/types";
 import type { Dimension } from "./dimensions";
 
 export interface Summary {
@@ -60,5 +61,17 @@ export interface EventStats {
   eventProperty(siteId: string, range: DateRange, name: string, prop: string, limit: number): Promise<EventRow[]>;
 }
 
+export interface GoalResult {
+  /** Unique visitors who converted, summed per day. */
+  visitors: number;
+  /** Distinct matching page views or events. */
+  conversions: number;
+}
+
+export interface GoalStats {
+  /** One result per goal, in the same order. Computed in one pass over the range. */
+  goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]>;
+}
+
 /** Everything the dashboard reads. Both adapters implement all of it. */
-export type AnalyticsStore = StatsSource & EventStats;
+export type AnalyticsStore = StatsSource & EventStats & GoalStats;
