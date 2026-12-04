@@ -17,13 +17,31 @@ importers:
 
   apps/collector:
     dependencies:
+      '@logbeam/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@logbeam/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@logbeam/sites':
+        specifier: workspace:*
+        version: link:../../packages/sites
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
     devDependencies:
       '@logbeam/script':
         specifier: workspace:*
         version: link:../../packages/script
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      esbuild:
+        specifier: 0.24.2
+        version: 0.24.2
 
   apps/web:
     dependencies:
@@ -33,6 +51,9 @@ importers:
       '@logbeam/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@logbeam/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@logbeam/shared':
         specifier: workspace:*
         version: link:../../packages/shared
