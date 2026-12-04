@@ -1,0 +1,142 @@
+import { readFileSync } from "node:fs";
+import { Pool } from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  createMemorySiteStore,
+  createPostgresSiteStore,
+  createSiteService,
+  defaultOrigins,
+  installSnippet,
+  normalizeDomain,
+  parseOrigins,
+  type SiteStore,
+} from "./index";
+
+describe("normalizeDomain", () => {
+  it.each([
+    ["example.com", "example.com"],
+    ["  https://WWW.Example.com/pricing?x=1 ", "example.com"],
+    ["example.com.", "example.com"],
+    ["shop.example.co.uk", "shop.example.co.uk"],
+    ["localhost", "localhost"],
+  ])("accepts %s", (input, out) => expect(normalizeDomain(input)).toBe(out));
+
+  it.each(["", "example", "1.2.3.4", "example.com:8080", "-bad.com", "ex ample.com", "javascript:alert(1)", "user@example.com"])(
+    "rejects %s",
+    (input) => expect(normalizeDomain(input)).toBeNull(),
+  );
+});
+
+describe("origins", () => {
+  it("defaults to apex and www", () => {
+    expect(defaultOrigins("www.example.com")).toEqual(["https://example.com", "https://www.example.com"]);
+    expect(defaultOrigins("localhost")).toEqual(["http://localhost"]);
+  });
+  it("parses and dedupes", () => {
+    expect(parseOrigins("https://a.com\nhttps://a.com, http://localhost:3000")).toEqual({ ok: true, value: ["https://a.com", "http://localhost:3000"] });
+    expect(parseOrigins("https://a.com/path").ok).toBe(false);
+    expect(parseOrigins("ftp://a.com").ok).toBe(false);
+    expect(parseOrigins(" ").ok).toBe(false);
+  });
+});
+
+describe("installSnippet", () => {
+  it("matches the embed script's attributes", () => {
+    expect(installSnippet({ publicKey: "lb_live_abc", mode: "private" })).toBe(
+      '<script defer src="https://cdn.logbeam.io/script.js" data-key="lb_live_abc"></script>',
+    );
+    expect(installSnippet({ publicKey: "lb_live_abc", mode: "product" })).toContain('data-mode="product"');
+  });
+});
+
+function serviceTests(name: string, makeStore: () => Promise<SiteStore>) {
+  describe(name, () => {
+    let store: SiteStore;
+    beforeEach(async () => {
+      store = await makeStore();
+    });
+
+    it("creates, lists, updates and deletes within a workspace", async () => {
+      const svc = createSiteService(store);
+      const r = await svc.create("w1", { domain: "https://Example.com/" }, { maxSites: 5 });
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.value).toMatchObject({ domain: "example.com", name: "example.com", mode: "private", allowedOrigins: ["https://example.com", "https://www.example.com"] });
+      expect(r.value.publicKey).toMatch(/^lb_live_[A-Za-z0-9_-]{24}$/);
+      expect((await svc.list("w1")).map((s) => s.id)).toEqual([r.value.id]);
+      expect(await svc.get("w2", r.value.id)).toBeNull(); // other workspace cannot see it
+
+      expect(await svc.update("w1", r.value.id, { name: "Marketing", mode: "product", allowedOrigins: "https://example.com\nhttp://localhost:3000" })).toEqual({ ok: true, value: true });
+      expect(await svc.update("w2", r.value.id, { name: "x", mode: "private", allowedOrigins: "https://x.com" })).toEqual({ ok: false, error: "not_found" });
+      expect(await svc.forCollector(r.value.publicKey)).toEqual({ id: r.value.id, mode: "product", allowedOrigins: ["https://example.com", "http://localhost:3000"] });
+      expect(await store.getWorkspaceIdForSite(r.value.id)).toBe("w1");
+      expect(await store.listSiteIds("w1")).toEqual([r.value.id]);
+
+      expect(await svc.remove("w2", r.value.id)).toBe(false);
+      expect(await svc.remove("w1", r.value.id)).toBe(true);
+      expect(await svc.forCollector(r.value.publicKey)).toBeNull();
+    });
+
+    it("rejects duplicates per workspace and enforces the site limit", async () => {
+      const svc = createSiteService(store);
+      expect((await svc.create("w1", { domain: "a.com" }, { maxSites: 2 })).ok).toBe(true);
+      expect(await svc.create("w1", { domain: "A.com" }, { maxSites: 2 })).toEqual({ ok: false, error: "domain_taken" });
+      expect(await svc.create("w1", { domain: "www.a.com" }, { maxSites: 2 })).toEqual({ ok: false, error: "domain_taken" });
+      expect((await svc.create("w2", { domain: "a.com" }, { maxSites: 2 })).ok).toBe(true); // other workspace is fine
+      expect((await svc.create("w1", { domain: "b.com" }, { maxSites: 2 })).ok).toBe(true);
+      expect(await svc.create("w1", { domain: "c.com" }, { maxSites: 2 })).toEqual({ ok: false, error: "site_limit" });
+      expect(await svc.create("w3", { domain: "d.com" }, { maxSites: 0 })).toEqual({ ok: false, error: "site_limit" });
+    });
+
+    it("validates input", async () => {
+      const svc = createSiteService(store);
+      expect(await svc.create("w1", { domain: "nope" }, { maxSites: 5 })).toEqual({ ok: false, error: "invalid_domain" });
+      expect(await svc.create("w1", { domain: "a.com", mode: "spy" }, { maxSites: 5 })).toEqual({ ok: false, error: "invalid_mode" });
+    });
+  });
+}
+
+serviceTests("memory site store", async () => createMemorySiteStore());
+
+// Runs against a real Postgres when TEST_DATABASE_URL is set (CI does); skipped otherwise.
+// Uses its own schema so it can run in parallel with the auth package's tests on the same database.
+const url = process.env.TEST_DATABASE_URL;
+describe.skipIf(!url)("postgres site store", () => {
+  let pool: Pool;
+  const sql = (f: string) => readFileSync(new URL(`../../../db/postgres/${f}`, import.meta.url), "utf8");
+  beforeAll(async () => {
+    const setup = new Pool({ connectionString: url });
+    await setup.query("DROP SCHEMA IF EXISTS sites_test CASCADE; CREATE SCHEMA sites_test");
+    await setup.end();
+    pool = new Pool({ connectionString: url, options: "-c search_path=sites_test" });
+    await pool.query(sql("001_auth.sql"));
+    await pool.query(sql("002_sites.sql"));
+  });
+  afterAll(async () => {
+    await pool?.end();
+  });
+
+  serviceTests("service on postgres", async () => {
+    await pool.query("TRUNCATE sites, workspaces CASCADE");
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ('w1', 'one'), ('w2', 'two'), ('w3', 'three')");
+    return createPostgresSiteStore(pool);
+  });
+
+  it("does not exceed the limit under concurrent creates", async () => {
+    await pool.query("TRUNCATE sites, workspaces CASCADE");
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ('w1', 'one')");
+    const svc = createSiteService(createPostgresSiteStore(pool));
+    const results = await Promise.all(Array.from({ length: 8 }, (_, i) => svc.create("w1", { domain: `s${i}.com` }, { maxSites: 3 })));
+    expect(results.filter((r) => r.ok)).toHaveLength(3);
+    expect((await svc.list("w1")).length).toBe(3);
+  });
+
+  it("deletes sites with their workspace", async () => {
+    const svc = createSiteService(createPostgresSiteStore(pool));
+    await pool.query("TRUNCATE sites, workspaces CASCADE");
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ('w9', 'nine')");
+    await svc.create("w9", { domain: "z.com" }, { maxSites: 1 });
+    await pool.query("DELETE FROM workspaces WHERE id = 'w9'");
+    expect(await svc.list("w9")).toEqual([]);
+  });
+});

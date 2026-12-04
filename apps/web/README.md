@@ -1,6 +1,6 @@
 # @logbeam/web
 
-The LogBeam dashboard (Next.js App Router, Tailwind). Today it shows one site: unique visitors and pageviews over a date range, top pages and top referrers, behind a login.
+The LogBeam dashboard (Next.js App Router, Tailwind): accounts, sites per workspace with an install snippet, and per-site unique visitors and pageviews over a date range, top pages and top referrers.
 
 ## Run it on sample data
 
@@ -10,11 +10,17 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Open http://localhost:3000/signup and create an account. With `LOGBEAM_DEMO_DATA=1` and no `CLICKHOUSE_URL`, the dashboard runs on 90 days of generated data and shows a "Sample data" badge. Without `DATABASE_URL`, accounts are kept in memory and vanish on restart.
+Open http://localhost:3000/signup, create an account and add a site. With `LOGBEAM_DEMO_DATA=1` and no `CLICKHOUSE_URL`, the dashboard runs on 90 days of generated data and shows a "Sample data" badge. Without `DATABASE_URL`, accounts are kept in memory and vanish on restart.
 
 ## Run it on real events
 
-Set `CLICKHOUSE_URL` (plus user, password, database) and `LOGBEAM_SITE_ID` to the site whose events the collector writes into `logbeam.events` (schema in `db/clickhouse/001_events.sql`). The dashboard only reads; it sets `readonly=1` on every query.
+Set `CLICKHOUSE_URL` (plus user, password, database) to read the events the collector writes into `logbeam.events` (schema in `db/clickhouse/001_events.sql`). The dashboard only reads; it sets `readonly=1` on every query.
+
+## Sites
+
+Each workspace has its own sites (`packages/sites`, table in `db/postgres/002_sites.sql`). Adding a site gives it a public project key (`lb_live_…`), default allowed origins (the domain and its www), and an install snippet on its settings page. URLs are per site: `/dashboard/<siteId>` (overview) and `/dashboard/<siteId>/settings`; `/dashboard` goes to the first site, or to `/sites/new` when there are none. New sections go in `components/site-tabs.tsx`.
+
+The site limit is a placeholder (`LOGBEAM_MAX_SITES`, default 5) until billing supplies plan entitlements; `siteLimit()` in `lib/sites-core.ts` is the one place to swap. The collector can look sites up with `createSiteService(store).forCollector(key)`, which returns the shape its `getSite` dependency expects.
 
 ## How numbers are counted
 
@@ -32,4 +38,4 @@ Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATAB
 
 `/signup` only exists when `LOGBEAM_ALLOW_SIGNUP=1`. Pages call `requireUser()` and `getCurrentWorkspace()` from `lib/auth.ts`.
 
-Not yet: password reset, email verification, Google sign-in, invitations. Sites are still one site from env (`LOGBEAM_SITE_ID`) rather than per workspace.
+Not yet: password reset, email verification, Google sign-in, invitations.
