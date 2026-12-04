@@ -36,3 +36,10 @@ export function bucketTitle(iso: string, interval: "hour" | "day"): string {
   const d = new Date(iso);
   return interval === "hour" ? `${fullFmt.format(d)}, ${hourFmt.format(d)} UTC` : fullFmt.format(d);
 }
+
+/** Conversion rate 0..1 as "12.3%" (one decimal under 10%, none above); "–" when unknown. */
+export function formatRate(rate: number | null): string {
+  if (rate === null) return "–";
+  const pct = rate * 100;
+  return `${pct > 0 && pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`;
+}
