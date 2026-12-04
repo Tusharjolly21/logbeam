@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { createAuthService, createGuards, createLimiter, createMemoryStore, hashPassword, verifyPassword } from "./index";
+
+const PW = "correct horse battery";
+function setup(start = new Date("2026-12-04T10:00:00Z")) {
+  let t = start.getTime();
+  const store = createMemoryStore();
+  const service = createAuthService({ store, now: () => new Date(t), limiter: createLimiter(() => t) });
+  return { store, service, advance: (ms: number) => void (t += ms) };
+}
+
+describe("password", () => {
+  it("round-trips and rejects wrong or malformed hashes", async () => {
+    const h = await hashPassword(PW);
+    expect(h.startsWith("scrypt:16384:8:1:")).toBe(true);
+    expect(await verifyPassword(PW, h)).toBe(true);
+    expect(await verifyPassword("nope", h)).toBe(false);
+    expect(await verifyPassword(PW, "garbage")).toBe(false);
+    expect(await verifyPassword(PW, "scrypt:99999999:8:1:aa:bb")).toBe(false);
+  });
+});
+
+describe("auth service", () => {
+  it("signs up with a workspace and resolves the session", async () => {
+    const { service } = setup();
+    const r = await service.signUp("Ada@Example.com", PW);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const s = await service.resolveSession(r.value.token);
+    expect(s?.user.email).toBe("Ada@Example.com");
+    expect(s?.workspace.role).toBe("owner");
+  });
+  it("validates email and password and blocks duplicates case-insensitively", async () => {
+    const { service } = setup();
+    expect(await service.signUp("nope", PW)).toEqual({ ok: false, error: "invalid_email" });
+    expect(await service.signUp("a@b.co", "short")).toEqual({ ok: false, error: "weak_password" });
+    await service.signUp("a@b.co", PW);
+    expect(await service.signUp("A@B.co", PW)).toEqual({ ok: false, error: "email_taken" });
+  });
+  it("signs in, rejects bad credentials, and signs out", async () => {
+    const { service } = setup();
+    await service.signUp("a@b.co", PW);
+    expect((await service.signIn("a@b.co", "wrongpassword!", "ip1")).ok).toBe(false);
+    const ok = await service.signIn("A@b.co", PW, "ip1");
+    expect(ok.ok).toBe(true);
+    if (!ok.ok) return;
+    await service.signOut(ok.value.token);
+    expect(await service.resolveSession(ok.value.token)).toBeNull();
+  });
+  it("expires sessions after 30 days", async () => {
+    const { service, advance } = setup();
+    const r = await service.signUp("a@b.co", PW);
+    if (!r.ok) throw new Error("signup");
+    advance(29 * 86400_000);
+    expect(await service.resolveSession(r.value.token)).not.toBeNull();
+    advance(2 * 86400_000);
+    expect(await service.resolveSession(r.value.token)).toBeNull();
+  });
+  it("rate limits repeated failures, then recovers after the window", async () => {
+    const { service, advance } = setup();
+    await service.signUp("a@b.co", PW);
+    for (let i = 0; i < 5; i++) await service.signIn("a@b.co", "wrongpassword!", "ip1");
+    expect(await service.signIn("a@b.co", PW, "ip1")).toEqual({ ok: false, error: "rate_limited" });
+    expect((await service.signIn("a@b.co", PW, "ip2")).ok).toBe(true);
+    advance(16 * 60_000);
+    expect((await service.signIn("a@b.co", PW, "ip1")).ok).toBe(true);
+  });
+  it("does not store the raw token", async () => {
+    const { service, store } = setup();
+    const r = await service.signUp("a@b.co", PW);
+    if (!r.ok) throw new Error("signup");
+    expect(await store.findSession(r.value.token)).toBeNull();
+  });
+});
+
+describe("guards", () => {
+  it("requireUser returns the user or redirects", async () => {
+    const { service } = setup();
+    const r = await service.signUp("a@b.co", PW);
+    if (!r.ok) throw new Error("signup");
+    const redirect = (): never => { throw new Error("REDIRECT /login"); };
+    const authed = createGuards({ service, getToken: () => r.value.token, redirectToLogin: redirect });
+    expect((await authed.requireUser()).email).toBe("a@b.co");
+    expect((await authed.getCurrentWorkspace()).role).toBe("owner");
+    const anon = createGuards({ service, getToken: () => undefined, redirectToLogin: redirect });
+    expect(await anon.currentUser()).toBeNull();
+    await expect(anon.requireUser()).rejects.toThrow("REDIRECT /login");
+  });
+});
