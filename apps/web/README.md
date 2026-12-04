@@ -1,6 +1,6 @@
 # @logbeam/web
 
-The LogBeam dashboard (Next.js App Router, Tailwind): accounts, sites per workspace with an install snippet, and per-site unique visitors and pageviews over a date range, with breakdowns by page, source, UTM tags, device, browser, OS and country.
+The LogBeam dashboard (Next.js App Router, Tailwind): accounts, sites per workspace with an install snippet, and per-site unique visitors and pageviews over a date range, with breakdowns by page, source, UTM tags, device, browser, OS and country, and a custom events report.
 
 ## Run it on sample data
 
@@ -29,6 +29,7 @@ All query rules live in `lib/stats/clickhouse.ts`, mirrored by `lib/stats/memory
 - **Pageviews**: distinct `event_id` of `type = 'pageview'`, so a retried batch is not double counted. No `FINAL`.
 - **Unique visitors**: distinct `visitor_id` per UTC day, summed over the range. Private-mode visitor ids rotate daily, so one person on two days counts twice.
 - **Breakdowns** (`lib/stats/dimensions.ts`): pages, device, browser, OS and country group each pageview by its own value. Referrers and UTM source, medium and campaign use the value on each visitor's first pageview of the day (their entry source), because those only appear on the landing URL. Internal navigation and self-referrals count as "Direct / none".
+- **Custom events**: `type = 'event'` rows grouped by `name`, counted as distinct `event_id` and daily-unique visitors. Clicking an event breaks it down by one top-level property; string values are shown as-is, other JSON values as JSON text (`42`, `true`), and events without the property as "(not set)".
 - **Change vs previous period**: compares with the period just before, up to the same point in time, so "today so far" is compared with "yesterday up to now".
 - Days and hours are UTC for now. A per-site time zone comes with the sites table.
 

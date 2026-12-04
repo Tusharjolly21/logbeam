@@ -2,7 +2,7 @@ import { createClient, type ClickHouseClient } from "@clickhouse/client";
 import type { DateRange } from "../range";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { fillSeries } from "./series";
-import type { Point, Row, StatsSource, Summary } from "./types";
+import type { EventRow, EventStats, Point, Row, StatsSource, Summary } from "./types";
 
 /**
  * Queries the `events` table written by the ingestion consumer:
@@ -18,8 +18,17 @@ import type { Point, Row, StatsSource, Summary } from "./types";
 
 const ts = (d: Date) => d.toISOString().replace("T", " ").replace("Z", "");
 
-/** Shared WHERE clause; uses the (site_id, ts) primary key. */
-const WHERE = `site_id = {site:String} AND ts >= {start:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')} AND type = 'pageview'`;
+/** Site and time range; uses the (site_id, ts) primary key. */
+const IN_RANGE = `site_id = {site:String} AND ts >= {start:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')}`;
+const WHERE = `${IN_RANGE} AND type = 'pageview'`;
+/** One custom event name in range. */
+const EVENT_WHERE = `${IN_RANGE} AND type = 'event' AND name = {name:String}`;
+
+/**
+ * A top-level property as text: strings unquoted, anything else as its JSON text
+ * (42, true, {"a":1}). Missing properties are "".
+ */
+const PROP_VALUE = `if(JSONType(props, {prop:String}) = 'String', JSONExtractString(props, {prop:String}), JSONExtractRaw(props, {prop:String}))`;
 
 /**
  * SQL expression for each dimension. These are constants, never user input: the dimension
@@ -42,7 +51,7 @@ function params(siteId: string, range: DateRange, extra: Record<string, unknown>
   return { site: siteId, start: ts(range.start), end: ts(range.end), ...extra };
 }
 
-export class ClickHouseStats implements StatsSource {
+export class ClickHouseStats implements StatsSource, EventStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -122,5 +131,40 @@ export class ClickHouseStats implements StatsSource {
        )
        GROUP BY key ORDER BY visitors DESC, pageviews DESC, key ASC
        LIMIT {limit:UInt32}`;
+  }
+
+  async eventNames(siteId: string, range: DateRange, limit: number): Promise<EventRow[]> {
+    return this.eventRows("name", `${IN_RANGE} AND type = 'event'`, params(siteId, range, { limit }));
+  }
+
+  async eventPropertyKeys(siteId: string, range: DateRange, name: string, limit: number): Promise<string[]> {
+    const rows = await this.rows<{ key: string }>(
+      `SELECT key FROM (
+         SELECT arrayJoin(JSONExtractKeys(props)) AS key FROM ${this.table} WHERE ${EVENT_WHERE}
+       )
+       GROUP BY key ORDER BY count() DESC, key ASC
+       LIMIT {limit:UInt32}`,
+      params(siteId, range, { name, limit }),
+    );
+    return rows.map((r) => r.key);
+  }
+
+  async eventProperty(siteId: string, range: DateRange, name: string, prop: string, limit: number): Promise<EventRow[]> {
+    return this.eventRows(PROP_VALUE, EVENT_WHERE, params(siteId, range, { name, prop, limit }));
+  }
+
+  /** Events and daily-unique visitors per value of `expr`. */
+  private async eventRows(expr: string, where: string, query_params: Record<string, unknown>): Promise<EventRow[]> {
+    const rows = await this.rows<{ key: string; events: string; visitors: string }>(
+      `SELECT key, sum(c) AS events, sum(v) AS visitors FROM (
+         SELECT ${expr} AS key, toDate(ts) AS d, uniqExact(event_id) AS c, uniqExact(visitor_id) AS v
+         FROM ${this.table} WHERE ${where}
+         GROUP BY key, d
+       )
+       GROUP BY key ORDER BY visitors DESC, events DESC, key ASC
+       LIMIT {limit:UInt32}`,
+      query_params,
+    );
+    return rows.map((r) => ({ key: r.key, events: Number(r.events), visitors: Number(r.visitors) }));
   }
 }

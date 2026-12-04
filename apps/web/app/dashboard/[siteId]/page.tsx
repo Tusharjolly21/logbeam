@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { BreakdownCard } from "@/components/breakdown-card";
+import { EventsCard } from "@/components/events-card";
 import { OverviewChart } from "@/components/overview-chart";
 import { RangePicker } from "@/components/range-picker";
+import { loadEventsReport } from "@/lib/dashboard/events";
 import { firstValues } from "@/lib/dashboard/href";
 import { selectTabs } from "@/lib/dashboard/panels";
 import { resolveRange } from "@/lib/range";
@@ -22,14 +24,19 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   const basePath = `/dashboard/${site.id}`;
 
   let overview: Awaited<ReturnType<typeof loadOverview>> | null = null;
+  let events: Awaited<ReturnType<typeof loadEventsReport>> | null = null;
   let error: string | null = null;
   try {
-    overview = await loadOverview(
-      getStatsSource(),
-      site.id,
-      range,
-      panels.map((p) => p.tab.dimension),
-    );
+    const store = getStatsSource();
+    [overview, events] = await Promise.all([
+      loadOverview(
+        store,
+        site.id,
+        range,
+        panels.map((p) => p.tab.dimension),
+      ),
+      loadEventsReport(store, site.id, range, { event: query.event, prop: query.prop }),
+    ]);
   } catch (e) {
     console.error("dashboard query failed", e);
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load analytics data. Check the server logs.";
@@ -52,7 +59,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         </div>
       )}
 
-      {error || !overview ? (
+      {error || !overview || !events ? (
         <div role="alert" className="rounded-xl border border-line bg-surface-1 p-8 text-center text-sm text-critical">
           {error}
         </div>
@@ -63,6 +70,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             {panels.map(({ panel, tab }) => (
               <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} />
             ))}
+            <EventsCard report={events} params={query} basePath={basePath} />
           </div>
         </div>
       )}

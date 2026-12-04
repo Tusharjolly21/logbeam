@@ -67,4 +67,29 @@ describe("ClickHouseStats", () => {
     expect(calls[0]!.query).toContain(sql);
     expect(calls[0]!.query).toContain("type = 'pageview'");
   });
+
+  it("counts custom events by name with the event type filter", async () => {
+    const { client, calls } = fakeClient([{ key: "signup", events: "9", visitors: "7" }]);
+    expect(await new ClickHouseStats(client).eventNames("s1", range, 20)).toEqual([{ key: "signup", events: 9, visitors: 7 }]);
+    expect(calls[0]!.query).toContain("type = 'event'");
+    expect(calls[0]!.query).toContain("name AS key");
+    expect(calls[0]!.query_params.limit).toBe(20);
+  });
+
+  it("binds event name and property as parameters", async () => {
+    const { client, calls } = fakeClient([{ key: "pro", events: "2", visitors: "2" }]);
+    const name = "x') OR 1=1 --";
+    expect(await new ClickHouseStats(client).eventProperty("s1", range, name, "plan'", 10)).toEqual([{ key: "pro", events: 2, visitors: 2 }]);
+    expect(calls[0]!.query).not.toContain("OR 1=1");
+    expect(calls[0]!.query).toContain("name = {name:String}");
+    expect(calls[0]!.query).toContain("JSONExtractString(props, {prop:String})");
+    expect(calls[0]!.query_params).toMatchObject({ name, prop: "plan'", limit: 10 });
+  });
+
+  it("lists property keys of one event", async () => {
+    const { client, calls } = fakeClient([{ key: "plan" }, { key: "seats" }]);
+    expect(await new ClickHouseStats(client).eventPropertyKeys("s1", range, "signup", 10)).toEqual(["plan", "seats"]);
+    expect(calls[0]!.query).toContain("JSONExtractKeys(props)");
+    expect(calls[0]!.query_params).toMatchObject({ name: "signup" });
+  });
 });

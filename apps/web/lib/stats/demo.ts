@@ -39,6 +39,15 @@ const CAMPAIGNS: ([string, string, string] | null)[] = [
 ];
 const CAMPAIGN_WEIGHTS = [82, 6, 5, 4, 3];
 
+/** Custom events a page view may trigger: [chance, event name, property choices]. */
+const EVENTS: Record<string, [number, string, Record<string, [string[], number[]]>][]> = {
+  "/": [[0.12, "cta_click", { location: [["hero", "nav", "footer"], [6, 3, 1]] }]],
+  "/pricing": [[0.18, "cta_click", { location: [["pricing_table", "nav"], [8, 2]] }]],
+  "/signup": [[0.45, "signup", { plan: [["free", "pro", "team"], [14, 5, 1]], method: [["email", "google"], [6, 4]] }]],
+  "/docs/install": [[0.25, "copy_snippet", { framework: [["nextjs", "react", "html", "vue", "astro"], [9, 5, 3, 2, 1]] }]],
+  "/blog/utm-guide": [[0.06, "outbound_click", { url: [["github.com/logbeam/logbeam"], [1]] }]],
+};
+
 function pick<T>(items: T[], weights: number[], r: number): T {
   const total = weights.reduce((a, b) => a + b, 0);
   let x = r * total;
@@ -49,7 +58,7 @@ function pick<T>(items: T[], weights: number[], r: number): T {
   return items[items.length - 1]!;
 }
 
-/** About 90 days of plausible pageviews for one site, ending at `now`. */
+/** About 90 days of plausible pageviews and custom events for one site, ending at `now`. */
 export function demoEvents(siteId: string, now: Date = new Date(), days = 90): StoredEvent[] {
   const rand = rng(42);
   const out: StoredEvent[] = [];
@@ -72,13 +81,14 @@ export function demoEvents(siteId: string, now: Date = new Date(), days = 90): S
       // Traffic peaks in the afternoon UTC.
       let t = dayStart + Math.floor((6 + rand() * 16) * 3_600_000);
       const views = 1 + Math.floor(rand() * rand() * 5);
+      const id = () => `00000000-0000-4000-8000-${(++n).toString(16).padStart(12, "0")}`;
       for (let p = 0; p < views && t < end; p++) {
-        n++;
-        out.push({
-          event_id: `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`,
+        const view: StoredEvent = {
+          event_id: id(),
           site_id: siteId,
           ts: new Date(t).toISOString(),
           type: "pageview",
+          name: "page_view",
           host: "example.com",
           path: pick(PAGES, PAGE_WEIGHTS, rand()),
           referrer: p === 0 ? referrer : "example.com",
@@ -89,7 +99,15 @@ export function demoEvents(siteId: string, now: Date = new Date(), days = 90): S
           browser,
           os,
           visitor_id: visitor,
-        });
+          props: "{}",
+        };
+        out.push(view);
+        for (const [chance, name, choices] of EVENTS[view.path] ?? []) {
+          const at = t + 5_000 + Math.floor(rand() * 60_000);
+          if (rand() >= chance || at >= end) continue;
+          const props = Object.fromEntries(Object.entries(choices).map(([k, [values, weights]]) => [k, pick(values, weights, rand())]));
+          out.push({ ...view, event_id: id(), ts: new Date(at).toISOString(), type: "event", name, referrer: "", utm: {}, props: JSON.stringify(props) });
+        }
         t += Math.floor(rand() * 240_000);
       }
     }
