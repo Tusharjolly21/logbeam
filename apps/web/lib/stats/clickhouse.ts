@@ -1,0 +1,114 @@
+import { createClient, type ClickHouseClient } from "@clickhouse/client";
+import type { DateRange } from "../range";
+import { fillSeries } from "./series";
+import type { Point, Row, StatsSource, Summary } from "./types";
+
+/**
+ * Queries the `events` table written by the ingestion consumer:
+ * ReplacingMergeTree, PARTITION BY toYYYYMM(ts), ORDER BY (site_id, ts, event_id).
+ *
+ * Rules that every query follows:
+ * - Filter pageviews on type = 'pageview' (name is 'page_view' but type is the contract).
+ * - Count pageviews with uniqExact(event_id): retried batches get a new ts, so rows with the
+ *   same event_id can survive merges. We never use FINAL.
+ * - Visitors are counted per UTC day and then summed, because private-mode visitor ids rotate daily.
+ * - ts is DateTime64(3, 'UTC'); range bounds are passed as UTC strings.
+ */
+
+const ts = (d: Date) => d.toISOString().replace("T", " ").replace("Z", "");
+
+/** Shared WHERE clause; uses the (site_id, ts) primary key. */
+const WHERE = `site_id = {site:String} AND ts >= {start:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')} AND type = 'pageview'`;
+
+function params(siteId: string, range: DateRange, extra: Record<string, unknown> = {}) {
+  return { site: siteId, start: ts(range.start), end: ts(range.end), ...extra };
+}
+
+export class ClickHouseStats implements StatsSource {
+  constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
+
+  static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
+    return new ClickHouseStats(
+      createClient({
+        url: env.CLICKHOUSE_URL,
+        username: env.CLICKHOUSE_USER ?? "default",
+        password: env.CLICKHOUSE_PASSWORD ?? "",
+        database: env.CLICKHOUSE_DATABASE ?? "logbeam",
+        request_timeout: 15_000,
+        clickhouse_settings: { readonly: "1", max_execution_time: 15 },
+      }),
+    );
+  }
+
+  private async rows<T>(query: string, query_params: Record<string, unknown>): Promise<T[]> {
+    const rs = await this.client.query({ query, query_params, format: "JSONEachRow" });
+    return rs.json<T>();
+  }
+
+  async summary(siteId: string, range: DateRange): Promise<Summary> {
+    const [r] = await this.rows<{ pageviews: string; visitors: string }>(
+      `SELECT
+         uniqExact(event_id) AS pageviews,
+         (SELECT sum(v) FROM (
+            SELECT uniqExact(visitor_id) AS v FROM ${this.table}
+            WHERE ${WHERE} GROUP BY toDate(ts)
+         )) AS visitors
+       FROM ${this.table} WHERE ${WHERE}`,
+      params(siteId, range),
+    );
+    return { pageviews: Number(r?.pageviews ?? 0), visitors: Number(r?.visitors ?? 0) };
+  }
+
+  async series(siteId: string, range: DateRange, now: Date = new Date()): Promise<Point[]> {
+    // Hour buckets sit inside one day, so per-bucket uniq is already per day.
+    const bucket = range.interval === "hour" ? "toStartOfHour(ts)" : "toStartOfDay(ts)";
+    const rows = await this.rows<{ t: string; pageviews: string; visitors: string }>(
+      `SELECT formatDateTime(${bucket}, '%Y-%m-%dT%H:%i:%SZ', 'UTC') AS t,
+              uniqExact(event_id) AS pageviews,
+              uniqExact(visitor_id) AS visitors
+       FROM ${this.table} WHERE ${WHERE}
+       GROUP BY t ORDER BY t`,
+      params(siteId, range),
+    );
+    return fillSeries(range, rows.map((r) => ({ t: r.t, pageviews: Number(r.pageviews), visitors: Number(r.visitors) })), now);
+  }
+
+  /** Visitors and pageviews per path. Visitors summed per day like everywhere else. */
+  async topPages(siteId: string, range: DateRange, limit: number): Promise<Row[]> {
+    return this.breakdown("path", siteId, range, limit);
+  }
+
+  /**
+   * Referrer of each visitor's first pageview of the day (their entry source), so later
+   * internal page views are not counted as "direct". Self-referrals (referrer = own host) count as direct.
+   */
+  async topReferrers(siteId: string, range: DateRange, limit: number): Promise<Row[]> {
+    const rows = await this.rows<{ key: string; pageviews: string; visitors: string }>(
+      `SELECT key, count() AS visitors, sum(pv) AS pageviews FROM (
+         SELECT toDate(ts) AS d, visitor_id,
+                argMin(if(referrer = host, '', referrer), ts) AS key,
+                uniqExact(event_id) AS pv
+         FROM ${this.table} WHERE ${WHERE}
+         GROUP BY d, visitor_id
+       )
+       GROUP BY key ORDER BY visitors DESC, pageviews DESC, key ASC
+       LIMIT {limit:UInt32}`,
+      params(siteId, range, { limit }),
+    );
+    return rows.map((r) => ({ key: r.key, pageviews: Number(r.pageviews), visitors: Number(r.visitors) }));
+  }
+
+  private async breakdown(column: "path", siteId: string, range: DateRange, limit: number): Promise<Row[]> {
+    const rows = await this.rows<{ key: string; pageviews: string; visitors: string }>(
+      `SELECT key, sum(pv) AS pageviews, sum(v) AS visitors FROM (
+         SELECT ${column} AS key, toDate(ts) AS d, uniqExact(event_id) AS pv, uniqExact(visitor_id) AS v
+         FROM ${this.table} WHERE ${WHERE}
+         GROUP BY key, d
+       )
+       GROUP BY key ORDER BY visitors DESC, pageviews DESC, key ASC
+       LIMIT {limit:UInt32}`,
+      params(siteId, range, { limit }),
+    );
+    return rows.map((r) => ({ key: r.key, pageviews: Number(r.pageviews), visitors: Number(r.visitors) }));
+  }
+}
