@@ -26,4 +26,4 @@ pnpm test
 
 `POST /v1/events` with header `x-logbeam-key: <public project key>` and body `{ "schema_version": 1, "events": [...] }`. Responds `202 { accepted, receipt_version }` once rows are queued. The request origin must be in the site's allowed origins. Private mode sites reject `identify` and client-supplied ids. IP addresses are used only as hash input and are never stored.
 
-Product and architecture notes live in the project spec (not yet in this repo).
+Product spec: [docs/spec/v1.md](docs/spec/v1.md).
