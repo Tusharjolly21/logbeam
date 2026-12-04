@@ -1,7 +1,7 @@
 import { BarList } from "@/components/bar-list";
 import { OverviewChart } from "@/components/overview-chart";
 import { RangePicker } from "@/components/range-picker";
-import { requireUser } from "@/lib/auth";
+import { getCurrentWorkspace, requireUser } from "@/lib/auth";
 import { resolveRange } from "@/lib/range";
 import { getStatsSource, loadOverview } from "@/lib/stats";
 import { logout } from "../login/actions";
@@ -13,7 +13,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function DashboardPage({ searchParams }: { searchParams: Search }) {
-  const user = await requireUser();
+  const [user, workspace] = await Promise.all([requireUser(), getCurrentWorkspace()]);
   const sp = await searchParams;
   const range = resolveRange({ range: one(sp.range), from: one(sp.from), to: one(sp.to) });
 
@@ -40,7 +40,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           {demo && <span className="rounded bg-accent/10 px-1.5 py-0.5 text-xs font-medium text-accent">Sample data</span>}
         </div>
         <form action={logout} className="flex items-center gap-3 text-sm text-muted">
-          <span className="hidden sm:inline">{user}</span>
+          <span className="hidden sm:inline" title={workspace.name}>
+            {user.email}
+          </span>
           <button type="submit" className="hover:text-ink">
             Log out
           </button>

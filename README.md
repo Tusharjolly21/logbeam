@@ -11,7 +11,7 @@ Status: early scaffold. Nothing is deployed yet.
 | `packages/shared` | Event schema and validation, URL sanitizing, cookieless daily-rotating visitor hash, bot filter, coarse user-agent parsing |
 | `packages/script` | Browser tracker: page views including single-page-app navigation, `track()`, `identify()` (product mode), consent, Do Not Track, batching with `sendBeacon` on page hide. `pnpm build` makes `dist/script.js` and fails above 2 KB gzipped |
 | `apps/collector` | `POST /v1/events` handler (runs on a Cloudflare Worker or plain Node), validates, checks origin, queues rows |
-| `apps/web` | Dashboard (Next.js): visitors, pageviews, top pages and referrers for a date range, behind a login. See [apps/web/README.md](apps/web/README.md) |
+| `apps/web` | Dashboard (Next.js): visitors, pageviews, top pages and referrers for a date range, with sign-up and login on `packages/auth`. See [apps/web/README.md](apps/web/README.md) |
 
 Planned: multiple sites and accounts, more reports, billing (Dodo Payments).
 
