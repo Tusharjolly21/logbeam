@@ -10,8 +10,11 @@ const PW = "correct horse battery";
 describe.skipIf(!url)("postgres store", () => {
   let pool: Pool;
   beforeAll(async () => {
-    pool = new Pool({ connectionString: url });
-    await pool.query("DROP TABLE IF EXISTS sessions, memberships, workspaces, users CASCADE");
+    // Own schema, so this can run in parallel with other packages' tests on the same database.
+    const setup = new Pool({ connectionString: url });
+    await setup.query("DROP SCHEMA IF EXISTS auth_test CASCADE; CREATE SCHEMA auth_test");
+    await setup.end();
+    pool = new Pool({ connectionString: url, options: "-c search_path=auth_test" });
     await pool.query(readFileSync(new URL("../../../db/postgres/001_auth.sql", import.meta.url), "utf8"));
   });
   beforeEach(async () => {

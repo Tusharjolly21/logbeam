@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { siteErrorMessage, siteLimit } from "@/lib/sites-core";
+import { siteErrorMessage } from "@/lib/sites-core";
+import { siteLimit } from "@/lib/billing";
 import { sites } from "@/lib/sites";
 
 export interface SiteFormState {

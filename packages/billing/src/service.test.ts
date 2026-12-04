@@ -44,6 +44,15 @@ describe("trial", () => {
   });
 });
 
+describe("getEntitlement", () => {
+  it("returns plan limits without counting usage", async () => {
+    const { billing } = setup();
+    expect((await billing.getEntitlement("w1")).source).toBe("none");
+    await billing.startTrial("w1");
+    expect(await billing.getEntitlement("w1")).toMatchObject({ source: "trial", sites: 5, monthlyEvents: 300_000 });
+  });
+});
+
 describe("getStatus", () => {
   it("reports usage against the entitlement for the current month", async () => {
     const { billing, usage } = setup();

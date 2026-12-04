@@ -46,6 +46,17 @@ describe("handleCollect", () => {
     expect(queued).toHaveLength(0);
   });
 
+  it("answers 503 with retry-after when the site lookup fails", async () => {
+    const { deps, queued } = setup();
+    deps.getSite = async () => {
+      throw new Error("db down");
+    };
+    const res = await handleCollect(post({ schema_version: 1, events: [pv()] }), deps);
+    expect(res.status).toBe(503);
+    expect(res.headers.get("retry-after")).toBe("5");
+    expect(queued).toHaveLength(0);
+  });
+
   it("answers preflight only for allowed origins", async () => {
     const { deps } = setup();
     const ok = new Request("https://collect.logbeam.io/v1/events", { method: "OPTIONS", headers: { origin: ORIGIN, "x-logbeam-key": "lb_live_x" } });
