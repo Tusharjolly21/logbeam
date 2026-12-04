@@ -1,5 +1,5 @@
 import { createAuthService, createMemoryStore, createPostgresStore, type AuthError } from "@logbeam/auth";
-import { Pool } from "pg";
+import { sharedPool } from "./db";
 
 export const SESSION_COOKIE = "lb_session";
 
@@ -13,8 +13,7 @@ export type AuthService = ReturnType<typeof createAuthService>;
  */
 export function createAuthFromEnv(env: Env = process.env): { service: AuthService; persistent: boolean } {
   if (env.DATABASE_URL) {
-    const pool = new Pool({ connectionString: env.DATABASE_URL, max: 5 });
-    return { service: createAuthService({ store: createPostgresStore(pool) }), persistent: true };
+    return { service: createAuthService({ store: createPostgresStore(sharedPool(env.DATABASE_URL)) }), persistent: true };
   }
   if (env.LOGBEAM_DEMO_DATA === "1") return { service: createAuthService({ store: createMemoryStore() }), persistent: false };
   throw new Error("No account database configured: set DATABASE_URL (or LOGBEAM_DEMO_DATA=1 for a throwaway in-memory store)");

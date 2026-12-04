@@ -33,6 +33,9 @@ importers:
       '@logbeam/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@logbeam/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@logbeam/shared':
         specifier: workspace:*
         version: link:../../packages/shared

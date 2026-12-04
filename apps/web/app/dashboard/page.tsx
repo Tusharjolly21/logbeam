@@ -1,6 +1,8 @@
 import { BarList } from "@/components/bar-list";
 import { OverviewChart } from "@/components/overview-chart";
 import { RangePicker } from "@/components/range-picker";
+import { UsageBanner } from "@/components/usage-banner";
+import Link from "next/link";
 import { getCurrentWorkspace, requireUser } from "@/lib/auth";
 import { resolveRange } from "@/lib/range";
 import { getStatsSource, loadOverview } from "@/lib/stats";
@@ -40,6 +42,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           {demo && <span className="rounded bg-accent/10 px-1.5 py-0.5 text-xs font-medium text-accent">Sample data</span>}
         </div>
         <form action={logout} className="flex items-center gap-3 text-sm text-muted">
+          <Link href="/billing" className="hover:text-ink">
+            Billing
+          </Link>
           <span className="hidden sm:inline" title={workspace.name}>
             {user.email}
           </span>
@@ -48,6 +53,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           </button>
         </form>
       </header>
+
+      <UsageBanner workspaceId={workspace.id} />
 
       <div className="mb-4">
         <RangePicker range={range} />
