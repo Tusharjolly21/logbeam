@@ -1,5 +1,6 @@
 import {
   isBot,
+  parseUserAgent,
   privateVisitorId,
   sanitizeUrl,
   validateBatch,
@@ -27,6 +28,9 @@ export interface EventRow {
   referrer: string;
   utm: Record<string, string>;
   country: string;
+  device: string;
+  browser: string;
+  os: string;
   visitor_id: string;
   session_id: string;
   user_id: string;
@@ -41,6 +45,11 @@ export interface CollectorDeps {
   /** Secret for the cookieless visitor hash. Rotate by deploying a new value. */
   hashSecret: string;
   now?: () => Date;
+  /**
+   * Optional rate limit, called once per request before parsing. Return false to answer 429.
+   * The ip is passed for limiting only; keep it in memory, never persist it.
+   */
+  allowRequest?(siteId: string, ip: string): boolean | Promise<boolean>;
 }
 
 const MAX_BODY_BYTES = 256 * 1024;
@@ -57,7 +66,8 @@ function json(status: number, body: unknown, extra: Record<string, string> = {})
 
 /**
  * POST /v1/events
- * Header x-logbeam-key: public project key. Body: { schema_version: 1, events: [...] }.
+ * Public project key in the x-logbeam-key header, or in ?key= (the browser script uses the query
+ * string with a text/plain body so requests need no CORS preflight and work with sendBeacon). Body: { schema_version: 1, events: [...] }.
  * Returns 202 with { accepted, receipt_version } once the rows are queued.
  */
 export async function handleCollect(request: Request, deps: CollectorDeps): Promise<Response> {
@@ -65,7 +75,7 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   const url = new URL(request.url);
   if (url.pathname !== "/v1/events") return json(404, { error: "not_found" });
 
-  const projectKey = request.headers.get("x-logbeam-key") ?? "";
+  const projectKey = request.headers.get("x-logbeam-key") ?? url.searchParams.get("key") ?? "";
   const site = projectKey ? await deps.getSite(projectKey) : null;
   const originAllowed = !!site && !!origin && site.allowedOrigins.includes(origin);
 
@@ -81,6 +91,11 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   // Bots get a quiet success so they do not retry, but nothing is stored.
   if (isBot(ua)) return json(202, { accepted: 0, receipt_version: 1 }, headers);
 
+  const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  if (deps.allowRequest && !(await deps.allowRequest(site.id, ip))) {
+    return json(429, { error: "rate_limited" }, { ...headers, "retry-after": "10" });
+  }
+
   const text = await request.text();
   if (text.length > MAX_BODY_BYTES) return json(413, { error: "payload_too_large" }, headers);
   let parsed: unknown;
@@ -93,9 +108,9 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   if (!batch.ok) return json(400, { error: "invalid_batch", detail: batch.error }, headers);
 
   const now = (deps.now ?? (() => new Date()))();
-  const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
   const country = request.headers.get("x-logbeam-country") ?? request.headers.get("cf-ipcountry") ?? "";
 
+  const device = parseUserAgent(ua);
   const rows: EventRow[] = [];
   for (const e of batch.value.events) {
     if (site.mode === "private" && (e.type === "identify" || e.user_id || e.anonymous_id)) {
@@ -117,9 +132,10 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
       name: e.type === "event" ? (e.name ?? "") : e.type === "pageview" ? "page_view" : "identify",
       host: clean.host,
       path: clean.path,
-      referrer: e.referrer ? safeReferrerHost(e.referrer) : "",
+      referrer: e.referrer ? externalReferrerHost(e.referrer, clean.host) : "",
       utm: clean.utm,
       country,
+      ...device,
       visitor_id: visitor,
       session_id: e.session_id ?? "",
       user_id: e.user_id ?? "",
@@ -135,9 +151,11 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   return json(202, { accepted: rows.length, receipt_version: 1 }, headers);
 }
 
-function safeReferrerHost(ref: string): string {
+/** Referrer hostname, or "" when it is missing, malformed or the site itself (internal navigation). */
+function externalReferrerHost(ref: string, siteHost: string): string {
   try {
-    return new URL(ref).hostname;
+    const host = new URL(ref).hostname;
+    return host === siteHost ? "" : host;
   } catch {
     return "";
   }

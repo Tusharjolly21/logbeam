@@ -1,0 +1,52 @@
+/**
+ * The script-tag build, served as script.js:
+ *
+ *   <script defer src="https://cdn.logbeam.io/script.js" data-key="lb_live_..."></script>
+ *
+ * Optional attributes: data-mode="product", data-consent="required",
+ * data-endpoint="https://your-proxy/v1/events", data-dnt="false".
+ *
+ * Calls made before the script loads are queued by this stub and replayed:
+ *   window.logbeam = window.logbeam || function () { (logbeam.q = logbeam.q || []).push(arguments) };
+ *   logbeam("track", "signup_completed", { plan: "pro" });
+ */
+import { autoTrack, createLogBeam, type CollectionMode, type Consent } from "./index";
+
+type Command = [string, ...unknown[]];
+type Stub = ((...args: unknown[]) => void) & { q?: ArrayLike<unknown>[] };
+
+const w = window as unknown as { logbeam?: Stub };
+const el = document.currentScript as HTMLScriptElement | null;
+const d = el?.dataset ?? {};
+
+if (d.key) {
+  const lb = createLogBeam({
+    projectKey: d.key,
+    collectionMode: d.mode as CollectionMode | undefined,
+    consent: d.consent as Consent | undefined,
+    endpoint: d.endpoint,
+    respectDoNotTrack: d.dnt !== "false",
+  });
+
+  const run = ([cmd, ...args]: Command): unknown => {
+    switch (cmd) {
+      case "track":
+        return lb.track(args[0] as string, args[1] as Record<string, unknown> | undefined);
+      case "identify":
+        return lb.identify(args[0] as string);
+      case "reset":
+        return lb.reset();
+      case "page":
+        return lb.page();
+      case "consent":
+        lb.setConsent(args[0] as Consent);
+        // Count the page the visitor is on once they agree.
+        return args[0] === "granted" ? lb.page() : undefined;
+    }
+  };
+
+  const pending = w.logbeam?.q ?? [];
+  w.logbeam = (...args: unknown[]) => run(args as Command);
+  autoTrack(lb);
+  for (const args of Array.from(pending)) run(Array.from(args) as Command);
+}
