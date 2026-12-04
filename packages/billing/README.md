@@ -1,0 +1,37 @@
+# @logbeam/billing
+
+Plans, subscriptions, Dodo Payments checkout and webhooks, and monthly event-limit enforcement for LogBeam Cloud.
+Self-hosted builds skip all of it: create the service without a `provider` and do not pass `allowCollection` to the collector.
+
+## Pieces
+
+| Module | Role |
+|---|---|
+| `plans.ts` | Plan catalog (volume tiers). `DEFAULT_CATALOG` is the launch ladder from `docs/spec/v1.md`. Pass `free` to `createCatalog` to add a permanent free plan. |
+| `subscription.ts` | Provider-neutral subscription state and `resolveEntitlement` (what a workspace may use now). |
+| `usage.ts` | Soft limit: warn at 80%, over at 100%, block at 120%. Metering period is the UTC calendar month. |
+| `service.ts` | `createBillingService`: trial start, checkout, webhook handling, status. |
+| `quota.ts` | `createQuotaGate`: cached per-workspace allow/deny for the collector. Fails open. |
+| `dodo/` | Dodo adapter: Standard Webhooks signature check (WebCrypto) and `POST /checkouts`. |
+| `postgres-store.ts` | `BillingStore` for `db/postgres/003_billing.sql`. |
+| `clickhouse-usage.ts` | `UsageSource` counting `uniqExact(event_id)` over a workspace's sites. |
+
+## Lifecycle
+
+1. Workspace created: call `startTrial(workspaceId)`. 7 days on the 300K plan, no card. One trial per workspace.
+2. Customer picks a plan: `startCheckout(...)` returns the Dodo checkout URL. The workspace id travels in checkout metadata.
+3. Dodo calls the webhook route: pass the raw body and headers to `handleWebhook`. Answer 401 for `invalid_signature`, 400 for other errors (Dodo retries), 200 otherwise.
+4. Collector: `allowCollection: gate.allows`, where `gate = createQuotaGate({ workspaceOfSite, status: billing.getStatus })`. A blocked workspace gets 402 `plan_limit_reached`.
+
+Webhook handling is idempotent and ordered: state only moves forward by event time, and events for an older Dodo subscription cannot overwrite the one the workspace is paying for.
+
+## Configuration (Cloud)
+
+| Env | Meaning |
+|---|---|
+| `DODO_API_KEY` | Secret API key (test or live). Server only. |
+| `DODO_WEBHOOK_SECRET` | `whsec_...` signing secret of the webhook endpoint. |
+| `DODO_MODE` | `test` or `live`. |
+| `DODO_PRODUCTS` | JSON array mapping Dodo products to plans: `[{"productId":"pdt_...","planId":"1m","interval":"month"}, ...]`. Parse with `parseDodoProducts`. |
+
+Create one Dodo subscription product per plan and interval (12 for the launch ladder), priced to match the catalog.
