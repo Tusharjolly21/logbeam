@@ -15,7 +15,7 @@ DATABASE_URL=postgres://… CLICKHOUSE_URL=http://localhost:8123 LOGBEAM_HASH_SE
 | `DATABASE_URL` | Postgres with `db/postgres/001`–`003` applied. Sites are looked up here |
 | `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_DATABASE` | Where events are inserted (`logbeam.events`) |
 | `LOGBEAM_HASH_SECRET` | Secret for the cookieless visitor hash, at least 32 characters |
-| `LOGBEAM_BILLING=1` | Enforce plan limits (hosted cloud). Off by default, so self-hosted installs have no caps |
+| `LOGBEAM_BILLING=1` | Enforce plan limits (hosted cloud). Off by default, so self-hosted installs have no caps. Turn it on together with billing in the web app (the `DODO_*` variables) |
 | `LOGBEAM_SITE_CACHE_MS` | How long a site is cached (default 60000) |
 | `LOGBEAM_TRUST_PROXY=1` | Trust `x-forwarded-for` / `cf-connecting-ip` from a proxy in front. Otherwise the socket address is used |
 | `PORT` | Default 8787. `GET /healthz` answers `ok` |
