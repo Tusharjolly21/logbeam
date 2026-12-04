@@ -1,13 +1,13 @@
 import { Pool } from "pg";
 
-// One Postgres pool per database URL per server process, shared by auth and billing and kept across dev hot reloads.
 const g = globalThis as unknown as { __logbeamPools?: Map<string, Pool> };
 
-export function sharedPool(url: string): Pool {
+/** One Postgres pool per DATABASE_URL per process, shared by accounts and sites. */
+export function poolFor(url: string): Pool {
   g.__logbeamPools ??= new Map();
   let pool = g.__logbeamPools.get(url);
   if (!pool) {
-    pool = new Pool({ connectionString: url, max: 5 });
+    pool = new Pool({ connectionString: url, max: 10 });
     g.__logbeamPools.set(url, pool);
   }
   return pool;

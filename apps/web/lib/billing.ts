@@ -2,16 +2,13 @@ import "server-only";
 import { createClickHouseUsage, type UsageSource } from "@logbeam/billing";
 import { createClient } from "@clickhouse/client";
 import { createBillingFromEnv, statsUsage, type BillingRuntime } from "./billing-core";
-import { sharedPool } from "./db";
+import { poolFor } from "./db";
+import { selfHostedSiteLimit } from "./sites-core";
+import { siteStore } from "./sites";
 import { getStatsSource } from "./stats";
 
-/**
- * Sites whose events count toward a workspace's usage. The dashboard still shows one site from env;
- * this becomes the sites store's listSiteIds(workspaceId) when per-workspace sites land.
- */
-async function sitesOf(_workspaceId: string): Promise<string[]> {
-  return [process.env.LOGBEAM_SITE_ID ?? "demo"];
-}
+/** Sites whose events count toward a workspace's pooled usage. */
+const sitesOf = (workspaceId: string) => siteStore().listSiteIds(workspaceId);
 
 function usageFromEnv(env: NodeJS.ProcessEnv): UsageSource {
   if (!env.CLICKHOUSE_URL) return statsUsage(getStatsSource(env), sitesOf);
@@ -35,7 +32,7 @@ const g = globalThis as unknown as { __logbeamBilling?: BillingRuntime };
 export function billing(): BillingRuntime {
   const env = process.env;
   g.__logbeamBilling ??= createBillingFromEnv(env, {
-    db: env.DATABASE_URL ? sharedPool(env.DATABASE_URL) : undefined,
+    db: env.DATABASE_URL ? poolFor(env.DATABASE_URL) : undefined,
     usage: usageFromEnv(env),
   });
   return g.__logbeamBilling;
@@ -51,4 +48,12 @@ export async function workspaceBilling(workspaceId: string) {
   // Idempotent and cheap (INSERT ... ON CONFLICT DO NOTHING), so it is safe on every page load.
   await b.service.startTrial(workspaceId);
   return b.service.getStatus(workspaceId);
+}
+
+/** How many sites the workspace may have: the plan's limit on Cloud, LOGBEAM_MAX_SITES when self-hosted. */
+export async function siteLimit(workspaceId: string): Promise<number> {
+  const b = billing();
+  if (!b.enabled) return selfHostedSiteLimit();
+  await b.service.startTrial(workspaceId);
+  return (await b.service.getEntitlement(workspaceId)).sites;
 }

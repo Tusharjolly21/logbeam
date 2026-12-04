@@ -49,6 +49,11 @@ export function createBillingService(deps: BillingDeps) {
   return {
     getStatus,
 
+    /** Limits only, without counting usage. Cheap: one store read. */
+    async getEntitlement(workspaceId: string): Promise<Entitlement> {
+      return resolveEntitlement(await store.getSubscription(workspaceId), catalog, now());
+    },
+
     /** Starts the no-card trial. Idempotent: a workspace gets one trial, ever. Call when the workspace is created. */
     async startTrial(workspaceId: string): Promise<Subscription> {
       const at = now();
