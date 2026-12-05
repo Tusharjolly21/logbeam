@@ -3,13 +3,15 @@ import { countryFlag, countryName } from "@/lib/dashboard/labels";
 import { formatCount, formatDateTime } from "@/lib/format";
 import { visitorLabel } from "@/lib/journeys/label";
 import type { VisitorRow } from "@/lib/journeys/types";
+import { EmptyState } from "./card";
+import { PersonIcon } from "./icons";
 import { VisitorAvatar } from "./visitor-avatar";
 
 /** Visitors of the period, most recently active first. Each row opens that visitor's journey. */
 export function VisitorsTable({ rows, basePath, query }: { rows: VisitorRow[]; basePath: string; query: string }) {
-  if (rows.length === 0) return <p className="py-10 text-center text-sm text-muted">No visitors in this period</p>;
+  if (rows.length === 0) return <EmptyState icon={<PersonIcon />} title="No visitors in this period">Try a longer date range, or check that the tracking script is installed.</EmptyState>;
   return (
-    <div className="mt-3 overflow-x-auto">
+    <div className="mt-4 overflow-x-auto">
       <table className="w-full min-w-[640px] text-sm">
         <thead>
           <tr className="text-xs text-muted">
@@ -26,9 +28,9 @@ export function VisitorsTable({ rows, basePath, query }: { rows: VisitorRow[]; b
             const label = visitorLabel(r.visitorId);
             const flag = countryFlag(r.country);
             return (
-              <tr key={r.visitorId} className="border-t border-line">
-                <td className="py-2 pr-3">
-                  <Link href={`${basePath}/${encodeURIComponent(r.visitorId)}${query}`} className="flex items-center gap-2 hover:underline">
+              <tr key={r.visitorId} className="row-hover border-t border-line">
+                <td className="py-2.5 pr-3">
+                  <Link href={`${basePath}/${encodeURIComponent(r.visitorId)}${query}`} className="flex items-center gap-2.5 rounded-lg hover:underline">
                     <VisitorAvatar label={label} />
                     <span className="font-medium">{label}</span>
                   </Link>

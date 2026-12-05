@@ -13,10 +13,10 @@ function Totals({ journey }: { journey: Journey }) {
     { value: journey.stepCount, label: journey.stepCount === 1 ? "Step" : "Steps" },
   ];
   return (
-    <dl className="grid grid-cols-3 divide-x divide-line rounded-xl border border-line bg-surface-1">
+    <dl className="card grid grid-cols-3 divide-x divide-line">
       {items.map((i) => (
         <div key={i.label} className="px-4 py-3.5">
-          <dd className="tabular text-2xl font-semibold tracking-tight">{formatCount(i.value)}</dd>
+          <dd className="tabular font-display text-[1.75rem] font-semibold leading-tight tracking-tight">{formatCount(i.value)}</dd>
           <dt className="mt-0.5 text-xs text-muted">{i.label}</dt>
         </div>
       ))}
@@ -27,7 +27,7 @@ function Totals({ journey }: { journey: Journey }) {
 function Fact({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
     <div className="flex items-start gap-3 px-4 py-3">
-      <span className="mt-px flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface-0 text-muted">{icon}</span>
+      <span className="mt-px flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface-0 text-muted ring-1 ring-line">{icon}</span>
       <div className="min-w-0">
         <dt className="text-xs text-muted">{label}</dt>
         <dd className="mt-0.5 break-words text-sm font-medium">{children}</dd>
@@ -42,7 +42,7 @@ function Facts({ journey }: { journey: Journey }) {
   const flag = countryFlag(journey.country);
   const system = journey.browser && journey.os ? `${journey.browser} on ${journey.os}` : journey.browser || journey.os;
   return (
-    <dl className="divide-y divide-line rounded-xl border border-line bg-surface-1">
+    <dl className="card divide-y divide-line">
       <Fact icon={<GlobeIcon />} label="Came from">
         {journey.cameFrom || "Direct"}
       </Fact>
@@ -115,7 +115,7 @@ function Props({ props }: { props: Record<string, unknown> }) {
 function Node({ step }: { step: JourneyStep }) {
   if (step.conversion)
     return (
-      <span className="flex size-7 items-center justify-center rounded-full bg-accent text-white shadow-[0_0_0_4px_var(--accent-wash)]">
+      <span className="flex size-7 items-center justify-center rounded-full bg-[image:var(--beam)] text-white shadow-[0_0_0_4px_var(--accent-wash)]">
         <FlagIcon width={14} height={14} />
       </span>
     );
@@ -186,14 +186,14 @@ function Step({ step, longest }: { step: JourneyStep; longest: number }) {
 
 function Visit({ visit, longest }: { visit: JourneyVisit; longest: number }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-line bg-surface-1">
+    <section className="card overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-surface-0 text-muted">
+          <span className="flex size-7 items-center justify-center rounded-lg bg-surface-0 text-muted ring-1 ring-line">
             <GlobeIcon />
           </span>
           <div>
-            <h3 className="text-sm font-semibold">Visit on {formatDateTime(visit.start)}</h3>
+            <h3 className="font-display text-[0.9375rem] font-semibold tracking-tight">Visit on {formatDateTime(visit.start)}</h3>
             <p className="text-xs text-muted">Came from {visit.referrer || "direct"}</p>
           </div>
         </div>

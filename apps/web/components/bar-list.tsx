@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { formatCount } from "@/lib/format";
+import { EmptyState } from "./card";
+import { InboxIcon } from "./icons";
 
 export interface BarRow {
   key: string;
@@ -28,10 +30,10 @@ export function BarList({
   countLabel?: string;
   href?: (key: string) => string;
 }) {
-  if (rows.length === 0) return <p className="py-10 text-center text-sm text-muted">No data for this period</p>;
+  if (rows.length === 0) return <EmptyState icon={<InboxIcon />} title="No data for this period">Try a longer date range.</EmptyState>;
   const max = Math.max(1, ...rows.map((r) => r.visitors));
   return (
-    <table className="mt-3 w-full text-sm">
+    <table className="mt-4 w-full table-fixed text-sm">
       <thead>
         <tr className="text-xs text-muted">
           <th className="pb-2 text-left font-medium">{keyLabel}</th>
@@ -43,16 +45,19 @@ export function BarList({
         {rows.map((r) => {
           const text = label(r.key);
           return (
-            <tr key={r.key}>
-              <td className="py-0.5 pr-3">
-                <div className="relative h-7">
-                  <div className="absolute inset-y-0 left-0 rounded-r" style={{ width: `${(r.visitors / max) * 100}%`, background: "var(--bar)" }} />
+            <tr key={r.key} className="group">
+              <td className="py-[3px] pr-3">
+                <div className="relative h-8">
+                  <div
+                    className="anim-bar absolute inset-y-0 left-0 rounded-lg transition-[width,background-color] duration-500 ease-out group-hover:brightness-110"
+                    style={{ width: `${Math.max(2, (r.visitors / max) * 100)}%`, background: "linear-gradient(90deg, var(--bar-strong), var(--bar))" }}
+                  />
                   {href ? (
-                    <Link href={href(r.key)} scroll={false} className="relative block truncate px-2 leading-7 hover:underline" title={text ?? emptyLabel}>
+                    <Link href={href(r.key)} scroll={false} className="relative block truncate px-2.5 leading-8 hover:underline" title={text ?? emptyLabel}>
                       {text ?? <span className="text-muted">{emptyLabel}</span>}
                     </Link>
                   ) : (
-                    <span className="relative block truncate px-2 leading-7" title={text ?? emptyLabel}>
+                    <span className="relative block truncate px-2.5 leading-8" title={text ?? emptyLabel}>
                       {text ?? <span className="text-muted">{emptyLabel}</span>}
                     </span>
                   )}

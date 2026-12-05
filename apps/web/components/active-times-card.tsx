@@ -1,5 +1,6 @@
 import { heatLevel, type ActiveTimes } from "@/lib/stats/active-times";
-import { Card } from "./card";
+import { Card, EmptyState } from "./card";
+import { ClockIcon } from "./icons";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -14,15 +15,14 @@ function hourLabel(h: number): string {
 export function ActiveTimesCard({ data }: { data: ActiveTimes }) {
   const busy = data.max > 0;
   return (
-    <Card title="Active times">
-      <p className="mt-1 text-xs text-muted">
-        Last 28 days, average active visitors by weekday and hour · {data.timeZone}
-      </p>
+    <Card title="Active times" hint={`Last 28 days, average active visitors by weekday and hour · ${data.timeZone}`}>
       {!busy ? (
-        <p className="py-10 text-center text-sm text-muted">No activity in the last 28 days</p>
+        <EmptyState icon={<ClockIcon />} title="No activity in the last 28 days">
+          Busy hours show up here once visitors arrive.
+        </EmptyState>
       ) : (
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[520px] table-fixed border-separate border-spacing-0.5 text-xs">
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[520px] table-fixed border-separate border-spacing-[3px] text-xs">
             <caption className="sr-only">Average active visitors by weekday and hour</caption>
             <thead>
               <tr>
@@ -47,7 +47,7 @@ export function ActiveTimesCard({ data }: { data: ActiveTimes }) {
                       <td
                         key={d}
                         title={`${d} ${hourLabel(h)}: ${value === null ? "no activity" : `${value} average active visitors`}`}
-                        className="h-4 rounded-sm"
+                        className="h-3.5 rounded-[5px] transition-shadow hover:shadow-[0_0_0_1.5px_var(--accent)]"
                         style={level === 0 ? { background: "var(--grid)" } : { background: `color-mix(in srgb, var(--accent) ${LEVEL_OPACITY[level]! * 100}%, transparent)` }}
                       />
                     );
@@ -65,7 +65,7 @@ export function ActiveTimesCard({ data }: { data: ActiveTimes }) {
         <span className="flex items-center gap-1.5">
           Less
           {[1, 2, 3, 4].map((l) => (
-            <span key={l} className="inline-block size-3 rounded-sm" style={{ background: `color-mix(in srgb, var(--accent) ${LEVEL_OPACITY[l]! * 100}%, transparent)` }} />
+            <span key={l} className="inline-block size-3 rounded-[4px]" style={{ background: `color-mix(in srgb, var(--accent) ${LEVEL_OPACITY[l]! * 100}%, transparent)` }} />
           ))}
           More
         </span>

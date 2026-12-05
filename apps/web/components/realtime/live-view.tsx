@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatCount } from "@/lib/format";
+import { EmptyState } from "../card";
+import { InboxIcon } from "../icons";
 import { describeEvent, timeAgo, visitorDetails, visitorHue } from "@/lib/realtime/format";
 import { newIds, nextPollDelay } from "@/lib/realtime/poll";
 import type { LiveEvent, MinuteBucket, RealtimeSnapshot } from "@/lib/realtime/types";
@@ -90,20 +92,21 @@ export function LiveView({ siteId, domain, initial }: { siteId: string; domain: 
   const now = useNow();
 
   return (
-    <div className="space-y-4">
-      <section className="rounded-xl border border-line bg-surface-1 p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="space-y-5">
+      <section className="card relative overflow-hidden p-6">
+        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-[image:var(--beam)] opacity-[0.07] blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div>
             <StatusLabel status={status} />
-            <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
-              <span className="tabular text-4xl font-semibold tracking-tight" aria-live="polite">
+            <p className="mt-3 flex flex-wrap items-baseline gap-x-3">
+              <span className="tabular font-display text-[3.5rem] font-semibold leading-none tracking-tight" aria-live="polite">
                 {snap ? formatCount(snap.visitors) : "–"}
               </span>
               <span className="text-sm text-muted">
                 {snap?.visitors === 1 ? "visitor" : "visitors"} on {domain} right now
               </span>
             </p>
-            <p className="mt-1 text-xs text-muted">
+            <p className="mt-2 text-xs text-muted">
               Active in the last {snap?.windowMinutes ?? 5} minutes · {snap ? formatCount(snap.pageviews) : "–"} pageviews
             </p>
           </div>
@@ -111,7 +114,7 @@ export function LiveView({ siteId, domain, initial }: { siteId: string; domain: 
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-[2fr_3fr] [&>*]:min-w-0">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-[2fr_3fr] [&>*]:min-w-0">
         <ActivePages pages={snap?.pages ?? []} total={snap?.visitors ?? 0} />
         <Feed feed={snap?.feed ?? []} fresh={fresh} now={now} />
       </div>
@@ -122,7 +125,7 @@ export function LiveView({ siteId, domain, initial }: { siteId: string; domain: 
 function StatusLabel({ status }: { status: Status }) {
   const label = { live: "Live", paused: "Paused while this tab is hidden", error: "Reconnecting…" }[status];
   return (
-    <span className="inline-flex items-center gap-2 text-xs font-medium text-muted">
+    <span className={`chip ${status === "live" ? "!border-good/30 !bg-good/10 !text-good" : ""}`}>
       <span className="relative flex size-2">
         {status === "live" && <span className="absolute inline-flex size-full animate-ping rounded-full bg-good opacity-60 motion-reduce:hidden" />}
         <span className={`relative inline-flex size-2 rounded-full ${status === "live" ? "bg-good" : status === "error" ? "bg-critical" : "bg-muted"}`} />
@@ -138,18 +141,18 @@ const minuteFmt = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-di
 function MinuteBars({ minutes }: { minutes: MinuteBucket[] }) {
   const max = Math.max(1, ...minutes.map((m) => m.visitors));
   return (
-    <figure className="w-full sm:w-80">
-      <div className="flex h-16 items-end gap-px" role="img" aria-label="Visitors per minute, last 30 minutes">
+    <figure className="w-full sm:w-96">
+      <div className="flex h-20 items-end gap-[3px]" role="img" aria-label="Visitors per minute, last 30 minutes">
         {minutes.map((m) => (
           <div
             key={m.t}
-            className="flex-1 rounded-t-sm bg-accent"
-            style={{ height: `${Math.max(m.visitors ? 6 : 2, (m.visitors / max) * 100)}%`, opacity: m.visitors ? 0.8 : 0.2 }}
+            className={`flex-1 rounded-full transition-[height] duration-500 ease-out ${m.visitors ? "bg-[image:var(--beam)]" : "bg-line"}`}
+            style={{ height: `${Math.max(m.visitors ? 8 : 4, (m.visitors / max) * 100)}%` }}
             title={`${minuteFmt.format(new Date(m.t))}: ${m.visitors} visitors, ${m.pageviews} pageviews`}
           />
         ))}
       </div>
-      <figcaption className="mt-1 flex justify-between text-[11px] text-muted">
+      <figcaption className="mt-2 flex justify-between text-[11px] text-muted">
         <span>30 min ago</span>
         <span>now</span>
       </figcaption>
@@ -160,17 +163,19 @@ function MinuteBars({ minutes }: { minutes: MinuteBucket[] }) {
 function ActivePages({ pages, total }: { pages: { path: string; visitors: number }[]; total: number }) {
   const max = Math.max(1, ...pages.map((p) => p.visitors));
   return (
-    <section className="rounded-xl border border-line bg-surface-1 p-5">
-      <h2 className="text-sm font-semibold">Active pages</h2>
+    <section className="card p-5">
+      <h2 className="font-display text-base font-semibold tracking-tight">Active pages</h2>
       {pages.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted">{total === 0 ? "Nobody is on the site right now" : "No page views in the last few minutes"}</p>
+        <EmptyState icon={<InboxIcon />} title={total === 0 ? "Nobody is on the site right now" : "No page views in the last few minutes"}>
+          Pages with visitors show up here as they are opened.
+        </EmptyState>
       ) : (
-        <ul className="mt-3 space-y-0.5 text-sm">
+        <ul className="mt-4 space-y-1 text-sm">
           {pages.map((p) => (
             <li key={p.path} className="flex items-center gap-3">
-              <div className="relative h-7 min-w-0 flex-1">
-                <div className="absolute inset-y-0 left-0 rounded-r" style={{ width: `${(p.visitors / max) * 100}%`, background: "var(--bar)" }} />
-                <span className="relative block truncate px-2 leading-7" title={p.path}>
+              <div className="relative h-8 min-w-0 flex-1">
+                <div className="anim-bar absolute inset-y-0 left-0 rounded-lg transition-[width] duration-500 ease-out" style={{ width: `${Math.max(2, (p.visitors / max) * 100)}%`, background: "linear-gradient(90deg, var(--bar-strong), var(--bar))" }} />
+                <span className="relative block truncate px-2.5 leading-8" title={p.path}>
                   {p.path || "/"}
                 </span>
               </div>
@@ -185,17 +190,19 @@ function ActivePages({ pages, total }: { pages: { path: string; visitors: number
 
 function Feed({ feed, fresh, now }: { feed: LiveEvent[]; fresh: Set<string>; now: Date }) {
   return (
-    <section className="rounded-xl border border-line bg-surface-1 p-5">
-      <h2 className="text-sm font-semibold">Live feed</h2>
+    <section className="card p-5">
+      <h2 className="font-display text-base font-semibold tracking-tight">Live feed</h2>
       {feed.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted">Page views and events will show up here as they happen</p>
+        <EmptyState icon={<InboxIcon />} title="Waiting for activity">
+          Page views and events show up here as they happen.
+        </EmptyState>
       ) : (
         <ol className="mt-3 max-h-[32rem] divide-y divide-line overflow-y-auto text-sm" aria-label="Recent page views and events">
           {feed.map((e) => {
             const { verb, target } = describeEvent(e);
             const details = visitorDetails(e);
             return (
-              <li key={e.id} className={`flex items-start gap-3 py-2 transition-colors duration-1000 ${fresh.has(e.id) ? "bg-accent/5" : ""}`}>
+              <li key={e.id} className={`flex items-start gap-3 rounded-lg px-1 py-2.5 ${fresh.has(e.id) ? "anim-flash" : ""}`}>
                 <span className="mt-1.5 size-2 shrink-0 rounded-full" style={{ background: `hsl(${visitorHue(e.visitor)} 65% 55%)` }} title={`Visitor ${e.visitor}`} aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="truncate">

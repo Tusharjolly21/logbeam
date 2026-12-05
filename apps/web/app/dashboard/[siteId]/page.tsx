@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ErrorPanel, Notice } from "@/components/card";
 import { ActiveTimesCard } from "@/components/active-times-card";
 import { BreakdownCard } from "@/components/breakdown-card";
 import { EventsCard } from "@/components/events-card";
@@ -49,27 +50,26 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
         <RangePicker range={range} basePath={basePath} params={query} />
         <RefreshButton />
       </div>
 
       {empty && (
-        <div className="mb-4 rounded-xl border border-accent/30 bg-accent/5 p-4 text-sm">
-          <span className="font-medium">No pageviews from {site.domain} in this period.</span>{" "}
-          <span className="text-muted">If you just added the site, paste the tracking script into your pages.</span>{" "}
-          <Link href={`${basePath}/settings`} className="text-accent hover:underline">
-            Get the install snippet
-          </Link>
+        <div className="mb-5">
+          <Notice title={`No pageviews from ${site.domain} in this period.`}>
+            If you just added the site, paste the tracking script into your pages.{" "}
+            <Link href={`${basePath}/settings`} className="font-medium text-accent hover:underline">
+              Get the install snippet
+            </Link>
+          </Notice>
         </div>
       )}
 
       {error || !overview || !events || !activeTimes ? (
-        <div role="alert" className="rounded-xl border border-line bg-surface-1 p-8 text-center text-sm text-critical">
-          {error}
-        </div>
+        <ErrorPanel>{error}</ErrorPanel>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <OverviewChart
             series={overview.series}
             summary={overview.summary}
@@ -78,7 +78,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             previousEngagement={overview.previousEngagement}
             interval={range.interval}
           />
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
             {panels.map(({ panel, tab }) => (
               <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} />
             ))}
