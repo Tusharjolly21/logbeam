@@ -187,3 +187,36 @@ describe("demoEvents", () => {
     expect(custom.every((e) => typeof JSON.parse(e.props) === "object")).toBe(true);
   });
 });
+
+describe("MemoryStats engagement", () => {
+  const range = resolveRange({ range: "7d" }, now);
+  const stats = new MemoryStats([
+    ev("2026-12-03T10:00:00Z", "a", "/"), // a: one session of 2 page views and a custom event, 90 s
+    ev("2026-12-03T10:00:30Z", "a", "/pricing"),
+    ev("2026-12-03T10:01:30Z", "a", "/pricing", "", { type: "event", name: "cta_click" }),
+    ev("2026-12-03T12:00:00Z", "a", "/"), // a again, more than 30 minutes later: a bounce
+    ev("2026-12-03T11:00:00Z", "b", "/"), // b: a bounce
+    ev("2026-12-03T13:00:00Z", "c", "/", "", { type: "event", name: "signup" }), // c: lone custom event, not a bounce
+    ev("2026-12-04T10:00:00Z", "a", "/"), // another day is another visitor
+    ev("2026-12-04T10:00:20Z", "a", "/docs"), // 20 s
+    ev("2026-12-03T10:00:00Z", "z", "/", "", { site_id: "other" }),
+  ]);
+
+  it("derives sessions, bounces and the median visit duration", async () => {
+    expect(await stats.engagement("s1", range)).toEqual({ sessions: 5, bounces: 2, medianDurationSeconds: 20 });
+  });
+
+  it("has no sessions for an empty range", async () => {
+    expect(await stats.engagement("s1", resolveRange({ range: "yesterday" }, new Date("2026-12-20T00:00:00Z")))).toEqual({
+      sessions: 0,
+      bounces: 0,
+      medianDurationSeconds: null,
+    });
+  });
+
+  it("is included in the overview, with the previous period", async () => {
+    const o = await loadOverview(stats, "s1", range, [], 10, now);
+    expect(o.engagement.sessions).toBe(5);
+    expect(o.previousEngagement).toEqual({ sessions: 0, bounces: 0, medianDurationSeconds: null });
+  });
+});

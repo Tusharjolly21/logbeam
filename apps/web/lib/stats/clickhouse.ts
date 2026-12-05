@@ -5,7 +5,9 @@ import { reachedPerStep } from "./funnel";
 import { fillSeries } from "./series";
 import type { GoalMatcher } from "../goals/types";
 import { pathPatternToRegex } from "../goals/pattern";
-import type { EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
+import { sessionsSql } from "./sessions-sql";
+import type { Engagement } from "./sessions";
+import type { EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
 
 /**
  * Queries the `events` table written by the ingestion consumer:
@@ -70,7 +72,7 @@ function goalConditions(goals: readonly GoalMatcher[], values: Record<string, st
   });
 }
 
-export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats {
+export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -170,6 +172,22 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
 
   async eventProperty(siteId: string, range: DateRange, name: string, prop: string, limit: number): Promise<EventRow[]> {
     return this.eventRows(PROP_VALUE, EVENT_WHERE, params(siteId, range, { name, prop, limit }));
+  }
+
+  async engagement(siteId: string, range: DateRange): Promise<Engagement> {
+    const [r] = await this.rows<{ sessions: string; bounces: string; timed: string; median: string }>(
+      `SELECT count() AS sessions,
+              countIf(views = 1 AND events = 0) AS bounces,
+              countIf(views + events > 1) AS timed,
+              quantileExactLowIf(0.5)(duration, views + events > 1) AS median
+       FROM (${sessionsSql(this.table, `${IN_RANGE} AND type IN ('pageview', 'event')`)})`,
+      params(siteId, range),
+    );
+    return {
+      sessions: Number(r?.sessions ?? 0),
+      bounces: Number(r?.bounces ?? 0),
+      medianDurationSeconds: Number(r?.timed ?? 0) > 0 ? Math.floor(Number(r?.median)) : null,
+    };
   }
 
   async goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]> {

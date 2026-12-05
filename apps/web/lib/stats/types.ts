@@ -1,6 +1,7 @@
 import type { DateRange } from "../range";
 import type { GoalMatcher } from "../goals/types";
 import type { Dimension } from "./dimensions";
+import type { Engagement } from "./sessions";
 
 export interface Summary {
   /** Distinct pageview events (retried events are counted once). */
@@ -29,6 +30,8 @@ export interface Row {
 export interface Overview {
   summary: Summary;
   previous: Summary;
+  engagement: Engagement;
+  previousEngagement: Engagement;
   series: Point[];
   breakdowns: Partial<Record<Dimension, Row[]>>;
 }
@@ -82,5 +85,10 @@ export interface FunnelStats {
   funnel(siteId: string, range: DateRange, steps: readonly GoalMatcher[]): Promise<number[]>;
 }
 
+export interface EngagementStats {
+  /** Sessions, bounces and visit duration for the range. Sessions are derived, see sessions.ts. */
+  engagement(siteId: string, range: DateRange): Promise<Engagement>;
+}
+
 /** Everything the dashboard reads. Both adapters implement all of it. */
-export type AnalyticsStore = StatsSource & EventStats & GoalStats & FunnelStats;
+export type AnalyticsStore = StatsSource & EventStats & GoalStats & FunnelStats & EngagementStats;
