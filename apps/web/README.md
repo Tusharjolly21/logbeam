@@ -55,3 +55,28 @@ Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATAB
 `/signup` only exists when `LOGBEAM_ALLOW_SIGNUP=1`. Pages call `requireUser()` and `getCurrentWorkspace()` from `lib/auth.ts`.
 
 Not yet: password reset, email verification, Google sign-in, invitations.
+
+## Overview metrics
+
+- **Sessions** are derived, not stored: one visitor on one UTC day, split at gaps over 30 minutes (`lib/stats/sessions.ts`, mirrored in `sessions-sql.ts`). **Bounce rate** = sessions with one page view and no custom event / all sessions. **Visit duration** = median first-to-last event time over sessions with at least two events.
+- **Pages tabs**: Entry and Exit use each visitor-day's first and last page view; Hostnames groups page views by host.
+- **AI referrals** keeps entry referrers that are an AI assistant host or subdomain (`lib/stats/ai-sources.ts`).
+- **Active times** averages daily-unique visitors per weekday and hour over the last 28 local days, in the site's time zone (UTC until the per-site setting exists).
+- The **online** pill polls `/api/sites/<id>/realtime?count=1` every 30 seconds while the tab is visible.
+
+### Checking ClickHouse SQL against a real server
+
+`lib/stats/parity.integration.test.ts` runs `ClickHouseStats` and `MemoryStats` on the same demo events and requires equal results. It drops and recreates `logbeam.events`, so point it at a throwaway server only:
+
+```
+CLICKHOUSE_PARITY_URL=http://localhost:8123 pnpm --filter @logbeam/web test
+```
+
+It is skipped when the variable is not set.
+
+## Visitors and journeys
+
+- **Visitors** (`/dashboard/<siteId>/visitors`): visitor ids active in the range, most recently active first, with entry referrer and page, client and country. "Load more" grows `?limit=` by 50 up to 500.
+- **Journey** (`/dashboard/<siteId>/visitors/<visitorId>`): the visitor's page views and custom events over the 30 days up to now (or `?until=<ISO time>`), grouped into visits (30 minute gap) with time on page, and custom event properties on expand. If the site has goals, the journey ends at the first goal the visitor completed, which is shown as the conversion with "came from", "landed on", "converted on", client and country, first seen and time to convert. Pure logic: `lib/journeys/build.ts`.
+- In Private mode ids rotate daily, so a journey is one day. Product mode keeps ids across days, so the 30 day lookback and "first seen" are real there.
+

@@ -220,3 +220,137 @@ describe("MemoryStats engagement", () => {
     expect(o.previousEngagement).toEqual({ sessions: 0, bounces: 0, medianDurationSeconds: null });
   });
 });
+
+describe("MemoryStats entry, exit, hostname and AI referrals", () => {
+  const range = resolveRange({ range: "7d" }, now);
+  const stats = new MemoryStats([
+    // a: lands on /blog from ChatGPT, then /pricing, leaves on /signup
+    ev("2026-12-03T10:00:00Z", "a", "/blog", "chatgpt.com"),
+    ev("2026-12-03T10:01:00Z", "a", "/pricing", "example.com"),
+    ev("2026-12-03T10:02:00Z", "a", "/signup", "example.com"),
+    // b: lands on /blog from Perplexity (subdomain), leaves right away
+    ev("2026-12-03T11:00:00Z", "b", "/blog", "www.perplexity.ai"),
+    // c: lands on / from Google
+    ev("2026-12-03T12:00:00Z", "c", "/", "www.google.com"),
+    ev("2026-12-03T12:01:00Z", "c", "/pricing", "example.com"),
+    // d: direct, on another hostname
+    ev("2026-12-03T13:00:00Z", "d", "/", "", { host: "docs.example.com" }),
+  ]);
+
+  it("groups visitor-days by their first page view for entry pages", async () => {
+    expect(await stats.breakdown("s1", range, "entry_page", 10)).toEqual([
+      { key: "/blog", pageviews: 4, visitors: 2 },
+      { key: "/", pageviews: 3, visitors: 2 },
+    ]);
+  });
+
+  it("groups visitor-days by their last page view for exit pages", async () => {
+    expect(await stats.breakdown("s1", range, "exit_page", 10)).toEqual([
+      { key: "/signup", pageviews: 3, visitors: 1 },
+      { key: "/pricing", pageviews: 2, visitors: 1 },
+      { key: "/", pageviews: 1, visitors: 1 },
+      { key: "/blog", pageviews: 1, visitors: 1 },
+    ]);
+  });
+
+  it("breaks page views down by hostname", async () => {
+    expect(await stats.breakdown("s1", range, "hostname", 10)).toEqual([
+      { key: "example.com", pageviews: 6, visitors: 3 },
+      { key: "docs.example.com", pageviews: 1, visitors: 1 },
+    ]);
+  });
+
+  it("lists only AI assistants as AI referrals, by the visitor's entry referrer", async () => {
+    expect(await stats.breakdown("s1", range, "ai_source", 10)).toEqual([
+      { key: "chatgpt.com", pageviews: 3, visitors: 1 },
+      { key: "www.perplexity.ai", pageviews: 1, visitors: 1 },
+    ]);
+  });
+});
+
+describe("MemoryStats active times", () => {
+  // now is Friday 2026-12-04, so the window is 2026-11-07 .. 2026-12-04 (28 days).
+  const stats = new MemoryStats([
+    ev("2026-12-01T09:05:00Z", "a", "/"), // Tuesday 09:00
+    ev("2026-12-01T09:40:00Z", "a", "/pricing"), // same visitor, same hour: once
+    ev("2026-12-01T09:50:00Z", "b", "/"), // second visitor in that hour
+    ev("2026-11-24T09:10:00Z", "c", "/"), // Tuesday a week earlier
+    ev("2026-12-02T14:00:00Z", "a", "/", "", { type: "event", name: "signup" }), // custom events are activity too
+    ev("2026-11-06T09:00:00Z", "d", "/"), // before the window
+    ev("2026-12-01T09:00:00Z", "z", "/", "", { site_id: "other" }),
+  ]);
+
+  it("averages unique visitors per weekday and hour over the 4 occurrences of that weekday", async () => {
+    const t = await stats.activeTimes("s1", now, "UTC");
+    expect(t.cells[1]![9]).toBe(0.8); // Tuesday 09:00: (2 + 1) / 4
+    expect(t.cells[2]![14]).toBe(0.3); // Wednesday 14:00: 1 / 4
+    expect(t.cells[0]![9]).toBeNull();
+    expect(t.max).toBe(0.8);
+    expect(t).toMatchObject({ timeZone: "UTC", firstDay: "2026-11-07", lastDay: "2026-12-04" });
+  });
+
+  it("buckets by the local hour of the requested zone", async () => {
+    const t = await stats.activeTimes("s1", now, "Asia/Kolkata"); // UTC+5:30
+    // Tuesday Dec 1: a at 14:35 and 15:10, b at 15:20. Tuesday Nov 24: c at 14:40.
+    expect(t.cells[1]![14]).toBe(0.5); // a on Dec 1 + c on Nov 24 = 2, over 4 Tuesdays
+    expect(t.cells[1]![15]).toBe(0.5); // a and b on Dec 1 = 2
+    expect(t.cells[1]![9]).toBeNull();
+  });
+});
+
+describe("MemoryStats visitors", () => {
+  const range = resolveRange({ range: "7d" }, now);
+  const stats = new MemoryStats([
+    ev("2026-12-03T10:00:00Z", "a", "/blog", "www.bing.com", { country: "IN", device: "desktop", browser: "Chrome", os: "macOS" }),
+    ev("2026-12-03T10:01:00Z", "a", "/pricing", "example.com"),
+    ev("2026-12-03T10:02:00Z", "a", "/pricing", "", { type: "event", name: "pricing_viewed", props: '{"plan":"pro"}' }),
+    { ...ev("2026-12-03T10:01:00Z", "a", "/pricing", "example.com"), event_id: "id-dup" },
+    { ...ev("2026-12-03T10:01:00Z", "a", "/pricing", "example.com"), event_id: "id-dup" }, // retried
+    ev("2026-12-04T09:00:00Z", "b", "/", "example.com"), // self-referral is direct
+    ev("2026-12-04T09:00:00Z", "c", "/", "", { type: "event", name: "signup" }), // only a custom event
+    ev("2026-12-03T10:00:00Z", "z", "/", "", { site_id: "other" }),
+  ]);
+
+  it("lists visitors most recently active first, with their entry and client", async () => {
+    const rows = await stats.visitors("s1", range, 10, 0);
+    expect(rows.map((r) => r.visitorId)).toEqual(["b", "c", "a"]);
+    expect(rows[2]).toEqual({
+      visitorId: "a",
+      firstSeen: "2026-12-03T10:00:00.000Z",
+      lastSeen: "2026-12-03T10:02:00.000Z",
+      pageviews: 3,
+      events: 1,
+      entryPath: "/blog",
+      entryReferrer: "www.bing.com",
+      country: "IN",
+      device: "desktop",
+      browser: "Chrome",
+      os: "macOS",
+    });
+    expect(rows[0]).toMatchObject({ entryReferrer: "", entryPath: "/" });
+    expect(rows[1]).toMatchObject({ pageviews: 0, events: 1, entryPath: "" });
+  });
+
+  it("pages with limit and offset", async () => {
+    expect((await stats.visitors("s1", range, 1, 1)).map((r) => r.visitorId)).toEqual(["c"]);
+    expect(await stats.visitors("s1", range, 10, 3)).toEqual([]);
+  });
+
+  it("returns one visitor's events in order with parsed props", async () => {
+    const events = await stats.visitorEvents("s1", "a", new Date("2026-12-01T00:00:00Z"), new Date("2026-12-05T00:00:00Z"), 100);
+    expect(events.map((e) => [e.type, e.path])).toEqual([
+      ["pageview", "/blog"],
+      ["pageview", "/pricing"],
+      ["pageview", "/pricing"],
+      ["pageview", "/pricing"],
+      ["event", "/pricing"],
+    ]);
+    expect(events.at(-1)).toMatchObject({ name: "pricing_viewed", props: { plan: "pro" } });
+  });
+
+  it("respects the time window, the limit and the site", async () => {
+    expect(await stats.visitorEvents("s1", "a", new Date("2026-12-03T10:01:00Z"), new Date("2026-12-03T10:02:00Z"), 100)).toHaveLength(3);
+    expect(await stats.visitorEvents("s1", "a", new Date("2026-12-01T00:00:00Z"), new Date("2026-12-05T00:00:00Z"), 2)).toHaveLength(2);
+    expect(await stats.visitorEvents("other", "a", new Date("2026-12-01T00:00:00Z"), new Date("2026-12-05T00:00:00Z"), 100)).toEqual([]);
+  });
+});

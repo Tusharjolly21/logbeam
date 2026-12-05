@@ -1,11 +1,15 @@
 import type { DateRange } from "../range";
+import type { JourneyEvent, VisitorRow } from "../journeys/types";
+import { activeTimesWindow, localWeekdayHour, toActiveTimes, type ActiveHourRow, type ActiveTimes } from "./active-times";
+import { isAiHost } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { fillSeries } from "./series";
 import { pathPatternToRegex } from "../goals/pattern";
 import type { GoalMatcher } from "../goals/types";
 import { funnelLevel, reachedPerStep } from "./funnel";
+import { parseProps } from "./props";
 import { sessionize, summarizeSessions, type Engagement } from "./sessions";
-import type { EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
+import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary, VisitorStats } from "./types";
 
 /** The columns the dashboard reads. A subset of the ClickHouse events table. */
 export interface StoredEvent {
@@ -33,7 +37,11 @@ export interface StoredEvent {
 /** How each dimension is read from an event. Mirrors COLUMN in clickhouse.ts. */
 const READ: Record<Dimension, (ev: StoredEvent) => string> = {
   page: (ev) => ev.path,
+  entry_page: (ev) => ev.path,
+  exit_page: (ev) => ev.path,
+  hostname: (ev) => ev.host,
   source: (ev) => (ev.referrer === ev.host ? "" : ev.referrer),
+  ai_source: (ev) => (ev.referrer === ev.host ? "" : ev.referrer),
   utm_source: (ev) => ev.utm.utm_source ?? "",
   utm_medium: (ev) => ev.utm.utm_medium ?? "",
   utm_campaign: (ev) => ev.utm.utm_campaign ?? "",
@@ -48,7 +56,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per UTC day summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats {
+export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats {
   constructor(private readonly events: StoredEvent[]) {}
 
   private select(siteId: string, range: DateRange, type = "pageview"): StoredEvent[] {
@@ -81,7 +89,10 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
   async breakdown(siteId: string, range: DateRange, dimension: Dimension, limit: number): Promise<Row[]> {
     const read = READ[dimension];
     const events = this.select(siteId, range);
-    return ATTRIBUTION[dimension] === "entry" ? rank(byEntry(events, read), limit) : rank(byEvent(events, read), limit);
+    const attribution = ATTRIBUTION[dimension];
+    if (attribution === "event") return rank(byEvent(events, read), limit);
+    const rows = byVisitDay(events, read, attribution === "entry" ? "first" : "last");
+    return rank(dimension === "ai_source" ? rows.filter((r) => isAiHost(r.key)) : rows, limit);
   }
 
   async engagement(siteId: string, range: DateRange): Promise<Engagement> {
@@ -90,6 +101,75 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
       sessionize(day.map((ev) => ({ id: ev.event_id, t: Date.parse(ev.ts), kind: ev.type === "event" ? "event" : "pageview" }))),
     );
     return summarizeSessions(sessions);
+  }
+
+  async activeTimes(siteId: string, now: Date, timeZone: string): Promise<ActiveTimes> {
+    const window = activeTimesWindow(now, timeZone);
+    const range = { preset: "custom" as const, start: window.start, end: window.end, interval: "day" as const };
+    const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
+    // Unique visitors per weekday, hour and local date, summed over the dates.
+    const perHour = new Map<string, { weekday: number; hour: number; visitors: Set<string> }>();
+    for (const ev of events) {
+      const { weekday, hour, date } = localWeekdayHour(new Date(ev.ts), timeZone);
+      const key = `${date}|${hour}`;
+      const slot = perHour.get(key) ?? { weekday, hour, visitors: new Set<string>() };
+      slot.visitors.add(ev.visitor_id);
+      perHour.set(key, slot);
+    }
+    const sums = new Map<string, ActiveHourRow>();
+    for (const { weekday, hour, visitors } of perHour.values()) {
+      const key = `${weekday}|${hour}`;
+      const row = sums.get(key) ?? { weekday, hour, visitors: 0 };
+      row.visitors += visitors.size;
+      sums.set(key, row);
+    }
+    return toActiveTimes(window, [...sums.values()]);
+  }
+
+  async visitors(siteId: string, range: DateRange, limit: number, offset: number): Promise<VisitorRow[]> {
+    const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
+    const rows = [...groupBy(events, (ev) => ev.visitor_id)].map(([visitorId, evs]): VisitorRow => {
+      const sorted = [...evs].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+      const first = sorted[0]!;
+      const entry = sorted.find((e) => e.type === "pageview");
+      return {
+        visitorId,
+        firstSeen: new Date(first.ts).toISOString(),
+        lastSeen: new Date(sorted[sorted.length - 1]!.ts).toISOString(),
+        pageviews: new Set(sorted.filter((e) => e.type === "pageview").map((e) => e.event_id)).size,
+        events: new Set(sorted.filter((e) => e.type === "event").map((e) => e.event_id)).size,
+        entryPath: entry?.path ?? "",
+        entryReferrer: entry ? READ.source(entry) : "",
+        country: first.country,
+        device: first.device,
+        browser: first.browser,
+        os: first.os,
+      };
+    });
+    rows.sort((a, b) => Date.parse(b.lastSeen) - Date.parse(a.lastSeen) || compare(a.visitorId, b.visitorId));
+    return rows.slice(offset, offset + limit);
+  }
+
+  async visitorEvents(siteId: string, visitorId: string, from: Date, to: Date, limit: number): Promise<JourneyEvent[]> {
+    const range = { preset: "custom" as const, start: from, end: to, interval: "day" as const };
+    return [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")]
+      .filter((ev) => ev.visitor_id === visitorId)
+      .sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts) || compare(a.event_id, b.event_id))
+      .slice(0, limit)
+      .map((ev) => ({
+        id: ev.event_id,
+        ts: new Date(ev.ts).toISOString(),
+        type: ev.type === "event" ? "event" : "pageview",
+        name: ev.name,
+        host: ev.host,
+        path: ev.path,
+        referrer: ev.referrer,
+        country: ev.country,
+        device: ev.device,
+        browser: ev.browser,
+        os: ev.os,
+        props: parseProps(ev.props),
+      }));
   }
 
   async goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]> {
@@ -136,12 +216,12 @@ function byEvent(events: StoredEvent[], read: (ev: StoredEvent) => string): Row[
   return [...groupBy(events, read)].map(([key, evs]) => ({ key, ...count(evs) }));
 }
 
-/** Each visitor-day grouped by the value on its first page view. */
-function byEntry(events: StoredEvent[], read: (ev: StoredEvent) => string): Row[] {
+/** Each visitor-day grouped by the value on its first or last page view. */
+function byVisitDay(events: StoredEvent[], read: (ev: StoredEvent) => string, which: "first" | "last"): Row[] {
   const totals = new Map<string, Row>();
   for (const evs of groupBy(events, (ev) => `${ev.ts.slice(0, 10)}|${ev.visitor_id}`).values()) {
-    const first = evs.reduce((a, b) => (Date.parse(b.ts) < Date.parse(a.ts) ? b : a));
-    const key = read(first);
+    const pick = evs.reduce((a, b) => (which === "first" ? Date.parse(b.ts) < Date.parse(a.ts) : Date.parse(b.ts) > Date.parse(a.ts)) ? b : a);
+    const key = read(pick);
     const row = totals.get(key) ?? { key, pageviews: 0, visitors: 0 };
     row.visitors += 1;
     row.pageviews += new Set(evs.map((e) => e.event_id)).size;
@@ -174,15 +254,6 @@ export function goalPredicate(goal: GoalMatcher): (ev: StoredEvent) => boolean {
   if (goal.kind === "event") return (ev) => ev.type === "event" && ev.name === goal.match;
   const re = new RegExp(pathPatternToRegex(goal.match));
   return (ev) => ev.type === "pageview" && re.test(ev.path);
-}
-
-function parseProps(text: string): Record<string, unknown> {
-  try {
-    const v: unknown = JSON.parse(text);
-    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
 }
 
 /** Mirrors PROP_VALUE in clickhouse.ts. */

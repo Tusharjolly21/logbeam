@@ -18,12 +18,22 @@ export interface Panel {
 
 /** The breakdown cards on the overview page, in display order. */
 export const PANELS: readonly Panel[] = [
-  { id: "pages", title: "Pages", tabs: [{ dimension: "page", label: "Top pages", keyLabel: "Page", emptyLabel: "(unknown)" }] },
+  {
+    id: "pages",
+    title: "Pages",
+    tabs: [
+      { dimension: "page", label: "Top pages", keyLabel: "Page", emptyLabel: "(unknown)" },
+      { dimension: "entry_page", label: "Entry", keyLabel: "Entry page", emptyLabel: "(unknown)" },
+      { dimension: "exit_page", label: "Exit", keyLabel: "Exit page", emptyLabel: "(unknown)" },
+      { dimension: "hostname", label: "Hostnames", keyLabel: "Hostname", emptyLabel: "(unknown)" },
+    ],
+  },
   {
     id: "sources",
     title: "Sources",
     tabs: [
       { dimension: "source", label: "Referrers", keyLabel: "Source", emptyLabel: "Direct / none" },
+      { dimension: "ai_source", label: "AI referrals", keyLabel: "AI assistant", emptyLabel: "(none)" },
       { dimension: "utm_source", label: "UTM source", keyLabel: "Source", emptyLabel: "(no UTM source)" },
       { dimension: "utm_medium", label: "Medium", keyLabel: "Medium", emptyLabel: "(no UTM medium)" },
       { dimension: "utm_campaign", label: "Campaign", keyLabel: "Campaign", emptyLabel: "(no UTM campaign)" },

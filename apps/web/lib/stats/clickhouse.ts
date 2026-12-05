@@ -1,13 +1,17 @@
 import { createClient, type ClickHouseClient } from "@clickhouse/client";
 import type { DateRange } from "../range";
+import { activeTimesWindow, toActiveTimes, type ActiveTimes } from "./active-times";
+import type { JourneyEvent, VisitorRow } from "../journeys/types";
+import { AI_HOSTS } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { reachedPerStep } from "./funnel";
 import { fillSeries } from "./series";
 import type { GoalMatcher } from "../goals/types";
 import { pathPatternToRegex } from "../goals/pattern";
+import { parseProps } from "./props";
 import { sessionsSql } from "./sessions-sql";
 import type { Engagement } from "./sessions";
-import type { EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
+import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary, VisitorStats } from "./types";
 
 /**
  * Queries the `events` table written by the ingestion consumer:
@@ -40,9 +44,15 @@ const PROP_VALUE = `if(JSONType(props, {prop:String}) = 'String', JSONExtractStr
  * name is validated by `isDimension` before it reaches the adapter.
  * Self-referrals (referrer = own host) count as direct.
  */
+const SOURCE = "if(referrer = host, '', referrer)";
+
 const COLUMN: Record<Dimension, string> = {
   page: "path",
-  source: "if(referrer = host, '', referrer)",
+  entry_page: "path",
+  exit_page: "path",
+  hostname: "host",
+  source: SOURCE,
+  ai_source: SOURCE,
   utm_source: "utm['utm_source']",
   utm_medium: "utm['utm_medium']",
   utm_campaign: "utm['utm_campaign']",
@@ -72,7 +82,7 @@ function goalConditions(goals: readonly GoalMatcher[], values: Record<string, st
   });
 }
 
-export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats {
+export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -122,8 +132,11 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
   }
 
   async breakdown(siteId: string, range: DateRange, dimension: Dimension, limit: number): Promise<Row[]> {
-    const query = ATTRIBUTION[dimension] === "entry" ? this.entryQuery(COLUMN[dimension]) : this.eventQuery(COLUMN[dimension]);
-    const rows = await this.rows<{ key: string; pageviews: string; visitors: string }>(query, params(siteId, range, { limit }));
+    const attribution = ATTRIBUTION[dimension];
+    const expr = COLUMN[dimension];
+    const query = attribution === "event" ? this.eventQuery(expr) : this.visitDayQuery(expr, attribution === "entry" ? "argMin" : "argMax", dimension === "ai_source");
+    const extra = dimension === "ai_source" ? { limit, ai: [...AI_HOSTS] } : { limit };
+    const rows = await this.rows<{ key: string; pageviews: string; visitors: string }>(query, params(siteId, range, extra));
     return rows.map((r) => ({ key: r.key, pageviews: Number(r.pageviews), visitors: Number(r.visitors) }));
   }
 
@@ -139,17 +152,20 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
   }
 
   /**
-   * Each visitor-day grouped by the value on its first page view (its entry source), so later
-   * internal page views are not counted as "direct".
+   * Each visitor-day grouped by the value on its first (argMin) or last (argMax) page view, so
+   * later internal page views are not counted as "direct". With `aiOnly`, only referrers that
+   * are an AI assistant host or one of its subdomains are kept.
    */
-  private entryQuery(expr: string): string {
+  private visitDayQuery(expr: string, pick: "argMin" | "argMax", aiOnly: boolean): string {
+    const keep = aiOnly ? `WHERE arrayExists(h -> key = h OR endsWith(key, concat('.', h)), {ai:Array(String)})` : "";
     return `SELECT key, count() AS visitors, sum(pv) AS pageviews FROM (
          SELECT toDate(ts) AS d, visitor_id,
-                argMin(${expr}, ts) AS key,
+                ${pick}(${expr}, ts) AS key,
                 uniqExact(event_id) AS pv
          FROM ${this.table} WHERE ${WHERE}
          GROUP BY d, visitor_id
        )
+       ${keep}
        GROUP BY key ORDER BY visitors DESC, pageviews DESC, key ASC
        LIMIT {limit:UInt32}`;
   }
@@ -188,6 +204,79 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
       bounces: Number(r?.bounces ?? 0),
       medianDurationSeconds: Number(r?.timed ?? 0) > 0 ? Math.floor(Number(r?.median)) : null,
     };
+  }
+
+  async activeTimes(siteId: string, now: Date, timeZone: string): Promise<ActiveTimes> {
+    const window = activeTimesWindow(now, timeZone);
+    const local = "toTimeZone(ts, {tz:String})";
+    // Per weekday, hour and local date first, so a visitor counts once per hour of each day.
+    const rows = await this.rows<{ weekday: string; hour: string; visitors: string }>(
+      `SELECT weekday, hour, sum(v) AS visitors FROM (
+         SELECT toDayOfWeek(${local}) - 1 AS weekday, toHour(${local}) AS hour, toDate(${local}) AS d, uniqExact(visitor_id) AS v
+         FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
+         GROUP BY weekday, hour, d
+       )
+       GROUP BY weekday, hour`,
+      { site: siteId, start: ts(window.start), end: ts(window.end), tz: timeZone },
+    );
+    return toActiveTimes(window, rows.map((r) => ({ weekday: Number(r.weekday), hour: Number(r.hour), visitors: Number(r.visitors) })));
+  }
+
+  async visitors(siteId: string, range: DateRange, limit: number, offset: number): Promise<VisitorRow[]> {
+    const rows = await this.rows<Record<string, string>>(
+      `SELECT visitor_id,
+              toUnixTimestamp64Milli(min(ts)) AS first_seen,
+              toUnixTimestamp64Milli(max(ts)) AS last_seen,
+              uniqExactIf(event_id, type = 'pageview') AS pageviews,
+              uniqExactIf(event_id, type = 'event') AS events,
+              argMinIf(path, ts, type = 'pageview') AS entry_path,
+              argMinIf(if(referrer = host, '', referrer), ts, type = 'pageview') AS entry_referrer,
+              argMin(country, ts) AS country, argMin(device, ts) AS device, argMin(browser, ts) AS browser, argMin(os, ts) AS os
+       FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
+       GROUP BY visitor_id
+       ORDER BY max(ts) DESC, visitor_id ASC
+       LIMIT {limit:UInt32} OFFSET {offset:UInt32}`,
+      params(siteId, range, { limit, offset }),
+    );
+    return rows.map((r) => ({
+      visitorId: r.visitor_id!,
+      firstSeen: new Date(Number(r.first_seen)).toISOString(),
+      lastSeen: new Date(Number(r.last_seen)).toISOString(),
+      pageviews: Number(r.pageviews),
+      events: Number(r.events),
+      entryPath: r.entry_path!,
+      entryReferrer: r.entry_referrer!,
+      country: r.country!,
+      device: r.device!,
+      browser: r.browser!,
+      os: r.os!,
+    }));
+  }
+
+  async visitorEvents(siteId: string, visitorId: string, from: Date, to: Date, limit: number): Promise<JourneyEvent[]> {
+    const rows = await this.rows<Record<string, string>>(
+      `SELECT event_id, toUnixTimestamp64Milli(ts) AS ts_ms, type, name, host, path, referrer, country, device, browser, os, props
+       FROM ${this.table}
+       WHERE site_id = {site:String} AND visitor_id = {visitor:String} AND type IN ('pageview', 'event')
+         AND ts >= {start:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')}
+       ORDER BY ts ASC, event_id ASC
+       LIMIT {limit:UInt32}`,
+      { site: siteId, visitor: visitorId, start: ts(from), end: ts(to), limit },
+    );
+    return rows.map((r) => ({
+      id: r.event_id!,
+      ts: new Date(Number(r.ts_ms)).toISOString(),
+      type: r.type === "event" ? "event" : "pageview",
+      name: r.name!,
+      host: r.host!,
+      path: r.path!,
+      referrer: r.referrer!,
+      country: r.country!,
+      device: r.device!,
+      browser: r.browser!,
+      os: r.os!,
+      props: parseProps(r.props!),
+    }));
   }
 
   async goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]> {

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { OnlineNow } from "@/components/online-now";
 import { SiteSwitcher } from "@/components/site-switcher";
 import { SiteTabs } from "@/components/site-tabs";
 import { UsageBanner } from "@/components/usage-banner";
@@ -21,6 +22,7 @@ export default async function SiteLayout({ children, params }: { children: React
           <span className="text-lg font-semibold tracking-tight">LogBeam</span>
           <span className="text-muted">/</span>
           <SiteSwitcher current={site} sites={all} />
+          <OnlineNow siteId={site.id} />
           {demo && <span className="rounded bg-accent/10 px-1.5 py-0.5 text-xs font-medium text-accent">Sample data</span>}
         </div>
         <form action={logout} className="flex items-center gap-3 text-sm text-muted">
