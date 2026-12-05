@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { createGoal, type GoalFormState } from "@/app/dashboard/[siteId]/goals/actions";
+import { Segmented } from "./segmented";
 
 const field = "field";
 
@@ -19,17 +20,16 @@ export function GoalForm({ siteId }: { siteId: string }) {
       <input type="hidden" name="siteId" value={siteId} />
       <fieldset>
         <legend className="sr-only">Goal type</legend>
-        <div className="segmented">
-          {(["page", "event"] as const).map((k) => (
-            <label
-              key={k}
-              className="cursor-pointer rounded-[0.55rem] px-3 py-1.5 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink has-[:checked]:bg-surface-1 has-[:checked]:text-ink has-[:checked]:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(18,21,43,0.08)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
-            >
-              <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />
-              {k === "page" ? "Page visit" : "Custom event"}
-            </label>
-          ))}
-        </div>
+        <input type="hidden" name="kind" value={kind} />
+        <Segmented
+          label="Goal type"
+          items={[
+            { key: "page", label: "Page visit" },
+            { key: "event", label: "Custom event" },
+          ]}
+          value={kind}
+          onChange={(k) => setKind(k as typeof kind)}
+        />
       </fieldset>
       <div className="grid gap-2.5 sm:grid-cols-[1fr_1fr_auto]">
         <label className="block">

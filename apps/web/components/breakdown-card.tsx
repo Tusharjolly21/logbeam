@@ -2,8 +2,12 @@ import { hrefWith, type SearchParams } from "@/lib/dashboard/href";
 import { dimensionLabel } from "@/lib/dashboard/labels";
 import type { Panel, PanelTab } from "@/lib/dashboard/panels";
 import type { Row } from "@/lib/stats";
+import { rowMark, type Tone } from "@/lib/dashboard/marks";
 import { BarList } from "./bar-list";
 import { Card } from "./card";
+import { MarkTile } from "./mark-tile";
+
+const PANEL_TONE: Record<Panel["id"], Tone> = { pages: "blue", sources: "red", devices: "purple", countries: "teal" };
 
 /** One overview panel (Sources, Devices...) showing the rows of its selected tab. */
 export function BreakdownCard({ panel, tab, rows, params, basePath }: { panel: Panel; tab: PanelTab; rows: Row[]; params: SearchParams; basePath: string }) {
@@ -15,7 +19,13 @@ export function BreakdownCard({ panel, tab, rows, params, basePath }: { panel: P
   }));
   return (
     <Card title={panel.title} tabs={tabs}>
-      <BarList rows={rows.map((r) => ({ key: r.key, visitors: r.visitors, count: r.pageviews }))} keyLabel={tab.keyLabel} emptyLabel={tab.emptyLabel} label={(key) => dimensionLabel(tab.dimension, key)} />
+      <BarList rows={rows.map((r) => ({ key: r.key, visitors: r.visitors, count: r.pageviews }))} keyLabel={tab.keyLabel} emptyLabel={tab.emptyLabel} label={(key) => dimensionLabel(tab.dimension, key)}
+        tone={PANEL_TONE[panel.id]}
+        mark={(key) => {
+          const m = rowMark(tab.dimension, key);
+          return m && <MarkTile mark={m} />;
+        }}
+      />
     </Card>
   );
 }

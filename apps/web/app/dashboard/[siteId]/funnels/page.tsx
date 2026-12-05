@@ -4,6 +4,7 @@ import { FilterIcon } from "@/components/icons";
 import { FunnelChart } from "@/components/funnel-chart";
 import { FunnelForm } from "@/components/funnel-form";
 import { RangePicker } from "@/components/range-picker";
+import { Segmented } from "@/components/segmented";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { formatRate } from "@/lib/format";
 import { getFunnelStore, MAX_STEPS, MIN_STEPS } from "@/lib/funnels";
@@ -48,13 +49,7 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
       <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-5">
           {funnels.length > 1 && (
-            <nav aria-label="Funnels" className="segmented max-w-full overflow-x-auto !flex-nowrap [scrollbar-width:none] [&>*]:whitespace-nowrap">
-              {funnels.map((f) => (
-                <Link key={f.id} href={linkTo(f.id)} scroll={false} aria-current={f.id === selected?.id ? "page" : undefined}>
-                  {f.name}
-                </Link>
-              ))}
-            </nav>
+            <Segmented label="Funnels" items={funnels.map((f) => ({ key: f.id, label: f.name, href: linkTo(f.id) }))} value={selected?.id ?? ""} />
           )}
           {!selected ? (
             <Card title="Funnels">

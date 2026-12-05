@@ -37,7 +37,7 @@ export function FunnelChart({ report }: { report: FunnelReport }) {
                 </div>
                 <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-surface-0 ring-1 ring-inset ring-line" role="presentation">
                   <div
-                    className="anim-bar h-full rounded-full bg-[image:var(--beam)] transition-[width] duration-500 ease-out"
+                    className="anim-bar h-full rounded-full bg-accent transition-[width] duration-500 ease-out"
                     style={{ width: `${(s.visitors / first) * 100}%`, minWidth: s.visitors > 0 ? 6 : 0, opacity: 1 - Math.min(i, 5) * 0.1 }}
                   />
                 </div>

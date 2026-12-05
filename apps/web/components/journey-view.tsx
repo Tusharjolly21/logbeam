@@ -5,7 +5,7 @@ import type { Journey, JourneyStep, JourneyVisit } from "@/lib/journeys/types";
 import { gapBetween, longestStay, stayRatio } from "@/lib/journeys/view";
 import { CalendarIcon, ClockIcon, CodeIcon, CursorIcon, EnterIcon, FlagIcon, GlobeIcon, MonitorIcon } from "./icons";
 
-/** Three numbers in one panel, split by hairlines instead of three boxes. */
+/** Three numbers, each in its own small white tile. */
 function Totals({ journey }: { journey: Journey }) {
   const items = [
     { value: journey.pagesBefore, label: journey.conversion ? "Pages before" : "Pages" },
@@ -13,10 +13,10 @@ function Totals({ journey }: { journey: Journey }) {
     { value: journey.stepCount, label: journey.stepCount === 1 ? "Step" : "Steps" },
   ];
   return (
-    <dl className="card grid grid-cols-3 divide-x divide-line">
+    <dl className="grid grid-cols-3 gap-2">
       {items.map((i) => (
-        <div key={i.label} className="px-4 py-3.5">
-          <dd className="tabular font-display text-[1.75rem] font-semibold leading-tight tracking-tight">{formatCount(i.value)}</dd>
+        <div key={i.label} className="card px-3.5 py-3">
+          <dd className="tabular font-display text-[1.6rem] font-semibold leading-tight tracking-tight">{formatCount(i.value)}</dd>
           <dt className="mt-0.5 text-xs text-muted">{i.label}</dt>
         </div>
       ))}
@@ -27,7 +27,7 @@ function Totals({ journey }: { journey: Journey }) {
 function Fact({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
     <div className="flex items-start gap-3 px-4 py-3">
-      <span className="mt-px flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface-0 text-muted ring-1 ring-line">{icon}</span>
+      <span className="mt-px flex size-6 shrink-0 items-center justify-center text-muted">{icon}</span>
       <div className="min-w-0">
         <dt className="text-xs text-muted">{label}</dt>
         <dd className="mt-0.5 break-words text-sm font-medium">{children}</dd>
@@ -115,7 +115,7 @@ function Props({ props }: { props: Record<string, unknown> }) {
 function Node({ step }: { step: JourneyStep }) {
   if (step.conversion)
     return (
-      <span className="flex size-7 items-center justify-center rounded-full bg-[image:var(--beam)] text-white shadow-[0_0_0_4px_var(--accent-wash)]">
+      <span className="flex size-7 items-center justify-center rounded-full bg-accent text-white shadow-[0_0_0_4px_var(--accent-wash)]">
         <FlagIcon width={14} height={14} />
       </span>
     );
@@ -132,14 +132,14 @@ function Node({ step }: { step: JourneyStep }) {
   );
 }
 
-function Step({ step, longest, timeZone }: { step: JourneyStep; longest: number; timeZone: string }) {
+function Step({ step, longest, timeZone, first }: { step: JourneyStep; longest: number; timeZone: string; first: boolean }) {
   const isEvent = step.kind === "event";
   return (
     <li className="relative flex gap-3">
       <div className="relative z-10 pt-2.5">
         <Node step={step} />
       </div>
-      <div className={`min-w-0 flex-1 rounded-lg px-3 py-2.5 ${step.conversion ? "bg-accent/10 ring-1 ring-accent/30" : ""}`}>
+      <div className={`min-w-0 flex-1 rounded-lg px-3 py-2.5 ${step.conversion ? "bg-accent/10 ring-1 ring-accent/25" : ""}`}>
         <div className="flex items-baseline justify-between gap-3">
           <p className="min-w-0 text-sm">
             {step.conversion ? (
@@ -161,7 +161,7 @@ function Step({ step, longest, timeZone }: { step: JourneyStep; longest: number;
               </>
             ) : (
               <>
-                <span className="text-muted">Viewed</span> <span className="break-all font-medium">{step.path || "/"}</span>
+                <span className="text-muted">{first ? "Landed on" : "Went to"}</span> <span className="break-all font-medium">{step.path || "/"}</span>
               </>
             )}
             {isEvent && <span className="text-muted"> on {step.path || "/"}</span>}
@@ -189,7 +189,7 @@ function Visit({ visit, longest, timeZone }: { visit: JourneyVisit; longest: num
     <section className="card overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-surface-0 text-muted ring-1 ring-line">
+          <span className="flex size-7 items-center justify-center text-muted">
             <GlobeIcon />
           </span>
           <div>
@@ -202,8 +202,8 @@ function Visit({ visit, longest, timeZone }: { visit: JourneyVisit; longest: num
         </span>
       </header>
       <ol className="relative space-y-0.5 p-2 before:absolute before:bottom-6 before:left-[22px] before:top-6 before:w-px before:bg-line">
-        {visit.steps.map((s) => (
-          <Step key={s.id} step={s} longest={longest} timeZone={timeZone} />
+        {visit.steps.map((s, i) => (
+          <Step key={s.id} step={s} longest={longest} timeZone={timeZone} first={i === 0} />
         ))}
       </ol>
     </section>

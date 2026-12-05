@@ -1,38 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { countAt } from "@/lib/motion";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
+import { useEffect } from "react";
 
-const DURATION_MS = 800;
+const SPRING = { type: "spring", stiffness: 120, damping: 22, mass: 0.9 } as const;
 
 /**
- * Shows `format(value)` and, when `value` changes (a new date range, a refresh), counts from the
- * old number to the new one. The first render shows the final number, so there is no flash and no
- * wrong value without JavaScript. People who ask for reduced motion get the number at once.
+ * Shows `format(value)` and, when `value` changes (a new date range, a refresh), springs from the
+ * old number to the new one. The number lives in a motion value, so the count does not re-render
+ * React. The first render shows the final number, so there is no flash and no wrong value without
+ * JavaScript. People who ask for reduced motion get the number at once.
  */
 export function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
-  const [shown, setShown] = useState(value);
-  const current = useRef(value);
+  const reduce = useReducedMotion();
+  const mv = useMotionValue(value);
+  const text = useTransform(mv, (n) => format(Math.round(n)));
 
   useEffect(() => {
-    const from = current.current;
-    if (from === value) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      current.current = value;
-      setShown(value);
+    if (reduce) {
+      mv.set(value);
       return;
     }
-    let frame = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const n = countAt(from, value, now - start, DURATION_MS);
-      current.current = n;
-      setShown(n);
-      if (n !== value) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [value]);
+    const controls = animate(mv, value, SPRING);
+    return () => controls.stop();
+  }, [value, reduce, mv]);
 
-  return <>{format(shown)}</>;
+  return <motion.span>{text}</motion.span>;
 }

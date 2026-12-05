@@ -11,16 +11,16 @@ import { VisitorAvatar } from "./visitor-avatar";
 export function PurchasingJourneysTable({ rows, basePath, query }: { rows: PurchasingJourney[]; basePath: string; query: Record<string, string | undefined> }) {
   if (rows.length === 0) return <EmptyState icon={<CardIcon />} title="No purchases in this period">Try a longer date range.</EmptyState>;
   return (
-    <div className="mt-4 overflow-x-auto">
-      <table className="w-full min-w-[720px] text-sm">
+    <div className="tray mt-4 overflow-x-auto">
+      <table className="dtable min-w-[720px]">
         <thead>
-          <tr className="text-xs text-muted">
-            <th className="pb-2 text-left font-medium">Customer</th>
-            <th className="pb-2 text-right font-medium">Amount</th>
-            <th className="pb-2 pl-6 text-left font-medium">Came from · landed on</th>
-            <th className="w-20 pb-2 text-right font-medium">Pages</th>
-            <th className="pb-2 text-right font-medium">Time to pay</th>
-            <th className="pb-2 text-right font-medium">Paid</th>
+          <tr>
+            <th className="text-left">Customer</th>
+            <th className="text-right">Amount</th>
+            <th className="text-left">Came from · landed on</th>
+            <th className="w-20 text-right">Pages</th>
+            <th className="text-right">Time to pay</th>
+            <th className="text-right">Paid</th>
           </tr>
         </thead>
         <tbody>
@@ -29,18 +29,18 @@ export function PurchasingJourneysTable({ rows, basePath, query }: { rows: Purch
             const params = new URLSearchParams({ ...(query.range ? { range: query.range } : {}), ...(query.from ? { from: query.from } : {}), ...(query.to ? { to: query.to } : {}), payment: r.purchase.ts });
             const flag = countryFlag(r.country);
             return (
-              <tr key={r.purchase.eventId} className="row-hover border-t border-line">
-                <td className="py-2.5 pr-3">
+              <tr key={r.purchase.eventId}>
+                <td>
                   <Link href={`${basePath}/visitors/${encodeURIComponent(r.purchase.visitorId)}?${params}`} className="flex items-center gap-2.5 rounded-lg hover:underline">
                     <VisitorAvatar label={label} />
                     <span className="font-medium">{label}</span>
                     {flag && <span aria-hidden>{flag}</span>}
                   </Link>
                 </td>
-                <td className="tabular py-2 text-right font-medium" title={r.purchase.orderId ? `Order ${r.purchase.orderId}` : undefined}>
+                <td className="tabular text-right font-medium" title={r.purchase.orderId ? `Order ${r.purchase.orderId}` : undefined}>
                   {formatMoney(r.purchase.amountCents, r.purchase.currency)}
                 </td>
-                <td className="max-w-64 truncate py-2 pl-6 pr-3" title={r.known ? `${r.cameFrom || "Direct"} · ${r.landedOn || "(no page view)"}` : undefined}>
+                <td className="max-w-64 truncate" title={r.known ? `${r.cameFrom || "Direct"} · ${r.landedOn || "(no page view)"}` : undefined}>
                   {r.known ? (
                     <>
                       <span className="text-muted">{r.cameFrom || "Direct"}</span> · {r.landedOn || "–"}
@@ -51,9 +51,9 @@ export function PurchasingJourneysTable({ rows, basePath, query }: { rows: Purch
                     </span>
                   )}
                 </td>
-                <td className="tabular py-2 text-right text-muted">{r.known ? formatCount(r.pagesBefore) : "–"}</td>
-                <td className="py-2 text-right text-muted">{r.timeToPaySeconds === null ? "–" : r.timeToPaySeconds < 1 ? "Same visit" : formatSpan(r.timeToPaySeconds)}</td>
-                <td className="py-2 text-right text-muted">{formatDateTime(r.purchase.ts)}</td>
+                <td className="tabular text-right text-muted">{r.known ? formatCount(r.pagesBefore) : "–"}</td>
+                <td className="text-right text-muted">{r.timeToPaySeconds === null ? "–" : r.timeToPaySeconds < 1 ? "Same visit" : formatSpan(r.timeToPaySeconds)}</td>
+                <td className="text-right text-muted">{formatDateTime(r.purchase.ts)}</td>
               </tr>
             );
           })}

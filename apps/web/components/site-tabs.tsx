@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
@@ -18,6 +19,7 @@ const RANGE_PARAMS = ["range", "from", "to"];
 
 export function SiteTabs({ siteId }: { siteId: string }) {
   const pathname = usePathname();
+  const reduce = useReducedMotion();
   const search = useSearchParams();
   // Keep the selected date range when switching tabs.
   const keep = new URLSearchParams();
@@ -28,7 +30,7 @@ export function SiteTabs({ siteId }: { siteId: string }) {
   const qs = keep.size ? `?${keep}` : "";
   const base = `/dashboard/${siteId}`;
   return (
-    <nav aria-label="Site sections" className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 text-sm [scrollbar-width:none] sm:mx-0 sm:px-0">
+    <nav aria-label="Site sections" className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 text-sm [scrollbar-width:none] sm:mx-0 sm:px-0">
       {TABS.map((t) => {
         const href = t.path ? `${base}/${t.path}` : base;
         const active = t.path ? pathname.startsWith(href) : pathname === base;
@@ -37,10 +39,17 @@ export function SiteTabs({ siteId }: { siteId: string }) {
             key={t.path}
             href={`${href}${qs}`}
             aria-current={active ? "page" : undefined}
-            className={`relative shrink-0 px-3.5 py-3 font-medium transition-colors ${active ? "text-ink" : "text-muted hover:text-ink"}`}
+            className={`relative shrink-0 rounded-full px-3.5 py-1.5 font-medium transition-colors ${active ? "text-ink" : "text-muted hover:text-ink"}`}
           >
-            {t.label}
-            {active && <span aria-hidden className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-[image:var(--beam)]" />}
+            {active && (
+              <motion.span
+                layoutId="site-tab-pill"
+                aria-hidden
+                className="absolute inset-0 rounded-full bg-tray"
+                transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 38, mass: 0.8 }}
+              />
+            )}
+            <span className="relative">{t.label}</span>
           </Link>
         );
       })}

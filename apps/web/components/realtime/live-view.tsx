@@ -1,12 +1,24 @@
 "use client";
 
+import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { formatCount } from "@/lib/format";
 import { EmptyState } from "../card";
 import { InboxIcon } from "../icons";
-import { describeEvent, timeAgo, visitorDetails, visitorHue } from "@/lib/realtime/format";
+import {
+  describeEvent,
+  timeAgo,
+  visitorDetails,
+  visitorHue,
+} from "@/lib/realtime/format";
 import { newIds, nextPollDelay } from "@/lib/realtime/poll";
-import type { LiveEvent, MinuteBucket, RealtimeSnapshot } from "@/lib/realtime/types";
+import type {
+  LiveEvent,
+  MinuteBucket,
+  RealtimeSnapshot,
+} from "@/lib/realtime/types";
+
+const SPRING = { type: "spring", stiffness: 420, damping: 36 } as const;
 
 type Status = "live" | "paused" | "error";
 
@@ -25,14 +37,18 @@ function useRealtime(siteId: string, initial: RealtimeSnapshot | null) {
 
     const schedule = () => {
       clearTimeout(timer);
-      if (!stopped && document.visibilityState === "visible") timer = setTimeout(tick, nextPollDelay(failures));
+      if (!stopped && document.visibilityState === "visible")
+        timer = setTimeout(tick, nextPollDelay(failures));
     };
 
     async function tick() {
       controller?.abort();
       controller = new AbortController();
       try {
-        const res = await fetch(`/api/sites/${encodeURIComponent(siteId)}/realtime`, { signal: controller.signal, cache: "no-store" });
+        const res = await fetch(
+          `/api/sites/${encodeURIComponent(siteId)}/realtime`,
+          { signal: controller.signal, cache: "no-store" },
+        );
         if (res.status === 401) {
           window.location.assign("/login");
           return;
@@ -87,27 +103,39 @@ function useNow(intervalMs = 5_000) {
   return now;
 }
 
-export function LiveView({ siteId, domain, initial }: { siteId: string; domain: string; initial: RealtimeSnapshot | null }) {
+export function LiveView({
+  siteId,
+  domain,
+  initial,
+}: {
+  siteId: string;
+  domain: string;
+  initial: RealtimeSnapshot | null;
+}) {
   const { snap, status, fresh } = useRealtime(siteId, initial);
   const now = useNow();
 
   return (
     <div className="space-y-5">
       <section className="card relative overflow-hidden p-6">
-        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-[image:var(--beam)] opacity-[0.07] blur-3xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div>
             <StatusLabel status={status} />
             <p className="mt-3 flex flex-wrap items-baseline gap-x-3">
-              <span className="tabular font-display text-[3.5rem] font-semibold leading-none tracking-tight" aria-live="polite">
+              <span
+                className="tabular font-display text-[3.5rem] font-semibold leading-none tracking-tight"
+                aria-live="polite"
+              >
                 {snap ? formatCount(snap.visitors) : "–"}
               </span>
               <span className="text-sm text-muted">
-                {snap?.visitors === 1 ? "visitor" : "visitors"} on {domain} right now
+                {snap?.visitors === 1 ? "visitor" : "visitors"} on {domain}{" "}
+                right now
               </span>
             </p>
             <p className="mt-2 text-xs text-muted">
-              Active in the last {snap?.windowMinutes ?? 5} minutes · {snap ? formatCount(snap.pageviews) : "–"} pageviews
+              Active in the last {snap?.windowMinutes ?? 5} minutes ·{" "}
+              {snap ? formatCount(snap.pageviews) : "–"} pageviews
             </p>
           </div>
           {snap && <MinuteBars minutes={snap.minutes} />}
@@ -123,31 +151,52 @@ export function LiveView({ siteId, domain, initial }: { siteId: string; domain: 
 }
 
 function StatusLabel({ status }: { status: Status }) {
-  const label = { live: "Live", paused: "Paused while this tab is hidden", error: "Reconnecting…" }[status];
+  const label = {
+    live: "Live",
+    paused: "Paused while this tab is hidden",
+    error: "Reconnecting…",
+  }[status];
   return (
-    <span className={`chip ${status === "live" ? "!border-good/30 !bg-good/10 !text-good" : ""}`}>
+    <span
+      className={`chip ${status === "live" ? "!border-good/30 !bg-good/10 !text-good" : ""}`}
+    >
       <span className="relative flex size-2">
-        {status === "live" && <span className="absolute inline-flex size-full animate-ping rounded-full bg-good opacity-60 motion-reduce:hidden" />}
-        <span className={`relative inline-flex size-2 rounded-full ${status === "live" ? "bg-good" : status === "error" ? "bg-critical" : "bg-muted"}`} />
+        {status === "live" && (
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-good opacity-60 motion-reduce:hidden" />
+        )}
+        <span
+          className={`relative inline-flex size-2 rounded-full ${status === "live" ? "bg-good" : status === "error" ? "bg-critical" : "bg-muted"}`}
+        />
       </span>
       {label}
     </span>
   );
 }
 
-const minuteFmt = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" });
+const minuteFmt = new Intl.DateTimeFormat("en", {
+  hour: "numeric",
+  minute: "2-digit",
+});
 
 /** Visitors per minute over the last 30 minutes. */
 function MinuteBars({ minutes }: { minutes: MinuteBucket[] }) {
   const max = Math.max(1, ...minutes.map((m) => m.visitors));
   return (
     <figure className="w-full sm:w-96">
-      <div className="flex h-20 items-end gap-[3px]" role="img" aria-label="Visitors per minute, last 30 minutes">
+      <div
+        className="flex h-20 items-end gap-[3px]"
+        role="img"
+        aria-label="Visitors per minute, last 30 minutes"
+      >
         {minutes.map((m) => (
-          <div
+          <motion.div
             key={m.t}
-            className={`flex-1 rounded-full transition-[height] duration-500 ease-out ${m.visitors ? "bg-[image:var(--beam)]" : "bg-line"}`}
-            style={{ height: `${Math.max(m.visitors ? 8 : 4, (m.visitors / max) * 100)}%` }}
+            className={`flex-1 rounded-full ${m.visitors ? "bg-accent" : "bg-line"}`}
+            initial={false}
+            animate={{
+              height: `${Math.max(m.visitors ? 8 : 4, (m.visitors / max) * 100)}%`,
+            }}
+            transition={SPRING}
             title={`${minuteFmt.format(new Date(m.t))}: ${m.visitors} visitors, ${m.pageviews} pageviews`}
           />
         ))}
@@ -160,72 +209,151 @@ function MinuteBars({ minutes }: { minutes: MinuteBucket[] }) {
   );
 }
 
-function ActivePages({ pages, total }: { pages: { path: string; visitors: number }[]; total: number }) {
+function ActivePages({
+  pages,
+  total,
+}: {
+  pages: { path: string; visitors: number }[];
+  total: number;
+}) {
   const max = Math.max(1, ...pages.map((p) => p.visitors));
   return (
     <section className="card p-5">
-      <h2 className="font-display text-base font-semibold tracking-tight">Active pages</h2>
+      <h2 className="font-display text-base font-semibold tracking-tight">
+        Active pages
+      </h2>
       {pages.length === 0 ? (
-        <EmptyState icon={<InboxIcon />} title={total === 0 ? "Nobody is on the site right now" : "No page views in the last few minutes"}>
+        <EmptyState
+          icon={<InboxIcon />}
+          title={
+            total === 0
+              ? "Nobody is on the site right now"
+              : "No page views in the last few minutes"
+          }
+        >
           Pages with visitors show up here as they are opened.
         </EmptyState>
       ) : (
         <ul className="mt-4 space-y-1 text-sm">
-          {pages.map((p) => (
-            <li key={p.path} className="flex items-center gap-3">
-              <div className="relative h-8 min-w-0 flex-1">
-                <div className="anim-bar absolute inset-y-0 left-0 rounded-lg transition-[width] duration-500 ease-out" style={{ width: `${Math.max(2, (p.visitors / max) * 100)}%`, background: "linear-gradient(90deg, var(--bar-strong), var(--bar))" }} />
-                <span className="relative block truncate px-2.5 leading-8" title={p.path}>
-                  {p.path || "/"}
+          <AnimatePresence initial={false} mode="popLayout">
+            {pages.map((p) => (
+              <motion.li
+                key={p.path}
+                layout
+                transition={SPRING}
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                className="flex items-center gap-3"
+              >
+                <div className="relative h-8 min-w-0 flex-1">
+                  <motion.div
+                    className="absolute inset-y-0 left-0 rounded-lg"
+                    initial={false}
+                    animate={{
+                      width: `${Math.max(2, (p.visitors / max) * 100)}%`,
+                    }}
+                    transition={SPRING}
+                    style={{
+                      background:
+                        "color-mix(in srgb, var(--tone-blue) var(--bar-mix), transparent)",
+                    }}
+                  />
+                  <span
+                    className="relative block truncate px-2.5 leading-8"
+                    title={p.path}
+                  >
+                    {p.path || "/"}
+                  </span>
+                </div>
+                <span className="tabular w-10 text-right font-medium">
+                  {formatCount(p.visitors)}
                 </span>
-              </div>
-              <span className="tabular w-10 text-right font-medium">{formatCount(p.visitors)}</span>
-            </li>
-          ))}
+              </motion.li>
+            ))}
+          </AnimatePresence>
         </ul>
       )}
     </section>
   );
 }
 
-function Feed({ feed, fresh, now }: { feed: LiveEvent[]; fresh: Set<string>; now: Date }) {
+function Feed({
+  feed,
+  fresh,
+  now,
+}: {
+  feed: LiveEvent[];
+  fresh: Set<string>;
+  now: Date;
+}) {
   return (
     <section className="card p-5">
-      <h2 className="font-display text-base font-semibold tracking-tight">Live feed</h2>
+      <h2 className="font-display text-base font-semibold tracking-tight">
+        Live feed
+      </h2>
       {feed.length === 0 ? (
         <EmptyState icon={<InboxIcon />} title="Waiting for activity">
           Page views and events show up here as they happen.
         </EmptyState>
       ) : (
-        <ol className="mt-3 max-h-[32rem] divide-y divide-line overflow-y-auto text-sm" aria-label="Recent page views and events">
-          {feed.map((e) => {
-            const { verb, target } = describeEvent(e);
-            const details = visitorDetails(e);
-            return (
-              <li key={e.id} className={`flex items-start gap-3 rounded-lg px-1 py-2.5 ${fresh.has(e.id) ? "anim-flash" : ""}`}>
-                <span className="mt-1.5 size-2 shrink-0 rounded-full" style={{ background: `hsl(${visitorHue(e.visitor)} 65% 55%)` }} title={`Visitor ${e.visitor}`} aria-hidden />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate">
-                    <span className="text-muted">{verb} </span>
-                    {e.type === "event" ? (
-                      <span className="rounded bg-accent/10 px-1 py-px font-mono text-xs text-accent">{target}</span>
-                    ) : (
-                      <span className="font-medium">{target}</span>
-                    )}
-                    {e.type === "event" && e.path && <span className="text-muted"> on {e.path}</span>}
-                  </p>
-                  <p className="truncate text-xs text-muted">
-                    Visitor {e.visitor}
-                    {details && ` · ${details}`}
-                    {e.referrer && ` · from ${e.referrer}`}
-                  </p>
-                </div>
-                <time dateTime={e.ts} className="tabular shrink-0 text-xs text-muted" title={new Date(e.ts).toLocaleString()}>
-                  {timeAgo(e.ts, now)}
-                </time>
-              </li>
-            );
-          })}
+        <ol
+          className="mt-3 max-h-[32rem] divide-y divide-line overflow-y-auto text-sm"
+          aria-label="Recent page views and events"
+        >
+          <AnimatePresence initial={false} mode="popLayout">
+            {feed.map((e) => {
+              const { verb, target } = describeEvent(e);
+              const details = visitorDetails(e);
+              return (
+                <motion.li
+                  key={e.id}
+                  layout
+                  transition={SPRING}
+                  initial={{ opacity: 0, y: -14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className={`flex items-start gap-3 rounded-lg px-1 py-2.5 ${fresh.has(e.id) ? "anim-flash" : ""}`}
+                >
+                  <span
+                    className="mt-1.5 size-2 shrink-0 rounded-full"
+                    style={{
+                      background: `hsl(${visitorHue(e.visitor)} 65% 55%)`,
+                    }}
+                    title={`Visitor ${e.visitor}`}
+                    aria-hidden
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate">
+                      <span className="text-muted">{verb} </span>
+                      {e.type === "event" ? (
+                        <span className="rounded bg-accent/10 px-1 py-px font-mono text-xs text-accent">
+                          {target}
+                        </span>
+                      ) : (
+                        <span className="font-medium">{target}</span>
+                      )}
+                      {e.type === "event" && e.path && (
+                        <span className="text-muted"> on {e.path}</span>
+                      )}
+                    </p>
+                    <p className="truncate text-xs text-muted">
+                      Visitor {e.visitor}
+                      {details && ` · ${details}`}
+                      {e.referrer && ` · from ${e.referrer}`}
+                    </p>
+                  </div>
+                  <time
+                    dateTime={e.ts}
+                    className="tabular shrink-0 text-xs text-muted"
+                    title={new Date(e.ts).toLocaleString()}
+                  >
+                    {timeAgo(e.ts, now)}
+                  </time>
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
         </ol>
       )}
     </section>

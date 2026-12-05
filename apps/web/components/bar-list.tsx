@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import type { Tone } from "@/lib/dashboard/marks";
 import { formatCount } from "@/lib/format";
 import { EmptyState } from "./card";
 import { InboxIcon } from "./icons";
@@ -22,6 +24,8 @@ export function BarList({
   label = (key) => key || null,
   countLabel = "Views",
   href,
+  tone = "blue",
+  mark,
 }: {
   rows: BarRow[];
   keyLabel: string;
@@ -29,6 +33,10 @@ export function BarList({
   label?: (key: string) => string | null;
   countLabel?: string;
   href?: (key: string) => string;
+  /** Colour of the bars. Each overview panel has its own, so they are told apart at a glance. */
+  tone?: Tone;
+  /** Small tile shown before a label. */
+  mark?: (key: string) => ReactNode;
 }) {
   if (rows.length === 0) return <EmptyState icon={<InboxIcon />} title="No data for this period">Try a longer date range.</EmptyState>;
   const max = Math.max(1, ...rows.map((r) => r.visitors));
@@ -49,18 +57,21 @@ export function BarList({
               <td className="py-[3px] pr-3">
                 <div className="relative h-8">
                   <div
-                    className="anim-bar absolute inset-y-0 left-0 rounded-lg transition-[width,background-color] duration-500 ease-out group-hover:brightness-110"
-                    style={{ width: `${Math.max(2, (r.visitors / max) * 100)}%`, background: "linear-gradient(90deg, var(--bar-strong), var(--bar))" }}
+                    className="anim-bar absolute inset-y-0 left-0 rounded-lg transition-[width,filter] duration-500 ease-out group-hover:brightness-95"
+                    style={{ width: `${Math.max(2, (r.visitors / max) * 100)}%`, background: `color-mix(in srgb, var(--tone-${tone}) var(--bar-mix), transparent)` }}
                   />
-                  {href ? (
-                    <Link href={href(r.key)} scroll={false} className="relative block truncate px-2.5 leading-8 hover:underline" title={text ?? emptyLabel}>
-                      {text ?? <span className="text-muted">{emptyLabel}</span>}
-                    </Link>
-                  ) : (
-                    <span className="relative block truncate px-2.5 leading-8" title={text ?? emptyLabel}>
-                      {text ?? <span className="text-muted">{emptyLabel}</span>}
-                    </span>
-                  )}
+                  <div className="relative flex h-8 items-center gap-2 px-2.5">
+                    {mark?.(r.key)}
+                    {href ? (
+                      <Link href={href(r.key)} scroll={false} className="block min-w-0 truncate hover:underline" title={text ?? emptyLabel}>
+                        {text ?? <span className="text-muted">{emptyLabel}</span>}
+                      </Link>
+                    ) : (
+                      <span className="block min-w-0 truncate" title={text ?? emptyLabel}>
+                        {text ?? <span className="text-muted">{emptyLabel}</span>}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </td>
               <td className="tabular text-right font-medium">{formatCount(r.visitors)}</td>

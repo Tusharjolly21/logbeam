@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Segmented } from "./segmented";
 import { hrefWith, type SearchParams } from "@/lib/dashboard/href";
 import { formatDay, PRESETS, type DateRange } from "@/lib/range";
 
@@ -14,18 +14,11 @@ export function RangePicker({ range, basePath, params = {} }: { range: DateRange
   const custom = range.preset === "custom";
   return (
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-      <nav aria-label="Date range" className="segmented max-w-full overflow-x-auto !flex-nowrap [scrollbar-width:none]">
-        {PRESETS.map((p) => (
-          <Link
-            key={p.value}
-            href={hrefWith(basePath, params, { range: p.value, from: null, to: null })}
-            aria-current={range.preset === p.value ? "page" : undefined}
-            className="whitespace-nowrap"
-          >
-            {p.label}
-          </Link>
-        ))}
-      </nav>
+      <Segmented
+        label="Date range"
+        items={PRESETS.map((p) => ({ key: p.value, label: p.label, href: hrefWith(basePath, params, { range: p.value, from: null, to: null }) }))}
+        value={range.preset}
+      />
       <form action={basePath} method="get" className="flex w-full items-center gap-1.5 text-sm sm:w-auto">
         <input type="hidden" name="range" value="custom" />
         {kept.map(([k, v]) => (

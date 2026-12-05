@@ -42,7 +42,7 @@ export function AuthCard({ title, subtitle, children }: { title: string; subtitl
         <ul className="space-y-2 text-sm text-muted">
           {POINTS.map((p) => (
             <li key={p} className="flex items-center gap-2.5">
-              <span className="size-1.5 rounded-full bg-[image:var(--beam)]" aria-hidden />
+              <span className="size-1.5 rounded-full bg-accent" aria-hidden />
               {p}
             </li>
           ))}

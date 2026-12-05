@@ -10,7 +10,7 @@ export function UserMenu({ email }: { email: string }) {
   return (
     <Menu
       label="Account menu"
-      summaryClassName="flex size-9 items-center justify-center rounded-full bg-[image:var(--beam)] text-sm font-semibold text-white shadow-sm ring-2 ring-surface-1 transition hover:brightness-110"
+      summaryClassName="flex size-9 items-center justify-center rounded-full bg-accent text-sm font-semibold text-white shadow-sm ring-2 ring-surface-1 transition hover:brightness-110"
       summary={<span aria-hidden>{(email[0] ?? "?").toUpperCase()}</span>}
       panelClassName="right-0 mt-2 w-64 card p-1.5 !shadow-[var(--shadow-pop)]"
     >

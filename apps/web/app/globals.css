@@ -3,86 +3,110 @@
 /*
  * LogBeam design tokens.
  *
- * One idea carries the look: a beam of light. Surfaces are quiet, cool and low-contrast so the
- * beam gradient (violet to cyan) is the only loud thing: the chart line, the logo, the primary
- * button and the glow behind the header. Everything else uses these tokens, never raw colours.
+ * Calm, neutral and classic: Apple-style greys, one blue accent, white cards on a light grey page
+ * (near-black cards on a dark page). Content sits in "trays": a slightly darker rounded frame
+ * around a white card. Six tones tint the bar lists. Motion is spring based (framer-motion) and
+ * stops for people who ask for reduced motion.
  *
- * Scale: radius 16 (cards), 12 (controls), 999 (pills). Type: Bricolage Grotesque for titles and
- * numbers, Instrument Sans for everything else.
+ * Scale: radius 20 (cards), 12 (controls), 999 (pills). Type: Inter Variable throughout.
  */
 :root {
   color-scheme: light;
-  --surface-0: #f3f4fa;
+  --surface-0: #f5f5f7;
   --surface-1: #ffffff;
-  --surface-2: #f8f9fd;
-  --border: #e3e5f0;
-  --border-strong: #cfd2e3;
-  --grid: #eaecf5;
-  --text-primary: #12152b;
-  --text-secondary: #5a6080;
-  --accent: #5846f0;
-  --accent-2: #0e9fc9;
-  --accent-wash: rgba(88, 70, 240, 0.1);
-  --bar: rgba(88, 70, 240, 0.12);
-  --bar-strong: rgba(88, 70, 240, 0.22);
-  --good: #0c7d45;
-  --critical: #cf2a46;
-  --warning: #a95a05;
-  --shadow-card: 0 1px 2px rgba(18, 21, 43, 0.04), 0 12px 28px -18px rgba(18, 21, 43, 0.18);
-  --shadow-pop: 0 4px 12px rgba(18, 21, 43, 0.08), 0 24px 48px -16px rgba(18, 21, 43, 0.22);
-  --glow: 0.1;
-  --header-bg: rgba(243, 244, 250, 0.78);
-  --beam: linear-gradient(115deg, #6a56ff 0%, #2db8e8 100%);
+  --surface-2: #fafafc;
+  --tray: #ececf0;
+  --pill: #ffffff;
+  --bar-mix: 16%;
+  --border: #e5e5ea;
+  --border-strong: #d2d2d7;
+  --grid: #ececf0;
+  --text-primary: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --accent: #0071e3;
+  --accent-2: #0071e3;
+  --accent-wash: rgba(0, 113, 227, 0.1);
+  --bar: rgba(0, 113, 227, 0.14);
+  --bar-strong: rgba(0, 113, 227, 0.14);
+  --tone-blue: #0071e3;
+  --tone-red: #ff5a4d;
+  --tone-purple: #a259e6;
+  --tone-teal: #1fb0c8;
+  --tone-green: #2fb344;
+  --tone-orange: #f5a524;
+  --good: #1f8a3b;
+  --critical: #d92d20;
+  --warning: #b25e00;
+  --shadow-card: 0 0 0 1px rgba(0, 0, 0, 0.035), 0 18px 36px -28px rgba(0, 0, 0, 0.3);
+  --shadow-pop: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 24px 48px -16px rgba(0, 0, 0, 0.28);
+  --header-bg: rgba(245, 245, 247, 0.8);
+  --beam: #0071e3;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --surface-0: #090c1a;
-    --surface-1: #10142a;
-    --surface-2: #151a35;
-    --border: #232845;
-    --border-strong: #343b62;
-    --grid: #1b2040;
-    --text-primary: #eef0fb;
-    --text-secondary: #9ba2c6;
-    --accent: #8b7dff;
-    --accent-2: #3dd2f3;
-    --accent-wash: rgba(139, 125, 255, 0.14);
-    --bar: rgba(139, 125, 255, 0.16);
-    --bar-strong: rgba(139, 125, 255, 0.3);
-    --good: #38d283;
-    --critical: #ff6e84;
-    --warning: #f2b24c;
-    --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 16px 32px -20px rgba(0, 0, 0, 0.6);
-    --shadow-pop: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 48px -16px rgba(0, 0, 0, 0.7);
-    --glow: 0.22;
-    --header-bg: rgba(9, 12, 26, 0.74);
-    --beam: linear-gradient(115deg, #8b7dff 0%, #3dd2f3 100%);
+    --surface-0: #0f0f10;
+    --surface-1: #1c1c1e;
+    --surface-2: #232326;
+    --tray: #161618;
+    --pill: #2c2c2e;
+    --bar-mix: 26%;
+    --border: #2c2c2e;
+    --border-strong: #3a3a3c;
+    --grid: #262628;
+    --text-primary: #f5f5f7;
+    --text-secondary: #98989f;
+    --accent: #0a84ff;
+    --accent-2: #0a84ff;
+    --accent-wash: rgba(10, 132, 255, 0.16);
+    --bar: rgba(10, 132, 255, 0.24);
+    --bar-strong: rgba(10, 132, 255, 0.24);
+    --tone-blue: #0a84ff;
+    --tone-red: #ff6b5e;
+    --tone-purple: #b57af0;
+    --tone-teal: #3cc6dc;
+    --tone-green: #34c759;
+    --tone-orange: #ffb340;
+    --good: #30d158;
+    --critical: #ff6961;
+    --warning: #ffb340;
+    --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 18px 36px -26px rgba(0, 0, 0, 0.7);
+    --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 48px -16px rgba(0, 0, 0, 0.8);
+    --header-bg: rgba(15, 15, 16, 0.78);
+    --beam: #0a84ff;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --surface-0: #090c1a;
-  --surface-1: #10142a;
-  --surface-2: #151a35;
-  --border: #232845;
-  --border-strong: #343b62;
-  --grid: #1b2040;
-  --text-primary: #eef0fb;
-  --text-secondary: #9ba2c6;
-  --accent: #8b7dff;
-  --accent-2: #3dd2f3;
-  --accent-wash: rgba(139, 125, 255, 0.14);
-  --bar: rgba(139, 125, 255, 0.16);
-  --bar-strong: rgba(139, 125, 255, 0.3);
-  --good: #38d283;
-  --critical: #ff6e84;
-  --warning: #f2b24c;
-  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 16px 32px -20px rgba(0, 0, 0, 0.6);
-  --shadow-pop: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 48px -16px rgba(0, 0, 0, 0.7);
-  --glow: 0.22;
-  --header-bg: rgba(9, 12, 26, 0.74);
-  --beam: linear-gradient(115deg, #8b7dff 0%, #3dd2f3 100%);
+  --surface-0: #0f0f10;
+  --surface-1: #1c1c1e;
+  --surface-2: #232326;
+  --tray: #161618;
+  --pill: #2c2c2e;
+  --bar-mix: 26%;
+  --border: #2c2c2e;
+  --border-strong: #3a3a3c;
+  --grid: #262628;
+  --text-primary: #f5f5f7;
+  --text-secondary: #98989f;
+  --accent: #0a84ff;
+  --accent-2: #0a84ff;
+  --accent-wash: rgba(10, 132, 255, 0.16);
+  --bar: rgba(10, 132, 255, 0.24);
+  --bar-strong: rgba(10, 132, 255, 0.24);
+  --tone-blue: #0a84ff;
+  --tone-red: #ff6b5e;
+  --tone-purple: #b57af0;
+  --tone-teal: #3cc6dc;
+  --tone-green: #34c759;
+  --tone-orange: #ffb340;
+  --good: #30d158;
+  --critical: #ff6961;
+  --warning: #ffb340;
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 18px 36px -26px rgba(0, 0, 0, 0.7);
+  --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 48px -16px rgba(0, 0, 0, 0.8);
+  --header-bg: rgba(15, 15, 16, 0.78);
+  --beam: #0a84ff;
 }
 
 @theme inline {
@@ -98,9 +122,10 @@
   --color-good: var(--good);
   --color-critical: var(--critical);
   --color-warning: var(--warning);
-  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Bricolage Grotesque Variable", "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --radius-card: 1rem;
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter Variable", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  --color-tray: var(--tray);
+  --radius-card: 1.25rem;
   --radius-control: 0.75rem;
 }
 
@@ -112,22 +137,9 @@ body {
   background: var(--surface-0);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-feature-settings: "ss01", "cv11";
+  font-feature-settings: "cv11", "ss03";
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-}
-
-/* The beam: a soft wash of light falling from the top edge. Fixed, so it never scrolls with content. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0 0 auto 0;
-  height: 28rem;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(48rem 18rem at 18% -4rem, color-mix(in srgb, var(--accent) calc(var(--glow) * 100%), transparent), transparent 70%),
-    radial-gradient(40rem 16rem at 82% -6rem, color-mix(in srgb, var(--accent-2) calc(var(--glow) * 80%), transparent), transparent 70%);
 }
 
 ::selection {
@@ -145,7 +157,7 @@ body::before {
 }
 .font-display {
   font-family: var(--font-display);
-  font-optical-sizing: auto;
+  letter-spacing: -0.022em;
 }
 
 @layer components {
@@ -155,6 +167,18 @@ body::before {
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-card);
+  }
+  /* Gray tray holding a white card: KPI tiles and tables. */
+  .tray {
+    background: var(--tray);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    padding: 0.35rem;
+  }
+  .tray-body {
+    background: var(--surface-1);
+    border-radius: calc(var(--radius-card) - 0.35rem);
+    box-shadow: 0 0 0 1px var(--border);
   }
   .inset {
     background: var(--surface-2);
@@ -196,19 +220,12 @@ body::before {
   }
   .btn-primary {
     border-color: transparent;
-    background: var(--beam);
+    background: var(--accent);
     color: #fff;
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.25) inset,
-      0 6px 16px -6px color-mix(in srgb, var(--accent) 70%, transparent);
   }
   .btn-primary:hover:not(:disabled) {
     border-color: transparent;
-    background: var(--beam);
-    filter: brightness(1.08);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.3) inset,
-      0 10px 22px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+    background: color-mix(in srgb, var(--accent) 88%, #fff);
   }
   .btn-danger {
     color: var(--critical);
@@ -265,37 +282,80 @@ body::before {
     color: var(--text-secondary);
   }
 
-  /* Segmented control (tabs inside cards, range picker) */
-  .segmented {
+  /* Segmented control: a grey tray with a white pill that slides between options (see segmented.tsx). */
+  .seg {
+    position: relative;
     display: inline-flex;
-    flex-wrap: wrap;
+    max-width: 100%;
     gap: 2px;
-    border-radius: 0.75rem;
-    background: var(--surface-0);
-    border: 1px solid var(--border);
-    padding: 2px;
+    border-radius: 999px;
+    background: var(--tray);
+    padding: 3px;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
-  .segmented > * {
-    border-radius: 0.55rem;
-    padding: 0.3rem 0.7rem;
+  .seg > * {
+    position: relative;
+    flex-shrink: 0;
+    border-radius: 999px;
+    padding: 0.3rem 0.8rem;
     font-size: 0.8125rem;
     font-weight: 500;
+    white-space: nowrap;
     color: var(--text-secondary);
-    transition:
-      color 150ms ease,
-      background-color 150ms ease,
-      box-shadow 150ms ease;
+    transition: color 150ms ease;
   }
-  .segmented > *:hover {
+  .seg > *:hover,
+  .seg > [aria-current],
+  .seg > [aria-pressed="true"] {
     color: var(--text-primary);
   }
-  .segmented > [aria-current],
-  .segmented > [aria-pressed="true"] {
-    background: var(--surface-1);
-    color: var(--text-primary);
+  .seg-pill {
+    background: var(--pill);
     box-shadow:
-      0 0 0 1px var(--border),
-      0 1px 2px rgba(18, 21, 43, 0.08);
+      0 0 0 0.5px rgba(0, 0, 0, 0.06),
+      0 1px 3px rgba(0, 0, 0, 0.14);
+  }
+
+
+  /* Data table inside a grey tray: column titles on the tray, white rows with hairlines. */
+  .dtable {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
+  }
+  .dtable th {
+    padding: 0.55rem 0.9rem;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+  .dtable td {
+    padding: 0.7rem 0.9rem;
+    background: var(--surface-1);
+    border-top: 1px solid var(--border);
+    transition: background-color 120ms ease;
+  }
+  .dtable tbody tr:first-child td {
+    border-top: 0;
+  }
+  .dtable tbody tr:first-child td:first-child {
+    border-top-left-radius: calc(var(--radius-card) - 0.35rem);
+  }
+  .dtable tbody tr:first-child td:last-child {
+    border-top-right-radius: calc(var(--radius-card) - 0.35rem);
+  }
+  .dtable tbody tr:last-child td:first-child {
+    border-bottom-left-radius: calc(var(--radius-card) - 0.35rem);
+  }
+  .dtable tbody tr:last-child td:last-child {
+    border-bottom-right-radius: calc(var(--radius-card) - 0.35rem);
+  }
+  .dtable tbody tr:hover td {
+    background: var(--surface-2);
   }
 
   /* Table rows that respond to the pointer */

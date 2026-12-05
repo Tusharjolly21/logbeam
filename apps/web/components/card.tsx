@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { Segmented } from "./segmented";
 
 export interface CardTab {
   label: string;
@@ -13,13 +13,9 @@ export function Card({ title, tabs = [], hint, children }: { title: string; tabs
     <section className="card p-5">
       <h2 className="font-display text-base font-semibold tracking-tight">{title}</h2>
       {tabs.length > 1 && (
-        <nav aria-label={`${title} breakdown`} className="segmented mt-3 max-w-full overflow-x-auto !flex-nowrap [scrollbar-width:none] [&>*]:whitespace-nowrap">
-          {tabs.map((t) => (
-            <Link key={t.href} href={t.href} scroll={false} aria-current={t.active ? "true" : undefined}>
-              {t.label}
-            </Link>
-          ))}
-        </nav>
+        <div className="mt-3">
+          <Segmented label={`${title} breakdown`} items={tabs.map((t) => ({ key: t.href, label: t.label, href: t.href }))} value={tabs.find((t) => t.active)?.href ?? ""} />
+        </div>
       )}
       {hint && <p className="mt-1 text-xs leading-relaxed text-muted">{hint}</p>}
       {children}

@@ -1,6 +1,6 @@
 # LogBeam design system
 
-The dashboard (`apps/web`) has one visual idea: a beam of light. Surfaces are quiet, cool and low-contrast, so the beam gradient (violet to cyan) is the only loud thing: the chart line, the logo mark, the primary button and the soft glow behind the header.
+Calm, neutral and classic. Apple-style greys, one blue accent, white cards on a light grey page (near-black cards on a dark page). Content sits in "trays": a slightly darker rounded frame around a white card, used for KPI tiles and data tables. Colour is kept for meaning: the blue line, six tones that tint the ranked bars, and green and red for change.
 
 Everything lives in `apps/web/app/globals.css`. Use tokens and the shared classes below. Do not add raw hex colours or one-off card styles in components.
 
@@ -8,26 +8,29 @@ Everything lives in `apps/web/app/globals.css`. Use tokens and the shared classe
 
 | Token | Use |
 | --- | --- |
-| `surface-0` / `surface-1` / `surface-2` | Page canvas, cards, inset areas (code, chips) |
+| `surface-0` / `surface-1` / `surface-2` | Page canvas, cards, hover and inset areas |
+| `tray`, `pill` | Grey frame around white content; the white pill inside a segmented control |
 | `line`, `line-strong` | Borders and dividers |
 | `ink`, `muted` | Primary and secondary text (both pass AA on `surface-1`) |
-| `accent`, `accent-2` | Beam ends, violet and cyan. Gradient: `var(--beam)` |
+| `accent` | The one blue: links, the chart line, primary button, active states |
+| `--tone-blue/red/purple/teal/green/orange` | Bar tints. Each overview panel has its own: pages blue, sources red, devices purple, countries teal, events and goals green. `--bar-mix` sets how strong |
 | `good`, `warning`, `critical` | Status only |
-| `--bar`, `--bar-strong` | Ranked-list bars |
 | `--shadow-card`, `--shadow-pop` | Cards, menus and tooltips |
 
 Light and dark are two sets of the same names. The theme follows the system until someone uses the toggle; the choice is saved in `localStorage` under `logbeam-theme`.
 
-Type: Bricolage Grotesque (`font-display`) for titles and big numbers, Instrument Sans for everything else. Radii: 16px for cards, 12px for controls, pills for chips.
+Type: Inter Variable for everything, tight tracking on large numbers. Radii: 20px for cards and trays, 12px for controls, pills for tabs and chips.
 
 ## Shared classes (`@layer components`)
 
-`card`, `inset`, `btn` with `btn-primary`, `btn-danger`, `btn-sm`, `field`, `chip`, `segmented` (tabs and toggles), `row-hover`, `skeleton`.
+`card`, `tray` with `tray-body`, `dtable` (data table inside a tray), `inset`, `btn` with `btn-primary`, `btn-danger`, `btn-sm`, `field`, `chip`, `seg` with `seg-pill`, `row-hover`, `skeleton`.
 
 ## Shared components
 
-`AppHeader`, `PageContainer`, `PageTitle` (every signed-in page), `Card`, `EmptyState`, `ErrorPanel`, `Notice`, `CodeBlock`, `Menu`, `Logo`, `CountUp`, `Skeleton`, `BarList`.
+`AppHeader`, `PageContainer`, `PageTitle` (every signed-in page), `Card`, `EmptyState`, `ErrorPanel`, `Notice`, `Segmented` (every tab strip and toggle), `Kpi` (tray tile), `BarList` with `MarkTile`, `VisitorAvatar`, `CodeBlock`, `Menu`, `Logo`, `CountUp`, `Skeleton`.
+
+Pure helpers with tests: `lib/dashboard/marks.ts` (letter tiles for sources and browsers, computed locally so no referrer reaches an icon service), `lib/journeys/avatar.ts` (the face of a visitor), `lib/chart.ts` (smooth line paths).
 
 ## Motion
 
-Motion explains a change; it is not decoration. The chart line draws once, ranked bars grow once, numbers count up when a new date range loads, and the live feed flashes new rows. Everything stops under `prefers-reduced-motion`. The first paint always shows final values, so nothing is wrong without JavaScript.
+Motion is spring based (framer-motion) and explains a change. The pill in `Segmented` and the site tabs springs to the chosen option (one `layoutId` per control). KPI tiles that can be selected lift on hover and press in on tap. Chart dots pop in after the line is drawn and the hover dot springs between points. Numbers spring to their new value without re-rendering React. The realtime feed and active pages reorder with `layout`. Everything stops under `prefers-reduced-motion`, and the first paint always shows final values, so nothing is wrong without JavaScript.

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AppHeader, PageContainer, PageTitle } from "@/components/app-header";
 import { Notice } from "@/components/card";
 import { CheckIcon } from "@/components/icons";
+import { Segmented } from "@/components/segmented";
 import type { BillingStatus } from "@logbeam/billing";
 import { getCurrentWorkspace, requireUser } from "@/lib/auth";
 import { billing, workspaceBilling } from "@/lib/billing";
@@ -112,19 +113,18 @@ function CurrentPlan({ status, now }: { status: BillingStatus; now: Date }) {
 function Plans({ status, interval, canBuy }: { status: BillingStatus; interval: "month" | "year"; canBuy: boolean }) {
   const cards = planCards(billing().catalog, interval, status);
   const payingNow = status.entitlement.source === "paid" && status.subscription?.status !== "cancelled";
-  const tab = (value: "month" | "year", label: string) => (
-    <Link href={`/billing?interval=${value}`} aria-current={interval === value ? "page" : undefined}>
-      {label}
-    </Link>
-  );
   return (
     <section>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-base font-semibold tracking-tight">Plans</h2>
-        <nav aria-label="Billing interval" className="segmented">
-          {tab("month", "Monthly")}
-          {tab("year", "Yearly · 2 months free")}
-        </nav>
+        <Segmented
+          label="Billing interval"
+          items={[
+            { key: "month", label: "Monthly", href: "/billing?interval=month" },
+            { key: "year", label: "Yearly · 2 months free", href: "/billing?interval=year" },
+          ]}
+          value={interval}
+        />
       </div>
       <p className="mb-5 text-sm text-muted">Every feature on every plan. Plans differ only in events, sites, seats and data retention.</p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

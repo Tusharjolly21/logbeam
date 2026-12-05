@@ -5,6 +5,7 @@ import { CardIcon } from "@/components/icons";
 import { PurchasingJourneysTable } from "@/components/purchasing-journeys-table";
 import { RangePicker } from "@/components/range-picker";
 import { RevenueSummaryCard } from "@/components/revenue-summary";
+import { Segmented } from "@/components/segmented";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { PAGE_SIZE, parseLimit } from "@/lib/dashboard/limit";
 import { resolveRange } from "@/lib/range";
@@ -86,18 +87,13 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
               </>
             ) : (
               <>
-                <nav aria-label="Attribute revenue to" className="segmented mt-4">
-                  {(Object.keys(BY_LABEL) as AttributionBy[]).map((b) => (
-                    <Link
-                      key={b}
-                      href={hrefWith(here, query, { tab: "attribution", by: b === "source" ? null : b })}
-                      scroll={false}
-                      aria-current={b === by ? "true" : undefined}
-                    >
-                      {BY_LABEL[b]}
-                    </Link>
-                  ))}
-                </nav>
+                <div className="mt-4">
+                  <Segmented
+                    label="Attribute revenue to"
+                    items={(Object.keys(BY_LABEL) as AttributionBy[]).map((b) => ({ key: b, label: BY_LABEL[b], href: hrefWith(here, query, { tab: "attribution", by: b === "source" ? null : b }) }))}
+                    value={by}
+                  />
+                </div>
                 <AttributionTable rows={report.attribution} by={by} currency={report.summary.currency} />
                 <p className="mt-4 text-xs leading-relaxed text-muted">
                   Net revenue goes to the buyer&apos;s first page view in the 30 days before they paid. Refunds count against the same row.

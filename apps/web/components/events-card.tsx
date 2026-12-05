@@ -17,6 +17,7 @@ export function EventsCard({ report, params, basePath }: { report: EventsReport;
           keyLabel="Event"
           emptyLabel="(unnamed)"
           countLabel="Events"
+          tone="green"
           href={(key) => hrefWith(basePath, params, { event: key, prop: null })}
         />
       </Card>
@@ -36,7 +37,7 @@ export function EventsCard({ report, params, basePath }: { report: EventsReport;
       {report.prop === null ? (
         <p className="py-10 text-center text-sm text-muted">No properties sent with this event in this period</p>
       ) : (
-        <BarList rows={toBars(report.rows)} keyLabel={report.prop} emptyLabel="(not set)" countLabel="Events" />
+        <BarList rows={toBars(report.rows)} keyLabel={report.prop} emptyLabel="(not set)" countLabel="Events" tone="green" />
       )}
     </Card>
   );

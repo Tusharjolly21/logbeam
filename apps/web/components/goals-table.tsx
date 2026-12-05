@@ -15,27 +15,27 @@ export function GoalsTable({ report, siteId }: { report: GoalsReport; siteId: st
   }
   const max = Math.max(1, ...report.rows.map((r) => r.visitors));
   return (
-    <div className="overflow-x-auto">
-      <table className="mt-4 w-full min-w-[34rem] text-sm">
+    <div className="tray mt-4 overflow-x-auto">
+      <table className="dtable min-w-[34rem]">
         <thead>
-          <tr className="text-xs text-muted">
-            <th className="pb-2 text-left font-medium">Goal</th>
-            <th className="w-24 pb-2 text-right font-medium">Visitors</th>
-            <th className="w-28 pb-2 text-right font-medium">Conversions</th>
-            <th className="w-24 pb-2 text-right font-medium">Rate</th>
-            <th className="w-20 pb-2" />
+          <tr>
+            <th className="text-left">Goal</th>
+            <th className="w-24 text-right">Visitors</th>
+            <th className="w-28 text-right">Conversions</th>
+            <th className="w-24 text-right">Rate</th>
+            <th className="w-20" />
           </tr>
         </thead>
         <tbody>
           {report.rows.map((g) => (
-            <tr key={g.id} className="group">
-              <td className="py-[3px] pr-3">
-                <div className="relative min-h-11">
+            <tr key={g.id}>
+              <td>
+                <div className="relative">
                   <div
                     className="anim-bar absolute inset-y-0 left-0 rounded-lg transition-[width] duration-500 ease-out"
-                    style={{ width: `${Math.max(2, (g.visitors / max) * 100)}%`, background: "linear-gradient(90deg, var(--bar-strong), var(--bar))" }}
+                    style={{ width: `${Math.max(2, (g.visitors / max) * 100)}%`, background: "color-mix(in srgb, var(--tone-green) var(--bar-mix), transparent)" }}
                   />
-                  <div className="relative px-3 py-1.5">
+                  <div className="relative px-2.5 py-1.5">
                     <div className="truncate font-medium">{g.name}</div>
                     <div className="truncate font-mono text-xs text-muted">
                       {g.kind === "page" ? "page " : "event "}
@@ -47,7 +47,7 @@ export function GoalsTable({ report, siteId }: { report: GoalsReport; siteId: st
               <td className="tabular text-right font-medium">{formatCount(g.visitors)}</td>
               <td className="tabular text-right text-muted">{formatCount(g.conversions)}</td>
               <td className="text-right">
-                <span className="tabular inline-block rounded-full bg-accent/10 px-2 py-0.5 text-xs font-semibold text-accent">{formatRate(g.rate)}</span>
+                <span className="tabular inline-block rounded-full bg-good/10 px-2 py-0.5 text-xs font-semibold text-good">{formatRate(g.rate)}</span>
               </td>
               <td className="text-right">
                 <form action={deleteGoal}>
