@@ -53,18 +53,29 @@ export function formatDuration(seconds: number | null): string {
   return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
 }
 
-const dateOnlyFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-const timeFmt = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
-
-/** "Nov 27, 2026, 6:23 PM" in UTC. */
-export function formatDateTime(iso: string): string {
-  const d = new Date(iso);
-  return `${dateOnlyFmt.format(d)}, ${timeFmt.format(d)}`;
+const zoned = new Map<string, { date: Intl.DateTimeFormat; time: Intl.DateTimeFormat }>();
+function formatsFor(timeZone: string) {
+  let f = zoned.get(timeZone);
+  if (!f) {
+    f = {
+      date: new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone }),
+      time: new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit", timeZone }),
+    };
+    zoned.set(timeZone, f);
+  }
+  return f;
 }
 
-/** "6:23 PM" in UTC. */
-export function formatTime(iso: string): string {
-  return timeFmt.format(new Date(iso));
+/** "Nov 27, 2026, 6:23 PM" in the given IANA time zone (UTC by default). */
+export function formatDateTime(iso: string, timeZone = "UTC"): string {
+  const d = new Date(iso);
+  const f = formatsFor(timeZone);
+  return `${f.date.format(d)}, ${f.time.format(d)}`;
+}
+
+/** "6:23 PM" in the given IANA time zone (UTC by default). */
+export function formatTime(iso: string, timeZone = "UTC"): string {
+  return formatsFor(timeZone).time.format(new Date(iso));
 }
 
 /** A span in seconds as its two largest units: "8d 19h", "5h 12m", "2m 18s", "47s". */

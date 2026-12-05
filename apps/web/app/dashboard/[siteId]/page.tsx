@@ -39,7 +39,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         panels.map((p) => p.tab.dimension),
       ),
       loadEventsReport(store, site.id, range, { event: query.event, prop: query.prop }),
-      store.activeTimes(site.id, new Date(), "UTC"),
+      store.activeTimes(site.id, new Date(), site.timezone),
     ]);
   } catch (e) {
     console.error("dashboard query failed", e);

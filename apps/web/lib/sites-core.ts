@@ -24,6 +24,7 @@ const MESSAGES: Record<SiteError, string> = {
   invalid_name: "Name must be 1 to 100 characters.",
   invalid_mode: "Pick a tracking mode.",
   invalid_origins: "Check the allowed origins.",
+  invalid_timezone: "Pick a time zone from the list, like Europe/Berlin or UTC.",
   domain_taken: "This workspace already has a site with that domain.",
   site_limit: "Your plan's site limit is reached.",
   not_found: "Site not found.",
