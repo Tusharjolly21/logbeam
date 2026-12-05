@@ -3,7 +3,7 @@ import { workspaceBilling } from "@/lib/billing";
 import { billingNotice, type Tone } from "@/lib/billing-view";
 
 const TONE: Record<Tone, string> = {
-  info: "border-accent/30 bg-accent/5",
+  info: "border-accent/25 bg-accent/5",
   warning: "border-warning/40 bg-warning/10",
   critical: "border-critical/40 bg-critical/10",
 };
@@ -21,12 +21,12 @@ export async function UsageBanner({ workspaceId }: { workspaceId: string }) {
   const notice = status && billingNotice(status, new Date());
   if (!notice) return null;
   return (
-    <div role={notice.tone === "critical" ? "alert" : "status"} className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${TONE[notice.tone]}`}>
+    <div role={notice.tone === "critical" ? "alert" : "status"} className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${TONE[notice.tone]}`}>
       <div>
         <p className="font-medium">{notice.title}</p>
         <p className="text-muted">{notice.body}</p>
       </div>
-      <Link href="/billing" className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white hover:opacity-90">
+      <Link href="/billing" className="btn btn-primary btn-sm">
         {notice.tone === "info" ? "View plans" : "Upgrade"}
       </Link>
     </div>

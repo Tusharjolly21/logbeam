@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ErrorPanel } from "@/components/card";
 import { FlagIcon } from "@/components/icons";
 import { JourneyView } from "@/components/journey-view";
 import { VisitorAvatar } from "@/components/visitor-avatar";
@@ -49,27 +50,25 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <Link href={hrefWith(`/dashboard/${site.id}/${query.payment ? "revenue" : "visitors"}`, { range: query.range, from: query.from, to: query.to }, {})} className="mb-4 inline-block text-sm text-muted hover:text-ink">
+      <Link href={hrefWith(`/dashboard/${site.id}/${query.payment ? "revenue" : "visitors"}`, { range: query.range, from: query.from, to: query.to }, {})} className="mb-5 inline-flex items-center gap-1 rounded-lg text-sm text-muted transition-colors hover:text-ink">
         {query.payment ? "← Revenue" : "← All visitors"}
       </Link>
       {error || !journey ? (
-        <div role="alert" className="rounded-xl border border-line bg-surface-1 p-8 text-center text-sm text-critical">
-          {error}
-        </div>
+        <ErrorPanel>{error}</ErrorPanel>
       ) : (
         <>
           <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <VisitorAvatar label={label} size={52} />
               <div>
-                <h1 className="text-2xl font-semibold tracking-tight">{label}</h1>
+                <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight">{label}</h1>
                 <p className="mt-0.5 text-sm text-muted">
                   {journey.conversion ? `Converted ${formatDateTime(journey.conversion.ts, site.timezone)}` : `Last seen ${formatDateTime(journey.visits.at(-1)!.steps.at(-1)!.ts, site.timezone)}`}
                 </p>
               </div>
             </div>
             {journey.conversion && (
-              <span className="inline-flex items-center gap-2 rounded-full bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent ring-1 ring-accent/25">
+              <span className="inline-flex items-center gap-2 rounded-full bg-accent/10 px-3.5 py-1.5 text-sm font-medium text-accent ring-1 ring-accent/25">
                 <FlagIcon />
                 {journey.conversion.goal ?? "Converted"}
               </span>

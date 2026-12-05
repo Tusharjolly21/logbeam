@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card } from "@/components/card";
+import { Card, ErrorPanel } from "@/components/card";
 import { RangePicker } from "@/components/range-picker";
 import { VisitorsTable } from "@/components/visitors-table";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
@@ -36,22 +36,20 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <div className="mb-4">
+      <div className="mb-5">
         <RangePicker range={range} basePath={basePath} params={{ ...query, limit: undefined }} />
       </div>
       {error || !rows ? (
-        <div role="alert" className="rounded-xl border border-line bg-surface-1 p-8 text-center text-sm text-critical">
-          {error}
-        </div>
+        <ErrorPanel>{error}</ErrorPanel>
       ) : (
-        <Card title="Visitors">
-          <p className="mt-1 text-xs text-muted">
-            Most recently active first, times in {site.timezone}. In Private mode a visitor is one person on one day, because ids rotate at midnight UTC; in Product mode a visitor keeps their id across days.
-          </p>
+        <Card
+          title="Visitors"
+          hint={`Most recently active first, times in ${site.timezone}. In Private mode a visitor is one person on one day, because ids rotate at midnight UTC; in Product mode a visitor keeps their id across days.`}
+        >
           <VisitorsTable rows={rows.slice(0, limit)} basePath={basePath} query={keep} timeZone={site.timezone} />
           {more && (
             <div className="mt-4 text-center">
-              <Link href={hrefWith(basePath, query, { limit: String(limit + PAGE_SIZE) })} scroll={false} className="text-sm text-accent hover:underline">
+              <Link href={hrefWith(basePath, query, { limit: String(limit + PAGE_SIZE) })} scroll={false} className="btn btn-sm">
                 Load more visitors
               </Link>
             </div>

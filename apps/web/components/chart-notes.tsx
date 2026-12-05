@@ -26,12 +26,12 @@ export function ChartNotes({ siteId, notes, canEdit, today }: { siteId: string; 
 
   if (notes.length === 0 && !canEdit) return null;
   return (
-    <details className="group border-t border-line px-5 py-3" open={notes.length > 0 && undefined}>
-      <summary className="cursor-pointer list-none text-xs font-medium text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+    <details className="group border-t border-line px-5 py-3.5" open={notes.length > 0 && undefined}>
+      <summary className="cursor-pointer list-none text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
         <span className="inline-block w-3 transition-transform group-open:rotate-90">›</span> Notes{notes.length > 0 ? ` (${notes.length})` : ""}
       </summary>
       {notes.length > 0 && (
-        <ul className="mt-2 space-y-1.5">
+        <ul className="mt-3 space-y-2">
           {notes.map((n) => (
             <li key={n.id} className="flex items-start justify-between gap-3 text-sm">
               <span>
@@ -54,17 +54,17 @@ export function ChartNotes({ siteId, notes, canEdit, today }: { siteId: string; 
         </ul>
       )}
       {canEdit && (
-        <form ref={form} action={action} className="mt-3 flex flex-wrap items-end gap-2">
+        <form ref={form} action={action} className="mt-4 flex flex-wrap items-end gap-2.5">
           <input type="hidden" name="siteId" value={siteId} />
           <label className="block">
             <span className="text-xs text-muted">Day (UTC)</span>
-            <input type="date" name="day" required defaultValue={today} className="mt-1 block rounded-md border border-line bg-surface-1 px-2 py-1.5 text-sm outline-none focus:border-accent" />
+            <input type="date" name="day" required defaultValue={today} className="field mt-1 !w-auto !py-1.5" />
           </label>
           <label className="block min-w-56 flex-1">
             <span className="text-xs text-muted">What happened</span>
-            <input name="text" required maxLength={MAX_NOTE_LENGTH} autoComplete="off" placeholder="Launched on Product Hunt" className="mt-1 block w-full rounded-md border border-line bg-surface-1 px-3 py-1.5 text-sm outline-none focus:border-accent" />
+            <input name="text" required maxLength={MAX_NOTE_LENGTH} autoComplete="off" placeholder="Launched on Product Hunt" className="field mt-1 !py-1.5" />
           </label>
-          <button type="submit" disabled={pending} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60">
+          <button type="submit" disabled={pending} className="btn btn-primary btn-sm">
             {pending ? "Adding…" : "Add note"}
           </button>
           {state.error && (

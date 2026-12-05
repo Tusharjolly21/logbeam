@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { AttributionTable } from "@/components/attribution-table";
-import { Card } from "@/components/card";
+import { Card, EmptyState, ErrorPanel } from "@/components/card";
+import { CardIcon } from "@/components/icons";
 import { PurchasingJourneysTable } from "@/components/purchasing-journeys-table";
 import { RangePicker } from "@/components/range-picker";
 import { RevenueSummaryCard } from "@/components/revenue-summary";
+import { Segmented } from "@/components/segmented";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { PAGE_SIZE, parseLimit } from "@/lib/dashboard/limit";
 import { resolveRange } from "@/lib/range";
@@ -43,26 +45,27 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <div className="mb-4">
+      <div className="mb-5">
         <RangePicker range={range} basePath={here} params={{ ...query, limit: undefined }} />
       </div>
       {error || !report ? (
-        <div role="alert" className="rounded-xl border border-line bg-surface-1 p-8 text-center text-sm text-critical">
-          {error}
-        </div>
+        <ErrorPanel>{error}</ErrorPanel>
       ) : noRevenue ? (
-        <div className="rounded-xl border border-line bg-surface-1 p-8 text-center">
-          <h2 className="text-base font-semibold">No revenue yet</h2>
-          <p className="mx-auto mt-2 max-w-lg text-sm text-muted">
-            Send a purchase from your server whenever someone pays, and LogBeam shows what you earned, who paid and which visits led to it. Revenue needs{" "}
-            <Link href={`${basePath}/settings`} className="text-accent hover:underline">
-              Product mode
-            </Link>
-            , so a payment can be matched to the visitor who made it.
-          </p>
+        <div className="card">
+          <EmptyState
+            icon={<CardIcon />}
+            title="No revenue yet"
+            action={
+              <Link href={`${basePath}/settings`} className="btn btn-primary btn-sm">
+                Set up revenue
+              </Link>
+            }
+          >
+            Send a purchase from your server whenever someone pays, and LogBeam shows what you earned, who paid and which visits led to it. Revenue needs Product mode, so a payment can be matched to the visitor who made it.
+          </EmptyState>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <RevenueSummaryCard summary={report.summary} previous={report.previous} />
           <Card
             title={tab === "journeys" ? "Purchasing journeys" : "Attribution"}
@@ -76,7 +79,7 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
                 <PurchasingJourneysTable rows={report.journeys.slice(0, limit)} basePath={basePath} query={query} />
                 {more && (
                   <div className="mt-4 text-center">
-                    <Link href={hrefWith(here, query, { limit: String(limit + PAGE_SIZE) })} scroll={false} className="text-sm text-accent hover:underline">
+                    <Link href={hrefWith(here, query, { limit: String(limit + PAGE_SIZE) })} scroll={false} className="btn btn-sm">
                       Load more purchases
                     </Link>
                   </div>
@@ -84,21 +87,15 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
               </>
             ) : (
               <>
-                <nav aria-label="Attribute revenue to" className="mt-3 flex flex-wrap gap-1 text-xs">
-                  {(Object.keys(BY_LABEL) as AttributionBy[]).map((b) => (
-                    <Link
-                      key={b}
-                      href={hrefWith(here, query, { tab: "attribution", by: b === "source" ? null : b })}
-                      scroll={false}
-                      aria-current={b === by ? "true" : undefined}
-                      className={`rounded px-2 py-1 ${b === by ? "bg-accent/10 font-medium text-accent" : "text-muted hover:text-ink"}`}
-                    >
-                      {BY_LABEL[b]}
-                    </Link>
-                  ))}
-                </nav>
+                <div className="mt-4">
+                  <Segmented
+                    label="Attribute revenue to"
+                    items={(Object.keys(BY_LABEL) as AttributionBy[]).map((b) => ({ key: b, label: BY_LABEL[b], href: hrefWith(here, query, { tab: "attribution", by: b === "source" ? null : b }) }))}
+                    value={by}
+                  />
+                </div>
                 <AttributionTable rows={report.attribution} by={by} currency={report.summary.currency} />
-                <p className="mt-3 text-xs text-muted">
+                <p className="mt-4 text-xs leading-relaxed text-muted">
                   Net revenue goes to the buyer&apos;s first page view in the 30 days before they paid. Refunds count against the same row.
                 </p>
               </>

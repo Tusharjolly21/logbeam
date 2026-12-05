@@ -11,12 +11,12 @@ export const metadata = { title: "Log in · LogBeam" };
 export default async function LoginPage() {
   if (await currentUser()) redirect("/dashboard");
   return (
-    <AuthCard subtitle="Log in to see your analytics.">
+    <AuthCard title="Welcome back" subtitle="Log in to see your analytics.">
       <AuthForm mode="login" />
       {signupEnabled() && (
-        <p className="mt-6 text-center text-sm text-muted">
+        <p className="mt-8 text-center text-sm text-muted">
           No account yet?{" "}
-          <Link href="/signup" className="text-accent hover:underline">
+          <Link href="/signup" className="font-medium text-accent hover:underline">
             Sign up
           </Link>
         </p>

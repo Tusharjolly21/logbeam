@@ -12,13 +12,13 @@ const TIME_ZONES: string[] = (() => {
   }
 })();
 
-const input = "mt-1 block w-full rounded-md border border-line bg-surface-1 px-3 py-2 text-sm outline-none focus:border-accent";
+const input = "field mt-1.5";
 
 export function SiteSettingsForm({ site }: { site: { id: string; name: string; mode: string; allowedOrigins: string; timezone: string } }) {
   const [state, action, pending] = useActionState<SiteFormState, FormData>(updateSite, {});
   const v = state.values ?? site;
   return (
-    <form action={action} className="mt-3 space-y-4">
+    <form action={action} className="mt-4 space-y-5">
       <input type="hidden" name="siteId" value={site.id} />
       <label className="block">
         <span className="text-sm font-medium">Name</span>
@@ -30,12 +30,12 @@ export function SiteSettingsForm({ site }: { site: { id: string; name: string; m
           <option value="private">Private: no cookies or storage</option>
           <option value="product">Product: anonymous id in the browser, identify()</option>
         </select>
-        <span className="mt-1 block text-xs text-muted">Also update data-mode in your snippet when you switch to Product.</span>
+        <span className="mt-1.5 block text-xs text-muted">Also update data-mode in your snippet when you switch to Product.</span>
       </label>
       <label className="block">
         <span className="text-sm font-medium">Allowed origins</span>
         <textarea name="allowedOrigins" rows={3} required defaultValue={v.allowedOrigins} className={`${input} font-mono text-xs`} />
-        <span className="mt-1 block text-xs text-muted">One per line, like https://example.com. Events from other origins are rejected.</span>
+        <span className="mt-1.5 block text-xs text-muted">One per line, like https://example.com. Events from other origins are rejected.</span>
       </label>
       <label className="block">
         <span className="text-sm font-medium">Time zone</span>
@@ -59,7 +59,7 @@ export function SiteSettingsForm({ site }: { site: { id: string; name: string; m
           Saved.
         </p>
       )}
-      <button type="submit" disabled={pending} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
+      <button type="submit" disabled={pending} className="btn btn-primary">
         {pending ? "Saving…" : "Save"}
       </button>
     </form>
@@ -69,13 +69,13 @@ export function SiteSettingsForm({ site }: { site: { id: string; name: string; m
 export function DeleteSiteForm({ siteId, domain }: { siteId: string; domain: string }) {
   const [state, action, pending] = useActionState<SiteFormState, FormData>(deleteSite, {});
   return (
-    <form action={action} className="mt-3 flex flex-wrap items-end gap-2">
+    <form action={action} className="mt-4 flex flex-wrap items-end gap-3">
       <input type="hidden" name="siteId" value={siteId} />
       <label className="block min-w-56 flex-1">
         <span className="text-xs text-muted">Type {domain} to confirm</span>
         <input name="confirm" autoComplete="off" required className={input} />
       </label>
-      <button type="submit" disabled={pending} className="rounded-md border border-critical px-4 py-2 text-sm font-medium text-critical disabled:opacity-60">
+      <button type="submit" disabled={pending} className="btn btn-danger">
         {pending ? "Deleting…" : "Delete site"}
       </button>
       {state.error && (

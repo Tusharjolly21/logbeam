@@ -1,4 +1,6 @@
 import { bucketTitle, percentChange } from "@/lib/format";
+import { smoothPath } from "@/lib/chart";
+import { Delta } from "./kpi";
 import { ALL_METRICS, metricSeries, type MetricDef } from "@/lib/stats/metrics";
 import type { Point, Summary } from "@/lib/stats/types";
 
@@ -22,20 +24,16 @@ function MetricTile({ def, series, summary, previous, interval }: { def: MetricD
   const n = values.length;
   const x = (i: number) => (n <= 1 ? W / 2 : (i / (n - 1)) * W);
   const y = (v: number) => (max === 0 ? H - 2 : H - 2 - (v / max) * (H - 8));
-  const line = values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const line = smoothPath(values.map((v, i) => ({ x: x(i), y: y(v) })));
   const peak = max > 0 ? values.indexOf(max) : -1;
   const change = percentChange(def.of(summary), def.of(previous));
   return (
-    <figure className="rounded-lg border border-line bg-surface-0 p-3" title={def.hint}>
+    <figure className="inset p-4" title={def.hint}>
       <figcaption className="flex items-baseline justify-between gap-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-muted">{def.label}</span>
-        {change !== null && (
-          <span className={`tabular text-xs font-medium ${change >= 0 ? "text-good" : "text-critical"}`}>
-            {change >= 0 ? "▲" : "▼"} {Math.abs(change)}%
-          </span>
-        )}
+        <span className="text-[0.8125rem] font-medium text-muted">{def.label}</span>
+        {change !== null && <Delta change={change} />}
       </figcaption>
-      <div className="tabular mt-1 text-2xl font-semibold">{def.format(def.of(summary))}</div>
+      <div className="tabular mt-1.5 font-display text-[1.6rem] font-semibold leading-none tracking-tight">{def.format(def.of(summary))}</div>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 h-[72px] w-full" role="img" aria-label={`${def.label} over time${peak >= 0 ? `, highest ${def.format(max)} on ${bucketTitle(series[peak]!.t, interval)}` : ""}`} preserveAspectRatio="none">
         <path d={`${line}L${x(n - 1).toFixed(1)},${H}L${x(0).toFixed(1)},${H}Z`} fill="var(--accent-wash)" />
         <path d={line} fill="none" stroke="var(--accent)" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />

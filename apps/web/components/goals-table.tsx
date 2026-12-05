@@ -1,32 +1,41 @@
 import { deleteGoal } from "@/app/dashboard/[siteId]/goals/actions";
 import { formatCount, formatRate } from "@/lib/format";
 import type { GoalsReport } from "@/lib/goals/report";
+import { EmptyState } from "./card";
+import { FlagIcon } from "./icons";
 
 /** Goals with converting visitors, conversions and conversion rate. */
 export function GoalsTable({ report, siteId }: { report: GoalsReport; siteId: string }) {
   if (report.rows.length === 0) {
-    return <p className="py-10 text-center text-sm text-muted">No goals yet. Add a page or a custom event above.</p>;
+    return (
+      <EmptyState icon={<FlagIcon />} title="No goals yet">
+        Add a page visit or a custom event above to start counting conversions.
+      </EmptyState>
+    );
   }
   const max = Math.max(1, ...report.rows.map((r) => r.visitors));
   return (
-    <div className="overflow-x-auto">
-      <table className="mt-3 w-full min-w-[32rem] text-sm">
+    <div className="tray mt-4 overflow-x-auto">
+      <table className="dtable min-w-[34rem]">
         <thead>
-          <tr className="text-xs text-muted">
-            <th className="pb-2 text-left font-medium">Goal</th>
-            <th className="w-24 pb-2 text-right font-medium">Visitors</th>
-            <th className="w-24 pb-2 text-right font-medium">Conversions</th>
-            <th className="w-20 pb-2 text-right font-medium">Rate</th>
-            <th className="w-16 pb-2" />
+          <tr>
+            <th className="text-left">Goal</th>
+            <th className="w-24 text-right">Visitors</th>
+            <th className="w-28 text-right">Conversions</th>
+            <th className="w-24 text-right">Rate</th>
+            <th className="w-20" />
           </tr>
         </thead>
         <tbody>
           {report.rows.map((g) => (
             <tr key={g.id}>
-              <td className="py-0.5 pr-3">
-                <div className="relative min-h-9">
-                  <div className="absolute inset-y-0 left-0 rounded-r" style={{ width: `${(g.visitors / max) * 100}%`, background: "var(--bar)" }} />
-                  <div className="relative px-2 py-1">
+              <td>
+                <div className="relative">
+                  <div
+                    className="anim-bar absolute inset-y-0 left-0 rounded-lg transition-[width] duration-500 ease-out"
+                    style={{ width: `${Math.max(2, (g.visitors / max) * 100)}%`, background: "color-mix(in srgb, var(--tone-green) var(--bar-mix), transparent)" }}
+                  />
+                  <div className="relative px-2.5 py-1.5">
                     <div className="truncate font-medium">{g.name}</div>
                     <div className="truncate font-mono text-xs text-muted">
                       {g.kind === "page" ? "page " : "event "}
@@ -37,12 +46,14 @@ export function GoalsTable({ report, siteId }: { report: GoalsReport; siteId: st
               </td>
               <td className="tabular text-right font-medium">{formatCount(g.visitors)}</td>
               <td className="tabular text-right text-muted">{formatCount(g.conversions)}</td>
-              <td className="tabular text-right font-medium">{formatRate(g.rate)}</td>
+              <td className="text-right">
+                <span className="tabular inline-block rounded-full bg-good/10 px-2 py-0.5 text-xs font-semibold text-good">{formatRate(g.rate)}</span>
+              </td>
               <td className="text-right">
                 <form action={deleteGoal}>
                   <input type="hidden" name="siteId" value={siteId} />
                   <input type="hidden" name="id" value={g.id} />
-                  <button type="submit" className="text-xs text-muted hover:text-critical" aria-label={`Delete goal ${g.name}`}>
+                  <button type="submit" className="rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-critical/10 hover:text-critical" aria-label={`Delete goal ${g.name}`}>
                     Delete
                   </button>
                 </form>

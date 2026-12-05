@@ -1,5 +1,9 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import type { Tone } from "@/lib/dashboard/marks";
 import { formatCount } from "@/lib/format";
+import { EmptyState } from "./card";
+import { InboxIcon } from "./icons";
 
 export interface BarRow {
   key: string;
@@ -20,6 +24,8 @@ export function BarList({
   label = (key) => key || null,
   countLabel = "Views",
   href,
+  tone = "blue",
+  mark,
 }: {
   rows: BarRow[];
   keyLabel: string;
@@ -27,11 +33,15 @@ export function BarList({
   label?: (key: string) => string | null;
   countLabel?: string;
   href?: (key: string) => string;
+  /** Colour of the bars. Each overview panel has its own, so they are told apart at a glance. */
+  tone?: Tone;
+  /** Small tile shown before a label. */
+  mark?: (key: string) => ReactNode;
 }) {
-  if (rows.length === 0) return <p className="py-10 text-center text-sm text-muted">No data for this period</p>;
+  if (rows.length === 0) return <EmptyState icon={<InboxIcon />} title="No data for this period">Try a longer date range.</EmptyState>;
   const max = Math.max(1, ...rows.map((r) => r.visitors));
   return (
-    <table className="mt-3 w-full text-sm">
+    <table className="mt-4 w-full table-fixed text-sm">
       <thead>
         <tr className="text-xs text-muted">
           <th className="pb-2 text-left font-medium">{keyLabel}</th>
@@ -43,19 +53,25 @@ export function BarList({
         {rows.map((r) => {
           const text = label(r.key);
           return (
-            <tr key={r.key}>
-              <td className="py-0.5 pr-3">
-                <div className="relative h-7">
-                  <div className="absolute inset-y-0 left-0 rounded-r" style={{ width: `${(r.visitors / max) * 100}%`, background: "var(--bar)" }} />
-                  {href ? (
-                    <Link href={href(r.key)} scroll={false} className="relative block truncate px-2 leading-7 hover:underline" title={text ?? emptyLabel}>
-                      {text ?? <span className="text-muted">{emptyLabel}</span>}
-                    </Link>
-                  ) : (
-                    <span className="relative block truncate px-2 leading-7" title={text ?? emptyLabel}>
-                      {text ?? <span className="text-muted">{emptyLabel}</span>}
-                    </span>
-                  )}
+            <tr key={r.key} className="group">
+              <td className="py-[3px] pr-3">
+                <div className="relative h-8">
+                  <div
+                    className="anim-bar absolute inset-y-0 left-0 rounded-lg transition-[width,filter] duration-500 ease-out group-hover:brightness-95"
+                    style={{ width: `${Math.max(2, (r.visitors / max) * 100)}%`, background: `color-mix(in srgb, var(--tone-${tone}) var(--bar-mix), transparent)` }}
+                  />
+                  <div className="relative flex h-8 items-center gap-2 px-2.5">
+                    {mark?.(r.key)}
+                    {href ? (
+                      <Link href={href(r.key)} scroll={false} className="block min-w-0 truncate hover:underline" title={text ?? emptyLabel}>
+                        {text ?? <span className="text-muted">{emptyLabel}</span>}
+                      </Link>
+                    ) : (
+                      <span className="block min-w-0 truncate" title={text ?? emptyLabel}>
+                        {text ?? <span className="text-muted">{emptyLabel}</span>}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </td>
               <td className="tabular text-right font-medium">{formatCount(r.visitors)}</td>

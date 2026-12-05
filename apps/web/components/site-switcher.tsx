@@ -1,36 +1,44 @@
 import Link from "next/link";
+import { CheckIcon, ChevronDownIcon, GlobeIcon, PlusIcon } from "./icons";
+import { Menu } from "./menu";
 
-/** Native <details> menu: works without JavaScript and needs no client state. */
+/** Site picker in the header. Opens without JavaScript; the client part only closes it on outside click. */
 export function SiteSwitcher({ current, sites }: { current: { id: string; name: string }; sites: { id: string; name: string; domain: string }[] }) {
   return (
-    <details className="group relative">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1 font-medium hover:bg-surface-0 [&::-webkit-details-marker]:hidden">
-        <span className="max-w-56 truncate">{current.name}</span>
-        <svg aria-hidden width="12" height="12" viewBox="0 0 12 12" className="text-muted transition-transform group-open:rotate-180">
-          <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </summary>
-      <div className="absolute left-0 z-20 mt-1 w-72 rounded-lg border border-line bg-surface-1 p-1 shadow-lg">
-        <ul className="max-h-80 overflow-auto">
-          {sites.map((s) => (
-            <li key={s.id}>
-              <Link
-                href={`/dashboard/${s.id}`}
-                aria-current={s.id === current.id ? "page" : undefined}
-                className={`block rounded-md px-3 py-2 text-sm hover:bg-surface-0 ${s.id === current.id ? "font-medium" : ""}`}
-              >
-                <span className="block truncate">{s.name}</span>
+    <Menu
+      label="Switch site"
+      summaryClassName="flex items-center gap-2 rounded-xl border border-transparent px-2.5 py-1.5 text-sm font-medium transition-colors hover:border-line hover:bg-surface-1 group-open:border-line group-open:bg-surface-1"
+      summary={
+        <>
+          <GlobeIcon className="text-muted" />
+          <span className="max-w-28 truncate min-[420px]:max-w-40 sm:max-w-56">{current.name}</span>
+          <ChevronDownIcon className="text-muted transition-transform group-open:rotate-180" width={14} height={14} />
+        </>
+      }
+      panelClassName="left-0 mt-2 w-72 card p-1.5 !shadow-[var(--shadow-pop)]"
+    >
+      <ul className="max-h-80 overflow-auto">
+        {sites.map((s) => (
+          <li key={s.id}>
+            <Link
+              href={`/dashboard/${s.id}`}
+              aria-current={s.id === current.id ? "page" : undefined}
+              className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-surface-0 aria-[current]:bg-accent/10"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{s.name}</span>
                 {s.name !== s.domain && <span className="block truncate text-xs text-muted">{s.domain}</span>}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-1 border-t border-line pt-1">
-          <Link href="/sites/new" className="block rounded-md px-3 py-2 text-sm text-accent hover:bg-surface-0">
-            + Add a site
-          </Link>
-        </div>
+              </span>
+              {s.id === current.id && <CheckIcon className="shrink-0 text-accent" />}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-1 border-t border-line pt-1">
+        <Link href="/sites/new" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-accent transition-colors hover:bg-surface-0">
+          <PlusIcon /> Add a site
+        </Link>
       </div>
-    </details>
+    </Menu>
   );
 }

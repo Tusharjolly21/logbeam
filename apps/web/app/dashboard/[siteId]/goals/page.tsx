@@ -1,4 +1,4 @@
-import { Card } from "@/components/card";
+import { Card, ErrorPanel } from "@/components/card";
 import { GoalForm } from "@/components/goal-form";
 import { GoalsTable } from "@/components/goals-table";
 import { RangePicker } from "@/components/range-picker";
@@ -33,22 +33,19 @@ export default async function GoalsPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <div className="mb-4">
+      <div className="mb-5">
         <RangePicker range={range} basePath={basePath} params={query} />
       </div>
-      <div className="space-y-4">
-        <Card title="Add a goal">
-          <div className="mt-3">
+      <div className="space-y-5">
+        <Card title="Add a goal" hint="A goal is a page visit or a custom event you want to count as a conversion.">
+          <div className="mt-4">
             <GoalForm siteId={site.id} />
           </div>
         </Card>
         {error || !report ? (
-          <div role="alert" className="rounded-xl border border-line bg-surface-1 p-8 text-center text-sm text-critical">
-            {error}
-          </div>
+          <ErrorPanel>{error}</ErrorPanel>
         ) : (
-          <Card title="Goal conversions">
-            <p className="mt-1 text-xs text-muted">Rate is converting visitors out of {formatCount(report.totalVisitors)} visitors (daily unique) in this period.</p>
+          <Card title="Goal conversions" hint={`Rate is converting visitors out of ${formatCount(report.totalVisitors)} visitors (daily unique) in this period.`}>
             <GoalsTable report={report} siteId={site.id} />
           </Card>
         )}

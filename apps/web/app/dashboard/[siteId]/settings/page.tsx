@@ -1,5 +1,7 @@
 import { installSnippet } from "@logbeam/sites";
 import Link from "next/link";
+import { Notice } from "@/components/card";
+import { CodeBlock } from "@/components/code-block";
 import { CopyButton } from "@/components/copy-button";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { scriptUrl } from "@/lib/sites-core";
@@ -32,27 +34,25 @@ export default async function SiteSettingsPage({
   const share = await shareLinks().status(workspace.id, site.id);
   const shareToken = share.ok && share.value ? share.value.token : null;
 
+  const section = "card p-5 sm:p-6";
+  const heading = "font-display text-base font-semibold tracking-tight";
   return (
-    <div className="space-y-4">
+    <div className="max-w-3xl space-y-5">
       {created && (
-        <div role="status" className="rounded-xl border border-good/40 bg-good/5 p-4 text-sm">
-          <span className="font-medium">{site.domain} is added.</span> Paste the snippet below into every page, then open your site: visits show up on the
-          dashboard within a few seconds.
-        </div>
+        <Notice tone="good" title={`${site.domain} is added.`}>
+          Paste the snippet below into every page, then open your site: visits show up on the dashboard within a few seconds.
+        </Notice>
       )}
 
-      <section className="rounded-xl border border-line bg-surface-1 p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold">Install</h2>
-          <CopyButton text={snippet} label="Copy snippet" />
-        </div>
+      <section className={section}>
+        <h2 className={heading}>Install</h2>
         <p className="mt-1 text-sm text-muted">
-          Add this to the <code className="text-ink">&lt;head&gt;</code> of every page on {site.domain}.
+          Add this to the <code className="rounded bg-surface-0 px-1 py-0.5 text-[0.8rem] text-ink ring-1 ring-line">&lt;head&gt;</code> of every page on {site.domain}.
         </p>
-        <pre className="mt-3 overflow-x-auto rounded-lg bg-surface-0 p-3 text-xs leading-relaxed">
-          <code>{snippet}</code>
-        </pre>
-        <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+        <div className="mt-4">
+          <CodeBlock label="Tracking script" text={snippet} copyLabel="Copy snippet" />
+        </div>
+        <dl className="mt-5 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">
           <dt className="text-muted">Project key</dt>
           <dd className="flex min-w-0 items-center gap-2">
             <code className="truncate">{site.publicKey}</code>
@@ -61,11 +61,11 @@ export default async function SiteSettingsPage({
           <dt className="text-muted">Mode</dt>
           <dd>{site.mode === "product" ? "Product (anonymous id in the browser)" : "Private (no cookies or storage)"}</dd>
         </dl>
-        <p className="mt-3 text-xs text-muted">The project key is public: it only lets the listed origins send events. It cannot read data.</p>
+        <p className="mt-4 text-xs leading-relaxed text-muted">The project key is public: it only lets the listed origins send events. It cannot read data.</p>
       </section>
 
-      <section className="rounded-xl border border-line bg-surface-1 p-5">
-        <h2 className="text-sm font-semibold">Settings</h2>
+      <section className={section}>
+        <h2 className={heading}>Settings</h2>
         {canEdit ? (
           <SiteSettingsForm site={{ id: site.id, name: site.name, mode: site.mode, allowedOrigins: site.allowedOrigins.join("\n"), timezone: site.timezone }} />
         ) : (
@@ -73,20 +73,22 @@ export default async function SiteSettingsPage({
         )}
       </section>
 
-      <section className="rounded-xl border border-line bg-surface-1 p-5">
-        <h2 className="text-sm font-semibold">Revenue</h2>
-        <p className="mt-1 text-sm text-muted">
+      <section className={section}>
+        <h2 className={heading}>Revenue</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
           Record purchases and refunds from your server, and LogBeam shows revenue and which visits led to it. The key is secret: keep it on your server, never in the browser.
         </p>
         {site.mode !== "product" && (
-          <p className="mt-2 rounded-lg border border-accent/30 bg-accent/5 p-3 text-sm">
-            Revenue needs Product mode, so a payment can be tied to the visitor who made it. Switch the tracking mode above first.
-          </p>
+          <div className="mt-4">
+            <Notice tone="info">Revenue needs Product mode, so a payment can be tied to the visitor who made it. Switch the tracking mode above first.</Notice>
+          </div>
         )}
         {canEdit ? <RevenueKeyForm siteId={site.id} existing={revenueKey} /> : <p className="mt-2 text-sm text-muted">Viewers cannot manage the revenue key.</p>}
-        <p className="mt-4 text-sm font-medium">Record a purchase</p>
-        <pre className="mt-2 overflow-x-auto rounded-lg bg-surface-0 p-3 text-xs leading-relaxed">
-          <code>{`curl -X POST ${collectorUrl}/v1/revenue \\
+        <p className="mt-5 text-sm font-medium">Record a purchase</p>
+        <div className="mt-2">
+          <CodeBlock
+            label="curl"
+            text={`curl -X POST ${collectorUrl}/v1/revenue \\
   -H "Authorization: Bearer $LOGBEAM_REVENUE_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"events":[{
@@ -95,36 +97,37 @@ export default async function SiteSettingsPage({
     "amount_cents": 4900,
     "currency": "USD",
     "anonymous_id": "<the visitor's id from the browser>"
-  }]}'`}</code>
-        </pre>
-        <p className="mt-2 text-xs text-muted">
+  }]}'`}
+          />
+        </div>
+        <p className="mt-3 text-xs leading-relaxed text-muted">
           Read the visitor id in the browser with <code className="text-ink">logbeam(&quot;visitorId&quot;)</code> and send it to your server with the order. Amounts are in cents. Sending the same order again is safe: it is counted once. Record a refund with{" "}
           <code className="text-ink">&quot;type&quot;: &quot;refund&quot;</code> and the same <code className="text-ink">order_id</code> (add a <code className="text-ink">refund_id</code> when an order has several refunds).
         </p>
       </section>
 
-      <section className="rounded-xl border border-line bg-surface-1 p-5">
-        <h2 className="text-sm font-semibold">Public link</h2>
-        <p className="mt-1 text-sm text-muted">
+      <section className={section}>
+        <h2 className={heading}>Public link</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
           Anyone with the link can see this site&apos;s overview: visitors, pages, sources, countries, events and active times. They cannot see individual visitors, goals, funnels or settings, and cannot change anything.
         </p>
         {canEdit ? <ShareForm siteId={site.id} token={shareToken} /> : <p className="mt-2 text-sm text-muted">Viewers cannot manage the public link.</p>}
       </section>
 
-      <section className="rounded-xl border border-line bg-surface-1 p-5">
-        <h2 className="text-sm font-semibold">AI access</h2>
-        <p className="mt-1 text-sm text-muted">
-          Ask Claude, Cursor or Codex about this site&apos;s traffic with a read-only token.{" "}
-          <Link href="/settings/ai-access" className="text-accent hover:underline">
-            Manage AI access
-          </Link>
-        </p>
+      <section className={`${section} flex flex-wrap items-center justify-between gap-4`}>
+        <div className="max-w-xl">
+          <h2 className={heading}>AI access</h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted">Ask Claude, Cursor or Codex about this site&apos;s traffic with a read-only token.</p>
+        </div>
+        <Link href="/settings/ai-access" className="btn btn-sm">
+          Manage AI access
+        </Link>
       </section>
 
       {(workspace.role === "owner" || workspace.role === "admin") && (
-        <section className="rounded-xl border border-critical/30 bg-surface-1 p-5">
-          <h2 className="text-sm font-semibold">Delete site</h2>
-          <p className="mt-1 text-sm text-muted">
+        <section className="card border-critical/30 p-5 sm:p-6">
+          <h2 className={heading}>Delete site</h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
             Removes {site.domain} from this workspace and stops accepting its events. Events already collected stay in storage for now.
           </p>
           <DeleteSiteForm siteId={site.id} domain={site.domain} />

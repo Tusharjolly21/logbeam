@@ -15,23 +15,23 @@ export function ShareForm({ siteId, token }: { siteId: string; token: string | n
   const url = token ? `${origin}/share/${token}` : "";
   const error = on.error ?? renewed.error ?? off.error;
   return (
-    <div className="mt-3 space-y-3">
+    <div className="mt-4 space-y-3">
       {token ? (
         <>
           <div className="flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate rounded bg-surface-0 px-2 py-1.5 text-xs">{url || "…"}</code>
+            <code className="inset min-w-0 flex-1 truncate px-3 py-2 font-mono text-xs">{url || "…"}</code>
             <CopyButton text={url} label="Copy link" />
           </div>
           <div className="flex flex-wrap gap-2">
             <form action={renew}>
               <input type="hidden" name="siteId" value={siteId} />
-              <button type="submit" disabled={renewing} className="rounded-md border border-line px-4 py-2 text-sm font-medium disabled:opacity-60">
+              <button type="submit" disabled={renewing} className="btn">
                 {renewing ? "Replacing…" : "Replace link"}
               </button>
             </form>
             <form action={turnOff}>
               <input type="hidden" name="siteId" value={siteId} />
-              <button type="submit" disabled={disabling} className="rounded-md border border-critical px-4 py-2 text-sm font-medium text-critical disabled:opacity-60">
+              <button type="submit" disabled={disabling} className="btn btn-danger">
                 {disabling ? "Turning off…" : "Turn off"}
               </button>
             </form>
@@ -41,7 +41,7 @@ export function ShareForm({ siteId, token }: { siteId: string; token: string | n
       ) : (
         <form action={turnOn}>
           <input type="hidden" name="siteId" value={siteId} />
-          <button type="submit" disabled={enabling} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
+          <button type="submit" disabled={enabling} className="btn btn-primary">
             {enabling ? "Creating…" : "Create public link"}
           </button>
         </form>

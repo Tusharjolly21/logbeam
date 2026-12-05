@@ -1,4 +1,7 @@
 import { notFound } from "next/navigation";
+import { ErrorPanel } from "@/components/card";
+import { Logo } from "@/components/logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { ActiveTimesCard } from "@/components/active-times-card";
 import { BreakdownCard } from "@/components/breakdown-card";
 import { EventsCard } from "@/components/events-card";
@@ -40,24 +43,28 @@ export default async function SharedOverviewPage({ params, searchParams }: { par
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="text-lg font-semibold tracking-tight">LogBeam</span>
-          <span className="text-muted">/</span>
-          <h1 className="truncate text-lg font-medium">{site.name}</h1>
-          <span className="rounded bg-surface-1 px-1.5 py-0.5 text-xs font-medium text-muted ring-1 ring-line">Shared, read-only</span>
+    <>
+      <header className="sticky top-0 z-30 border-b border-line/70 bg-[var(--header-bg)] backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <Logo href="/" collapse />
+            <span className="hidden select-none text-line-strong sm:inline" aria-hidden>
+              /
+            </span>
+            <h1 className="truncate text-sm font-medium">{site.name}</h1>
+            <span className="chip shrink-0">Shared, read-only</span>
+          </div>
+          <ThemeToggle />
         </div>
       </header>
-      <div className="mb-4">
+      <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-6 sm:px-6">
+      <div className="mb-5">
         <RangePicker range={range} basePath={basePath} params={query} />
       </div>
       {!data ? (
-        <div role="alert" className="rounded-xl border border-line bg-surface-1 p-8 text-center text-sm text-critical">
-          Could not load analytics data right now. Try again in a moment.
-        </div>
+        <ErrorPanel>Could not load analytics data right now. Try again in a moment.</ErrorPanel>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <OverviewChart
             series={data[0].series}
             summary={data[0].summary}
@@ -68,7 +75,7 @@ export default async function SharedOverviewPage({ params, searchParams }: { par
             siteId={site.id}
             today={new Date().toISOString().slice(0, 10)}
           />
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
             {panels.map(({ panel, tab }) => (
               <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={data[0].breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} />
             ))}
@@ -77,6 +84,7 @@ export default async function SharedOverviewPage({ params, searchParams }: { par
           <ActiveTimesCard data={data[2]} />
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }

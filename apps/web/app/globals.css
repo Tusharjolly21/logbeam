@@ -1,72 +1,461 @@
 @import "tailwindcss";
 
+/*
+ * LogBeam design tokens.
+ *
+ * Calm, neutral and classic: Apple-style greys, one blue accent, white cards on a light grey page
+ * (near-black cards on a dark page). Content sits in "trays": a slightly darker rounded frame
+ * around a white card. Six tones tint the bar lists. Motion is spring based (framer-motion) and
+ * stops for people who ask for reduced motion.
+ *
+ * Scale: radius 20 (cards), 12 (controls), 999 (pills). Type: Inter Variable throughout.
+ */
 :root {
   color-scheme: light;
-  --surface-0: #f6f6f5;
+  --surface-0: #f5f5f7;
   --surface-1: #ffffff;
-  --border: #e6e6e4;
-  --grid: #ececea;
-  --text-primary: #191919;
-  --text-secondary: #666666;
-  --accent: #257de0;
-  --accent-wash: rgba(37, 125, 224, 0.1);
-  --bar: rgba(37, 125, 224, 0.14);
-  --good: #008a17;
-  --critical: #c8282a;
+  --surface-2: #fafafc;
+  --tray: #ececf0;
+  --pill: #ffffff;
+  --bar-mix: 16%;
+  --border: #e5e5ea;
+  --border-strong: #d2d2d7;
+  --grid: #ececf0;
+  --text-primary: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --accent: #0071e3;
+  --accent-2: #0071e3;
+  --accent-wash: rgba(0, 113, 227, 0.1);
+  --bar: rgba(0, 113, 227, 0.14);
+  --bar-strong: rgba(0, 113, 227, 0.14);
+  --tone-blue: #0071e3;
+  --tone-red: #ff5a4d;
+  --tone-purple: #a259e6;
+  --tone-teal: #1fb0c8;
+  --tone-green: #2fb344;
+  --tone-orange: #f5a524;
+  --good: #1f8a3b;
+  --critical: #d92d20;
   --warning: #b25e00;
+  --shadow-card: 0 0 0 1px rgba(0, 0, 0, 0.035), 0 18px 36px -28px rgba(0, 0, 0, 0.3);
+  --shadow-pop: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 24px 48px -16px rgba(0, 0, 0, 0.28);
+  --header-bg: rgba(245, 245, 247, 0.8);
+  --beam: #0071e3;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --surface-0: #111111;
-    --surface-1: #191919;
-    --border: #2c2c2c;
-    --grid: #262626;
-    --text-primary: #efefef;
-    --text-secondary: #9c9c9c;
-    --accent: #338ced;
-    --accent-wash: rgba(51, 140, 237, 0.14);
-    --bar: rgba(51, 140, 237, 0.2);
-    --good: #0aac23;
-    --critical: #eb6263;
-    --warning: #e8a23b;
+    --surface-0: #0f0f10;
+    --surface-1: #1c1c1e;
+    --surface-2: #232326;
+    --tray: #161618;
+    --pill: #2c2c2e;
+    --bar-mix: 26%;
+    --border: #2c2c2e;
+    --border-strong: #3a3a3c;
+    --grid: #262628;
+    --text-primary: #f5f5f7;
+    --text-secondary: #98989f;
+    --accent: #0a84ff;
+    --accent-2: #0a84ff;
+    --accent-wash: rgba(10, 132, 255, 0.16);
+    --bar: rgba(10, 132, 255, 0.24);
+    --bar-strong: rgba(10, 132, 255, 0.24);
+    --tone-blue: #0a84ff;
+    --tone-red: #ff6b5e;
+    --tone-purple: #b57af0;
+    --tone-teal: #3cc6dc;
+    --tone-green: #34c759;
+    --tone-orange: #ffb340;
+    --good: #30d158;
+    --critical: #ff6961;
+    --warning: #ffb340;
+    --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 18px 36px -26px rgba(0, 0, 0, 0.7);
+    --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 48px -16px rgba(0, 0, 0, 0.8);
+    --header-bg: rgba(15, 15, 16, 0.78);
+    --beam: #0a84ff;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --surface-0: #111111;
-  --surface-1: #191919;
-  --border: #2c2c2c;
-  --grid: #262626;
-  --text-primary: #efefef;
-  --text-secondary: #9c9c9c;
-  --accent: #338ced;
-  --accent-wash: rgba(51, 140, 237, 0.14);
-  --bar: rgba(51, 140, 237, 0.2);
-  --good: #0aac23;
-  --critical: #eb6263;
-  --warning: #e8a23b;
+  --surface-0: #0f0f10;
+  --surface-1: #1c1c1e;
+  --surface-2: #232326;
+  --tray: #161618;
+  --pill: #2c2c2e;
+  --bar-mix: 26%;
+  --border: #2c2c2e;
+  --border-strong: #3a3a3c;
+  --grid: #262628;
+  --text-primary: #f5f5f7;
+  --text-secondary: #98989f;
+  --accent: #0a84ff;
+  --accent-2: #0a84ff;
+  --accent-wash: rgba(10, 132, 255, 0.16);
+  --bar: rgba(10, 132, 255, 0.24);
+  --bar-strong: rgba(10, 132, 255, 0.24);
+  --tone-blue: #0a84ff;
+  --tone-red: #ff6b5e;
+  --tone-purple: #b57af0;
+  --tone-teal: #3cc6dc;
+  --tone-green: #34c759;
+  --tone-orange: #ffb340;
+  --good: #30d158;
+  --critical: #ff6961;
+  --warning: #ffb340;
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 18px 36px -26px rgba(0, 0, 0, 0.7);
+  --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 48px -16px rgba(0, 0, 0, 0.8);
+  --header-bg: rgba(15, 15, 16, 0.78);
+  --beam: #0a84ff;
 }
 
 @theme inline {
   --color-surface-0: var(--surface-0);
   --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
   --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
   --color-ink: var(--text-primary);
   --color-muted: var(--text-secondary);
   --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
   --color-good: var(--good);
   --color-critical: var(--critical);
   --color-warning: var(--warning);
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter Variable", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  --color-tray: var(--tray);
+  --radius-card: 1.25rem;
+  --radius-control: 0.75rem;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--surface-0);
   color: var(--text-primary);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss03";
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
 }
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.022em;
+}
+
+@layer components {
+  /* Surfaces */
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+  /* Gray tray holding a white card: KPI tiles and tables. */
+  .tray {
+    background: var(--tray);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    padding: 0.35rem;
+  }
+  .tray-body {
+    background: var(--surface-1);
+    border-radius: calc(var(--radius-card) - 0.35rem);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  .inset {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+  }
+
+  /* Buttons. Sizes come from padding utilities at the call site. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border);
+    background: var(--surface-1);
+    color: var(--text-primary);
+    padding: 0.5rem 0.9rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      box-shadow 150ms ease,
+      transform 150ms ease;
+  }
+  .btn:hover:not(:disabled) {
+    border-color: var(--border-strong);
+    background: var(--surface-2);
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(0.5px);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .btn-primary {
+    border-color: transparent;
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--accent) 88%, #fff);
+  }
+  .btn-danger {
+    color: var(--critical);
+    border-color: color-mix(in srgb, var(--critical) 40%, var(--border));
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--critical) 8%, var(--surface-1));
+    border-color: var(--critical);
+  }
+  .btn-sm {
+    padding: 0.3rem 0.65rem;
+    font-size: 0.8125rem;
+    border-radius: 0.625rem;
+  }
+
+  /* Form fields */
+  .field {
+    display: block;
+    width: 100%;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border);
+    background: var(--surface-1);
+    color: var(--text-primary);
+    padding: 0.55rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    outline: none;
+    transition:
+      border-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+  .field::placeholder {
+    color: color-mix(in srgb, var(--text-secondary) 70%, transparent);
+  }
+  .field:hover {
+    border-color: var(--border-strong);
+  }
+  .field:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-wash);
+  }
+
+  /* Small label chip */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    padding: 0.125rem 0.6rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  /* Segmented control: a grey tray with a white pill that slides between options (see segmented.tsx). */
+  .seg {
+    position: relative;
+    display: inline-flex;
+    max-width: 100%;
+    gap: 2px;
+    border-radius: 999px;
+    background: var(--tray);
+    padding: 3px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .seg > * {
+    position: relative;
+    flex-shrink: 0;
+    border-radius: 999px;
+    padding: 0.3rem 0.8rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--text-secondary);
+    transition: color 150ms ease;
+  }
+  .seg > *:hover,
+  .seg > [aria-current],
+  .seg > [aria-pressed="true"] {
+    color: var(--text-primary);
+  }
+  .seg-pill {
+    background: var(--pill);
+    box-shadow:
+      0 0 0 0.5px rgba(0, 0, 0, 0.06),
+      0 1px 3px rgba(0, 0, 0, 0.14);
+  }
+
+
+  /* Data table inside a grey tray: column titles on the tray, white rows with hairlines. */
+  .dtable {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
+  }
+  .dtable th {
+    padding: 0.55rem 0.9rem;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+  .dtable td {
+    padding: 0.7rem 0.9rem;
+    background: var(--surface-1);
+    border-top: 1px solid var(--border);
+    transition: background-color 120ms ease;
+  }
+  .dtable tbody tr:first-child td {
+    border-top: 0;
+  }
+  .dtable tbody tr:first-child td:first-child {
+    border-top-left-radius: calc(var(--radius-card) - 0.35rem);
+  }
+  .dtable tbody tr:first-child td:last-child {
+    border-top-right-radius: calc(var(--radius-card) - 0.35rem);
+  }
+  .dtable tbody tr:last-child td:first-child {
+    border-bottom-left-radius: calc(var(--radius-card) - 0.35rem);
+  }
+  .dtable tbody tr:last-child td:last-child {
+    border-bottom-right-radius: calc(var(--radius-card) - 0.35rem);
+  }
+  .dtable tbody tr:hover td {
+    background: var(--surface-2);
+  }
+
+  /* Table rows that respond to the pointer */
+  .row-hover {
+    transition: background-color 120ms ease;
+  }
+  .row-hover:hover {
+    background: color-mix(in srgb, var(--accent) 5%, transparent);
+  }
+}
+
+/* Motion. Every animation here is a one-shot that explains a change, and all of it stops for people who ask. */
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes line-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes flash {
+  from {
+    background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.anim-bar {
+  transform-origin: left center;
+  animation: bar-grow 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.anim-line {
+  stroke-dasharray: 1;
+  animation: line-draw 1100ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.anim-fade {
+  animation: fade-in 700ms ease 350ms both;
+}
+.anim-flash {
+  animation: flash 2400ms ease-out both;
+}
+.anim-pop {
+  transform-origin: top;
+  animation: pop-in 140ms ease-out both;
+}
+.skeleton {
+  border-radius: 0.5rem;
+  background: linear-gradient(100deg, var(--surface-2) 30%, color-mix(in srgb, var(--accent) 9%, var(--surface-2)) 50%, var(--surface-2) 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .skeleton {
+    animation: none;
+  }
 }

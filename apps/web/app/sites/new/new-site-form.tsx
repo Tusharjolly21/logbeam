@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { createSite, type SiteFormState } from "../actions";
 
-const input = "mt-1 block w-full rounded-md border border-line bg-surface-1 px-3 py-2 text-sm outline-none focus:border-accent";
+const input = "field mt-1.5";
 
 export function NewSiteForm() {
   const [state, action, pending] = useActionState<SiteFormState, FormData>(createSite, {});
@@ -13,7 +13,7 @@ export function NewSiteForm() {
       <label className="block">
         <span className="text-sm font-medium">Domain</span>
         <input name="domain" required placeholder="example.com" defaultValue={v.domain} autoComplete="off" className={input} />
-        <span className="mt-1 block text-xs text-muted">Without https:// or a path. example.com covers www.example.com too.</span>
+        <span className="mt-1.5 block text-xs text-muted">Without https:// or a path. example.com covers www.example.com too.</span>
       </label>
       <label className="block">
         <span className="text-sm font-medium">Name <span className="font-normal text-muted">(optional)</span></span>
@@ -31,7 +31,7 @@ export function NewSiteForm() {
           {state.error}
         </p>
       )}
-      <button type="submit" disabled={pending} className="w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-white disabled:opacity-60">
+      <button type="submit" disabled={pending} className="btn btn-primary w-full !py-2.5">
         {pending ? "Adding…" : "Add site"}
       </button>
     </form>
@@ -40,11 +40,11 @@ export function NewSiteForm() {
 
 function ModeOption({ value, checked, title, body }: { value: string; checked: boolean; title: string; body: string }) {
   return (
-    <label className="flex cursor-pointer gap-3 rounded-md border border-line p-3 has-[:checked]:border-accent">
+    <label className="flex cursor-pointer gap-3 rounded-xl border border-line p-3.5 transition-colors hover:border-line-strong has-[:checked]:border-accent has-[:checked]:bg-accent/[0.05] has-[:checked]:shadow-[0_0_0_3px_var(--accent-wash)]">
       <input type="radio" name="mode" value={value} defaultChecked={checked} className="mt-0.5 accent-[var(--accent)]" />
       <span>
         <span className="block text-sm font-medium">{title}</span>
-        <span className="block text-xs text-muted">{body}</span>
+        <span className="mt-0.5 block text-xs leading-relaxed text-muted">{body}</span>
       </span>
     </label>
   );
