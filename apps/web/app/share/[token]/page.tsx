@@ -65,6 +65,8 @@ export default async function SharedOverviewPage({ params, searchParams }: { par
             engagement={data[0].engagement}
             previousEngagement={data[0].previousEngagement}
             interval={range.interval}
+            siteId={site.id}
+            today={new Date().toISOString().slice(0, 10)}
           />
           <div className="grid gap-4 md:grid-cols-2">
             {panels.map(({ panel, tab }) => (
