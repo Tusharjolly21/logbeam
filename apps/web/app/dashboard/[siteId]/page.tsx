@@ -1,14 +1,16 @@
 import Link from "next/link";
+import { ActiveTimesCard } from "@/components/active-times-card";
 import { BreakdownCard } from "@/components/breakdown-card";
 import { EventsCard } from "@/components/events-card";
 import { OverviewChart } from "@/components/overview-chart";
 import { RangePicker } from "@/components/range-picker";
+import { RefreshButton } from "@/components/refresh-button";
 import { loadEventsReport } from "@/lib/dashboard/events";
 import { firstValues } from "@/lib/dashboard/href";
 import { selectTabs } from "@/lib/dashboard/panels";
 import { resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
-import { getStatsSource, loadOverview } from "@/lib/stats";
+import { getStatsSource, loadOverview, type AnalyticsStore } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard · LogBeam" };
@@ -25,10 +27,11 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
 
   let overview: Awaited<ReturnType<typeof loadOverview>> | null = null;
   let events: Awaited<ReturnType<typeof loadEventsReport>> | null = null;
+  let activeTimes: Awaited<ReturnType<AnalyticsStore["activeTimes"]>> | null = null;
   let error: string | null = null;
   try {
     const store = getStatsSource();
-    [overview, events] = await Promise.all([
+    [overview, events, activeTimes] = await Promise.all([
       loadOverview(
         store,
         site.id,
@@ -36,6 +39,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         panels.map((p) => p.tab.dimension),
       ),
       loadEventsReport(store, site.id, range, { event: query.event, prop: query.prop }),
+      store.activeTimes(site.id, new Date(), "UTC"),
     ]);
   } catch (e) {
     console.error("dashboard query failed", e);
@@ -45,8 +49,9 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
 
   return (
     <>
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <RangePicker range={range} basePath={basePath} params={query} />
+        <RefreshButton />
       </div>
 
       {empty && (
@@ -59,7 +64,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         </div>
       )}
 
-      {error || !overview || !events ? (
+      {error || !overview || !events || !activeTimes ? (
         <div role="alert" className="rounded-xl border border-line bg-surface-1 p-8 text-center text-sm text-critical">
           {error}
         </div>
@@ -79,6 +84,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             ))}
             <EventsCard report={events} params={query} basePath={basePath} />
           </div>
+          <ActiveTimesCard data={activeTimes} />
         </div>
       )}
     </>

@@ -166,4 +166,19 @@ describe("ClickHouseStats", () => {
     const { client } = fakeClient([]);
     expect(await new ClickHouseStats(client).engagement("s1", range)).toEqual({ sessions: 0, bounces: 0, medianDurationSeconds: null });
   });
+
+  it("sums daily-unique visitors per local weekday and hour and averages them", async () => {
+    const { client, calls } = fakeClient([
+      { weekday: "1", hour: "9", visitors: "10" },
+      { weekday: "6", hour: "23", visitors: "3" },
+    ]);
+    const t = await new ClickHouseStats(client).activeTimes("s1", now, "Asia/Kolkata");
+    expect(t.cells[1]![9]).toBe(2.5);
+    expect(t.cells[6]![23]).toBe(0.8);
+    expect(t.timeZone).toBe("Asia/Kolkata");
+    const { query, query_params } = calls[0]!;
+    expect(query).toContain("toTimeZone(ts, {tz:String})");
+    expect(query).toContain("type IN ('pageview', 'event')");
+    expect(query_params).toEqual({ site: "s1", tz: "Asia/Kolkata", start: "2026-11-06 18:30:00.000", end: "2026-12-04 18:30:00.000" });
+  });
 });
