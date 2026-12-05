@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchIcon, iconSource, remoteIconsEnabled } from "./fetch";
-import { brandSlug, iconTarget, iconUrl, siteDomain } from "./resolve";
+import { BRAND_ICON_DATA } from "./brand-icons.generated";
+import { brandIcon, type BrandId } from "./brands";
+import { faviconSource, fetchFavicon, remoteIconsEnabled } from "./fetch";
+import { faviconUrl, rowIcon, siteDomain } from "./resolve";
 
 describe("siteDomain", () => {
   it("reduces a referrer to a bare domain", () => {
@@ -21,45 +23,97 @@ describe("siteDomain", () => {
   });
 });
 
-describe("iconTarget", () => {
-  it("gives sources a site icon and browsers a brand logo", () => {
-    expect(iconTarget("source", "www.google.com")).toEqual({
-      kind: "site",
-      name: "google.com",
-    });
-    expect(iconTarget("browser", "Chrome")).toEqual({
-      kind: "brand",
-      name: "googlechrome",
-    });
-    expect(iconTarget("os", "macOS")).toEqual({ kind: "brand", name: "apple" });
+describe("rowIcon", () => {
+  const on = { remote: true };
+  const off = { remote: false };
+
+  it("gives well-known referrers a bundled logo, whatever their subdomain or country", () => {
+    const brand = (id: string) => ({ kind: "brand", id });
+    expect(rowIcon("source", "www.google.com", on)).toEqual(brand("google"));
+    expect(rowIcon("source", "google.co.uk", on)).toEqual(brand("google"));
+    expect(rowIcon("source", "gemini.google.com", on)).toEqual(brand("gemini"));
+    expect(rowIcon("source", "news.ycombinator.com", on)).toEqual(brand("hackernews"));
+    expect(rowIcon("source", "out.reddit.com", on)).toEqual(brand("reddit"));
+    expect(rowIcon("source", "t.co", on)).toEqual(brand("x"));
+    expect(rowIcon("source", "l.facebook.com", on)).toEqual(brand("facebook"));
+    expect(rowIcon("ai_source", "chatgpt.com", on)).toEqual(brand("chatgpt"));
+    expect(rowIcon("ai_source", "claude.ai", on)).toEqual(brand("claude"));
+    expect(rowIcon("ai_source", "perplexity.ai", on)).toEqual(brand("perplexity"));
+  });
+  it("does not mistake look-alike hosts for a brand", () => {
+    expect(rowIcon("source", "notgoogle.com", off)).toBeNull();
+    expect(rowIcon("source", "google.evil.com", off)).toBeNull();
+    expect(rowIcon("source", "myreddit.com", off)).toBeNull();
+  });
+  it("understands utm_source names", () => {
+    expect(rowIcon("utm_source", "twitter", on)).toEqual({ kind: "brand", id: "x" });
+    expect(rowIcon("utm_source", "Product Hunt", on)).toEqual({ kind: "brand", id: "producthunt" });
+    expect(rowIcon("utm_source", "newsletter", on)).toBeNull();
+  });
+  it("gives browsers and operating systems a bundled logo", () => {
+    for (const [dimension, value, id] of [
+      ["browser", "Chrome", "chrome"],
+      ["browser", "Safari", "safari"],
+      ["browser", "Firefox", "firefox"],
+      ["browser", "Edge", "edge"],
+      ["browser", "Opera", "opera"],
+      ["browser", "Brave", "brave"],
+      ["os", "Windows", "windows"],
+      ["os", "macOS", "apple"],
+      ["os", "iOS", "apple"],
+      ["os", "Android", "android"],
+      ["os", "Linux", "linux"],
+      ["os", "ChromeOS", "chrome"],
+    ] as const)
+      expect(rowIcon(dimension, value, off)).toEqual({ kind: "brand", id });
+  });
+  it("gives devices a glyph", () => {
+    expect(rowIcon("device", "desktop", off)).toEqual({ kind: "device", id: "desktop" });
+    expect(rowIcon("device", "Mobile", off)).toEqual({ kind: "device", id: "mobile" });
+    expect(rowIcon("device", "tablet", off)).toEqual({ kind: "device", id: "tablet" });
+    expect(rowIcon("device", "tv", off)).toBeNull();
+  });
+  it("uses a favicon only for other domains, and only when remote icons are on", () => {
+    expect(rowIcon("source", "indiehackers.com", on)).toEqual({ kind: "site", name: "indiehackers.com" });
+    expect(rowIcon("source", "indiehackers.com", off)).toBeNull();
+    expect(rowIcon("source", "Direct / none", on)).toBeNull();
   });
   it("has none for pages, countries or unknown browsers", () => {
-    expect(iconTarget("page", "/pricing")).toBeNull();
-    expect(iconTarget("country", "DE")).toBeNull();
-    expect(brandSlug("Netscape")).toBeNull();
+    expect(rowIcon("page", "/pricing", on)).toBeNull();
+    expect(rowIcon("country", "DE", on)).toBeNull();
+    expect(rowIcon("browser", "Samsung Internet", on)).toBeNull();
+    expect(rowIcon("browser", "Netscape", on)).toBeNull();
   });
-  it("serves icons from this origin", () => {
-    expect(iconUrl({ kind: "site", name: "github.com" })).toBe(
-      "/api/icons/site/github.com",
-    );
+  it("serves favicons from this origin", () => {
+    expect(faviconUrl("github.com")).toBe("/api/icons/site/github.com");
   });
 });
 
-describe("iconSource", () => {
-  it("only builds URLs for validated names on fixed hosts", () => {
-    expect(iconSource("site", "github.com")).toContain(
+describe("bundled brand data", () => {
+  it("has a path for every id the resolver can return", () => {
+    for (const id of Object.keys(BRAND_ICON_DATA) as BrandId[]) {
+      const icon = brandIcon(id);
+      expect(icon.path.length).toBeGreaterThan(20);
+      expect(icon.color === null || /^#[0-9a-f]{6}$/.test(icon.color)).toBe(true);
+    }
+  });
+  it("covers the common sources, browsers and operating systems", () => {
+    for (const id of ["google", "duckduckgo", "x", "github", "facebook", "linkedin", "reddit", "youtube", "hackernews", "chatgpt", "perplexity", "claude", "gemini", "chrome", "safari", "firefox", "edge", "opera", "brave", "windows", "apple", "android", "linux"])
+      expect(Object.keys(BRAND_ICON_DATA)).toContain(id);
+  });
+});
+
+describe("faviconSource", () => {
+  it("only builds URLs for validated domains on a fixed host", () => {
+    expect(faviconSource("github.com")).toContain(
       "https://www.google.com/s2/favicons?domain=github.com",
     );
-    expect(iconSource("brand", "googlechrome")).toBe(
-      "https://cdn.simpleicons.org/googlechrome",
-    );
-    expect(iconSource("site", "127.0.0.1")).toBeNull();
-    expect(iconSource("brand", "../etc")).toBeNull();
-    expect(iconSource("other", "x")).toBeNull();
+    expect(faviconSource("127.0.0.1")).toBeNull();
+    expect(faviconSource("../etc")).toBeNull();
   });
 });
 
-describe("fetchIcon", () => {
+describe("fetchFavicon", () => {
   const ok = (type: string, size = 10) =>
     vi.fn(
       async () =>
@@ -69,17 +123,16 @@ describe("fetchIcon", () => {
     );
   it("returns an image", async () => {
     expect(
-      (await fetchIcon("site", "github.com", ok("image/png")))?.contentType,
+      (await fetchFavicon("github.com", ok("image/png")))?.contentType,
     ).toBe("image/png");
   });
   it("returns null for non-images, large bodies, errors and network failures", async () => {
-    expect(await fetchIcon("site", "github.com", ok("text/html"))).toBeNull();
+    expect(await fetchFavicon("github.com", ok("text/html"))).toBeNull();
     expect(
-      await fetchIcon("site", "github.com", ok("image/png", 100_000)),
+      await fetchFavicon("github.com", ok("image/png", 100_000)),
     ).toBeNull();
     expect(
-      await fetchIcon(
-        "site",
+      await fetchFavicon(
         "github.com",
         vi.fn(
           async () =>
@@ -91,8 +144,7 @@ describe("fetchIcon", () => {
       ),
     ).toBeNull();
     expect(
-      await fetchIcon(
-        "site",
+      await fetchFavicon(
         "github.com",
         vi.fn(async () => Promise.reject(new Error("down"))),
       ),
@@ -100,7 +152,7 @@ describe("fetchIcon", () => {
   });
   it("does not call out for an invalid name", async () => {
     const f = ok("image/png");
-    expect(await fetchIcon("site", "not a domain", f)).toBeNull();
+    expect(await fetchFavicon("not a domain", f)).toBeNull();
     expect(f).not.toHaveBeenCalled();
   });
 });

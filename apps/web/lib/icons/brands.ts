@@ -1,0 +1,120 @@
+import { BRAND_ICON_DATA, type BrandIconData } from "./brand-icons.generated";
+
+/** A logo that ships inside LogBeam (no network, no third party at runtime). */
+export type BrandId = keyof typeof BRAND_ICON_DATA;
+
+export function brandIcon(id: BrandId): BrandIconData {
+  return BRAND_ICON_DATA[id];
+}
+
+/**
+ * Hosts a brand is known by. A host matches when it is one of these or a subdomain of one, so
+ * "out.reddit.com" is Reddit. Order matters: the first match wins, which is why Gemini (a
+ * google.com subdomain) comes before Google.
+ */
+const HOSTS: ReadonlyArray<readonly [BrandId, readonly string[]]> = [
+  ["gemini", ["gemini.google.com", "bard.google.com"]],
+  ["chatgpt", ["chatgpt.com", "chat.openai.com", "openai.com"]],
+  ["perplexity", ["perplexity.ai"]],
+  ["claude", ["claude.ai"]],
+  ["duckduckgo", ["duckduckgo.com"]],
+  ["ecosia", ["ecosia.org"]],
+  ["baidu", ["baidu.com"]],
+  ["x", ["x.com", "t.co", "twitter.com"]],
+  ["github", ["github.com", "github.io"]],
+  ["facebook", ["facebook.com", "fb.com", "fb.me", "m.me"]],
+  ["instagram", ["instagram.com"]],
+  ["linkedin", ["linkedin.com", "lnkd.in"]],
+  ["reddit", ["reddit.com", "redd.it"]],
+  ["youtube", ["youtube.com", "youtu.be"]],
+  ["hackernews", ["news.ycombinator.com", "ycombinator.com"]],
+  ["producthunt", ["producthunt.com"]],
+  ["devto", ["dev.to"]],
+  ["medium", ["medium.com"]],
+  ["substack", ["substack.com"]],
+  ["stackoverflow", ["stackoverflow.com"]],
+  ["wikipedia", ["wikipedia.org"]],
+  ["telegram", ["t.me", "telegram.org"]],
+  ["whatsapp", ["whatsapp.com", "wa.me"]],
+  ["discord", ["discord.com", "discord.gg"]],
+  ["slack", ["slack.com"]],
+  ["pinterest", ["pinterest.com", "pin.it"]],
+  ["tiktok", ["tiktok.com"]],
+  ["twitch", ["twitch.tv"]],
+  ["quora", ["quora.com"]],
+  ["mastodon", ["mastodon.social"]],
+  ["bluesky", ["bsky.app"]],
+  ["threads", ["threads.net"]],
+];
+
+/** google.com, google.co.uk, google.de, www.google.fr, mail.google.com... */
+const GOOGLE_HOST = /(?:^|\.)google\.(?:com?\.[a-z]{2}|[a-z]{2,3})$/;
+
+/** The brand a referrer host belongs to, or null. */
+export function brandForHost(host: string): BrandId | null {
+  const h = host.toLowerCase();
+  for (const [id, hosts] of HOSTS)
+    if (hosts.some((x) => h === x || h.endsWith(`.${x}`))) return id;
+  return GOOGLE_HOST.test(h) ? "google" : null;
+}
+
+/** Names people put in utm_source or that sources arrive as ("twitter", "Hacker News"). */
+const NAMES: Readonly<Record<string, BrandId>> = {
+  google: "google",
+  duckduckgo: "duckduckgo",
+  ecosia: "ecosia",
+  baidu: "baidu",
+  x: "x",
+  twitter: "x",
+  github: "github",
+  facebook: "facebook",
+  fb: "facebook",
+  instagram: "instagram",
+  ig: "instagram",
+  linkedin: "linkedin",
+  reddit: "reddit",
+  youtube: "youtube",
+  hackernews: "hackernews",
+  hn: "hackernews",
+  ycombinator: "hackernews",
+  producthunt: "producthunt",
+  devto: "devto",
+  medium: "medium",
+  substack: "substack",
+  stackoverflow: "stackoverflow",
+  wikipedia: "wikipedia",
+  telegram: "telegram",
+  whatsapp: "whatsapp",
+  discord: "discord",
+  slack: "slack",
+  pinterest: "pinterest",
+  tiktok: "tiktok",
+  twitch: "twitch",
+  quora: "quora",
+  mastodon: "mastodon",
+  bluesky: "bluesky",
+  threads: "threads",
+  chatgpt: "chatgpt",
+  openai: "chatgpt",
+  perplexity: "perplexity",
+  claude: "claude",
+  gemini: "gemini",
+  chrome: "chrome",
+  chromeos: "chrome",
+  safari: "safari",
+  firefox: "firefox",
+  edge: "edge",
+  opera: "opera",
+  brave: "brave",
+  windows: "windows",
+  macos: "apple",
+  ios: "apple",
+  android: "android",
+  linux: "linux",
+};
+
+/** The brand a plain name stands for ("Hacker News", "Twitter / X"), or null. */
+export function brandForName(name: string): BrandId | null {
+  const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return NAMES[key] ?? NAMES[key.replace(/(?:mobile|browser)$/, "")] ?? null;
+}
