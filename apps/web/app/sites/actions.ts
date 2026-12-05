@@ -28,7 +28,7 @@ export async function updateSite(_prev: SiteFormState, form: FormData): Promise<
   const workspace = await getCurrentWorkspace();
   if (workspace.role === "viewer") return { error: "Viewers cannot change site settings." };
   const siteId = str(form, "siteId");
-  const values = { name: str(form, "name"), mode: str(form, "mode"), allowedOrigins: str(form, "allowedOrigins") };
+  const values = { name: str(form, "name"), mode: str(form, "mode"), allowedOrigins: str(form, "allowedOrigins"), timezone: str(form, "timezone") };
   const r = await sites().update(workspace.id, siteId, values);
   if (!r.ok) return { error: siteErrorMessage(r.error, r.detail), values };
   revalidatePath(`/dashboard/${siteId}`, "layout");

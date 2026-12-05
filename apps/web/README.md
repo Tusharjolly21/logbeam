@@ -80,3 +80,18 @@ It is skipped when the variable is not set.
 - **Journey** (`/dashboard/<siteId>/visitors/<visitorId>`): the visitor's page views and custom events over the 30 days up to now (or `?until=<ISO time>`), grouped into visits (30 minute gap) with time on page, and custom event properties on expand. If the site has goals, the journey ends at the first goal the visitor completed, which is shown as the conversion with "came from", "landed on", "converted on", client and country, first seen and time to convert. Pure logic: `lib/journeys/build.ts`.
 - In Private mode ids rotate daily, so a journey is one day. Product mode keeps ids across days, so the 30 day lookback and "first seen" are real there.
 
+## Chart notes
+
+A note pins a sentence to one UTC day ("Launched on Product Hunt"). Notes show as markers on the overview chart (a number when several share a day) and in a list under it, where owners, admins and members can add and delete them; viewers only read. Up to 500 per site, 280 characters each. Stored in Postgres (`db/postgres/008_chart_notes.sql`), or in memory with sample notes in demo mode. If the notes cannot be read, the charts still load.
+
+## Site time zone
+
+Each site has an IANA time zone (default UTC, set in site settings, `db/postgres/009_site_timezone.sql`). Times in the visitors list and journeys, and the active-times heatmap, use it. Counting does not: charts, ranges, "today" and the per-visitor-day rules stay on UTC days, because private-mode visitor ids rotate at midnight UTC and the same events must give the same numbers everywhere.
+
+## All metrics
+
+The overview chart has a Chart, Table and All metrics switch. All metrics draws one small chart per metric, each on its own scale, with the period total, the change against the previous period and the busiest bucket: unique visitors, pageviews and views per visitor (pageviews divided by visitors; for a period it is the total over the total, not the mean of the days). Metrics are defined in `lib/stats/metrics.ts`; add one there and it appears.
+
+## Public share link
+
+Site settings can create one public, read-only link per site (`/share/<token>`, `lb_share_` plus 192 random bits). It shows the overview (chart, pages, sources, devices, countries, events, active times) with the date range picker, and nothing else: no visitors list or journeys, goals, funnels, revenue or settings, and no way to change anything. Turning the link off or replacing it stops the old one at once. The page is `noindex` and sends no referrer. Stored in Postgres (`db/postgres/010_share_links.sql`) or in memory in demo mode; a deleted site's link stops working.

@@ -9,8 +9,11 @@ import { RefreshButton } from "@/components/refresh-button";
 import { loadEventsReport } from "@/lib/dashboard/events";
 import { firstValues } from "@/lib/dashboard/href";
 import { selectTabs } from "@/lib/dashboard/panels";
-import { resolveRange } from "@/lib/range";
+import { revenueKpis } from "@/lib/revenue/kpis";
+import { previousRange, resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
+import { getNoteStore } from "@/lib/notes";
+import { getCurrentWorkspace } from "@/lib/auth";
 import { getStatsSource, loadOverview, type AnalyticsStore } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
@@ -29,10 +32,13 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   let overview: Awaited<ReturnType<typeof loadOverview>> | null = null;
   let events: Awaited<ReturnType<typeof loadEventsReport>> | null = null;
   let activeTimes: Awaited<ReturnType<AnalyticsStore["activeTimes"]>> | null = null;
+  let notes: Awaited<ReturnType<ReturnType<typeof getNoteStore>["list"]>> = [];
+  let revenue: ReturnType<typeof revenueKpis> = null;
   let error: string | null = null;
   try {
     const store = getStatsSource();
-    [overview, events, activeTimes] = await Promise.all([
+    let revenueNow, revenueBefore;
+    [overview, events, activeTimes, revenueNow, revenueBefore] = await Promise.all([
       loadOverview(
         store,
         site.id,
@@ -40,12 +46,25 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         panels.map((p) => p.tab.dimension),
       ),
       loadEventsReport(store, site.id, range, { event: query.event, prop: query.prop }),
-      store.activeTimes(site.id, new Date(), "UTC"),
+      store.activeTimes(site.id, new Date(), site.timezone),
+      store.revenueSummary(site.id, range),
+      store.revenueSummary(site.id, previousRange(range, new Date())),
+      store.revenueSummary(site.id, range),
+      store.revenueSummary(site.id, previousRange(range, new Date())),
     ]);
+    revenue = revenueKpis(revenueNow, revenueBefore, overview.summary.visitors, overview.previous.visitors);
   } catch (e) {
     console.error("dashboard query failed", e);
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load analytics data. Check the server logs.";
   }
+  try {
+    // Notes are a bonus: if they cannot be read (for example the migration is not applied yet), the charts still show.
+    const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+    notes = await getNoteStore().list(site.id, day(range.start.getTime()), day(range.end.getTime() - 1));
+  } catch (e) {
+    console.error("notes query failed", e);
+  }
+  const canEditNotes = (await getCurrentWorkspace()).role !== "viewer";
   const empty = overview && overview.summary.pageviews === 0 && overview.previous.pageviews === 0;
 
   return (
@@ -76,7 +95,12 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             previous={overview.previous}
             engagement={overview.engagement}
             previousEngagement={overview.previousEngagement}
+            revenue={revenue}
             interval={range.interval}
+            siteId={site.id}
+            notes={notes.map((n) => ({ id: n.id, day: n.day, text: n.text }))}
+            canEditNotes={canEditNotes}
+            today={new Date().toISOString().slice(0, 10)}
           />
           <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
             {panels.map(({ panel, tab }) => (

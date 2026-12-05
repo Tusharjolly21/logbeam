@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { areaPath, smoothPath } from "@/lib/chart";
-import { bucketLabel, bucketTitle, formatCount, formatDuration, formatRate, niceTicks, percentChange } from "@/lib/format";
+import { bucketLabel, bucketTitle, formatCount, formatDuration, formatMoney, formatRate, niceTicks, percentChange } from "@/lib/format";
+import { noteMarkers, type NoteMarker } from "@/lib/notes/markers";
+import type { RevenueKpis } from "@/lib/revenue/kpis";
 import { bounceRate, type Engagement } from "@/lib/stats/sessions";
 import type { Point, Summary } from "@/lib/stats/types";
+import { AllMetrics } from "./all-metrics";
+import { ChartNotes, type NoteView } from "./chart-notes";
 import { CountUp } from "./count-up";
-import { ArrowDownIcon, ArrowUpIcon } from "./icons";
+import { Kpi } from "./kpi";
 
 type Metric = "visitors" | "pageviews";
 const METRICS: { key: Metric; label: string }[] = [
@@ -23,22 +27,38 @@ export function OverviewChart({
   previous,
   engagement,
   previousEngagement,
+  revenue = null,
   interval,
+  notes = [],
+  siteId,
+  canEditNotes = false,
+  today,
 }: {
   series: Point[];
   summary: Summary;
   previous: Summary;
   engagement: Engagement;
   previousEngagement: Engagement;
+  /** Left out when the site has no revenue. */
+  revenue?: RevenueKpis | null;
   interval: "hour" | "day";
+  /** Notes inside the charted period, shown as markers and in a list under the chart. */
+  notes?: NoteView[];
+  siteId: string;
+  canEditNotes?: boolean;
+  /** Today as "YYYY-MM-DD" in UTC, the default day for a new note. */
+  today: string;
 }) {
   const [metric, setMetric] = useState<Metric>("visitors");
-  const [showTable, setShowTable] = useState(false);
+  const [view, setView] = useState<"chart" | "table" | "all">("chart");
   const bounce = bounceRate(engagement);
+  const count = (n: number, format: (n: number) => string): ReactNode => <CountUp value={n} format={format} />;
+  // Hairlines between tiles come from the 1px gap showing the line colour behind them.
+  const tile = "bg-surface-1 px-5 py-4";
 
   return (
     <section className="card overflow-hidden">
-      <div className="grid grid-cols-2 border-b border-line lg:grid-cols-4 [&>*]:border-line [&>*:nth-child(-n+2)]:max-lg:border-b [&>*:nth-child(odd)]:max-lg:border-r lg:[&>*:not(:last-child)]:border-r">
+      <div className={`grid grid-cols-2 gap-px border-b border-line bg-line ${revenue ? "lg:grid-cols-6" : "lg:grid-cols-4"}`}>
         {METRICS.map((m) => {
           const active = metric === m.key;
           return (
@@ -47,42 +67,77 @@ export function OverviewChart({
               type="button"
               aria-pressed={active}
               onClick={() => setMetric(m.key)}
-              className={`group relative px-5 py-4 text-left transition-colors ${active ? "bg-accent/[0.06]" : "hover:bg-surface-2"}`}
+              className={`group relative text-left transition-colors ${tile} ${active ? "!bg-[color-mix(in_srgb,var(--accent)_6%,var(--surface-1))]" : "hover:!bg-surface-2"}`}
             >
-              <Kpi label={m.label} value={summary[m.key]} format={formatCount} change={percentChange(summary[m.key], previous[m.key])} />
+              <Kpi label={m.label} value={count(summary[m.key], formatCount)} change={percentChange(summary[m.key], previous[m.key])} />
               <span aria-hidden className={`absolute inset-x-0 top-0 h-0.5 bg-[image:var(--beam)] transition-opacity ${active ? "opacity-100" : "opacity-0 group-hover:opacity-30"}`} />
             </button>
           );
         })}
-        <div className="px-5 py-4">
+        <div className={tile}>
           <Kpi
             label="Bounce rate"
             hint="Sessions with one page view and no custom event, divided by all sessions."
-            value={bounce === null ? null : Math.round(bounce * 10_000)}
-            format={(n) => formatRate(n / 10_000)}
+            value={bounce === null ? "–" : count(Math.round(bounce * 10_000), (n) => formatRate(n / 10_000))}
             change={rateChange(bounce, bounceRate(previousEngagement))}
             lowerIsBetter
           />
         </div>
-        <div className="px-5 py-4">
+        <div className={tile}>
           <Kpi
             label="Visit duration"
             hint="Median time between the first and last event of a session, for sessions with at least two events."
-            value={engagement.medianDurationSeconds === null ? null : Math.round(engagement.medianDurationSeconds)}
-            format={formatDuration}
+            value={engagement.medianDurationSeconds === null ? "–" : count(Math.round(engagement.medianDurationSeconds), formatDuration)}
             change={previousEngagement.medianDurationSeconds === null || engagement.medianDurationSeconds === null ? null : percentChange(engagement.medianDurationSeconds, previousEngagement.medianDurationSeconds)}
           />
         </div>
+        {revenue && (
+          <>
+            <div className={tile}>
+              <Kpi
+                label="Revenue"
+                hint="Purchases minus refunds, in the currency with the most sales."
+                value={formatMoney(revenue.netCents, revenue.currency)}
+                change={revenue.netChange}
+              />
+            </div>
+            <div className={tile}>
+              <Kpi
+                label="Revenue / visitor"
+                hint="Net revenue divided by unique visitors in the period."
+                value={formatMoney(revenue.perVisitorCents, revenue.currency)}
+                change={revenue.perVisitorChange}
+              />
+            </div>
+          </>
+        )}
       </div>
-      <div className="px-3 pb-2 pt-5 sm:px-4">
-        {showTable ? <SeriesTable series={series} interval={interval} /> : <LineChart series={series} metric={metric} interval={interval} />}
+      <div className="flex justify-end px-4 pt-4">
+        <div role="group" aria-label="Chart view" className="segmented">
+          {(
+            [
+              ["chart", "Chart"],
+              ["table", "Table"],
+              ["all", "All metrics"],
+            ] as const
+          ).map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line px-5 py-3 text-xs text-muted">
-        <p>Change compares with the previous period, up to the same point in time. Times are UTC.</p>
-        <button type="button" onClick={() => setShowTable((t) => !t)} className="rounded-md font-medium underline-offset-2 hover:text-ink hover:underline">
-          {showTable ? "Show chart" : "Show table"}
-        </button>
+      <div className="px-3 pb-2 pt-3 sm:px-4">
+        {view === "table" ? (
+          <SeriesTable series={series} interval={interval} />
+        ) : view === "all" ? (
+          <AllMetrics series={series} summary={summary} previous={previous} interval={interval} />
+        ) : (
+          <LineChart series={series} metric={metric} interval={interval} markers={noteMarkers(series, notes.map((n) => ({ ...n, siteId, createdAt: new Date(0) })))} />
+        )}
       </div>
+      <ChartNotes siteId={siteId} notes={notes} canEdit={canEditNotes} today={today} />
+      <p className="border-t border-line px-5 py-3 text-xs text-muted">Change compares with the previous period, up to the same point in time. Times are UTC.</p>
     </section>
   );
 }
@@ -91,31 +146,7 @@ function rateChange(current: number | null, previous: number | null): number | n
   return current === null || previous === null ? null : percentChange(current, previous);
 }
 
-/** Change against the previous period as a small tinted pill. `lowerIsBetter` flips which direction is green. */
-function Delta({ change, lowerIsBetter }: { change: number; lowerIsBetter: boolean }) {
-  const good = lowerIsBetter ? change <= 0 : change >= 0;
-  const Arrow = change >= 0 ? ArrowUpIcon : ArrowDownIcon;
-  return (
-    <span className={`tabular inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-medium ${good ? "bg-good/10 text-good" : "bg-critical/10 text-critical"}`}>
-      <Arrow width={11} height={11} strokeWidth={2} />
-      {Math.abs(change)}%
-    </span>
-  );
-}
-
-function Kpi({ label, value, format, change, hint, lowerIsBetter = false }: { label: string; value: number | null; format: (n: number) => string; change: number | null; hint?: string; lowerIsBetter?: boolean }) {
-  return (
-    <div title={hint}>
-      <div className="text-[0.8125rem] font-medium text-muted">{label}</div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <span className="tabular font-display text-[1.85rem] font-semibold leading-none tracking-tight">{value === null ? "–" : <CountUp value={value} format={format} />}</span>
-        {change !== null && <Delta change={change} lowerIsBetter={lowerIsBetter} />}
-      </div>
-    </div>
-  );
-}
-
-function LineChart({ series, metric, interval }: { series: Point[]; metric: Metric; interval: "hour" | "day" }) {
+function LineChart({ series, metric, interval, markers }: { series: Point[]; metric: Metric; interval: "hour" | "day"; markers: NoteMarker[] }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
   const [hover, setHover] = useState<number | null>(null);
@@ -208,6 +239,20 @@ function LineChart({ series, metric, interval }: { series: Point[]; metric: Metr
           </g>
         )}
         <rect x={PAD.left} y={PAD.top} width={plotW} height={plotH} fill="transparent" onPointerMove={onMove} onPointerLeave={() => setHover(null)} />
+        {markers.map((m) => (
+          <g key={m.index}>
+            <line x1={x(m.index)} x2={x(m.index)} y1={PAD.top} y2={PAD.top + plotH} stroke="var(--accent)" strokeWidth={1} strokeDasharray="3 3" opacity={0.45} pointerEvents="none" />
+            <g tabIndex={0} role="img" aria-label={m.notes.map((n) => n.text).join("; ")}>
+              <title>{m.notes.map((n) => n.text).join("\n")}</title>
+              <circle cx={x(m.index)} cy={PAD.top + plotH} r={7} fill="var(--accent)" stroke="var(--surface-1)" strokeWidth={2} />
+              {m.notes.length > 1 && (
+                <text x={x(m.index)} y={PAD.top + plotH} dy="0.34em" textAnchor="middle" fontSize={8} fontWeight={700} fill="white" pointerEvents="none">
+                  {m.notes.length}
+                </text>
+              )}
+            </g>
+          </g>
+        ))}
       </svg>
       {hp && (
         <div

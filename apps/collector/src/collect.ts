@@ -5,7 +5,9 @@ import {
   sanitizeUrl,
   validateBatch,
   type IncomingEvent,
+  type RevenueEventType,
 } from "@logbeam/shared";
+import { handleRevenue } from "./revenue";
 
 export type CollectionMode = "private" | "product";
 
@@ -21,7 +23,7 @@ export interface EventRow {
   event_id: string;
   site_id: string;
   ts: string;
-  type: IncomingEvent["type"];
+  type: IncomingEvent["type"] | RevenueEventType;
   name: string;
   host: string;
   path: string;
@@ -40,6 +42,11 @@ export interface EventRow {
 export interface CollectorDeps {
   /** Looks up a site by its public project key. Throwing answers 503 so the client retries. */
   getSite(projectKey: string): Promise<Site | null>;
+  /**
+   * Looks up a site by its secret revenue key (the raw key from the Authorization header).
+   * Leave it out to turn POST /v1/revenue off. Throwing answers 503 so the caller retries.
+   */
+  getRevenueSite?(revenueKey: string): Promise<Pick<Site, "id" | "mode"> | null>;
   /** Hands accepted rows to the queue. Throwing means "not accepted". */
   enqueue(rows: EventRow[]): Promise<void>;
   /** Secret for the cookieless visitor hash. Rotate by deploying a new value. */
@@ -78,6 +85,7 @@ function json(status: number, body: unknown, extra: Record<string, string> = {})
 export async function handleCollect(request: Request, deps: CollectorDeps): Promise<Response> {
   const origin = request.headers.get("origin");
   const url = new URL(request.url);
+  if (url.pathname === "/v1/revenue") return handleRevenue(request, deps);
   if (url.pathname !== "/v1/events") return json(404, { error: "not_found" });
 
   const projectKey = request.headers.get("x-logbeam-key") ?? url.searchParams.get("key") ?? "";

@@ -37,7 +37,7 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
 }
 
 /** Where the visitor came from, what they use, and how long they took to convert. */
-function Facts({ journey }: { journey: Journey }) {
+function Facts({ journey, timeZone }: { journey: Journey; timeZone: string }) {
   const c = journey.conversion;
   const flag = countryFlag(journey.country);
   const system = journey.browser && journey.os ? `${journey.browser} on ${journey.os}` : journey.browser || journey.os;
@@ -65,7 +65,7 @@ function Facts({ journey }: { journey: Journey }) {
         )}
       </Fact>
       <Fact icon={<CalendarIcon />} label="First seen">
-        {formatDateTime(journey.firstSeen)}
+        {formatDateTime(journey.firstSeen, timeZone)}
       </Fact>
       {c && (
         <Fact icon={<ClockIcon />} label="Time to convert">
@@ -132,7 +132,7 @@ function Node({ step }: { step: JourneyStep }) {
   );
 }
 
-function Step({ step, longest }: { step: JourneyStep; longest: number }) {
+function Step({ step, longest, timeZone }: { step: JourneyStep; longest: number; timeZone: string }) {
   const isEvent = step.kind === "event";
   return (
     <li className="relative flex gap-3">
@@ -167,7 +167,7 @@ function Step({ step, longest }: { step: JourneyStep; longest: number }) {
             {isEvent && <span className="text-muted"> on {step.path || "/"}</span>}
           </p>
           <time dateTime={step.ts} className="tabular shrink-0 text-xs text-muted">
-            {formatTime(step.ts)}
+            {formatTime(step.ts, timeZone)}
           </time>
         </div>
         {!isEvent && step.stayedSeconds !== null && (
@@ -184,7 +184,7 @@ function Step({ step, longest }: { step: JourneyStep; longest: number }) {
   );
 }
 
-function Visit({ visit, longest }: { visit: JourneyVisit; longest: number }) {
+function Visit({ visit, longest, timeZone }: { visit: JourneyVisit; longest: number; timeZone: string }) {
   return (
     <section className="card overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-3">
@@ -193,7 +193,7 @@ function Visit({ visit, longest }: { visit: JourneyVisit; longest: number }) {
             <GlobeIcon />
           </span>
           <div>
-            <h3 className="font-display text-[0.9375rem] font-semibold tracking-tight">Visit on {formatDateTime(visit.start)}</h3>
+            <h3 className="font-display text-[0.9375rem] font-semibold tracking-tight">Visit on {formatDateTime(visit.start, timeZone)}</h3>
             <p className="text-xs text-muted">Came from {visit.referrer || "direct"}</p>
           </div>
         </div>
@@ -203,7 +203,7 @@ function Visit({ visit, longest }: { visit: JourneyVisit; longest: number }) {
       </header>
       <ol className="relative space-y-0.5 p-2 before:absolute before:bottom-6 before:left-[22px] before:top-6 before:w-px before:bg-line">
         {visit.steps.map((s) => (
-          <Step key={s.id} step={s} longest={longest} />
+          <Step key={s.id} step={s} longest={longest} timeZone={timeZone} />
         ))}
       </ol>
     </section>
@@ -221,22 +221,23 @@ function Gap({ seconds }: { seconds: number }) {
 }
 
 /** The whole journey: a summary that stays in view on the left, visits in time order on the right. */
-export function JourneyView({ journey, lookbackDays }: { journey: Journey; lookbackDays: number }) {
+/** `timeZone` is the site's IANA zone; every time on the page is shown in it. */
+export function JourneyView({ journey, lookbackDays, timeZone = "UTC" }: { journey: Journey; lookbackDays: number; timeZone?: string }) {
   const longest = longestStay(journey);
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[21rem_minmax(0,1fr)]">
       <aside className="space-y-3 lg:sticky lg:top-6">
         <Totals journey={journey} />
-        <Facts journey={journey} />
+        <Facts journey={journey} timeZone={timeZone} />
         <p className="px-1 text-xs leading-relaxed text-muted">
-          Everything they did in the {lookbackDays} days {journey.conversion ? "up to this conversion" : "up to now"}. The bar under a page shows how long they stayed before their next step. Times are UTC.
+          Everything they did in the {lookbackDays} days {journey.conversion ? "up to this conversion" : "up to now"}. The bar under a page shows how long they stayed before their next step. Times are in {timeZone}.
         </p>
       </aside>
       <div className="space-y-3">
         {journey.visits.map((v, i) => (
           <div key={v.start} className="space-y-3">
             {i > 0 && <Gap seconds={gapBetween(journey.visits[i - 1]!, v)} />}
-            <Visit visit={v} longest={longest} />
+            <Visit visit={v} longest={longest} timeZone={timeZone} />
           </div>
         ))}
       </div>

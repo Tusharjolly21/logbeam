@@ -6,6 +6,10 @@ import { CopyButton } from "@/components/copy-button";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { scriptUrl } from "@/lib/sites-core";
 import { getSiteForPage } from "@/lib/sites";
+import { revenueKeys } from "@/lib/revenue-keys";
+import { shareLinks } from "@/lib/share-links";
+import { RevenueKeyForm } from "./revenue-key-form";
+import { ShareForm } from "./share-form";
 import { DeleteSiteForm, SiteSettingsForm } from "./settings-forms";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +28,11 @@ export default async function SiteSettingsPage({
   const created = (await searchParams).created === "1";
   const snippet = installSnippet(site, scriptUrl());
   const canEdit = workspace.role !== "viewer";
+  const keyStatus = await revenueKeys().status(workspace.id, site.id);
+  const revenueKey = keyStatus.ok && keyStatus.value ? { prefix: keyStatus.value.prefix, createdAt: keyStatus.value.createdAt.toISOString() } : null;
+  const collectorUrl = process.env.LOGBEAM_COLLECTOR_URL || "https://collect.logbeam.io";
+  const share = await shareLinks().status(workspace.id, site.id);
+  const shareToken = share.ok && share.value ? share.value.token : null;
 
   const section = "card p-5 sm:p-6";
   const heading = "font-display text-base font-semibold tracking-tight";
@@ -58,10 +67,51 @@ export default async function SiteSettingsPage({
       <section className={section}>
         <h2 className={heading}>Settings</h2>
         {canEdit ? (
-          <SiteSettingsForm site={{ id: site.id, name: site.name, mode: site.mode, allowedOrigins: site.allowedOrigins.join("\n") }} />
+          <SiteSettingsForm site={{ id: site.id, name: site.name, mode: site.mode, allowedOrigins: site.allowedOrigins.join("\n"), timezone: site.timezone }} />
         ) : (
           <p className="mt-2 text-sm text-muted">Viewers cannot change settings.</p>
         )}
+      </section>
+
+      <section className={section}>
+        <h2 className={heading}>Revenue</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Record purchases and refunds from your server, and LogBeam shows revenue and which visits led to it. The key is secret: keep it on your server, never in the browser.
+        </p>
+        {site.mode !== "product" && (
+          <div className="mt-4">
+            <Notice tone="info">Revenue needs Product mode, so a payment can be tied to the visitor who made it. Switch the tracking mode above first.</Notice>
+          </div>
+        )}
+        {canEdit ? <RevenueKeyForm siteId={site.id} existing={revenueKey} /> : <p className="mt-2 text-sm text-muted">Viewers cannot manage the revenue key.</p>}
+        <p className="mt-5 text-sm font-medium">Record a purchase</p>
+        <div className="mt-2">
+          <CodeBlock
+            label="curl"
+            text={`curl -X POST ${collectorUrl}/v1/revenue \\
+  -H "Authorization: Bearer $LOGBEAM_REVENUE_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"events":[{
+    "type": "purchase",
+    "order_id": "ord_1042",
+    "amount_cents": 4900,
+    "currency": "USD",
+    "anonymous_id": "<the visitor's id from the browser>"
+  }]}'`}
+          />
+        </div>
+        <p className="mt-3 text-xs leading-relaxed text-muted">
+          Read the visitor id in the browser with <code className="text-ink">logbeam(&quot;visitorId&quot;)</code> and send it to your server with the order. Amounts are in cents. Sending the same order again is safe: it is counted once. Record a refund with{" "}
+          <code className="text-ink">&quot;type&quot;: &quot;refund&quot;</code> and the same <code className="text-ink">order_id</code> (add a <code className="text-ink">refund_id</code> when an order has several refunds).
+        </p>
+      </section>
+
+      <section className={section}>
+        <h2 className={heading}>Public link</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Anyone with the link can see this site&apos;s overview: visitors, pages, sources, countries, events and active times. They cannot see individual visitors, goals, funnels or settings, and cannot change anything.
+        </p>
+        {canEdit ? <ShareForm siteId={site.id} token={shareToken} /> : <p className="mt-2 text-sm text-muted">Viewers cannot manage the public link.</p>}
       </section>
 
       <section className={`${section} flex flex-wrap items-center justify-between gap-4`}>

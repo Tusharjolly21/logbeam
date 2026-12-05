@@ -8,7 +8,7 @@ import { PersonIcon } from "./icons";
 import { VisitorAvatar } from "./visitor-avatar";
 
 /** Visitors of the period, most recently active first. Each row opens that visitor's journey. */
-export function VisitorsTable({ rows, basePath, query }: { rows: VisitorRow[]; basePath: string; query: string }) {
+export function VisitorsTable({ rows, basePath, query, timeZone = "UTC" }: { rows: VisitorRow[]; basePath: string; query: string; timeZone?: string }) {
   if (rows.length === 0) return <EmptyState icon={<PersonIcon />} title="No visitors in this period">Try a longer date range, or check that the tracking script is installed.</EmptyState>;
   return (
     <div className="mt-4 overflow-x-auto">
@@ -49,7 +49,7 @@ export function VisitorsTable({ rows, basePath, query }: { rows: VisitorRow[]; b
                 </td>
                 <td className="tabular py-2 text-right">{formatCount(r.pageviews)}</td>
                 <td className="tabular py-2 text-right text-muted">{formatCount(r.events)}</td>
-                <td className="py-2 text-right text-muted">{formatDateTime(r.lastSeen)}</td>
+                <td className="py-2 text-right text-muted">{formatDateTime(r.lastSeen, timeZone)}</td>
               </tr>
             );
           })}

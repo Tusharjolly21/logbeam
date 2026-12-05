@@ -35,7 +35,13 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
   let journey = null;
   let error: string | null = null;
   try {
-    journey = await loadJourney(getStatsSource(), await getGoalStore().list(site.id), site.id, visitorId, until ?? new Date());
+    const store = getStatsSource();
+    // `?payment=<time>` opens the journey that ended in the purchase made at that time.
+    const paidAt = parseUntil(query.payment);
+    const payment = paidAt
+      ? (await store.purchases(site.id, { preset: "custom", start: paidAt, end: new Date(paidAt.getTime() + 1), interval: "day" }, 50, 0)).find((p) => p.visitorId === visitorId)
+      : undefined;
+    journey = await loadJourney(store, await getGoalStore().list(site.id), site.id, visitorId, until ?? new Date(), payment);
   } catch (e) {
     console.error("journey query failed", e);
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load this visitor. Check the server logs.";
@@ -44,8 +50,8 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <Link href={hrefWith(`/dashboard/${site.id}/visitors`, { range: query.range, from: query.from, to: query.to }, {})} className="mb-5 inline-flex items-center gap-1 rounded-lg text-sm text-muted transition-colors hover:text-ink">
-        ← All visitors
+      <Link href={hrefWith(`/dashboard/${site.id}/${query.payment ? "revenue" : "visitors"}`, { range: query.range, from: query.from, to: query.to }, {})} className="mb-5 inline-flex items-center gap-1 rounded-lg text-sm text-muted transition-colors hover:text-ink">
+        {query.payment ? "← Revenue" : "← All visitors"}
       </Link>
       {error || !journey ? (
         <ErrorPanel>{error}</ErrorPanel>
@@ -57,7 +63,7 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
               <div>
                 <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight">{label}</h1>
                 <p className="mt-0.5 text-sm text-muted">
-                  {journey.conversion ? `Converted ${formatDateTime(journey.conversion.ts)}` : `Last seen ${formatDateTime(journey.visits.at(-1)!.steps.at(-1)!.ts)}`}
+                  {journey.conversion ? `Converted ${formatDateTime(journey.conversion.ts, site.timezone)}` : `Last seen ${formatDateTime(journey.visits.at(-1)!.steps.at(-1)!.ts, site.timezone)}`}
                 </p>
               </div>
             </div>
@@ -68,7 +74,7 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
               </span>
             )}
           </header>
-          <JourneyView journey={journey} lookbackDays={LOOKBACK_DAYS} />
+          <JourneyView journey={journey} lookbackDays={LOOKBACK_DAYS} timeZone={site.timezone} />
         </>
       )}
     </>

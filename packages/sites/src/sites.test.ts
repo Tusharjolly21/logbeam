@@ -3,11 +3,17 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   createMemorySiteStore,
+  createPostgresRevenueKeyStore,
+  createPostgresShareLinkStore,
   createPostgresSiteStore,
+  createRevenueKeyService,
+  createShareLinkService,
+  hashRevenueKey,
   createSiteService,
   defaultOrigins,
   installSnippet,
   normalizeDomain,
+  isTimeZone,
   parseOrigins,
   type SiteStore,
 } from "./index";
@@ -77,6 +83,21 @@ function serviceTests(name: string, makeStore: () => Promise<SiteStore>) {
       expect(await svc.forCollector(r.value.publicKey)).toBeNull();
     });
 
+    it("shows times in UTC until a time zone is set, keeps it when it is not sent, and rejects unknown zones", async () => {
+      const store = await makeStore();
+      const svc = createSiteService(store);
+      const r = await svc.create("w1", { domain: "tz.example.com" }, { maxSites: 5 });
+      if (!r.ok) throw new Error("create");
+      expect(r.value.timezone).toBe("UTC");
+      const form = { name: "x", mode: "private", allowedOrigins: "https://tz.example.com" };
+      expect(await svc.update("w1", r.value.id, { ...form, timezone: " Asia/Kolkata " })).toEqual({ ok: true, value: true });
+      expect((await svc.get("w1", r.value.id))?.timezone).toBe("Asia/Kolkata");
+      expect(await svc.update("w1", r.value.id, form)).toEqual({ ok: true, value: true });
+      expect((await svc.get("w1", r.value.id))?.timezone).toBe("Asia/Kolkata");
+      expect(await svc.update("w1", r.value.id, { ...form, timezone: "Mars/Olympus" })).toEqual({ ok: false, error: "invalid_timezone" });
+      expect((await svc.get("w1", r.value.id))?.timezone).toBe("Asia/Kolkata");
+    });
+
     it("rejects duplicates per workspace and enforces the site limit", async () => {
       const svc = createSiteService(store);
       expect((await svc.create("w1", { domain: "a.com" }, { maxSites: 2 })).ok).toBe(true);
@@ -111,6 +132,7 @@ describe.skipIf(!url)("postgres site store", () => {
     pool = new Pool({ connectionString: url, options: "-c search_path=sites_test" });
     await pool.query(sql("001_auth.sql"));
     await pool.query(sql("002_sites.sql"));
+    await pool.query(sql("009_site_timezone.sql"));
   });
   afterAll(async () => {
     await pool?.end();
@@ -131,6 +153,52 @@ describe.skipIf(!url)("postgres site store", () => {
     expect((await svc.list("w1")).length).toBe(3);
   });
 
+  it("keeps one revenue key per site, hashed, and drops it with the site", async () => {
+    await pool.query("TRUNCATE sites, workspaces CASCADE");
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ('w1', 'one')");
+    const sites = createPostgresSiteStore(pool);
+    const svc = createSiteService(sites);
+    const made = await svc.create("w1", { domain: "shop.example.com", mode: "product" }, { maxSites: 2 });
+    if (!made.ok) throw new Error("setup");
+    await pool.query(sql("007_revenue_keys.sql"));
+    const keys = createRevenueKeyService(sites, createPostgresRevenueKeyStore(pool));
+    const first = await keys.rotate("w1", made.value.id);
+    const second = await keys.rotate("w1", made.value.id);
+    if (!first.ok || !second.ok) throw new Error("rotate");
+    const store = createPostgresRevenueKeyStore(pool);
+    expect(await store.getSiteByHash(hashRevenueKey(first.value.key))).toBeNull();
+    expect(await store.getSiteByHash(hashRevenueKey(second.value.key))).toMatchObject({ id: made.value.id, mode: "product" });
+    const raw = await pool.query("SELECT key_hash, display_prefix FROM site_revenue_keys");
+    expect(raw.rows).toHaveLength(1);
+    expect(JSON.stringify(raw.rows)).not.toContain(second.value.key);
+    expect(await keys.status("w1", made.value.id)).toMatchObject({ ok: true, value: { prefix: second.value.prefix } });
+    await svc.remove("w1", made.value.id);
+    expect((await pool.query("SELECT 1 FROM site_revenue_keys")).rows).toHaveLength(0);
+  });
+
+  it("keeps one share link per site, replaces it, and drops it with the site", async () => {
+    await pool.query("TRUNCATE sites, workspaces CASCADE");
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ('w1', 'one')");
+    const sites = createPostgresSiteStore(pool);
+    const svc = createSiteService(sites);
+    const made = await svc.create("w1", { domain: "shared.example.com" }, { maxSites: 2 });
+    if (!made.ok) throw new Error("setup");
+    await pool.query(sql("010_share_links.sql"));
+    let n = 0;
+    const share = createShareLinkService(sites, createPostgresShareLinkStore(pool), () => `lb_share_token${++n}`.padEnd(41, "x"));
+    const first = await share.enable("w1", made.value.id);
+    const again = await share.enable("w1", made.value.id);
+    if (!first.ok || !again.ok) throw new Error("enable");
+    expect(again.value.token).toBe(first.value.token);
+    expect((await share.resolve(first.value.token))?.id).toBe(made.value.id);
+    const next = await share.regenerate("w1", made.value.id);
+    if (!next.ok) throw new Error("regenerate");
+    expect(await share.resolve(first.value.token)).toBeNull();
+    expect((await pool.query("SELECT 1 FROM site_share_links")).rows).toHaveLength(1);
+    await svc.remove("w1", made.value.id);
+    expect((await pool.query("SELECT 1 FROM site_share_links")).rows).toHaveLength(0);
+  });
+
   it("deletes sites with their workspace", async () => {
     const svc = createSiteService(createPostgresSiteStore(pool));
     await pool.query("TRUNCATE sites, workspaces CASCADE");
@@ -138,5 +206,12 @@ describe.skipIf(!url)("postgres site store", () => {
     await svc.create("w9", { domain: "z.com" }, { maxSites: 1 });
     await pool.query("DELETE FROM workspaces WHERE id = 'w9'");
     expect(await svc.list("w9")).toEqual([]);
+  });
+});
+
+describe("isTimeZone", () => {
+  it("accepts IANA names and rejects the rest", () => {
+    for (const ok of ["UTC", "Asia/Kolkata", "America/Los_Angeles"]) expect(isTimeZone(ok)).toBe(true);
+    for (const bad of ["", "Mars/Olympus", "GMT+5:30 please", "x".repeat(65)]) expect(isTimeZone(bad)).toBe(false);
   });
 });
