@@ -1,12 +1,11 @@
 import { Suspense } from "react";
+import { AppHeader, PageContainer } from "@/components/app-header";
 import { OnlineNow } from "@/components/online-now";
 import { SiteSwitcher } from "@/components/site-switcher";
 import { SiteTabs } from "@/components/site-tabs";
 import { UsageBanner } from "@/components/usage-banner";
-import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { getSiteForPage, sites } from "@/lib/sites";
-import { logout } from "../../login/actions";
 
 export default async function SiteLayout({ children, params }: { children: React.ReactNode; params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
@@ -16,32 +15,21 @@ export default async function SiteLayout({ children, params }: { children: React
   const demo = !process.env.CLICKHOUSE_URL && process.env.LOGBEAM_DEMO_DATA === "1";
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="text-lg font-semibold tracking-tight">LogBeam</span>
-          <span className="text-muted">/</span>
-          <SiteSwitcher current={site} sites={all} />
-          <OnlineNow siteId={site.id} />
-          {demo && <span className="rounded bg-accent/10 px-1.5 py-0.5 text-xs font-medium text-accent">Sample data</span>}
+    <>
+      <AppHeader email={user.email}>
+        <SiteSwitcher current={site} sites={all} />
+        <OnlineNow siteId={site.id} />
+        {demo && <span className="chip hidden !border-accent/25 !bg-accent/10 !text-accent sm:inline-flex">Sample data</span>}
+      </AppHeader>
+      <PageContainer>
+        <UsageBanner workspaceId={workspaceId} />
+        <div className="mb-6">
+          <Suspense>
+            <SiteTabs siteId={site.id} />
+          </Suspense>
         </div>
-        <form action={logout} className="flex items-center gap-3 text-sm text-muted">
-          <Link href="/billing" className="hover:text-ink">
-            Billing
-          </Link>
-          <span className="hidden sm:inline">{user.email}</span>
-          <button type="submit" className="hover:text-ink">
-            Log out
-          </button>
-        </form>
-      </header>
-      <UsageBanner workspaceId={workspaceId} />
-      <div className="mb-5">
-        <Suspense>
-          <SiteTabs siteId={site.id} />
-        </Suspense>
-      </div>
-      {children}
-    </div>
+        {children}
+      </PageContainer>
+    </>
   );
 }

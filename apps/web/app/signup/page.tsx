@@ -12,11 +12,11 @@ export default async function SignupPage() {
   if (!signupEnabled()) notFound();
   if (await currentUser()) redirect("/dashboard");
   return (
-    <AuthCard subtitle="Create your account.">
+    <AuthCard title="Create your account" subtitle="Start measuring in a couple of minutes.">
       <AuthForm mode="signup" />
-      <p className="mt-6 text-center text-sm text-muted">
+      <p className="mt-8 text-center text-sm text-muted">
         Already have an account?{" "}
-        <Link href="/login" className="text-accent hover:underline">
+        <Link href="/login" className="font-medium text-accent hover:underline">
           Log in
         </Link>
       </p>

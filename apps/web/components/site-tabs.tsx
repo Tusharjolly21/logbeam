@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 /** Tabs under a site. Add a tab here for a new section at /dashboard/<siteId>/<path>. */
 export const TABS: { path: string; label: string }[] = [
   { path: "", label: "Overview" },
+  { path: "realtime", label: "Realtime" },
   { path: "visitors", label: "Visitors" },
   { path: "goals", label: "Goals" },
   { path: "funnels", label: "Funnels" },
@@ -26,7 +27,7 @@ export function SiteTabs({ siteId }: { siteId: string }) {
   const qs = keep.size ? `?${keep}` : "";
   const base = `/dashboard/${siteId}`;
   return (
-    <nav aria-label="Site sections" className="flex gap-1 border-b border-line text-sm">
+    <nav aria-label="Site sections" className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 text-sm [scrollbar-width:none] sm:mx-0 sm:px-0">
       {TABS.map((t) => {
         const href = t.path ? `${base}/${t.path}` : base;
         const active = t.path ? pathname.startsWith(href) : pathname === base;
@@ -35,9 +36,10 @@ export function SiteTabs({ siteId }: { siteId: string }) {
             key={t.path}
             href={`${href}${qs}`}
             aria-current={active ? "page" : undefined}
-            className={`-mb-px border-b-2 px-3 py-2 ${active ? "border-accent font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
+            className={`relative shrink-0 px-3.5 py-3 font-medium transition-colors ${active ? "text-ink" : "text-muted hover:text-ink"}`}
           >
             {t.label}
+            {active && <span aria-hidden className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-[image:var(--beam)]" />}
           </Link>
         );
       })}

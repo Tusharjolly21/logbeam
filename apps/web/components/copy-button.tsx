@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CheckIcon } from "./icons";
 
 export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
@@ -16,9 +17,10 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
           setCopied(false);
         }
       }}
-      className="rounded-md border border-line bg-surface-1 px-2.5 py-1 text-xs font-medium text-muted hover:text-ink"
+      className={`btn btn-sm shrink-0 ${copied ? "!border-good/40 !text-good" : ""}`}
     >
-      {copied ? "Copied" : label}
+      {copied && <CheckIcon width={14} height={14} />}
+      <span aria-live="polite">{copied ? "Copied" : label}</span>
     </button>
   );
 }
