@@ -5,7 +5,9 @@ import { getCurrentWorkspace } from "@/lib/auth";
 import { scriptUrl } from "@/lib/sites-core";
 import { getSiteForPage } from "@/lib/sites";
 import { revenueKeys } from "@/lib/revenue-keys";
+import { shareLinks } from "@/lib/share-links";
 import { RevenueKeyForm } from "./revenue-key-form";
+import { ShareForm } from "./share-form";
 import { DeleteSiteForm, SiteSettingsForm } from "./settings-forms";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +29,8 @@ export default async function SiteSettingsPage({
   const keyStatus = await revenueKeys().status(workspace.id, site.id);
   const revenueKey = keyStatus.ok && keyStatus.value ? { prefix: keyStatus.value.prefix, createdAt: keyStatus.value.createdAt.toISOString() } : null;
   const collectorUrl = process.env.LOGBEAM_COLLECTOR_URL || "https://collect.logbeam.io";
+  const share = await shareLinks().status(workspace.id, site.id);
+  const shareToken = share.ok && share.value ? share.value.token : null;
 
   return (
     <div className="space-y-4">
@@ -97,6 +101,14 @@ export default async function SiteSettingsPage({
           Read the visitor id in the browser with <code className="text-ink">logbeam(&quot;visitorId&quot;)</code> and send it to your server with the order. Amounts are in cents. Sending the same order again is safe: it is counted once. Record a refund with{" "}
           <code className="text-ink">&quot;type&quot;: &quot;refund&quot;</code> and the same <code className="text-ink">order_id</code> (add a <code className="text-ink">refund_id</code> when an order has several refunds).
         </p>
+      </section>
+
+      <section className="rounded-xl border border-line bg-surface-1 p-5">
+        <h2 className="text-sm font-semibold">Public link</h2>
+        <p className="mt-1 text-sm text-muted">
+          Anyone with the link can see this site&apos;s overview: visitors, pages, sources, countries, events and active times. They cannot see individual visitors, goals, funnels or settings, and cannot change anything.
+        </p>
+        {canEdit ? <ShareForm siteId={site.id} token={shareToken} /> : <p className="mt-2 text-sm text-muted">Viewers cannot manage the public link.</p>}
       </section>
 
       <section className="rounded-xl border border-line bg-surface-1 p-5">

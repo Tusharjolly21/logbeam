@@ -4,8 +4,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   createMemorySiteStore,
   createPostgresRevenueKeyStore,
+  createPostgresShareLinkStore,
   createPostgresSiteStore,
   createRevenueKeyService,
+  createShareLinkService,
   hashRevenueKey,
   createSiteService,
   defaultOrigins,
@@ -172,6 +174,29 @@ describe.skipIf(!url)("postgres site store", () => {
     expect(await keys.status("w1", made.value.id)).toMatchObject({ ok: true, value: { prefix: second.value.prefix } });
     await svc.remove("w1", made.value.id);
     expect((await pool.query("SELECT 1 FROM site_revenue_keys")).rows).toHaveLength(0);
+  });
+
+  it("keeps one share link per site, replaces it, and drops it with the site", async () => {
+    await pool.query("TRUNCATE sites, workspaces CASCADE");
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ('w1', 'one')");
+    const sites = createPostgresSiteStore(pool);
+    const svc = createSiteService(sites);
+    const made = await svc.create("w1", { domain: "shared.example.com" }, { maxSites: 2 });
+    if (!made.ok) throw new Error("setup");
+    await pool.query(sql("010_share_links.sql"));
+    let n = 0;
+    const share = createShareLinkService(sites, createPostgresShareLinkStore(pool), () => `lb_share_token${++n}`.padEnd(41, "x"));
+    const first = await share.enable("w1", made.value.id);
+    const again = await share.enable("w1", made.value.id);
+    if (!first.ok || !again.ok) throw new Error("enable");
+    expect(again.value.token).toBe(first.value.token);
+    expect((await share.resolve(first.value.token))?.id).toBe(made.value.id);
+    const next = await share.regenerate("w1", made.value.id);
+    if (!next.ok) throw new Error("regenerate");
+    expect(await share.resolve(first.value.token)).toBeNull();
+    expect((await pool.query("SELECT 1 FROM site_share_links")).rows).toHaveLength(1);
+    await svc.remove("w1", made.value.id);
+    expect((await pool.query("SELECT 1 FROM site_share_links")).rows).toHaveLength(0);
   });
 
   it("deletes sites with their workspace", async () => {

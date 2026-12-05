@@ -36,6 +36,8 @@ export interface SiteStore {
   /** Only returns the site if it belongs to the workspace. */
   get(workspaceId: string, siteId: string): Promise<Site | null>;
   getByPublicKey(publicKey: string): Promise<Site | null>;
+  /** Any site by id, whatever its workspace. For public pages that already proved access another way (a share link). */
+  getById(siteId: string): Promise<Site | null>;
   /** For billing: which workspace a site belongs to (event quotas). */
   getWorkspaceIdForSite(siteId: string): Promise<string | null>;
   /** For billing: every site id in a workspace (usage counting). */
