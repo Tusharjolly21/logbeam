@@ -5,7 +5,14 @@ import {
   createQuotaGate,
   DEFAULT_CATALOG,
 } from "@logbeam/billing";
-import { createPostgresSiteStore, createSiteLookup, type Pool as SitePool } from "@logbeam/sites";
+import {
+  createPostgresRevenueKeyStore,
+  createPostgresSiteStore,
+  createSiteLookup,
+  looksLikeRevenueKey,
+  revenueKeyLookupSource,
+  type Pool as SitePool,
+} from "@logbeam/sites";
 import type { CollectorDeps } from "./collect";
 import { createClickHouseQuery, insertEvents } from "./clickhouse";
 
@@ -43,15 +50,23 @@ export function readConfig(env: Env = process.env): RuntimeConfig {
 }
 
 /**
- * Builds the collector's dependencies: sites from Postgres through a cache (no per-event query),
+ * Builds the collector's dependencies: sites and revenue keys from Postgres through a cache (no per-event query),
  * rows inserted into ClickHouse, and, when billing is on, billing's quota gate (cached per workspace).
  */
 export function buildDeps(cfg: RuntimeConfig, pool: SitePool, log: (msg: string, err?: unknown) => void = console.error): CollectorDeps {
   const sites = createPostgresSiteStore(pool);
   const lookup = createSiteLookup(sites, { ttlMs: cfg.siteCacheMs, onError: (e) => log("site lookup failed", e) });
 
+  // Revenue keys are cached the same way, so a revoked key stops working within the cache time.
+  const revenueLookup = createSiteLookup(revenueKeyLookupSource(createPostgresRevenueKeyStore(pool)), {
+    ttlMs: cfg.siteCacheMs,
+    accepts: looksLikeRevenueKey,
+    onError: (e) => log("revenue key lookup failed", e),
+  });
+
   const deps: CollectorDeps = {
     getSite: (key) => lookup.get(key),
+    getRevenueSite: (key) => revenueLookup.get(key),
     enqueue: (rows) => insertEvents(cfg.clickhouse, rows),
     hashSecret: cfg.hashSecret,
   };

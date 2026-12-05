@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createSiteService, createPostgresSiteStore } from "@logbeam/sites";
+import { createPostgresRevenueKeyStore, createPostgresSiteStore, createRevenueKeyService, createSiteService } from "@logbeam/sites";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildDeps, readConfig, type RuntimeConfig } from "./runtime";
@@ -36,7 +36,7 @@ describe.skipIf(!url)("collector server", () => {
     await setup.query("DROP SCHEMA IF EXISTS collector_test CASCADE; CREATE SCHEMA collector_test");
     await setup.end();
     pool = new Pool({ connectionString: url, options: "-c search_path=collector_test" });
-    for (const f of ["001_auth.sql", "002_sites.sql", "003_billing.sql", "009_site_timezone.sql"]) await pool.query(sql(f));
+    for (const f of ["001_auth.sql", "002_sites.sql", "003_billing.sql", "007_revenue_keys.sql", "009_site_timezone.sql"]) await pool.query(sql(f));
 
     ch = createServer((req, res) => {
       let body = "";
@@ -109,6 +109,33 @@ describe.skipIf(!url)("collector server", () => {
     expect(inserted[0]).toMatchObject({ site_id: site.id, path: "/pricing", type: "pageview" });
     expect((await app.send(site.publicKey, "https://evil.com")).status).toBe(403);
     expect((await app.send("lb_live_AAAAAAAAAAAAAAAAAAAAAAAA")).status).toBe(401);
+    await app.close();
+  });
+
+  it("takes a purchase with the site's revenue key, and not after the key is revoked", async () => {
+    const app = await start({ siteCacheMs: 0 });
+    const site = await (async () => {
+      const r = await svc().create("w1", { domain: "shop.example.com", mode: "product" }, { maxSites: 10 });
+      if (!r.ok) throw new Error(r.error);
+      return r.value;
+    })();
+    const keys = createRevenueKeyService(createPostgresSiteStore(pool), createPostgresRevenueKeyStore(pool));
+    const made = await keys.rotate("w1", site.id);
+    if (!made.ok) throw new Error("rotate");
+    const pay = (key: string) =>
+      fetch(`${app.base}/v1/revenue`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+        body: JSON.stringify({ events: [{ type: "purchase", order_id: "ord_1", amount_cents: 4900, currency: "USD", anonymous_id: "anon-9" }] }),
+      });
+    expect((await pay(made.value.key)).status).toBe(202);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({ site_id: site.id, type: "purchase", visitor_id: "anon-9" });
+    expect(JSON.parse(String(inserted[0]!.props))).toMatchObject({ amount_cents: 4900, currency: "USD", order_id: "ord_1" });
+    expect((await pay(site.publicKey)).status).toBe(401); // the public key cannot record revenue
+    await keys.revoke("w1", site.id);
+    expect((await pay(made.value.key)).status).toBe(401);
+    expect(inserted).toHaveLength(1);
     await app.close();
   });
 

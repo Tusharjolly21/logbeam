@@ -6,6 +6,7 @@ import { ClickHouseStats } from "./clickhouse";
 import { demoEvents } from "./demo";
 import { DIMENSIONS } from "./dimensions";
 import { MemoryStats } from "./memory";
+import { ATTRIBUTION_BYS } from "../revenue/types";
 
 /**
  * Runs ClickHouseStats and MemoryStats on the same events and requires the same answers.
@@ -31,7 +32,7 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     for (const stmt of ddl.split(";").map((s) => s.trim()).filter(Boolean)) await admin.command({ query: stmt });
     await admin.insert({
       table: "logbeam.events",
-      values: events.map((e) => ({ ...e, session_id: "", user_id: "" })),
+      values: events.map((e) => ({ ...e, session_id: "", user_id: e.user_id ?? "" })),
       format: "JSONEachRow",
       clickhouse_settings: { date_time_input_format: "best_effort" },
     });
@@ -67,5 +68,33 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
   it.each(DIMENSIONS.map((d) => [d] as const))("breakdown by %s", async (dimension) => {
     const range = resolveRange({ range: "30d" }, now);
     expect(await ch.breakdown(SITE, range, dimension, 50)).toEqual(await memory.breakdown(SITE, range, dimension, 50));
+  });
+
+  it.each(ranges.map((r) => [r.preset, r] as const))("revenue over %s", async (_name, range) => {
+    const summary = await memory.revenueSummary(SITE, range);
+    expect(await ch.revenueSummary(SITE, range)).toEqual(summary);
+    expect(await ch.purchases(SITE, range, 25, 0)).toEqual(await memory.purchases(SITE, range, 25, 0));
+    expect(await ch.purchases(SITE, range, 10, 5)).toEqual(await memory.purchases(SITE, range, 10, 5));
+    for (const by of ATTRIBUTION_BYS) {
+      expect(await ch.attribution(SITE, range, by, summary.currency, 50)).toEqual(await memory.attribution(SITE, range, by, summary.currency, 50));
+    }
+  });
+
+  it("has revenue to compare, with a refund and a second currency", async () => {
+    const summary = await memory.revenueSummary(SITE, resolveRange({ range: "90d" }, now));
+    expect(summary.currency).toBe("USD");
+    expect(summary.netCents).toBeGreaterThan(0);
+    expect(summary.refunds).toBeGreaterThan(0);
+    expect(summary.otherCurrencyEvents).toBeGreaterThan(0);
+  });
+
+  it("events of several visitors", async () => {
+    const range = resolveRange({ range: "7d" }, now);
+    const ids = (await memory.visitors(SITE, range, 8, 0)).map((v) => v.visitorId);
+    const from = new Date("2026-11-01T00:00:00Z");
+    const to = new Date("2026-12-05T00:00:00Z");
+    const mem = await memory.eventsOfVisitors(SITE, ids, from, to, 1000);
+    expect(mem.length).toBeGreaterThan(0);
+    expect(await ch.eventsOfVisitors(SITE, ids, from, to, 1000)).toEqual(mem);
   });
 });

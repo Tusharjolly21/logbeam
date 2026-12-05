@@ -34,7 +34,13 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
   let journey = null;
   let error: string | null = null;
   try {
-    journey = await loadJourney(getStatsSource(), await getGoalStore().list(site.id), site.id, visitorId, until ?? new Date());
+    const store = getStatsSource();
+    // `?payment=<time>` opens the journey that ended in the purchase made at that time.
+    const paidAt = parseUntil(query.payment);
+    const payment = paidAt
+      ? (await store.purchases(site.id, { preset: "custom", start: paidAt, end: new Date(paidAt.getTime() + 1), interval: "day" }, 50, 0)).find((p) => p.visitorId === visitorId)
+      : undefined;
+    journey = await loadJourney(store, await getGoalStore().list(site.id), site.id, visitorId, until ?? new Date(), payment);
   } catch (e) {
     console.error("journey query failed", e);
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load this visitor. Check the server logs.";
@@ -43,8 +49,8 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <Link href={hrefWith(`/dashboard/${site.id}/visitors`, { range: query.range, from: query.from, to: query.to }, {})} className="mb-4 inline-block text-sm text-muted hover:text-ink">
-        ← All visitors
+      <Link href={hrefWith(`/dashboard/${site.id}/${query.payment ? "revenue" : "visitors"}`, { range: query.range, from: query.from, to: query.to }, {})} className="mb-4 inline-block text-sm text-muted hover:text-ink">
+        {query.payment ? "← Revenue" : "← All visitors"}
       </Link>
       {error || !journey ? (
         <div role="alert" className="rounded-xl border border-line bg-surface-1 p-8 text-center text-sm text-critical">
