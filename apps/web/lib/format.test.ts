@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, formatDateTime, formatDuration, formatGap, formatRate, formatSpan, formatTime, niceTicks, percentChange } from "./format";
+import { formatCount, formatDateTime, formatDuration, formatGap, formatMoney, formatRate, formatSpan, formatTime, niceTicks, percentChange } from "./format";
 
 describe("format", () => {
   it("formats counts", () => {
@@ -51,5 +51,20 @@ describe("formatRate", () => {
     expect(formatGap(3600)).toBe("1 hour later");
     expect(formatGap(5 * 3600 + 59 * 60)).toBe("5 hours later");
     expect(formatGap(3 * 86400 + 5)).toBe("3 days later");
+  });
+});
+
+describe("formatMoney", () => {
+  it("shows minor units in the currency", () => {
+    expect(formatMoney(1900, "USD")).toBe("$19.00");
+    expect(formatMoney(782, "EUR")).toBe("€7.82");
+    expect(formatMoney(-500, "USD")).toBe("-$5.00");
+  });
+  it("drops the cents from 1,000 up", () => {
+    expect(formatMoney(1_240_000, "USD")).toBe("$12,400");
+  });
+  it("shows a dash without a currency and survives a bad code", () => {
+    expect(formatMoney(0, "")).toBe("–");
+    expect(formatMoney(1250, "usd!")).toBe("12.50 usd!");
   });
 });

@@ -1,4 +1,4 @@
-import type { CollectionMode, SiteStore } from "./types";
+import type { CollectionMode, Site } from "./types";
 
 /** What the collector needs to accept an event: matches CollectorDeps.getSite in apps/collector. */
 export interface CollectorSite {
@@ -7,7 +7,14 @@ export interface CollectorSite {
   allowedOrigins: string[];
 }
 
+/** Whatever can find a site by the key it was sent: the public project key, or a hashed secret key. */
+export interface SiteByKey {
+  getByPublicKey(key: string): Promise<Pick<Site, "id" | "mode" | "allowedOrigins"> | null>;
+}
+
 export interface SiteLookupOptions {
+  /** Cheap shape check; keys that fail it cannot exist, so they never reach the store. Defaults to the public project key shape. */
+  accepts?: (key: string) => boolean;
   /** How long a found site is reused. A deleted site or changed origin takes effect within this. */
   ttlMs?: number;
   /** How long an unknown key is remembered, so random keys cannot hammer the database. */
@@ -26,11 +33,12 @@ type Entry = { site: CollectorSite | null; until: number };
  * - If the database fails, a cached site is served even when expired (stale beats dropping events);
  *   with nothing cached, the error is rethrown so the collector can answer 503 and the client retries.
  */
-export function createSiteLookup(store: Pick<SiteStore, "getByPublicKey">, opts: SiteLookupOptions = {}) {
+export function createSiteLookup(store: SiteByKey, opts: SiteLookupOptions = {}) {
   const ttl = opts.ttlMs ?? 60_000;
   const negativeTtl = opts.negativeTtlMs ?? 30_000;
   const max = opts.maxEntries ?? 10_000;
   const now = opts.now ?? Date.now;
+  const accepts = opts.accepts ?? ((key: string) => /^lb_live_[A-Za-z0-9_-]{16,64}$/.test(key));
   const cache = new Map<string, Entry>();
   const inflight = new Map<string, Promise<CollectorSite | null>>();
 
@@ -58,8 +66,8 @@ export function createSiteLookup(store: Pick<SiteStore, "getByPublicKey">, opts:
 
   return {
     async get(publicKey: string): Promise<CollectorSite | null> {
-      // Keys are "lb_live_" + 24 chars; anything else cannot exist, so skip the database.
-      if (!/^lb_live_[A-Za-z0-9_-]{16,64}$/.test(publicKey)) return null;
+      // Public keys are "lb_live_" + 24 chars; anything else cannot exist, so skip the database.
+      if (!accepts(publicKey)) return null;
       const hit = cache.get(publicKey);
       if (hit && hit.until > now()) return hit.site;
       let p = inflight.get(publicKey);

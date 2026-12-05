@@ -9,6 +9,9 @@ import type { GoalMatcher } from "../goals/types";
 import { funnelLevel, reachedPerStep } from "./funnel";
 import { parseProps } from "./props";
 import { sessionize, summarizeSessions, type Engagement } from "./sessions";
+import { paymentProps } from "../revenue/props";
+import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
+import { ATTRIBUTION_LOOKBACK_DAYS, type AttributionBy, type AttributionRow, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
 import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary, VisitorStats } from "./types";
 
 /** The columns the dashboard reads. A subset of the ClickHouse events table. */
@@ -30,8 +33,20 @@ export interface StoredEvent {
   browser: string;
   os: string;
   visitor_id: string;
+  /** Set on server-sent revenue events when the site knows the user. */
+  user_id?: string;
   /** JSON object text, as stored by the collector. */
   props: string;
+}
+
+interface PaymentEvent {
+  ev: StoredEvent;
+  t: number;
+  type: "purchase" | "refund";
+  customer: string;
+  amountCents: number;
+  currency: string;
+  orderId: string;
 }
 
 /** How each dimension is read from an event. Mirrors COLUMN in clickhouse.ts. */
@@ -56,7 +71,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per UTC day summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats {
+export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, RevenueStats {
   constructor(private readonly events: StoredEvent[]) {}
 
   private select(siteId: string, range: DateRange, type = "pageview"): StoredEvent[] {
@@ -157,6 +172,100 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
       .sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts) || compare(a.event_id, b.event_id))
       .slice(0, limit)
       .map((ev) => ({
+        id: ev.event_id,
+        ts: new Date(ev.ts).toISOString(),
+        type: ev.type === "event" ? "event" : "pageview",
+        name: ev.name,
+        host: ev.host,
+        path: ev.path,
+        referrer: ev.referrer,
+        country: ev.country,
+        device: ev.device,
+        browser: ev.browser,
+        os: ev.os,
+        props: parseProps(ev.props),
+      }));
+  }
+
+  /** Purchases and refunds in the range, retried deliveries (same event_id) collapsed. */
+  private payments(siteId: string, range: DateRange, type?: "purchase" | "refund"): PaymentEvent[] {
+    const seen = new Map<string, PaymentEvent>();
+    for (const type_ of type ? [type] : (["purchase", "refund"] as const)) {
+      for (const ev of this.select(siteId, range, type_)) {
+        const prior = seen.get(ev.event_id);
+        const ts = Date.parse(ev.ts);
+        if (prior && prior.t >= ts) continue;
+        seen.set(ev.event_id, { ev, t: ts, type: type_, customer: ev.user_id || ev.visitor_id, ...paymentProps(ev.props) });
+      }
+    }
+    return [...seen.values()];
+  }
+
+  async revenueSummary(siteId: string, range: DateRange): Promise<RevenueSummary> {
+    const groups = new Map<string, { group: RevenueGroup; customers: Set<string> }>();
+    for (const p of this.payments(siteId, range)) {
+      const key = `${p.currency}|${p.type}`;
+      const entry = groups.get(key) ?? { group: { currency: p.currency, type: p.type, events: 0, cents: 0, payingCustomers: 0 }, customers: new Set<string>() };
+      entry.group.events += 1;
+      entry.group.cents += p.amountCents;
+      if (p.type === "purchase" && p.amountCents > 0) entry.customers.add(p.customer);
+      groups.set(key, entry);
+    }
+    return summarizeRevenue([...groups.values()].map(({ group, customers }) => ({ ...group, payingCustomers: customers.size })));
+  }
+
+  async purchases(siteId: string, range: DateRange, limit: number, offset: number): Promise<PurchaseRow[]> {
+    return this.payments(siteId, range, "purchase")
+      .sort((a, b) => b.t - a.t || compare(b.ev.event_id, a.ev.event_id))
+      .slice(offset, offset + limit)
+      .map((p) => ({
+        eventId: p.ev.event_id,
+        visitorId: p.ev.visitor_id,
+        customer: p.customer,
+        ts: new Date(p.t).toISOString(),
+        amountCents: p.amountCents,
+        currency: p.currency,
+        orderId: p.orderId,
+      }));
+  }
+
+  async attribution(siteId: string, range: DateRange, by: AttributionBy, currency: string, limit: number): Promise<AttributionRow[]> {
+    const lookback = new Date(range.start.getTime() - ATTRIBUTION_LOOKBACK_DAYS * 86_400_000);
+    const window = { preset: "custom" as const, start: lookback, end: range.end, interval: "day" as const };
+    const read = { source: READ.source, landing: (ev: StoredEvent) => ev.path, campaign: READ.utm_campaign }[by];
+    const firstTouch = new Map<string, { t: number; key: string }>();
+    for (const ev of this.select(siteId, window)) {
+      const t = Date.parse(ev.ts);
+      const prior = firstTouch.get(ev.visitor_id);
+      if (!prior || t < prior.t) firstTouch.set(ev.visitor_id, { t, key: read(ev) });
+    }
+    const rows = new Map<string, { revenue: number; purchases: number; customers: Set<string> }>();
+    for (const p of this.payments(siteId, range).filter((x) => x.currency === currency)) {
+      const touch = firstTouch.get(p.ev.visitor_id);
+      const key = touch && touch.t <= p.t ? touch.key : "";
+      const row = rows.get(key) ?? { revenue: 0, purchases: 0, customers: new Set<string>() };
+      row.revenue += p.type === "refund" ? -p.amountCents : p.amountCents;
+      if (p.type === "purchase") {
+        row.purchases += 1;
+        if (p.amountCents > 0) row.customers.add(p.customer);
+      }
+      rows.set(key, row);
+    }
+    return [...rows]
+      .map(([key, r]) => ({ key, revenueCents: r.revenue, purchases: r.purchases, customers: r.customers.size }))
+      .sort((a, b) => b.revenueCents - a.revenueCents || b.purchases - a.purchases || compare(a.key, b.key))
+      .slice(0, limit);
+  }
+
+  async eventsOfVisitors(siteId: string, visitorIds: readonly string[], from: Date, to: Date, limit: number): Promise<VisitorEvent[]> {
+    const wanted = new Set(visitorIds);
+    const range = { preset: "custom" as const, start: from, end: to, interval: "day" as const };
+    return [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")]
+      .filter((ev) => wanted.has(ev.visitor_id))
+      .sort((a, b) => compare(a.visitor_id, b.visitor_id) || Date.parse(a.ts) - Date.parse(b.ts) || compare(a.event_id, b.event_id))
+      .slice(0, limit)
+      .map((ev) => ({
+        visitorId: ev.visitor_id,
         id: ev.event_id,
         ts: new Date(ev.ts).toISOString(),
         type: ev.type === "event" ? "event" : "pageview",

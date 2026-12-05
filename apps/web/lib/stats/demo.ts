@@ -1,4 +1,5 @@
 import type { StoredEvent } from "./memory";
+import { parseProps } from "./props";
 
 /** Small deterministic PRNG so demo data is stable across reloads. */
 function rng(seed: number) {
@@ -111,6 +112,41 @@ export function demoEvents(siteId: string, now: Date = new Date(), days = 90): S
         t += Math.floor(rand() * 240_000);
       }
     }
+  }
+  return [...out, ...demoRevenue(out, end)];
+}
+
+const PLAN_CENTS: Record<string, number> = { pro: 1900, team: 4900 };
+
+/**
+ * Server-sent purchases for some sign-ups on a paid plan, a few refunds and the odd euro order.
+ * Uses its own generator, so adding it did not change the sample page views above.
+ */
+function demoRevenue(events: readonly StoredEvent[], end: number): StoredEvent[] {
+  const rand = rng(7);
+  const out: StoredEvent[] = [];
+  let n = 0;
+  for (const ev of events) {
+    if (ev.type !== "event" || ev.name !== "signup") continue;
+    const plan = parseProps(ev.props).plan;
+    const cents = typeof plan === "string" ? PLAN_CENTS[plan] : undefined;
+    if (!cents || rand() >= 0.55) continue;
+    const at = Date.parse(ev.ts) + (2 + Math.floor(rand() * 38)) * 60_000;
+    if (at >= end) continue;
+    const euro = rand() < 0.06;
+    const order = `ord_${(++n).toString().padStart(5, "0")}`;
+    const base = { ...ev, referrer: "", utm: {}, user_id: `u_${ev.visitor_id}` };
+    const payment = (type: "purchase" | "refund", t: number, suffix: string): StoredEvent => ({
+      ...base,
+      event_id: `00000000-0000-4000-9000-${n.toString(16).padStart(11, "0")}${suffix}`,
+      ts: new Date(t).toISOString(),
+      type,
+      name: type,
+      props: JSON.stringify({ amount_cents: euro ? Math.round(cents * 0.92) : cents, currency: euro ? "EUR" : "USD", order_id: order, plan }),
+    });
+    out.push(payment("purchase", at, "a"));
+    const refundAt = at + (1 + Math.floor(rand() * 5)) * 3_600_000;
+    if (rand() < 0.08 && refundAt < end) out.push(payment("refund", refundAt, "b"));
   }
   return out;
 }

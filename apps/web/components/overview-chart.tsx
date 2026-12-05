@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AllMetrics } from "./all-metrics";
-import { bucketLabel, bucketTitle, formatCount, formatDuration, formatRate, niceTicks, percentChange } from "@/lib/format";
+import { Kpi } from "./kpi";
+import { bucketLabel, bucketTitle, formatCount, formatDuration, formatMoney, formatRate, niceTicks, percentChange } from "@/lib/format";
+import type { RevenueKpis } from "@/lib/revenue/kpis";
 import { bounceRate, type Engagement } from "@/lib/stats/sessions";
 import type { Point, Summary } from "@/lib/stats/types";
 
@@ -21,6 +23,7 @@ export function OverviewChart({
   previous,
   engagement,
   previousEngagement,
+  revenue = null,
   interval,
 }: {
   series: Point[];
@@ -28,6 +31,8 @@ export function OverviewChart({
   previous: Summary;
   engagement: Engagement;
   previousEngagement: Engagement;
+  /** Left out when the site has no revenue. */
+  revenue?: RevenueKpis | null;
   interval: "hour" | "day";
 }) {
   const [metric, setMetric] = useState<Metric>("visitors");
@@ -67,6 +72,26 @@ export function OverviewChart({
             change={previousEngagement.medianDurationSeconds === null || engagement.medianDurationSeconds === null ? null : percentChange(engagement.medianDurationSeconds, previousEngagement.medianDurationSeconds)}
           />
         </div>
+        {revenue && (
+          <>
+            <div className="min-w-40 px-5 py-4">
+              <Kpi
+                label="Revenue"
+                hint="Purchases minus refunds, in the currency with the most sales."
+                value={formatMoney(revenue.netCents, revenue.currency)}
+                change={revenue.netChange}
+              />
+            </div>
+            <div className="min-w-40 px-5 py-4">
+              <Kpi
+                label="Revenue / visitor"
+                hint="Net revenue divided by unique visitors in the period."
+                value={formatMoney(revenue.perVisitorCents, revenue.currency)}
+                change={revenue.perVisitorChange}
+              />
+            </div>
+          </>
+        )}
         <div className="ml-auto flex items-center px-4">
           <div role="group" aria-label="Chart view" className="flex rounded-md border border-line p-0.5 text-xs">
             {(
@@ -104,23 +129,6 @@ export function OverviewChart({
 
 function rateChange(current: number | null, previous: number | null): number | null {
   return current === null || previous === null ? null : percentChange(current, previous);
-}
-
-function Kpi({ label, value, change, hint, lowerIsBetter = false }: { label: string; value: string; change: number | null; hint?: string; lowerIsBetter?: boolean }) {
-  const good = lowerIsBetter ? (change ?? 0) <= 0 : (change ?? 0) >= 0;
-  return (
-    <div title={hint}>
-      <div className="text-xs font-medium uppercase tracking-wide text-muted">{label}</div>
-      <div className="mt-1 flex items-baseline gap-2">
-        <span className="tabular text-2xl font-semibold">{value}</span>
-        {change !== null && (
-          <span className={`tabular text-xs font-medium ${good ? "text-good" : "text-critical"}`}>
-            {change >= 0 ? "▲" : "▼"} {Math.abs(change)}%
-          </span>
-        )}
-      </div>
-    </div>
-  );
 }
 
 function LineChart({ series, metric, interval }: { series: Point[]; metric: Metric; interval: "hour" | "day" }) {

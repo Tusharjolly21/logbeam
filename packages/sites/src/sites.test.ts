@@ -3,7 +3,10 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   createMemorySiteStore,
+  createPostgresRevenueKeyStore,
   createPostgresSiteStore,
+  createRevenueKeyService,
+  hashRevenueKey,
   createSiteService,
   defaultOrigins,
   installSnippet,
@@ -129,6 +132,29 @@ describe.skipIf(!url)("postgres site store", () => {
     const results = await Promise.all(Array.from({ length: 8 }, (_, i) => svc.create("w1", { domain: `s${i}.com` }, { maxSites: 3 })));
     expect(results.filter((r) => r.ok)).toHaveLength(3);
     expect((await svc.list("w1")).length).toBe(3);
+  });
+
+  it("keeps one revenue key per site, hashed, and drops it with the site", async () => {
+    await pool.query("TRUNCATE sites, workspaces CASCADE");
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ('w1', 'one')");
+    const sites = createPostgresSiteStore(pool);
+    const svc = createSiteService(sites);
+    const made = await svc.create("w1", { domain: "shop.example.com", mode: "product" }, { maxSites: 2 });
+    if (!made.ok) throw new Error("setup");
+    await pool.query(sql("007_revenue_keys.sql"));
+    const keys = createRevenueKeyService(sites, createPostgresRevenueKeyStore(pool));
+    const first = await keys.rotate("w1", made.value.id);
+    const second = await keys.rotate("w1", made.value.id);
+    if (!first.ok || !second.ok) throw new Error("rotate");
+    const store = createPostgresRevenueKeyStore(pool);
+    expect(await store.getSiteByHash(hashRevenueKey(first.value.key))).toBeNull();
+    expect(await store.getSiteByHash(hashRevenueKey(second.value.key))).toMatchObject({ id: made.value.id, mode: "product" });
+    const raw = await pool.query("SELECT key_hash, display_prefix FROM site_revenue_keys");
+    expect(raw.rows).toHaveLength(1);
+    expect(JSON.stringify(raw.rows)).not.toContain(second.value.key);
+    expect(await keys.status("w1", made.value.id)).toMatchObject({ ok: true, value: { prefix: second.value.prefix } });
+    await svc.remove("w1", made.value.id);
+    expect((await pool.query("SELECT 1 FROM site_revenue_keys")).rows).toHaveLength(0);
   });
 
   it("deletes sites with their workspace", async () => {

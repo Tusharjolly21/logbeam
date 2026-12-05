@@ -9,6 +9,9 @@
  * Calls made before the script loads are queued by this stub and replayed:
  *   window.logbeam = window.logbeam || function () { (logbeam.q = logbeam.q || []).push(arguments) };
  *   logbeam("track", "signup_completed", { plan: "pro" });
+ *
+ * In Product mode, logbeam("visitorId") returns the visitor's anonymous id once the script has
+ * loaded. Send it to your server with an order so the payment is tied to the visits before it.
  */
 import { autoTrack, createLogBeam, type CollectionMode, type Consent } from "./index";
 
@@ -34,6 +37,8 @@ if (d.key) {
         return lb.track(args[0] as string, args[1] as Record<string, unknown> | undefined);
       case "identify":
         return lb.identify(args[0] as string);
+      case "visitorId":
+        return lb.visitorId();
       case "reset":
         return lb.reset();
       case "page":
