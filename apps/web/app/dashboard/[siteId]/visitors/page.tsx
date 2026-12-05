@@ -46,9 +46,9 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
       ) : (
         <Card title="Visitors">
           <p className="mt-1 text-xs text-muted">
-            Most recently active first. In Private mode a visitor is one person on one day, because ids rotate at midnight UTC; in Product mode a visitor keeps their id across days.
+            Most recently active first, times in {site.timezone}. In Private mode a visitor is one person on one day, because ids rotate at midnight UTC; in Product mode a visitor keeps their id across days.
           </p>
-          <VisitorsTable rows={rows.slice(0, limit)} basePath={basePath} query={keep} />
+          <VisitorsTable rows={rows.slice(0, limit)} basePath={basePath} query={keep} timeZone={site.timezone} />
           {more && (
             <div className="mt-4 text-center">
               <Link href={hrefWith(basePath, query, { limit: String(limit + PAGE_SIZE) })} scroll={false} className="text-sm text-accent hover:underline">

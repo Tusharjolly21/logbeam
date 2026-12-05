@@ -6,7 +6,7 @@ import type { VisitorRow } from "@/lib/journeys/types";
 import { VisitorAvatar } from "./visitor-avatar";
 
 /** Visitors of the period, most recently active first. Each row opens that visitor's journey. */
-export function VisitorsTable({ rows, basePath, query }: { rows: VisitorRow[]; basePath: string; query: string }) {
+export function VisitorsTable({ rows, basePath, query, timeZone = "UTC" }: { rows: VisitorRow[]; basePath: string; query: string; timeZone?: string }) {
   if (rows.length === 0) return <p className="py-10 text-center text-sm text-muted">No visitors in this period</p>;
   return (
     <div className="mt-3 overflow-x-auto">
@@ -47,7 +47,7 @@ export function VisitorsTable({ rows, basePath, query }: { rows: VisitorRow[]; b
                 </td>
                 <td className="tabular py-2 text-right">{formatCount(r.pageviews)}</td>
                 <td className="tabular py-2 text-right text-muted">{formatCount(r.events)}</td>
-                <td className="py-2 text-right text-muted">{formatDateTime(r.lastSeen)}</td>
+                <td className="py-2 text-right text-muted">{formatDateTime(r.lastSeen, timeZone)}</td>
               </tr>
             );
           })}

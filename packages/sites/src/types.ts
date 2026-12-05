@@ -11,6 +11,8 @@ export interface Site {
   mode: CollectionMode;
   /** Exact origins allowed to send events, e.g. "https://example.com". */
   allowedOrigins: string[];
+  /** IANA time zone the dashboard shows times and the active-times heatmap in. Counting stays UTC. */
+  timezone: string;
   createdAt: Date;
 }
 
@@ -38,6 +40,6 @@ export interface SiteStore {
   getWorkspaceIdForSite(siteId: string): Promise<string | null>;
   /** For billing: every site id in a workspace (usage counting). */
   listSiteIds(workspaceId: string): Promise<string[]>;
-  updateSettings(workspaceId: string, siteId: string, patch: { name: string; mode: CollectionMode; allowedOrigins: string[] }): Promise<boolean>;
+  updateSettings(workspaceId: string, siteId: string, patch: { name: string; mode: CollectionMode; allowedOrigins: string[]; timezone?: string }): Promise<boolean>;
   delete(workspaceId: string, siteId: string): Promise<boolean>;
 }

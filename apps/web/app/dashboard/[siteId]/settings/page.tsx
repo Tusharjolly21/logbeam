@@ -63,7 +63,7 @@ export default async function SiteSettingsPage({
       <section className="rounded-xl border border-line bg-surface-1 p-5">
         <h2 className="text-sm font-semibold">Settings</h2>
         {canEdit ? (
-          <SiteSettingsForm site={{ id: site.id, name: site.name, mode: site.mode, allowedOrigins: site.allowedOrigins.join("\n") }} />
+          <SiteSettingsForm site={{ id: site.id, name: site.name, mode: site.mode, allowedOrigins: site.allowedOrigins.join("\n"), timezone: site.timezone }} />
         ) : (
           <p className="mt-2 text-sm text-muted">Viewers cannot change settings.</p>
         )}

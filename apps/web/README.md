@@ -84,6 +84,10 @@ It is skipped when the variable is not set.
 
 A note pins a sentence to one UTC day ("Launched on Product Hunt"). Notes show as markers on the overview chart (a number when several share a day) and in a list under it, where owners, admins and members can add and delete them; viewers only read. Up to 500 per site, 280 characters each. Stored in Postgres (`db/postgres/008_chart_notes.sql`), or in memory with sample notes in demo mode. If the notes cannot be read, the charts still load.
 
+## Site time zone
+
+Each site has an IANA time zone (default UTC, set in site settings, `db/postgres/009_site_timezone.sql`). Times in the visitors list and journeys, and the active-times heatmap, use it. Counting does not: charts, ranges, "today" and the per-visitor-day rules stay on UTC days, because private-mode visitor ids rotate at midnight UTC and the same events must give the same numbers everywhere.
+
 ## All metrics
 
 The overview chart has a Chart, Table and All metrics switch. All metrics draws one small chart per metric, each on its own scale, with the period total, the change against the previous period and the busiest bucket: unique visitors, pageviews and views per visitor (pageviews divided by visitors; for a period it is the total over the total, not the mean of the days). Metrics are defined in `lib/stats/metrics.ts`; add one there and it appears.
