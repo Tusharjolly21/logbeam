@@ -11,6 +11,8 @@ import { selectTabs } from "@/lib/dashboard/panels";
 import { revenueKpis } from "@/lib/revenue/kpis";
 import { previousRange, resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
+import { getNoteStore } from "@/lib/notes";
+import { getCurrentWorkspace } from "@/lib/auth";
 import { getStatsSource, loadOverview, type AnalyticsStore } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +31,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   let overview: Awaited<ReturnType<typeof loadOverview>> | null = null;
   let events: Awaited<ReturnType<typeof loadEventsReport>> | null = null;
   let activeTimes: Awaited<ReturnType<AnalyticsStore["activeTimes"]>> | null = null;
+  let notes: Awaited<ReturnType<ReturnType<typeof getNoteStore>["list"]>> = [];
   let revenue: ReturnType<typeof revenueKpis> = null;
   let error: string | null = null;
   try {
@@ -51,6 +54,14 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
     console.error("dashboard query failed", e);
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load analytics data. Check the server logs.";
   }
+  try {
+    // Notes are a bonus: if they cannot be read (for example the migration is not applied yet), the charts still show.
+    const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+    notes = await getNoteStore().list(site.id, day(range.start.getTime()), day(range.end.getTime() - 1));
+  } catch (e) {
+    console.error("notes query failed", e);
+  }
+  const canEditNotes = (await getCurrentWorkspace()).role !== "viewer";
   const empty = overview && overview.summary.pageviews === 0 && overview.previous.pageviews === 0;
 
   return (
@@ -84,6 +95,10 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             previousEngagement={overview.previousEngagement}
             revenue={revenue}
             interval={range.interval}
+            siteId={site.id}
+            notes={notes.map((n) => ({ id: n.id, day: n.day, text: n.text }))}
+            canEditNotes={canEditNotes}
+            today={new Date().toISOString().slice(0, 10)}
           />
           <div className="grid gap-4 md:grid-cols-2">
             {panels.map(({ panel, tab }) => (
