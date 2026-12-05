@@ -39,6 +39,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; error: string };
 
+/** Checks a properties object against the shared limits (depth, keys, value types). Null when fine, else the reason. */
+export function validateProps(props: Record<string, unknown>): string | null {
+  return checkValue(props, 0, { keys: 0 });
+}
+
 function checkValue(v: unknown, depth: number, counter: { keys: number }): string | null {
   if (v === null || typeof v === "boolean") return null;
   if (typeof v === "number") return Number.isFinite(v) ? null : "non-finite number";

@@ -1,0 +1,39 @@
+import { previousRange, type DateRange } from "../range";
+import { LOOKBACK_DAYS } from "../journeys/load";
+import { purchasingJourneys, type PurchasingJourney } from "./journeys";
+import type { AttributionBy, AttributionRow, RevenueStats, RevenueSummary } from "./types";
+
+/** Bounds the read of buyers' earlier events. */
+const MAX_BUYER_EVENTS = 20_000;
+
+export interface RevenueReport {
+  summary: RevenueSummary;
+  previous: RevenueSummary;
+  /** Newest first; may hold one more than `limit` so the page can tell there is more. */
+  journeys: PurchasingJourney[];
+  attribution: AttributionRow[];
+}
+
+/** Everything the Revenue page shows, fetched in parallel where it can be. */
+export async function loadRevenue(
+  stats: RevenueStats,
+  siteId: string,
+  range: DateRange,
+  { by, limit, now = new Date() }: { by: AttributionBy; limit: number; now?: Date },
+): Promise<RevenueReport> {
+  const [summary, previous, purchases] = await Promise.all([
+    stats.revenueSummary(siteId, range),
+    stats.revenueSummary(siteId, previousRange(range, now)),
+    stats.purchases(siteId, range, limit + 1, 0),
+  ]);
+  const visitorIds = [...new Set(purchases.map((p) => p.visitorId))];
+  const oldest = purchases.length ? Math.min(...purchases.map((p) => Date.parse(p.ts))) : 0;
+  const newest = purchases.length ? Math.max(...purchases.map((p) => Date.parse(p.ts))) : 0;
+  const [events, attribution] = await Promise.all([
+    visitorIds.length
+      ? stats.eventsOfVisitors(siteId, visitorIds, new Date(oldest - LOOKBACK_DAYS * 86_400_000), new Date(newest + 1), MAX_BUYER_EVENTS)
+      : Promise.resolve([]),
+    summary.currency ? stats.attribution(siteId, range, by, summary.currency, 20) : Promise.resolve([]),
+  ]);
+  return { summary, previous, journeys: purchasingJourneys(purchases, events), attribution };
+}

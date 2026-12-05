@@ -1,0 +1,32 @@
+import { percentChange } from "../format";
+import type { RevenueSummary } from "./types";
+
+/** The revenue tiles of the overview. */
+export interface RevenueKpis {
+  currency: string;
+  netCents: number;
+  netChange: number | null;
+  perVisitorCents: number;
+  perVisitorChange: number | null;
+}
+
+/**
+ * Net revenue and revenue per visitor with their change against the previous period, or null
+ * when the site has no revenue at all in either period (the tiles are then left out). A change
+ * is only given when both periods are in the same currency and the earlier one has revenue.
+ */
+export function revenueKpis(current: RevenueSummary, previous: RevenueSummary, visitors: number, previousVisitors: number): RevenueKpis | null {
+  if (current.currency === "" && previous.currency === "") return null;
+  const currency = current.currency || previous.currency;
+  const comparable = previous.currency === currency || previous.currency === "";
+  const perVisitor = (net: number, v: number) => (v > 0 ? Math.round(net / v) : 0);
+  const now = perVisitor(current.netCents, visitors);
+  const before = perVisitor(previous.netCents, previousVisitors);
+  return {
+    currency,
+    netCents: current.netCents,
+    netChange: comparable && previous.netCents > 0 ? percentChange(current.netCents, previous.netCents) : null,
+    perVisitorCents: now,
+    perVisitorChange: comparable && before > 0 ? percentChange(now, before) : null,
+  };
+}

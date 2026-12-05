@@ -63,4 +63,13 @@ describe("loadJourney", () => {
     await loadJourney({ visitors: async () => [], visitorEvents: async (_s, _v, _f, _t, limit) => (calls.push(limit), []) }, [], "s1", "v1", now);
     expect(calls).toEqual([MAX_JOURNEY_EVENTS]);
   });
+
+  it("ends at a payment, whatever goals the site has, and says what was paid", async () => {
+    const payment = { eventId: "pay-1", visitorId: "v1", customer: "v1", ts: "2026-12-02T10:30:00Z", amountCents: 4900, currency: "USD", orderId: "ord_7" };
+    const j = (await loadJourney(stats, goals, "s1", "v1", now, payment))!;
+    expect(j.conversion).toMatchObject({ goal: "Made a payment", path: "/welcome" });
+    const last = j.visits.at(-1)!.steps.at(-1)!;
+    expect(last).toMatchObject({ kind: "event", name: "Made a payment", conversion: true, props: { amount: "$49.00", order: "ord_7" } });
+    expect(j.pagesBefore).toBe(3); // /blog, /pricing, /welcome; /later is after the payment
+  });
 });

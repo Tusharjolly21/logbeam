@@ -1,5 +1,7 @@
 import type { Goal } from "../goals/types";
 import { pathMatches } from "../goals/pattern";
+import { formatMoney } from "../format";
+import type { PurchaseRow } from "../revenue/types";
 import type { VisitorStats } from "../stats/types";
 import { buildJourney } from "./build";
 import type { Journey, JourneyEvent } from "./types";
@@ -21,6 +23,29 @@ export function goalMatcher(goals: readonly Pick<Goal, "kind" | "match" | "name"
   };
 }
 
+export const PAYMENT_GOAL = "Made a payment";
+
+/** A purchase as the last step of a journey. It happened on the page the buyer was last on. */
+export function paymentStep(payment: PurchaseRow, before: readonly JourneyEvent[]): JourneyEvent {
+  const last = [...before].reverse().find((e) => e.type === "pageview");
+  const props: Record<string, unknown> = { amount: formatMoney(payment.amountCents, payment.currency) };
+  if (payment.orderId) props.order = payment.orderId;
+  return {
+    id: payment.eventId,
+    ts: payment.ts,
+    type: "event",
+    name: PAYMENT_GOAL,
+    host: last?.host ?? "",
+    path: last?.path ?? "",
+    referrer: "",
+    country: last?.country ?? "",
+    device: last?.device ?? "",
+    browser: last?.browser ?? "",
+    os: last?.os ?? "",
+    props,
+  };
+}
+
 /**
  * One visitor's journey over the 30 days up to `until` (default: now). When the site has goals,
  * the first goal they completed is marked as the conversion and the facts are counted up to it.
@@ -31,8 +56,14 @@ export async function loadJourney(
   siteId: string,
   visitorId: string,
   until: Date = new Date(),
+  payment?: PurchaseRow,
 ): Promise<Journey | null> {
-  const end = new Date(until.getTime() + 1);
-  const events = await stats.visitorEvents(siteId, visitorId, new Date(end.getTime() - LOOKBACK_DAYS * DAY), end, MAX_JOURNEY_EVENTS);
-  return buildJourney(events, { until, matchGoal: goalMatcher(goals) });
+  const end = new Date((payment ? Date.parse(payment.ts) : until.getTime()) + 1);
+  const found = await stats.visitorEvents(siteId, visitorId, new Date(end.getTime() - LOOKBACK_DAYS * DAY), end, MAX_JOURNEY_EVENTS);
+  // A payment is the conversion of its own journey, whatever goals the site has.
+  if (payment) {
+    const events = [...found, paymentStep(payment, found)];
+    return buildJourney(events, { until: end, matchGoal: (e) => (e.id === payment.eventId ? PAYMENT_GOAL : null) });
+  }
+  return buildJourney(found, { until, matchGoal: goalMatcher(goals) });
 }
