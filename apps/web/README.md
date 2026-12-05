@@ -80,3 +80,6 @@ It is skipped when the variable is not set.
 - **Journey** (`/dashboard/<siteId>/visitors/<visitorId>`): the visitor's page views and custom events over the 30 days up to now (or `?until=<ISO time>`), grouped into visits (30 minute gap) with time on page, and custom event properties on expand. If the site has goals, the journey ends at the first goal the visitor completed, which is shown as the conversion with "came from", "landed on", "converted on", client and country, first seen and time to convert. Pure logic: `lib/journeys/build.ts`.
 - In Private mode ids rotate daily, so a journey is one day. Product mode keeps ids across days, so the 30 day lookback and "first seen" are real there.
 
+## Public share link
+
+Site settings can create one public, read-only link per site (`/share/<token>`, `lb_share_` plus 192 random bits). It shows the overview (chart, pages, sources, devices, countries, events, active times) with the date range picker, and nothing else: no visitors list or journeys, goals, funnels, revenue or settings, and no way to change anything. Turning the link off or replacing it stops the old one at once. The page is `noindex` and sends no referrer. Stored in Postgres (`db/postgres/010_share_links.sql`) or in memory in demo mode; a deleted site's link stops working.

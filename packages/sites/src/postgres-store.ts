@@ -71,6 +71,11 @@ export function createPostgresSiteStore(db: Pool): SiteStore {
       return rows[0] ? toSite(rows[0]) : null;
     },
 
+    async getById(id) {
+      const { rows } = await db.query(`SELECT ${COLS} FROM sites WHERE id = $1`, [id]);
+      return rows[0] ? toSite(rows[0]) : null;
+    },
+
     async getWorkspaceIdForSite(id) {
       const { rows } = await db.query("SELECT workspace_id FROM sites WHERE id = $1", [id]);
       return rows[0]?.workspace_id ?? null;

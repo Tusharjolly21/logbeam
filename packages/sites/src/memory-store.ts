@@ -23,6 +23,10 @@ export function createMemorySiteStore(now: () => Date = () => new Date()): SiteS
       const s = sites.find((x) => x.publicKey === key);
       return s ? copy(s) : null;
     },
+    async getById(id) {
+      const s = sites.find((x) => x.id === id);
+      return s ? copy(s) : null;
+    },
     async getWorkspaceIdForSite(id) {
       return sites.find((s) => s.id === id)?.workspaceId ?? null;
     },

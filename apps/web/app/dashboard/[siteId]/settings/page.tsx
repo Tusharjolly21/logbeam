@@ -4,6 +4,8 @@ import { CopyButton } from "@/components/copy-button";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { scriptUrl } from "@/lib/sites-core";
 import { getSiteForPage } from "@/lib/sites";
+import { shareLinks } from "@/lib/share-links";
+import { ShareForm } from "./share-form";
 import { DeleteSiteForm, SiteSettingsForm } from "./settings-forms";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +24,8 @@ export default async function SiteSettingsPage({
   const created = (await searchParams).created === "1";
   const snippet = installSnippet(site, scriptUrl());
   const canEdit = workspace.role !== "viewer";
+  const share = await shareLinks().status(workspace.id, site.id);
+  const shareToken = share.ok && share.value ? share.value.token : null;
 
   return (
     <div className="space-y-4">
@@ -62,6 +66,14 @@ export default async function SiteSettingsPage({
         ) : (
           <p className="mt-2 text-sm text-muted">Viewers cannot change settings.</p>
         )}
+      </section>
+
+      <section className="rounded-xl border border-line bg-surface-1 p-5">
+        <h2 className="text-sm font-semibold">Public link</h2>
+        <p className="mt-1 text-sm text-muted">
+          Anyone with the link can see this site&apos;s overview: visitors, pages, sources, countries, events and active times. They cannot see individual visitors, goals, funnels or settings, and cannot change anything.
+        </p>
+        {canEdit ? <ShareForm siteId={site.id} token={shareToken} /> : <p className="mt-2 text-sm text-muted">Viewers cannot manage the public link.</p>}
       </section>
 
       <section className="rounded-xl border border-line bg-surface-1 p-5">
