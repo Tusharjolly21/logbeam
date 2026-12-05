@@ -11,12 +11,12 @@ export function RevenueKeyForm({ siteId, existing }: { siteId: string; existing:
   const has = existing !== null && !gone.revoked;
   const error = made.error ?? gone.error;
   return (
-    <div className="mt-3 space-y-3">
+    <div className="mt-4 space-y-3">
       {made.key && (
-        <div role="status" className="rounded-lg border border-good/40 bg-good/5 p-3 text-sm">
+        <div role="status" className="rounded-2xl border border-good/30 bg-good/5 p-4 text-sm">
           <p className="font-medium">Copy your key now. It is not shown again.</p>
-          <div className="mt-2 flex items-center gap-2">
-            <code className="min-w-0 flex-1 break-all rounded bg-surface-0 px-2 py-1.5 text-xs">{made.key}</code>
+          <div className="mt-2.5 flex items-center gap-2">
+            <code className="inset min-w-0 flex-1 break-all px-3 py-2 font-mono text-xs">{made.key}</code>
             <CopyButton text={made.key} />
           </div>
         </div>
@@ -33,14 +33,14 @@ export function RevenueKeyForm({ siteId, existing }: { siteId: string; existing:
       <div className="flex flex-wrap gap-2">
         <form action={make}>
           <input type="hidden" name="siteId" value={siteId} />
-          <button type="submit" disabled={making} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
+          <button type="submit" disabled={making} className="btn btn-primary">
             {making ? "Creating…" : has ? "Replace key" : "Create key"}
           </button>
         </form>
         {has && (
           <form action={revoke}>
             <input type="hidden" name="siteId" value={siteId} />
-            <button type="submit" disabled={revoking} className="rounded-md border border-critical px-4 py-2 text-sm font-medium text-critical disabled:opacity-60">
+            <button type="submit" disabled={revoking} className="btn btn-danger">
               {revoking ? "Removing…" : "Remove key"}
             </button>
           </form>

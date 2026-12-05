@@ -3,13 +3,15 @@ import { countryFlag } from "@/lib/dashboard/labels";
 import { formatCount, formatDateTime, formatMoney, formatSpan } from "@/lib/format";
 import { visitorLabel } from "@/lib/journeys/label";
 import type { PurchasingJourney } from "@/lib/revenue/journeys";
+import { EmptyState } from "./card";
+import { CardIcon } from "./icons";
 import { VisitorAvatar } from "./visitor-avatar";
 
 /** Purchases, newest first, each with how the buyer got there. A row opens the journey that ended in it. */
 export function PurchasingJourneysTable({ rows, basePath, query }: { rows: PurchasingJourney[]; basePath: string; query: Record<string, string | undefined> }) {
-  if (rows.length === 0) return <p className="py-10 text-center text-sm text-muted">No purchases in this period</p>;
+  if (rows.length === 0) return <EmptyState icon={<CardIcon />} title="No purchases in this period">Try a longer date range.</EmptyState>;
   return (
-    <div className="mt-3 overflow-x-auto">
+    <div className="mt-4 overflow-x-auto">
       <table className="w-full min-w-[720px] text-sm">
         <thead>
           <tr className="text-xs text-muted">
@@ -27,9 +29,9 @@ export function PurchasingJourneysTable({ rows, basePath, query }: { rows: Purch
             const params = new URLSearchParams({ ...(query.range ? { range: query.range } : {}), ...(query.from ? { from: query.from } : {}), ...(query.to ? { to: query.to } : {}), payment: r.purchase.ts });
             const flag = countryFlag(r.country);
             return (
-              <tr key={r.purchase.eventId} className="border-t border-line">
-                <td className="py-2 pr-3">
-                  <Link href={`${basePath}/visitors/${encodeURIComponent(r.purchase.visitorId)}?${params}`} className="flex items-center gap-2 hover:underline">
+              <tr key={r.purchase.eventId} className="row-hover border-t border-line">
+                <td className="py-2.5 pr-3">
+                  <Link href={`${basePath}/visitors/${encodeURIComponent(r.purchase.visitorId)}?${params}`} className="flex items-center gap-2.5 rounded-lg hover:underline">
                     <VisitorAvatar label={label} />
                     <span className="font-medium">{label}</span>
                     {flag && <span aria-hidden>{flag}</span>}

@@ -9,12 +9,12 @@ export function RevenueSummaryCard({ summary, previous }: { summary: RevenueSumm
   const comparable = previous.currency === summary.currency;
   const change = (now: number, before: number) => (comparable && before > 0 ? percentChange(now, before) : null);
   return (
-    <section className="rounded-xl border border-line bg-surface-1">
-      <div className="flex flex-wrap">
-        <div className="min-w-44 px-5 py-4">
+    <section className="card overflow-hidden">
+      <div className="grid grid-cols-2 gap-px bg-line lg:grid-cols-4">
+        <div className="bg-surface-1 px-5 py-4">
           <Kpi label="Net revenue" hint="Purchases minus refunds, in the currency with the most sales." value={money(summary.netCents)} change={change(summary.netCents, previous.netCents)} />
         </div>
-        <div className="min-w-44 px-5 py-4">
+        <div className="bg-surface-1 px-5 py-4">
           <Kpi
             label="Paying customers"
             hint="Different customers with a purchase above zero. A customer is the user id when your server sends one, else the visitor."
@@ -22,10 +22,10 @@ export function RevenueSummaryCard({ summary, previous }: { summary: RevenueSumm
             change={change(summary.payingCustomers, previous.payingCustomers)}
           />
         </div>
-        <div className="min-w-44 px-5 py-4">
+        <div className="bg-surface-1 px-5 py-4">
           <Kpi label="Purchases" value={formatCount(summary.purchases)} change={change(summary.purchases, previous.purchases)} />
         </div>
-        <div className="min-w-44 px-5 py-4">
+        <div className="bg-surface-1 px-5 py-4">
           <Kpi
             label="Refunds"
             hint="Refund events, and the money they took back."
