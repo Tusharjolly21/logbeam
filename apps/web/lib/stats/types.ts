@@ -2,6 +2,7 @@ import type { DateRange } from "../range";
 import type { GoalMatcher } from "../goals/types";
 import type { Dimension } from "./dimensions";
 import type { JourneyEvent, VisitorRow } from "../journeys/types";
+import type { RevenueStats } from "../revenue/types";
 import type { ActiveTimes } from "./active-times";
 import type { Engagement } from "./sessions";
 
@@ -105,4 +106,4 @@ export interface VisitorStats {
 }
 
 /** Everything the dashboard reads. Both adapters implement all of it. */
-export type AnalyticsStore = StatsSource & EventStats & GoalStats & FunnelStats & EngagementStats & ActivityStats & VisitorStats;
+export type AnalyticsStore = StatsSource & EventStats & GoalStats & FunnelStats & EngagementStats & ActivityStats & VisitorStats & RevenueStats;

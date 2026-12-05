@@ -87,3 +87,18 @@ export function formatGap(seconds: number): string {
   if (s < 86400) return unit(Math.floor(s / 3600), "hour");
   return unit(Math.floor(s / 86400), "day");
 }
+
+/**
+ * Minor units as money in the given ISO currency: "$19.00", "€7.82". Whole amounts of 1,000 and
+ * more drop the cents ("$12,400"), so KPI tiles stay short. "–" when there is no currency yet.
+ */
+export function formatMoney(cents: number, currency: string): string {
+  if (!currency) return "–";
+  const whole = Math.abs(cents) >= 100_000;
+  try {
+    return new Intl.NumberFormat("en", { style: "currency", currency, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }).format(cents / 100);
+  } catch {
+    // Not a valid ISO code: show the number and the code as sent.
+    return `${(cents / 100).toFixed(2)} ${currency}`;
+  }
+}
