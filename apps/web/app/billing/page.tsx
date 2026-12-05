@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { AppHeader, PageContainer, PageTitle } from "@/components/app-header";
+import { Notice } from "@/components/card";
+import { CheckIcon } from "@/components/icons";
 import type { BillingStatus } from "@logbeam/billing";
 import { getCurrentWorkspace, requireUser } from "@/lib/auth";
 import { billing, workspaceBilling } from "@/lib/billing";
@@ -30,7 +33,7 @@ function planSummary(s: BillingStatus, now: Date): string {
 }
 
 export default async function BillingPage({ searchParams }: { searchParams: Search }) {
-  const [, workspace] = await Promise.all([requireUser(), getCurrentWorkspace()]);
+  const [user, workspace] = await Promise.all([requireUser(), getCurrentWorkspace()]);
   const sp = await searchParams;
   const interval = parseInterval(one(sp.interval));
   const error = checkoutErrorMessage(one(sp.error));
@@ -38,32 +41,32 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
   const status = await workspaceBilling(workspace.id);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-      <header className="mb-6 flex items-baseline gap-3">
-        <Link href="/dashboard" className="text-lg font-semibold tracking-tight">LogBeam</Link>
-        <span className="text-muted">/</span>
-        <h1 className="font-medium">Billing</h1>
-      </header>
-
-      {!status ? (
-        <p className="rounded-xl border border-line bg-surface-1 p-8 text-center text-sm text-muted">
-          This is a self-hosted LogBeam. There are no plans or event limits.
-        </p>
-      ) : (
-        <div className="space-y-6">
-          {one(sp.checkout) === "done" && (
-            <p role="status" className="rounded-xl border border-good/40 bg-good/10 px-4 py-3 text-sm">
-              Thanks! Your payment is being confirmed. Your plan updates here within a minute.
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="rounded-xl border border-critical/40 bg-critical/10 px-4 py-3 text-sm">{error}</p>
-          )}
-          <CurrentPlan status={status} now={now} />
-          <Plans status={status} interval={interval} canBuy={canManageBilling(workspace.role)} />
-        </div>
-      )}
-    </div>
+    <>
+      <AppHeader email={user.email}>
+        <span className="text-sm font-medium">Billing</span>
+      </AppHeader>
+      <PageContainer width="max-w-5xl">
+        <PageTitle title="Billing" />
+        {!status ? (
+          <p className="card p-8 text-center text-sm text-muted">This is a self-hosted LogBeam. There are no plans or event limits.</p>
+        ) : (
+          <div className="space-y-8">
+            {one(sp.checkout) === "done" && (
+              <Notice tone="good" title="Thanks!">
+                Your payment is being confirmed. Your plan updates here within a minute.
+              </Notice>
+            )}
+            {error && (
+              <Notice tone="critical" role="alert">
+                {error}
+              </Notice>
+            )}
+            <CurrentPlan status={status} now={now} />
+            <Plans status={status} interval={interval} canBuy={canManageBilling(workspace.role)} />
+          </div>
+        )}
+      </PageContainer>
+    </>
   );
 }
 
@@ -73,17 +76,17 @@ function CurrentPlan({ status, now }: { status: BillingStatus; now: Date }) {
   const notice = billingNotice(status, now);
   const barColor = usage.level === "blocked" ? "var(--critical)" : usage.level === "over" ? "var(--warning)" : "var(--accent)";
   return (
-    <section className="rounded-xl border border-line bg-surface-1 p-5">
-      <h2 className="text-sm font-semibold">Current plan</h2>
+    <section className="card p-5 sm:p-6">
+      <h2 className="font-display text-base font-semibold tracking-tight">Current plan</h2>
       <p className="mt-1 text-sm text-muted">{planSummary(status, now)}</p>
-      <div className="mt-5 flex items-baseline justify-between text-sm">
-        <span className="font-medium">Events this month</span>
-        <span className="tabular text-muted">
-          {formatCount(usage.used)} / {formatCount(usage.limit)}
+      <div className="mt-6 flex items-baseline justify-between gap-3">
+        <span className="text-sm font-medium">Events this month</span>
+        <span className="tabular text-sm text-muted">
+          <span className="font-display text-2xl font-semibold tracking-tight text-ink">{formatCount(usage.used)}</span> / {formatCount(usage.limit)}
         </span>
       </div>
       <div
-        className="relative mt-2 h-2 overflow-hidden rounded-full bg-surface-0"
+        className="relative mt-3 h-2.5 overflow-hidden rounded-full bg-surface-0 ring-1 ring-inset ring-line"
         role="meter"
         aria-label="Events used this month"
         aria-valuemin={0}
@@ -91,13 +94,17 @@ function CurrentPlan({ status, now }: { status: BillingStatus; now: Date }) {
         aria-valuenow={usage.used}
       >
         {/* The track spans 0 to 120% (the hard cap); the tick marks 100% of the plan. */}
-        <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(pct / 120) * 100}%`, background: barColor }} />
+        <div className="anim-bar absolute inset-y-0 left-0 rounded-full" style={{ width: `${(pct / 120) * 100}%`, background: usage.level === "ok" ? "var(--beam)" : barColor }} />
         <div className="absolute inset-y-0 w-px bg-ink/40" style={{ left: `${(100 / 120) * 100}%` }} />
       </div>
-      <p className="mt-2 text-xs text-muted">
+      <p className="mt-3 text-xs leading-relaxed text-muted">
         Resets {formatDate(status.period.end)}. Collection continues to {formatCount(usage.hardCap)} (120% of the plan), then pauses.
       </p>
-      {notice && <p className="mt-4 text-sm">{notice.title}. {notice.body}</p>}
+      {notice && (
+        <p className="mt-4 text-sm">
+          <span className="font-medium">{notice.title}.</span> <span className="text-muted">{notice.body}</span>
+        </p>
+      )}
     </section>
   );
 }
@@ -106,49 +113,47 @@ function Plans({ status, interval, canBuy }: { status: BillingStatus; interval: 
   const cards = planCards(billing().catalog, interval, status);
   const payingNow = status.entitlement.source === "paid" && status.subscription?.status !== "cancelled";
   const tab = (value: "month" | "year", label: string) => (
-    <Link
-      href={`/billing?interval=${value}`}
-      aria-current={interval === value ? "page" : undefined}
-      className={`rounded-md px-3 py-1 ${interval === value ? "bg-surface-1 font-medium shadow-sm" : "text-muted hover:text-ink"}`}
-    >
+    <Link href={`/billing?interval=${value}`} aria-current={interval === value ? "page" : undefined}>
       {label}
     </Link>
   );
   return (
     <section>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">Plans</h2>
-        <nav className="flex gap-1 rounded-lg bg-surface-0 p-1 text-sm ring-1 ring-line">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-base font-semibold tracking-tight">Plans</h2>
+        <nav aria-label="Billing interval" className="segmented">
           {tab("month", "Monthly")}
           {tab("year", "Yearly · 2 months free")}
         </nav>
       </div>
-      <p className="mb-4 text-sm text-muted">Every feature on every plan. Plans differ only in events, sites, seats and data retention.</p>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <p className="mb-5 text-sm text-muted">Every feature on every plan. Plans differ only in events, sites, seats and data retention.</p>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((c) => (
-          <div key={c.plan.id} className={`flex flex-col rounded-xl border bg-surface-1 p-5 ${c.current ? "border-accent" : "border-line"}`}>
-            <h3 className="font-semibold">{c.plan.name} events / month</h3>
-            <p className="mt-2">
-              <span className="tabular text-2xl font-semibold">{c.price}</span>
-              <span className="text-sm text-muted">{c.per}</span>
+          <div key={c.plan.id} className={`card relative flex flex-col p-5 ${c.current ? "!border-transparent ring-2 ring-accent" : ""}`}>
+            {c.current && <span className="chip absolute right-4 top-4 !border-accent/25 !bg-accent/10 !text-accent">Current plan</span>}
+            <h3 className="text-sm font-medium text-muted">{c.plan.name} events / month</h3>
+            <p className="mt-3">
+              <span className="tabular font-display text-[2rem] font-semibold leading-none tracking-tight">{c.price}</span>
+              <span className="ml-1 text-sm text-muted">{c.per}</span>
             </p>
-            {c.note && <p className="text-xs text-muted">{c.note}</p>}
-            <ul className="mt-3 flex-1 space-y-1 text-sm text-muted">
-              <li>{c.plan.sites} sites</li>
-              <li>{c.plan.seats === 1 ? "1 seat" : `${c.plan.seats} seats`}</li>
-              <li>{c.plan.retentionMonths / 12} {c.plan.retentionMonths === 12 ? "year" : "years"} data retention</li>
+            {c.note && <p className="mt-1 text-xs text-muted">{c.note}</p>}
+            <ul className="mt-5 flex-1 space-y-2 text-sm">
+              {[`${c.plan.sites} sites`, c.plan.seats === 1 ? "1 seat" : `${c.plan.seats} seats`, `${c.plan.retentionMonths / 12} ${c.plan.retentionMonths === 12 ? "year" : "years"} data retention`].map((line) => (
+                <li key={line} className="flex items-center gap-2.5">
+                  <CheckIcon className="shrink-0 text-accent" width={14} height={14} />
+                  {line}
+                </li>
+              ))}
             </ul>
-            {c.current ? (
-              <p className="mt-4 text-center text-sm font-medium text-accent">Current plan</p>
-            ) : (
-              <form action={checkout} className="mt-4">
+            {!c.current && (
+              <form action={checkout} className="mt-6">
                 <input type="hidden" name="planId" value={c.plan.id} />
                 <input type="hidden" name="interval" value={interval} />
                 <button
                   type="submit"
                   disabled={!canBuy || payingNow}
                   title={!canBuy ? "Only owners and admins can change the plan" : payingNow ? "Plan changes are coming soon" : undefined}
-                  className="w-full rounded-lg bg-accent px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="btn btn-primary w-full"
                 >
                   Choose {c.plan.name}
                 </button>
@@ -157,7 +162,7 @@ function Plans({ status, interval, canBuy }: { status: BillingStatus; interval: 
           </div>
         ))}
       </div>
-      <p className="mt-4 text-sm text-muted">Need more than 20M events a month? Email support@logbeam.io.</p>
+      <p className="mt-5 text-sm text-muted">Need more than 20M events a month? Email support@logbeam.io.</p>
     </section>
   );
 }
