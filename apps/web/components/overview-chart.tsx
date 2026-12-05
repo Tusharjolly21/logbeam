@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AllMetrics } from "./all-metrics";
 import { bucketLabel, bucketTitle, formatCount, formatDuration, formatRate, niceTicks, percentChange } from "@/lib/format";
 import { bounceRate, type Engagement } from "@/lib/stats/sessions";
 import type { Point, Summary } from "@/lib/stats/types";
@@ -30,7 +31,7 @@ export function OverviewChart({
   interval: "hour" | "day";
 }) {
   const [metric, setMetric] = useState<Metric>("visitors");
-  const [showTable, setShowTable] = useState(false);
+  const [view, setView] = useState<"chart" | "table" | "all">("chart");
 
   return (
     <section className="rounded-xl border border-line bg-surface-1">
@@ -67,13 +68,34 @@ export function OverviewChart({
           />
         </div>
         <div className="ml-auto flex items-center px-4">
-          <button onClick={() => setShowTable((s) => !s)} className="text-xs text-muted underline-offset-2 hover:text-ink hover:underline">
-            {showTable ? "Show chart" : "Show table"}
-          </button>
+          <div role="group" aria-label="Chart view" className="flex rounded-md border border-line p-0.5 text-xs">
+            {(
+              [
+                ["chart", "Chart"],
+                ["table", "Table"],
+                ["all", "All metrics"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                aria-pressed={view === key}
+                onClick={() => setView(key)}
+                className={`rounded px-2 py-1 ${view === key ? "bg-accent/10 font-medium text-accent" : "text-muted hover:text-ink"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
       <div className="p-4">
-        {showTable ? <SeriesTable series={series} interval={interval} /> : <LineChart series={series} metric={metric} interval={interval} />}
+        {view === "table" ? (
+          <SeriesTable series={series} interval={interval} />
+        ) : view === "all" ? (
+          <AllMetrics series={series} summary={summary} previous={previous} interval={interval} />
+        ) : (
+          <LineChart series={series} metric={metric} interval={interval} />
+        )}
       </div>
       <p className="px-5 pb-3 text-xs text-muted">Change compares with the previous period, up to the same point in time. Times are UTC.</p>
     </section>

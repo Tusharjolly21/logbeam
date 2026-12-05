@@ -80,3 +80,6 @@ It is skipped when the variable is not set.
 - **Journey** (`/dashboard/<siteId>/visitors/<visitorId>`): the visitor's page views and custom events over the 30 days up to now (or `?until=<ISO time>`), grouped into visits (30 minute gap) with time on page, and custom event properties on expand. If the site has goals, the journey ends at the first goal the visitor completed, which is shown as the conversion with "came from", "landed on", "converted on", client and country, first seen and time to convert. Pure logic: `lib/journeys/build.ts`.
 - In Private mode ids rotate daily, so a journey is one day. Product mode keeps ids across days, so the 30 day lookback and "first seen" are real there.
 
+## All metrics
+
+The overview chart has a Chart, Table and All metrics switch. All metrics draws one small chart per metric, each on its own scale, with the period total, the change against the previous period and the busiest bucket: unique visitors, pageviews and views per visitor (pageviews divided by visitors; for a period it is the total over the total, not the mean of the days). Metrics are defined in `lib/stats/metrics.ts`; add one there and it appears.
