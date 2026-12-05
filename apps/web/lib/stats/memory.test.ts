@@ -220,3 +220,50 @@ describe("MemoryStats engagement", () => {
     expect(o.previousEngagement).toEqual({ sessions: 0, bounces: 0, medianDurationSeconds: null });
   });
 });
+
+describe("MemoryStats entry, exit, hostname and AI referrals", () => {
+  const range = resolveRange({ range: "7d" }, now);
+  const stats = new MemoryStats([
+    // a: lands on /blog from ChatGPT, then /pricing, leaves on /signup
+    ev("2026-12-03T10:00:00Z", "a", "/blog", "chatgpt.com"),
+    ev("2026-12-03T10:01:00Z", "a", "/pricing", "example.com"),
+    ev("2026-12-03T10:02:00Z", "a", "/signup", "example.com"),
+    // b: lands on /blog from Perplexity (subdomain), leaves right away
+    ev("2026-12-03T11:00:00Z", "b", "/blog", "www.perplexity.ai"),
+    // c: lands on / from Google
+    ev("2026-12-03T12:00:00Z", "c", "/", "www.google.com"),
+    ev("2026-12-03T12:01:00Z", "c", "/pricing", "example.com"),
+    // d: direct, on another hostname
+    ev("2026-12-03T13:00:00Z", "d", "/", "", { host: "docs.example.com" }),
+  ]);
+
+  it("groups visitor-days by their first page view for entry pages", async () => {
+    expect(await stats.breakdown("s1", range, "entry_page", 10)).toEqual([
+      { key: "/blog", pageviews: 4, visitors: 2 },
+      { key: "/", pageviews: 3, visitors: 2 },
+    ]);
+  });
+
+  it("groups visitor-days by their last page view for exit pages", async () => {
+    expect(await stats.breakdown("s1", range, "exit_page", 10)).toEqual([
+      { key: "/signup", pageviews: 3, visitors: 1 },
+      { key: "/pricing", pageviews: 2, visitors: 1 },
+      { key: "/", pageviews: 1, visitors: 1 },
+      { key: "/blog", pageviews: 1, visitors: 1 },
+    ]);
+  });
+
+  it("breaks page views down by hostname", async () => {
+    expect(await stats.breakdown("s1", range, "hostname", 10)).toEqual([
+      { key: "example.com", pageviews: 6, visitors: 3 },
+      { key: "docs.example.com", pageviews: 1, visitors: 1 },
+    ]);
+  });
+
+  it("lists only AI assistants as AI referrals, by the visitor's entry referrer", async () => {
+    expect(await stats.breakdown("s1", range, "ai_source", 10)).toEqual([
+      { key: "chatgpt.com", pageviews: 3, visitors: 1 },
+      { key: "www.perplexity.ai", pageviews: 1, visitors: 1 },
+    ]);
+  });
+});

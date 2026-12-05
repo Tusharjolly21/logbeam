@@ -1,4 +1,5 @@
 import type { DateRange } from "../range";
+import { isAiHost } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { fillSeries } from "./series";
 import { pathPatternToRegex } from "../goals/pattern";
@@ -33,7 +34,11 @@ export interface StoredEvent {
 /** How each dimension is read from an event. Mirrors COLUMN in clickhouse.ts. */
 const READ: Record<Dimension, (ev: StoredEvent) => string> = {
   page: (ev) => ev.path,
+  entry_page: (ev) => ev.path,
+  exit_page: (ev) => ev.path,
+  hostname: (ev) => ev.host,
   source: (ev) => (ev.referrer === ev.host ? "" : ev.referrer),
+  ai_source: (ev) => (ev.referrer === ev.host ? "" : ev.referrer),
   utm_source: (ev) => ev.utm.utm_source ?? "",
   utm_medium: (ev) => ev.utm.utm_medium ?? "",
   utm_campaign: (ev) => ev.utm.utm_campaign ?? "",
@@ -81,7 +86,10 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
   async breakdown(siteId: string, range: DateRange, dimension: Dimension, limit: number): Promise<Row[]> {
     const read = READ[dimension];
     const events = this.select(siteId, range);
-    return ATTRIBUTION[dimension] === "entry" ? rank(byEntry(events, read), limit) : rank(byEvent(events, read), limit);
+    const attribution = ATTRIBUTION[dimension];
+    if (attribution === "event") return rank(byEvent(events, read), limit);
+    const rows = byVisitDay(events, read, attribution === "entry" ? "first" : "last");
+    return rank(dimension === "ai_source" ? rows.filter((r) => isAiHost(r.key)) : rows, limit);
   }
 
   async engagement(siteId: string, range: DateRange): Promise<Engagement> {
@@ -136,12 +144,12 @@ function byEvent(events: StoredEvent[], read: (ev: StoredEvent) => string): Row[
   return [...groupBy(events, read)].map(([key, evs]) => ({ key, ...count(evs) }));
 }
 
-/** Each visitor-day grouped by the value on its first page view. */
-function byEntry(events: StoredEvent[], read: (ev: StoredEvent) => string): Row[] {
+/** Each visitor-day grouped by the value on its first or last page view. */
+function byVisitDay(events: StoredEvent[], read: (ev: StoredEvent) => string, which: "first" | "last"): Row[] {
   const totals = new Map<string, Row>();
   for (const evs of groupBy(events, (ev) => `${ev.ts.slice(0, 10)}|${ev.visitor_id}`).values()) {
-    const first = evs.reduce((a, b) => (Date.parse(b.ts) < Date.parse(a.ts) ? b : a));
-    const key = read(first);
+    const pick = evs.reduce((a, b) => (which === "first" ? Date.parse(b.ts) < Date.parse(a.ts) : Date.parse(b.ts) > Date.parse(a.ts)) ? b : a);
+    const key = read(pick);
     const row = totals.get(key) ?? { key, pageviews: 0, visitors: 0 };
     row.visitors += 1;
     row.pageviews += new Set(evs.map((e) => e.event_id)).size;

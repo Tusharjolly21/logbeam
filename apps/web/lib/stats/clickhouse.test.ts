@@ -61,11 +61,24 @@ describe("ClickHouseStats", () => {
     ["browser", "browser AS key"],
     ["os", "os AS key"],
     ["country", "country AS key"],
+    ["hostname", "host AS key"],
+    ["entry_page", "argMin(path, ts)"],
+    ["exit_page", "argMax(path, ts)"],
   ] as const)("groups %s with %s", async (dimension, sql) => {
     const { client, calls } = fakeClient([]);
     await new ClickHouseStats(client).breakdown("s1", range, dimension, 10);
     expect(calls[0]!.query).toContain(sql);
     expect(calls[0]!.query).toContain("type = 'pageview'");
+  });
+
+  it("binds the AI assistant hosts as a parameter and keeps only matching entry referrers", async () => {
+    const { client, calls } = fakeClient([{ key: "chatgpt.com", pageviews: "4", visitors: "3" }]);
+    expect(await new ClickHouseStats(client).breakdown("s1", range, "ai_source", 5)).toEqual([{ key: "chatgpt.com", pageviews: 4, visitors: 3 }]);
+    const { query, query_params } = calls[0]!;
+    expect(query).toContain("argMin(if(referrer = host, '', referrer), ts)");
+    expect(query).toContain("{ai:Array(String)}");
+    expect(query_params.ai).toContain("chatgpt.com");
+    expect(query_params.limit).toBe(5);
   });
 
   it("counts custom events by name with the event type filter", async () => {

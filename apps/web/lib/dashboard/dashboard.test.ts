@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { firstValues, hrefWith } from "./href";
 import { countryFlag, countryName, dimensionLabel } from "./labels";
+import { DIMENSIONS } from "../stats/dimensions";
 import { PANELS, selectTabs } from "./panels";
 
 describe("selectTabs", () => {
@@ -16,7 +17,7 @@ describe("selectTabs", () => {
   it("covers every dimension exactly once", () => {
     const dims = PANELS.flatMap((p) => p.tabs.map((t) => t.dimension));
     expect(new Set(dims).size).toBe(dims.length);
-    expect(dims.sort()).toEqual(["browser", "country", "device", "os", "page", "source", "utm_campaign", "utm_medium", "utm_source"]);
+    expect(dims.sort()).toEqual([...DIMENSIONS].sort());
   });
 });
 

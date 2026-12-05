@@ -1,5 +1,6 @@
 import { createClient, type ClickHouseClient } from "@clickhouse/client";
 import type { DateRange } from "../range";
+import { AI_HOSTS } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { reachedPerStep } from "./funnel";
 import { fillSeries } from "./series";
@@ -40,9 +41,15 @@ const PROP_VALUE = `if(JSONType(props, {prop:String}) = 'String', JSONExtractStr
  * name is validated by `isDimension` before it reaches the adapter.
  * Self-referrals (referrer = own host) count as direct.
  */
+const SOURCE = "if(referrer = host, '', referrer)";
+
 const COLUMN: Record<Dimension, string> = {
   page: "path",
-  source: "if(referrer = host, '', referrer)",
+  entry_page: "path",
+  exit_page: "path",
+  hostname: "host",
+  source: SOURCE,
+  ai_source: SOURCE,
   utm_source: "utm['utm_source']",
   utm_medium: "utm['utm_medium']",
   utm_campaign: "utm['utm_campaign']",
@@ -122,8 +129,11 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
   }
 
   async breakdown(siteId: string, range: DateRange, dimension: Dimension, limit: number): Promise<Row[]> {
-    const query = ATTRIBUTION[dimension] === "entry" ? this.entryQuery(COLUMN[dimension]) : this.eventQuery(COLUMN[dimension]);
-    const rows = await this.rows<{ key: string; pageviews: string; visitors: string }>(query, params(siteId, range, { limit }));
+    const attribution = ATTRIBUTION[dimension];
+    const expr = COLUMN[dimension];
+    const query = attribution === "event" ? this.eventQuery(expr) : this.visitDayQuery(expr, attribution === "entry" ? "argMin" : "argMax", dimension === "ai_source");
+    const extra = dimension === "ai_source" ? { limit, ai: [...AI_HOSTS] } : { limit };
+    const rows = await this.rows<{ key: string; pageviews: string; visitors: string }>(query, params(siteId, range, extra));
     return rows.map((r) => ({ key: r.key, pageviews: Number(r.pageviews), visitors: Number(r.visitors) }));
   }
 
@@ -139,17 +149,20 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
   }
 
   /**
-   * Each visitor-day grouped by the value on its first page view (its entry source), so later
-   * internal page views are not counted as "direct".
+   * Each visitor-day grouped by the value on its first (argMin) or last (argMax) page view, so
+   * later internal page views are not counted as "direct". With `aiOnly`, only referrers that
+   * are an AI assistant host or one of its subdomains are kept.
    */
-  private entryQuery(expr: string): string {
+  private visitDayQuery(expr: string, pick: "argMin" | "argMax", aiOnly: boolean): string {
+    const keep = aiOnly ? `WHERE arrayExists(h -> key = h OR endsWith(key, concat('.', h)), {ai:Array(String)})` : "";
     return `SELECT key, count() AS visitors, sum(pv) AS pageviews FROM (
          SELECT toDate(ts) AS d, visitor_id,
-                argMin(${expr}, ts) AS key,
+                ${pick}(${expr}, ts) AS key,
                 uniqExact(event_id) AS pv
          FROM ${this.table} WHERE ${WHERE}
          GROUP BY d, visitor_id
        )
+       ${keep}
        GROUP BY key ORDER BY visitors DESC, pageviews DESC, key ASC
        LIMIT {limit:UInt32}`;
   }
