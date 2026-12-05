@@ -50,6 +50,20 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     expect(await ch.activeTimes(SITE, now, zone)).toEqual(await memory.activeTimes(SITE, now, zone));
   });
 
+  it("visitor list and one visitor's events", async () => {
+    const range = resolveRange({ range: "7d" }, now);
+    const list = await memory.visitors(SITE, range, 100, 0);
+    expect(list.length).toBeGreaterThan(50);
+    expect(await ch.visitors(SITE, range, 100, 0)).toEqual(list);
+    expect(await ch.visitors(SITE, range, 20, 30)).toEqual(list.slice(30, 50));
+    const id = list[3]!.visitorId;
+    const from = new Date("2026-11-01T00:00:00Z");
+    const to = new Date("2026-12-05T00:00:00Z");
+    const mem = await memory.visitorEvents(SITE, id, from, to, 500);
+    expect(mem.length).toBeGreaterThan(0);
+    expect(await ch.visitorEvents(SITE, id, from, to, 500)).toEqual(mem);
+  });
+
   it.each(DIMENSIONS.map((d) => [d] as const))("breakdown by %s", async (dimension) => {
     const range = resolveRange({ range: "30d" }, now);
     expect(await ch.breakdown(SITE, range, dimension, 50)).toEqual(await memory.breakdown(SITE, range, dimension, 50));
