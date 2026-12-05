@@ -64,7 +64,7 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
               <div>
                 <h1 className="text-2xl font-semibold tracking-tight">{label}</h1>
                 <p className="mt-0.5 text-sm text-muted">
-                  {journey.conversion ? `Converted ${formatDateTime(journey.conversion.ts)}` : `Last seen ${formatDateTime(journey.visits.at(-1)!.steps.at(-1)!.ts)}`}
+                  {journey.conversion ? `Converted ${formatDateTime(journey.conversion.ts, site.timezone)}` : `Last seen ${formatDateTime(journey.visits.at(-1)!.steps.at(-1)!.ts, site.timezone)}`}
                 </p>
               </div>
             </div>
@@ -75,7 +75,7 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
               </span>
             )}
           </header>
-          <JourneyView journey={journey} lookbackDays={LOOKBACK_DAYS} />
+          <JourneyView journey={journey} lookbackDays={LOOKBACK_DAYS} timeZone={site.timezone} />
         </>
       )}
     </>

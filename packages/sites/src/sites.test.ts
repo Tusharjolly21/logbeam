@@ -13,6 +13,7 @@ import {
   defaultOrigins,
   installSnippet,
   normalizeDomain,
+  isTimeZone,
   parseOrigins,
   type SiteStore,
 } from "./index";
@@ -82,6 +83,21 @@ function serviceTests(name: string, makeStore: () => Promise<SiteStore>) {
       expect(await svc.forCollector(r.value.publicKey)).toBeNull();
     });
 
+    it("shows times in UTC until a time zone is set, keeps it when it is not sent, and rejects unknown zones", async () => {
+      const store = await makeStore();
+      const svc = createSiteService(store);
+      const r = await svc.create("w1", { domain: "tz.example.com" }, { maxSites: 5 });
+      if (!r.ok) throw new Error("create");
+      expect(r.value.timezone).toBe("UTC");
+      const form = { name: "x", mode: "private", allowedOrigins: "https://tz.example.com" };
+      expect(await svc.update("w1", r.value.id, { ...form, timezone: " Asia/Kolkata " })).toEqual({ ok: true, value: true });
+      expect((await svc.get("w1", r.value.id))?.timezone).toBe("Asia/Kolkata");
+      expect(await svc.update("w1", r.value.id, form)).toEqual({ ok: true, value: true });
+      expect((await svc.get("w1", r.value.id))?.timezone).toBe("Asia/Kolkata");
+      expect(await svc.update("w1", r.value.id, { ...form, timezone: "Mars/Olympus" })).toEqual({ ok: false, error: "invalid_timezone" });
+      expect((await svc.get("w1", r.value.id))?.timezone).toBe("Asia/Kolkata");
+    });
+
     it("rejects duplicates per workspace and enforces the site limit", async () => {
       const svc = createSiteService(store);
       expect((await svc.create("w1", { domain: "a.com" }, { maxSites: 2 })).ok).toBe(true);
@@ -116,6 +132,7 @@ describe.skipIf(!url)("postgres site store", () => {
     pool = new Pool({ connectionString: url, options: "-c search_path=sites_test" });
     await pool.query(sql("001_auth.sql"));
     await pool.query(sql("002_sites.sql"));
+    await pool.query(sql("009_site_timezone.sql"));
   });
   afterAll(async () => {
     await pool?.end();
@@ -189,5 +206,12 @@ describe.skipIf(!url)("postgres site store", () => {
     await svc.create("w9", { domain: "z.com" }, { maxSites: 1 });
     await pool.query("DELETE FROM workspaces WHERE id = 'w9'");
     expect(await svc.list("w9")).toEqual([]);
+  });
+});
+
+describe("isTimeZone", () => {
+  it("accepts IANA names and rejects the rest", () => {
+    for (const ok of ["UTC", "Asia/Kolkata", "America/Los_Angeles"]) expect(isTimeZone(ok)).toBe(true);
+    for (const bad of ["", "Mars/Olympus", "GMT+5:30 please", "x".repeat(65)]) expect(isTimeZone(bad)).toBe(false);
   });
 });

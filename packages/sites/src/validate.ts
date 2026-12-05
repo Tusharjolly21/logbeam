@@ -57,3 +57,14 @@ export function parseOrigins(input: string): { ok: true; value: string[] } | { o
 export function isMode(v: unknown): v is CollectionMode {
   return v === "private" || v === "product";
 }
+
+/** True for an IANA time zone name the runtime knows, like "Asia/Kolkata" or "UTC". */
+export function isTimeZone(value: string): boolean {
+  if (!value || value.length > 64) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}

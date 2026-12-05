@@ -8,7 +8,7 @@ export interface Pool extends Queryable {
   connect(): Promise<Queryable & { release(): void }>;
 }
 
-const COLS = "id, workspace_id, domain, name, public_key, mode, allowed_origins, created_at";
+const COLS = "id, workspace_id, domain, name, public_key, mode, allowed_origins, timezone, created_at";
 const toSite = (r: Record<string, any>): Site => ({
   id: r.id,
   workspaceId: r.workspace_id,
@@ -17,6 +17,7 @@ const toSite = (r: Record<string, any>): Site => ({
   publicKey: r.public_key,
   mode: r.mode as CollectionMode,
   allowedOrigins: r.allowed_origins,
+  timezone: r.timezone,
   createdAt: new Date(r.created_at),
 });
 
@@ -88,8 +89,8 @@ export function createPostgresSiteStore(db: Pool): SiteStore {
 
     async updateSettings(ws, id, p) {
       const { rows } = await db.query(
-        "UPDATE sites SET name = $3, mode = $4, allowed_origins = $5 WHERE workspace_id = $1 AND id = $2 RETURNING id",
-        [ws, id, p.name, p.mode, p.allowedOrigins],
+        "UPDATE sites SET name = $3, mode = $4, allowed_origins = $5, timezone = COALESCE($6, timezone) WHERE workspace_id = $1 AND id = $2 RETURNING id",
+        [ws, id, p.name, p.mode, p.allowedOrigins, p.timezone ?? null],
       );
       return rows.length === 1;
     },

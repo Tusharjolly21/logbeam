@@ -33,7 +33,7 @@ export default async function SharedOverviewPage({ params, searchParams }: { par
     data = await Promise.all([
       loadOverview(store, site.id, range, panels.map((p) => p.tab.dimension)),
       loadEventsReport(store, site.id, range, { event: query.event, prop: query.prop }),
-      store.activeTimes(site.id, new Date(), "UTC"),
+      store.activeTimes(site.id, new Date(), site.timezone),
     ]);
   } catch (e) {
     console.error("shared overview query failed", e);
