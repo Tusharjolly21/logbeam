@@ -54,6 +54,17 @@ describe("formatRate", () => {
   });
 });
 
+describe("times in a time zone", () => {
+  it("shows UTC by default and the site's zone when given", () => {
+    expect(formatDateTime("2026-11-27T18:23:00Z")).toBe("Nov 27, 2026, 6:23 PM");
+    expect(formatDateTime("2026-11-27T18:23:00Z", "Asia/Kolkata")).toBe("Nov 27, 2026, 11:53 PM");
+    expect(formatTime("2026-11-27T18:23:00Z", "America/Los_Angeles")).toBe("10:23 AM");
+  });
+  it("moves the date across midnight", () => {
+    expect(formatDateTime("2026-11-27T23:30:00Z", "Asia/Tokyo")).toBe("Nov 28, 2026, 8:30 AM");
+  });
+});
+
 describe("formatMoney", () => {
   it("shows minor units in the currency", () => {
     expect(formatMoney(1900, "USD")).toBe("$19.00");
