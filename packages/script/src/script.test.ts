@@ -140,6 +140,21 @@ describe("product mode", () => {
     expect(again.user_id).toBeUndefined();
     expect(again.anonymous_id).not.toBe(before.anonymous_id);
   });
+  it("hands out the anonymous id that its events carry, only in product mode and with consent", () => {
+    const { env, events } = fakeEnv();
+    const lb = createLogBeam({ projectKey: "k", env, collectionMode: "product" });
+    const id = lb.visitorId();
+    expect(id).toBeTruthy();
+    expect(lb.visitorId()).toBe(id);
+    lb.track("a");
+    lb.flush();
+    expect(events()[0]!.anonymous_id).toBe(id);
+    expect(createLogBeam({ projectKey: "k", env: fakeEnv().env }).visitorId()).toBeUndefined();
+    const waiting = createLogBeam({ projectKey: "k", env: fakeEnv().env, collectionMode: "product", consent: "required" });
+    expect(waiting.visitorId()).toBeUndefined();
+    waiting.setConsent("granted");
+    expect(waiting.visitorId()).toBeTruthy();
+  });
   it("stores nothing until consent is granted", () => {
     const { env, data } = fakeEnv();
     const lb = createLogBeam({ projectKey: "k", env, collectionMode: "product", consent: "required" });
