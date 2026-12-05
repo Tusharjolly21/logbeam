@@ -88,6 +88,10 @@ A note pins a sentence to one UTC day ("Launched on Product Hunt"). Notes show a
 
 Each site has an IANA time zone (default UTC, set in site settings, `db/postgres/009_site_timezone.sql`). Times in the visitors list and journeys, and the active-times heatmap, use it. Counting does not: charts, ranges, "today" and the per-visitor-day rules stay on UTC days, because private-mode visitor ids rotate at midnight UTC and the same events must give the same numbers everywhere.
 
+## All metrics
+
+The overview chart has a Chart, Table and All metrics switch. All metrics draws one small chart per metric, each on its own scale, with the period total, the change against the previous period and the busiest bucket: unique visitors, pageviews and views per visitor (pageviews divided by visitors; for a period it is the total over the total, not the mean of the days). Metrics are defined in `lib/stats/metrics.ts`; add one there and it appears.
+
 ## Public share link
 
 Site settings can create one public, read-only link per site (`/share/<token>`, `lb_share_` plus 192 random bits). It shows the overview (chart, pages, sources, devices, countries, events, active times) with the date range picker, and nothing else: no visitors list or journeys, goals, funnels, revenue or settings, and no way to change anything. Turning the link off or replacing it stops the old one at once. The page is `noindex` and sends no referrer. Stored in Postgres (`db/postgres/010_share_links.sql`) or in memory in demo mode; a deleted site's link stops working.
