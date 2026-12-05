@@ -4,6 +4,8 @@ import { CopyButton } from "@/components/copy-button";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { scriptUrl } from "@/lib/sites-core";
 import { getSiteForPage } from "@/lib/sites";
+import { revenueKeys } from "@/lib/revenue-keys";
+import { RevenueKeyForm } from "./revenue-key-form";
 import { DeleteSiteForm, SiteSettingsForm } from "./settings-forms";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +24,9 @@ export default async function SiteSettingsPage({
   const created = (await searchParams).created === "1";
   const snippet = installSnippet(site, scriptUrl());
   const canEdit = workspace.role !== "viewer";
+  const keyStatus = await revenueKeys().status(workspace.id, site.id);
+  const revenueKey = keyStatus.ok && keyStatus.value ? { prefix: keyStatus.value.prefix, createdAt: keyStatus.value.createdAt.toISOString() } : null;
+  const collectorUrl = process.env.LOGBEAM_COLLECTOR_URL || "https://collect.logbeam.io";
 
   return (
     <div className="space-y-4">
@@ -62,6 +67,36 @@ export default async function SiteSettingsPage({
         ) : (
           <p className="mt-2 text-sm text-muted">Viewers cannot change settings.</p>
         )}
+      </section>
+
+      <section className="rounded-xl border border-line bg-surface-1 p-5">
+        <h2 className="text-sm font-semibold">Revenue</h2>
+        <p className="mt-1 text-sm text-muted">
+          Record purchases and refunds from your server, and LogBeam shows revenue and which visits led to it. The key is secret: keep it on your server, never in the browser.
+        </p>
+        {site.mode !== "product" && (
+          <p className="mt-2 rounded-lg border border-accent/30 bg-accent/5 p-3 text-sm">
+            Revenue needs Product mode, so a payment can be tied to the visitor who made it. Switch the tracking mode above first.
+          </p>
+        )}
+        {canEdit ? <RevenueKeyForm siteId={site.id} existing={revenueKey} /> : <p className="mt-2 text-sm text-muted">Viewers cannot manage the revenue key.</p>}
+        <p className="mt-4 text-sm font-medium">Record a purchase</p>
+        <pre className="mt-2 overflow-x-auto rounded-lg bg-surface-0 p-3 text-xs leading-relaxed">
+          <code>{`curl -X POST ${collectorUrl}/v1/revenue \\
+  -H "Authorization: Bearer $LOGBEAM_REVENUE_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"events":[{
+    "type": "purchase",
+    "order_id": "ord_1042",
+    "amount_cents": 4900,
+    "currency": "USD",
+    "anonymous_id": "<the visitor's id from the browser>"
+  }]}'`}</code>
+        </pre>
+        <p className="mt-2 text-xs text-muted">
+          Read the visitor id in the browser with <code className="text-ink">logbeam(&quot;visitorId&quot;)</code> and send it to your server with the order. Amounts are in cents. Sending the same order again is safe: it is counted once. Record a refund with{" "}
+          <code className="text-ink">&quot;type&quot;: &quot;refund&quot;</code> and the same <code className="text-ink">order_id</code> (add a <code className="text-ink">refund_id</code> when an order has several refunds).
+        </p>
       </section>
 
       <section className="rounded-xl border border-line bg-surface-1 p-5">

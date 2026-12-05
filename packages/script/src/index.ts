@@ -145,6 +145,13 @@ export function createLogBeam(opts: LogBeamOptions) {
       if (id) store()?.set(K_USER, userId);
       return id;
     },
+    /**
+     * Product mode only: this browser's anonymous id, to hand to your server with an order so the
+     * payment is tied to the visits before it. Undefined in Private mode or without consent.
+     */
+    visitorId(): string | undefined {
+      return product && allowed() ? anonymousId() : undefined;
+    },
     /** Forgets the stored ids, for example on sign-out. */
     reset() {
       for (const k of [K_ANON, K_SESSION, K_USER]) {
