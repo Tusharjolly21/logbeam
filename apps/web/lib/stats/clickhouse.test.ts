@@ -131,4 +131,26 @@ describe("ClickHouseStats", () => {
     expect(calls[0]!.query).toContain("GROUP BY visitor_id, d");
     expect(calls[0]!.query_params).toMatchObject({ g0: "^/pricing$", g1: "^/signup$", g2: "signup" });
   });
+
+  it("derives sessions in one query and reads bounces and the lower median", async () => {
+    const { client, calls } = fakeClient([{ sessions: "10", bounces: "4", timed: "6", median: "47.0" }]);
+    expect(await new ClickHouseStats(client).engagement("s1", range)).toEqual({ sessions: 10, bounces: 4, medianDurationSeconds: 47 });
+    const q = calls[0]!.query;
+    expect(q).toContain("type IN ('pageview', 'event')");
+    expect(q).toContain("quantileExactLowIf(0.5)");
+    expect(q).toContain("PARTITION BY visitor_id, toDate(ts)");
+    expect(q).toContain("> 1800000");
+    expect(q).not.toMatch(/\bFINAL\b/);
+    expect(calls[0]!.query_params).toMatchObject({ site: "s1" });
+  });
+
+  it("reports no duration when no session has two events", async () => {
+    const { client } = fakeClient([{ sessions: "3", bounces: "3", timed: "0", median: "nan" }]);
+    expect(await new ClickHouseStats(client).engagement("s1", range)).toEqual({ sessions: 3, bounces: 3, medianDurationSeconds: null });
+  });
+
+  it("treats an empty result as no sessions", async () => {
+    const { client } = fakeClient([]);
+    expect(await new ClickHouseStats(client).engagement("s1", range)).toEqual({ sessions: 0, bounces: 0, medianDurationSeconds: null });
+  });
 });

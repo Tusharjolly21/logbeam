@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, formatRate, niceTicks, percentChange } from "./format";
+import { formatCount, formatDuration, formatRate, niceTicks, percentChange } from "./format";
 
 describe("format", () => {
   it("formats counts", () => {
@@ -26,5 +26,12 @@ describe("formatRate", () => {
     expect(formatRate(1)).toBe("100%");
     expect(formatRate(0)).toBe("0%");
     expect(formatRate(null)).toBe("–");
+  });
+  it("formats durations", () => {
+    expect(formatDuration(null)).toBe("–");
+    expect(formatDuration(0)).toBe("0s");
+    expect(formatDuration(47)).toBe("47s");
+    expect(formatDuration(138)).toBe("2m 18s");
+    expect(formatDuration(3900)).toBe("1h 5m");
   });
 });

@@ -1,0 +1,53 @@
+import { readFileSync } from "node:fs";
+import { createClient } from "@clickhouse/client";
+import { beforeAll, describe, expect, it } from "vitest";
+import { resolveRange } from "../range";
+import { ClickHouseStats } from "./clickhouse";
+import { demoEvents } from "./demo";
+import { DIMENSIONS } from "./dimensions";
+import { MemoryStats } from "./memory";
+
+/**
+ * Runs ClickHouseStats and MemoryStats on the same events and requires the same answers.
+ * Needs a throwaway ClickHouse server: it drops and recreates logbeam.events.
+ *
+ *   CLICKHOUSE_PARITY_URL=http://localhost:8123 pnpm --filter @logbeam/web test
+ *
+ * Skipped when the variable is not set, so CI does not need ClickHouse.
+ */
+const url = process.env.CLICKHOUSE_PARITY_URL;
+const now = new Date("2026-12-04T15:30:00Z");
+const SITE = "demo";
+
+describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
+  const events = demoEvents(SITE, now);
+  const memory = new MemoryStats(events);
+  let ch: ClickHouseStats;
+
+  beforeAll(async () => {
+    const admin = createClient({ url, database: "default" });
+    await admin.command({ query: "DROP TABLE IF EXISTS logbeam.events" });
+    const ddl = readFileSync(new URL("../../../../db/clickhouse/001_events.sql", import.meta.url), "utf8");
+    for (const stmt of ddl.split(";").map((s) => s.trim()).filter(Boolean)) await admin.command({ query: stmt });
+    await admin.insert({
+      table: "logbeam.events",
+      values: events.map((e) => ({ ...e, session_id: "", user_id: "" })),
+      format: "JSONEachRow",
+      clickhouse_settings: { date_time_input_format: "best_effort" },
+    });
+    await admin.close();
+    ch = ClickHouseStats.fromEnv({ ...process.env, CLICKHOUSE_URL: url, CLICKHOUSE_DATABASE: "logbeam" });
+  }, 120_000);
+
+  const ranges = ["today", "yesterday", "7d", "30d", "90d"].map((range) => resolveRange({ range }, now));
+
+  it.each(ranges.map((r) => [r.preset, r] as const))("summary and engagement over %s", async (_name, range) => {
+    expect(await ch.summary(SITE, range)).toEqual(await memory.summary(SITE, range));
+    expect(await ch.engagement(SITE, range)).toEqual(await memory.engagement(SITE, range));
+  });
+
+  it.each(DIMENSIONS.map((d) => [d] as const))("breakdown by %s", async (dimension) => {
+    const range = resolveRange({ range: "30d" }, now);
+    expect(await ch.breakdown(SITE, range, dimension, 50)).toEqual(await memory.breakdown(SITE, range, dimension, 50));
+  });
+});

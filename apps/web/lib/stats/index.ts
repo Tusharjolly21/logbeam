@@ -3,10 +3,10 @@ import { ClickHouseStats } from "./clickhouse";
 import { demoEvents } from "./demo";
 import { MemoryStats } from "./memory";
 import type { Dimension } from "./dimensions";
-import type { AnalyticsStore, Overview, Row, StatsSource } from "./types";
+import type { AnalyticsStore, EngagementStats, Overview, Row, StatsSource } from "./types";
 
 export { DIMENSIONS, isDimension, type Dimension } from "./dimensions";
-export type { AnalyticsStore, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Overview, Point, Row, StatsSource, Summary } from "./types";
+export type { AnalyticsStore, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Overview, Point, Row, StatsSource, Summary } from "./types";
 
 let source: AnalyticsStore | null = null;
 
@@ -21,7 +21,7 @@ export function getStatsSource(env: NodeJS.ProcessEnv = process.env): AnalyticsS
 
 /** Everything the overview page needs, fetched in parallel. `dimensions` are the breakdowns on screen. */
 export async function loadOverview(
-  stats: StatsSource,
+  stats: StatsSource & EngagementStats,
   siteId: string,
   range: DateRange,
   dimensions: readonly Dimension[],
@@ -29,15 +29,18 @@ export async function loadOverview(
   now: Date = new Date(),
 ): Promise<Overview> {
   const unique = [...new Set(dimensions)];
-  const [summary, previous, series, ...rows] = await Promise.all([
+  const before = previousRange(range, now);
+  const [summary, previous, engagement, previousEngagement, series, ...rows] = await Promise.all([
     stats.summary(siteId, range),
-    stats.summary(siteId, previousRange(range, now)),
+    stats.summary(siteId, before),
+    stats.engagement(siteId, range),
+    stats.engagement(siteId, before),
     stats.series(siteId, range, now),
     ...unique.map((d) => stats.breakdown(siteId, range, d, limit)),
   ]);
   const breakdowns: Partial<Record<Dimension, Row[]>> = {};
   unique.forEach((d, i) => (breakdowns[d] = rows[i]));
-  return { summary, previous, series, breakdowns };
+  return { summary, previous, engagement, previousEngagement, series, breakdowns };
 }
 
 /** Demo mode: every site shows the same generated data, whatever its id. */

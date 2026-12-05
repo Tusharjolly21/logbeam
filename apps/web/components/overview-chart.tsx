@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { bucketLabel, bucketTitle, formatCount, niceTicks, percentChange } from "@/lib/format";
+import { bucketLabel, bucketTitle, formatCount, formatDuration, formatRate, niceTicks, percentChange } from "@/lib/format";
+import { bounceRate, type Engagement } from "@/lib/stats/sessions";
 import type { Point, Summary } from "@/lib/stats/types";
 
 type Metric = "visitors" | "pageviews";
@@ -17,11 +18,15 @@ export function OverviewChart({
   series,
   summary,
   previous,
+  engagement,
+  previousEngagement,
   interval,
 }: {
   series: Point[];
   summary: Summary;
   previous: Summary;
+  engagement: Engagement;
+  previousEngagement: Engagement;
   interval: "hour" | "day";
 }) {
   const [metric, setMetric] = useState<Metric>("visitors");
@@ -29,32 +34,38 @@ export function OverviewChart({
 
   return (
     <section className="rounded-xl border border-line bg-surface-1">
-      <div className="flex flex-wrap border-b border-line" role="tablist" aria-label="Metric">
+      <div className="flex flex-wrap border-b border-line">
         {METRICS.map((m) => {
-          const value = summary[m.key];
-          const change = percentChange(value, previous[m.key]);
           const active = metric === m.key;
           return (
             <button
               key={m.key}
-              role="tab"
-              aria-selected={active}
+              aria-pressed={active}
               onClick={() => setMetric(m.key)}
               className={`relative min-w-40 px-5 py-4 text-left ${active ? "" : "opacity-70 hover:opacity-100"}`}
             >
-              <div className="text-xs font-medium uppercase tracking-wide text-muted">{m.label}</div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="tabular text-2xl font-semibold">{formatCount(value)}</span>
-                {change !== null && (
-                  <span className={`tabular text-xs font-medium ${change >= 0 ? "text-good" : "text-critical"}`}>
-                    {change >= 0 ? "▲" : "▼"} {Math.abs(change)}%
-                  </span>
-                )}
-              </div>
+              <Kpi label={m.label} value={formatCount(summary[m.key])} change={percentChange(summary[m.key], previous[m.key])} />
               {active && <span className="absolute inset-x-5 bottom-0 h-0.5 rounded-full bg-accent" />}
             </button>
           );
         })}
+        <div className="min-w-40 px-5 py-4">
+          <Kpi
+            label="Bounce rate"
+            hint="Sessions with one page view and no custom event, divided by all sessions."
+            value={formatRate(bounceRate(engagement))}
+            change={rateChange(bounceRate(engagement), bounceRate(previousEngagement))}
+            lowerIsBetter
+          />
+        </div>
+        <div className="min-w-40 px-5 py-4">
+          <Kpi
+            label="Visit duration"
+            hint="Median time between the first and last event of a session, for sessions with at least two events."
+            value={formatDuration(engagement.medianDurationSeconds)}
+            change={previousEngagement.medianDurationSeconds === null || engagement.medianDurationSeconds === null ? null : percentChange(engagement.medianDurationSeconds, previousEngagement.medianDurationSeconds)}
+          />
+        </div>
         <div className="ml-auto flex items-center px-4">
           <button onClick={() => setShowTable((s) => !s)} className="text-xs text-muted underline-offset-2 hover:text-ink hover:underline">
             {showTable ? "Show chart" : "Show table"}
@@ -66,6 +77,27 @@ export function OverviewChart({
       </div>
       <p className="px-5 pb-3 text-xs text-muted">Change compares with the previous period, up to the same point in time. Times are UTC.</p>
     </section>
+  );
+}
+
+function rateChange(current: number | null, previous: number | null): number | null {
+  return current === null || previous === null ? null : percentChange(current, previous);
+}
+
+function Kpi({ label, value, change, hint, lowerIsBetter = false }: { label: string; value: string; change: number | null; hint?: string; lowerIsBetter?: boolean }) {
+  const good = lowerIsBetter ? (change ?? 0) <= 0 : (change ?? 0) >= 0;
+  return (
+    <div title={hint}>
+      <div className="text-xs font-medium uppercase tracking-wide text-muted">{label}</div>
+      <div className="mt-1 flex items-baseline gap-2">
+        <span className="tabular text-2xl font-semibold">{value}</span>
+        {change !== null && (
+          <span className={`tabular text-xs font-medium ${good ? "text-good" : "text-critical"}`}>
+            {change >= 0 ? "▲" : "▼"} {Math.abs(change)}%
+          </span>
+        )}
+      </div>
+    </div>
   );
 }
 

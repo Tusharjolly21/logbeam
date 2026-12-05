@@ -65,7 +65,14 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         </div>
       ) : (
         <div className="space-y-4">
-          <OverviewChart series={overview.series} summary={overview.summary} previous={overview.previous} interval={range.interval} />
+          <OverviewChart
+            series={overview.series}
+            summary={overview.summary}
+            previous={overview.previous}
+            engagement={overview.engagement}
+            previousEngagement={overview.previousEngagement}
+            interval={range.interval}
+          />
           <div className="grid gap-4 md:grid-cols-2">
             {panels.map(({ panel, tab }) => (
               <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} />

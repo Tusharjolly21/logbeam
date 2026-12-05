@@ -43,3 +43,12 @@ export function formatRate(rate: number | null): string {
   const pct = rate * 100;
   return `${pct > 0 && pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`;
 }
+
+/** Seconds as "47s", "2m 18s" or "1h 5m". Null (no data) is "–". */
+export function formatDuration(seconds: number | null): string {
+  if (seconds === null) return "–";
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`;
+  return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+}
