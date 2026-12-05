@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { FlagIcon } from "@/components/icons";
 import { JourneyView } from "@/components/journey-view";
 import { VisitorAvatar } from "@/components/visitor-avatar";
 import { formatDateTime } from "@/lib/format";
@@ -51,15 +52,23 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
         </div>
       ) : (
         <>
-          <div className="mb-4 flex items-center gap-3">
-            <VisitorAvatar label={label} size={40} />
-            <div>
-              <h1 className="text-lg font-semibold">{label}</h1>
-              <p className="text-sm text-muted">
-                {journey.conversion ? `Converted · ${formatDateTime(journey.conversion.ts)}` : `Last activity · ${formatDateTime(journey.visits.at(-1)!.steps.at(-1)!.ts)}`}
-              </p>
+          <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <VisitorAvatar label={label} size={52} />
+              <div>
+                <h1 className="text-2xl font-semibold tracking-tight">{label}</h1>
+                <p className="mt-0.5 text-sm text-muted">
+                  {journey.conversion ? `Converted ${formatDateTime(journey.conversion.ts)}` : `Last seen ${formatDateTime(journey.visits.at(-1)!.steps.at(-1)!.ts)}`}
+                </p>
+              </div>
             </div>
-          </div>
+            {journey.conversion && (
+              <span className="inline-flex items-center gap-2 rounded-full bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent ring-1 ring-accent/25">
+                <FlagIcon />
+                {journey.conversion.goal ?? "Converted"}
+              </span>
+            )}
+          </header>
           <JourneyView journey={journey} lookbackDays={LOOKBACK_DAYS} />
         </>
       )}

@@ -1,126 +1,243 @@
+import type { ReactNode } from "react";
 import { countryFlag, countryName } from "@/lib/dashboard/labels";
-import { formatCount, formatDateTime, formatSpan, formatTime } from "@/lib/format";
+import { formatCount, formatDateTime, formatGap, formatSpan, formatTime } from "@/lib/format";
 import type { Journey, JourneyStep, JourneyVisit } from "@/lib/journeys/types";
+import { gapBetween, longestStay, stayRatio } from "@/lib/journeys/view";
+import { CalendarIcon, ClockIcon, CodeIcon, CursorIcon, EnterIcon, FlagIcon, GlobeIcon, MonitorIcon } from "./icons";
 
-function Stat({ value, label }: { value: number; label: string }) {
+/** Three numbers in one panel, split by hairlines instead of three boxes. */
+function Totals({ journey }: { journey: Journey }) {
+  const items = [
+    { value: journey.pagesBefore, label: journey.conversion ? "Pages before" : "Pages" },
+    { value: journey.visitCount, label: journey.visitCount === 1 ? "Visit" : "Visits" },
+    { value: journey.stepCount, label: journey.stepCount === 1 ? "Step" : "Steps" },
+  ];
   return (
-    <div className="rounded-lg border border-line bg-surface-1 px-4 py-3">
-      <div className="tabular text-xl font-semibold">{formatCount(value)}</div>
-      <div className="text-xs text-muted">{label}</div>
+    <dl className="grid grid-cols-3 divide-x divide-line rounded-xl border border-line bg-surface-1">
+      {items.map((i) => (
+        <div key={i.label} className="px-4 py-3.5">
+          <dd className="tabular text-2xl font-semibold tracking-tight">{formatCount(i.value)}</dd>
+          <dt className="mt-0.5 text-xs text-muted">{i.label}</dt>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Fact({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 px-4 py-3">
+      <span className="mt-px flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface-0 text-muted">{icon}</span>
+      <div className="min-w-0">
+        <dt className="text-xs text-muted">{label}</dt>
+        <dd className="mt-0.5 break-words text-sm font-medium">{children}</dd>
+      </div>
     </div>
   );
 }
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <li className="flex items-baseline gap-2 border-t border-line py-2.5 first:border-t-0">
-      <span className="w-24 shrink-0 text-muted">{label}</span>
-      <span className="min-w-0 break-words font-medium">{children}</span>
-    </li>
-  );
-}
-
-/** What the visitor is: where they came from, what they use, how long they took to convert. */
+/** Where the visitor came from, what they use, and how long they took to convert. */
 function Facts({ journey }: { journey: Journey }) {
   const c = journey.conversion;
   const flag = countryFlag(journey.country);
-  const client = [journey.browser && journey.os ? `${journey.browser} on ${journey.os}` : journey.browser || journey.os, journey.device && `(${journey.device})`].filter(Boolean).join(" ");
+  const system = journey.browser && journey.os ? `${journey.browser} on ${journey.os}` : journey.browser || journey.os;
   return (
-    <ul className="rounded-lg border border-line bg-surface-1 px-4 text-sm">
-      <Fact label="Came from">{journey.cameFrom || "Direct"}</Fact>
-      <Fact label="Landed on">{journey.landedOn || "–"}</Fact>
-      {c && <Fact label="Converted on">{c.path || "–"}{c.goal && <span className="ml-1 font-normal text-muted">({c.goal})</span>}</Fact>}
-      <Fact label="Using">
-        {client || "–"}
-        {journey.country && <> in {flag} {countryName(journey.country)}</>}
+    <dl className="divide-y divide-line rounded-xl border border-line bg-surface-1">
+      <Fact icon={<GlobeIcon />} label="Came from">
+        {journey.cameFrom || "Direct"}
       </Fact>
-      <Fact label="First seen">{formatDateTime(journey.firstSeen)}</Fact>
-      {c && <Fact label="Converted">{c.afterFirstSeenSeconds < 1 ? "on their first page view" : `${formatSpan(c.afterFirstSeenSeconds)} after first visit`}</Fact>}
-    </ul>
+      <Fact icon={<EnterIcon />} label="Landed on">
+        {journey.landedOn || "No page view"}
+      </Fact>
+      {c && (
+        <Fact icon={<FlagIcon />} label="Converted on">
+          {c.path || "/"}
+          {c.goal && <span className="ml-1.5 font-normal text-muted">{c.goal}</span>}
+        </Fact>
+      )}
+      <Fact icon={<MonitorIcon />} label="Using">
+        {system || "Unknown browser"}
+        {journey.device && <span className="font-normal text-muted"> ({journey.device})</span>}
+        {journey.country && (
+          <span className="mt-0.5 block font-normal">
+            {flag} {countryName(journey.country)}
+          </span>
+        )}
+      </Fact>
+      <Fact icon={<CalendarIcon />} label="First seen">
+        {formatDateTime(journey.firstSeen)}
+      </Fact>
+      {c && (
+        <Fact icon={<ClockIcon />} label="Time to convert">
+          {c.afterFirstSeenSeconds < 1 ? "On their first page view" : `${formatSpan(c.afterFirstSeenSeconds)} after first visit`}
+        </Fact>
+      )}
+    </dl>
   );
 }
 
-function Properties({ props }: { props: Record<string, unknown> }) {
+/** Key and value of one event property. Long values are cut, the full text is the tooltip. */
+function PropChip({ name, value }: { name: string; value: unknown }) {
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  return (
+    <span className="inline-flex max-w-full items-baseline gap-1.5 rounded-md border border-line bg-surface-0 px-2 py-0.5 text-xs" title={`${name}: ${text}`}>
+      <span className="text-muted">{name}</span>
+      <span className="truncate font-medium">{text}</span>
+    </span>
+  );
+}
+
+const VISIBLE_PROPS = 4;
+
+function Props({ props }: { props: Record<string, unknown> }) {
   const entries = Object.entries(props);
   if (entries.length === 0) return null;
+  const rest = entries.slice(VISIBLE_PROPS);
   return (
-    <details className="mt-1 text-xs">
-      <summary className="cursor-pointer text-muted">
-        {entries.length} {entries.length === 1 ? "property" : "properties"}
-      </summary>
-      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-        {entries.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-muted">{k}</dt>
-            <dd className="break-all">{typeof v === "string" ? v : JSON.stringify(v)}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
+    <div className="mt-2 flex flex-wrap gap-1.5">
+      {entries.slice(0, VISIBLE_PROPS).map(([k, v]) => (
+        <PropChip key={k} name={k} value={v} />
+      ))}
+      {rest.length > 0 && (
+        <details className="contents">
+          <summary className="cursor-pointer list-none rounded-md border border-dashed border-line px-2 py-0.5 text-xs text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+            +{rest.length} more
+          </summary>
+          {rest.map(([k, v]) => (
+            <PropChip key={k} name={k} value={v} />
+          ))}
+        </details>
+      )}
+    </div>
   );
 }
 
-function Step({ step }: { step: JourneyStep }) {
+function Node({ step }: { step: JourneyStep }) {
+  if (step.conversion)
+    return (
+      <span className="flex size-7 items-center justify-center rounded-full bg-accent text-white shadow-[0_0_0_4px_var(--accent-wash)]">
+        <FlagIcon width={14} height={14} />
+      </span>
+    );
+  if (step.kind === "event")
+    return (
+      <span className="flex size-7 items-center justify-center rounded-full border border-good/30 bg-good/10 text-good">
+        <CodeIcon width={14} height={14} />
+      </span>
+    );
+  return (
+    <span className="flex size-7 items-center justify-center rounded-full border border-line bg-surface-1 text-muted">
+      <CursorIcon width={13} height={13} />
+    </span>
+  );
+}
+
+function Step({ step, longest }: { step: JourneyStep; longest: number }) {
   const isEvent = step.kind === "event";
   return (
-    <li className={`rounded-md px-3 py-2 ${step.conversion ? "border border-accent/40 bg-accent/10" : ""}`}>
-      <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span>
-          {isEvent ? (
-            <>
-              <span className="text-muted">Triggered</span> <span className="font-medium text-good">{step.name}</span> <span className="text-muted">on</span> {step.path || "/"}
-            </>
-          ) : (
-            <>
-              <span className="text-muted">Viewed</span> <span className="font-medium">{step.path || "/"}</span>
-            </>
-          )}
-          {step.conversion && <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-xs font-medium text-white">Conversion</span>}
-        </span>
-        <span className="tabular shrink-0 text-xs text-muted">{formatTime(step.ts)}</span>
+    <li className="relative flex gap-3">
+      <div className="relative z-10 pt-2.5">
+        <Node step={step} />
       </div>
-      {!isEvent && step.stayedSeconds !== null && <div className="text-xs text-muted">Stayed {formatSpan(step.stayedSeconds)}</div>}
-      {isEvent && <Properties props={step.props} />}
+      <div className={`min-w-0 flex-1 rounded-lg px-3 py-2.5 ${step.conversion ? "bg-accent/10 ring-1 ring-accent/30" : ""}`}>
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="min-w-0 text-sm">
+            {step.conversion ? (
+              <span className="font-medium">
+                {isEvent ? (
+                  <>
+                    Converted with <span className="text-accent">{step.name}</span>
+                  </>
+                ) : (
+                  <>
+                    Converted on <span className="text-accent">{step.path || "/"}</span>
+                  </>
+                )}
+              </span>
+            ) : isEvent ? (
+              <>
+                <span className="text-muted">Triggered</span>{" "}
+                <span className="rounded bg-good/10 px-1.5 py-0.5 text-[13px] font-medium text-good">{step.name}</span>
+              </>
+            ) : (
+              <>
+                <span className="text-muted">Viewed</span> <span className="break-all font-medium">{step.path || "/"}</span>
+              </>
+            )}
+            {isEvent && <span className="text-muted"> on {step.path || "/"}</span>}
+          </p>
+          <time dateTime={step.ts} className="tabular shrink-0 text-xs text-muted">
+            {formatTime(step.ts)}
+          </time>
+        </div>
+        {!isEvent && step.stayedSeconds !== null && (
+          <div className="mt-1.5 flex items-center gap-2" title={`Stayed ${formatSpan(step.stayedSeconds)}`}>
+            <span className="h-1 flex-1 max-w-48 overflow-hidden rounded-full bg-surface-0">
+              <span className="block h-full rounded-full bg-accent/50" style={{ width: `${stayRatio(step.stayedSeconds, longest) * 100}%` }} />
+            </span>
+            <span className="tabular text-xs text-muted">{formatSpan(step.stayedSeconds)}</span>
+          </div>
+        )}
+        {isEvent && <Props props={step.props} />}
+      </div>
     </li>
   );
 }
 
-function Visit({ visit }: { visit: JourneyVisit }) {
+function Visit({ visit, longest }: { visit: JourneyVisit; longest: number }) {
   return (
-    <section className="rounded-lg border border-line bg-surface-1">
-      <header className="border-b border-line px-4 py-3 text-sm">
-        <div className="font-medium">Visit on {formatDateTime(visit.start)}</div>
-        <div className="text-xs text-muted">
-          Came from {visit.referrer || "direct"} · stayed {formatSpan(visit.durationSeconds)}
+    <section className="overflow-hidden rounded-xl border border-line bg-surface-1">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-7 items-center justify-center rounded-lg bg-surface-0 text-muted">
+            <GlobeIcon />
+          </span>
+          <div>
+            <h3 className="text-sm font-semibold">Visit on {formatDateTime(visit.start)}</h3>
+            <p className="text-xs text-muted">Came from {visit.referrer || "direct"}</p>
+          </div>
         </div>
+        <span className="rounded-full bg-surface-0 px-2.5 py-1 text-xs text-muted">
+          {visit.steps.length} {visit.steps.length === 1 ? "step" : "steps"} · {formatSpan(visit.durationSeconds)}
+        </span>
       </header>
-      <ol className="space-y-0.5 p-2">
+      <ol className="relative space-y-0.5 p-2 before:absolute before:bottom-6 before:left-[22px] before:top-6 before:w-px before:bg-line">
         {visit.steps.map((s) => (
-          <Step key={s.id} step={s} />
+          <Step key={s.id} step={s} longest={longest} />
         ))}
       </ol>
     </section>
   );
 }
 
-/** The whole journey: summary on the left, a timeline of visits and steps on the right. */
-export function JourneyView({ journey, lookbackDays }: { journey: Journey; lookbackDays: number }) {
+function Gap({ seconds }: { seconds: number }) {
   return (
-    <div className="grid gap-4 md:grid-cols-[minmax(0,20rem)_1fr]">
-      <div className="space-y-3">
-        <div className="grid grid-cols-3 gap-2">
-          <Stat value={journey.pagesBefore} label={journey.conversion ? "Pages before" : "Pages"} />
-          <Stat value={journey.visitCount} label={journey.visitCount === 1 ? "Visit" : "Visits"} />
-          <Stat value={journey.stepCount} label="Steps" />
-        </div>
+    <div className="flex items-center gap-3 px-2 text-xs text-muted" role="separator">
+      <span className="h-px flex-1 bg-line" />
+      {formatGap(seconds)}
+      <span className="h-px flex-1 bg-line" />
+    </div>
+  );
+}
+
+/** The whole journey: a summary that stays in view on the left, visits in time order on the right. */
+export function JourneyView({ journey, lookbackDays }: { journey: Journey; lookbackDays: number }) {
+  const longest = longestStay(journey);
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[21rem_minmax(0,1fr)]">
+      <aside className="space-y-3 lg:sticky lg:top-6">
+        <Totals journey={journey} />
         <Facts journey={journey} />
-        <p className="px-1 text-xs text-muted">
-          Everything they did in the {lookbackDays} days {journey.conversion ? "up to this conversion" : "up to now"}. Time on a page is the gap until their next step. Times are UTC.
+        <p className="px-1 text-xs leading-relaxed text-muted">
+          Everything they did in the {lookbackDays} days {journey.conversion ? "up to this conversion" : "up to now"}. The bar under a page shows how long they stayed before their next step. Times are UTC.
         </p>
-      </div>
+      </aside>
       <div className="space-y-3">
-        {[...journey.visits].reverse().map((v) => (
-          <Visit key={v.start} visit={v} />
+        {journey.visits.map((v, i) => (
+          <div key={v.start} className="space-y-3">
+            {i > 0 && <Gap seconds={gapBetween(journey.visits[i - 1]!, v)} />}
+            <Visit visit={v} longest={longest} />
+          </div>
         ))}
       </div>
     </div>

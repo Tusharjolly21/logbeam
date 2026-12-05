@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, formatDateTime, formatDuration, formatRate, formatSpan, formatTime, niceTicks, percentChange } from "./format";
+import { formatCount, formatDateTime, formatDuration, formatGap, formatRate, formatSpan, formatTime, niceTicks, percentChange } from "./format";
 
 describe("format", () => {
   it("formats counts", () => {
@@ -44,5 +44,12 @@ describe("formatRate", () => {
     expect(formatSpan(3 * 3600 + 5 * 60 + 9)).toBe("3h 5m");
     expect(formatSpan(8 * 86400 + 19 * 3600 + 40 * 60)).toBe("8d 19h");
     expect(formatSpan(-5)).toBe("0s");
+  });
+  it("describes the gap between visits", () => {
+    expect(formatGap(10)).toBe("1 minute later");
+    expect(formatGap(35 * 60)).toBe("35 minutes later");
+    expect(formatGap(3600)).toBe("1 hour later");
+    expect(formatGap(5 * 3600 + 59 * 60)).toBe("5 hours later");
+    expect(formatGap(3 * 86400 + 5)).toBe("3 days later");
   });
 });

@@ -78,3 +78,12 @@ export function formatSpan(seconds: number): string {
   if (m > 0) return `${m}m ${s % 60}s`;
   return `${s}s`;
 }
+
+/** The pause between two visits: "12 minutes later", "5 hours later", "3 days later". */
+export function formatGap(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"} later`;
+  if (s < 3600) return unit(Math.max(1, Math.floor(s / 60)), "minute");
+  if (s < 86400) return unit(Math.floor(s / 3600), "hour");
+  return unit(Math.floor(s / 86400), "day");
+}
