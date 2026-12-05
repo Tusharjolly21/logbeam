@@ -8,6 +8,9 @@ import { reachedPerStep } from "./funnel";
 import { fillSeries } from "./series";
 import type { GoalMatcher } from "../goals/types";
 import { pathPatternToRegex } from "../goals/pattern";
+import { paymentRows } from "../revenue/sql";
+import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
+import { ATTRIBUTION_LOOKBACK_DAYS, type AttributionBy, type AttributionRow, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
 import { parseProps } from "./props";
 import { sessionsSql } from "./sessions-sql";
 import type { Engagement } from "./sessions";
@@ -82,7 +85,7 @@ function goalConditions(goals: readonly GoalMatcher[], values: Record<string, st
   });
 }
 
-export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats {
+export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, RevenueStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -264,6 +267,93 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
       { site: siteId, visitor: visitorId, start: ts(from), end: ts(to), limit },
     );
     return rows.map((r) => ({
+      id: r.event_id!,
+      ts: new Date(Number(r.ts_ms)).toISOString(),
+      type: r.type === "event" ? "event" : "pageview",
+      name: r.name!,
+      host: r.host!,
+      path: r.path!,
+      referrer: r.referrer!,
+      country: r.country!,
+      device: r.device!,
+      browser: r.browser!,
+      os: r.os!,
+      props: parseProps(r.props!),
+    }));
+  }
+
+  async revenueSummary(siteId: string, range: DateRange): Promise<RevenueSummary> {
+    const rows = await this.rows<{ currency: string; type: string; events: string; cents: string; customers: string }>(
+      `SELECT currency, type, count() AS events, sum(amount) AS cents, uniqExactIf(customer, type = 'purchase' AND amount > 0) AS customers
+       FROM (${paymentRows(this.table, `${IN_RANGE} AND type IN ('purchase', 'refund')`)})
+       GROUP BY currency, type`,
+      params(siteId, range),
+    );
+    const groups: RevenueGroup[] = rows.map((r) => ({
+      currency: r.currency,
+      type: r.type === "refund" ? "refund" : "purchase",
+      events: Number(r.events),
+      cents: Number(r.cents),
+      payingCustomers: Number(r.customers),
+    }));
+    return summarizeRevenue(groups);
+  }
+
+  async purchases(siteId: string, range: DateRange, limit: number, offset: number): Promise<PurchaseRow[]> {
+    const rows = await this.rows<{ event_id: string; visitor_id: string; customer: string; ts_ms: string; amount: string; currency: string; order_id: string }>(
+      `SELECT event_id, visitor_id, customer, toUnixTimestamp64Milli(ts) AS ts_ms, amount, currency, order_id
+       FROM (${paymentRows(this.table, `${IN_RANGE} AND type = 'purchase'`)})
+       ORDER BY ts DESC, event_id DESC
+       LIMIT {limit:UInt32} OFFSET {offset:UInt32}`,
+      params(siteId, range, { limit, offset }),
+    );
+    return rows.map((r) => ({
+      eventId: r.event_id,
+      visitorId: r.visitor_id,
+      customer: r.customer,
+      ts: new Date(Number(r.ts_ms)).toISOString(),
+      amountCents: Number(r.amount),
+      currency: r.currency,
+      orderId: r.order_id,
+    }));
+  }
+
+  async attribution(siteId: string, range: DateRange, by: AttributionBy, currency: string, limit: number): Promise<AttributionRow[]> {
+    const touch = { source: SOURCE, landing: "path", campaign: "utm['utm_campaign']" }[by];
+    const lookback = new Date(range.start.getTime() - ATTRIBUTION_LOOKBACK_DAYS * 86_400_000);
+    // The first page view in the window before the range ends is the visitor's touch. A touch that
+    // comes after the payment does not count, so that payment is unattributed.
+    const rows = await this.rows<{ key: string; revenue: string; purchases: string; customers: string }>(
+      `SELECT key, sum(signed) AS revenue, countIf(type = 'purchase') AS purchases, uniqExactIf(customer, type = 'purchase' AND amount > 0) AS customers FROM (
+         SELECT type, amount, customer, if(type = 'refund', -amount, amount) AS signed, if(first_ts != toDateTime64(0, 3, 'UTC') AND first_ts <= ts, touch, '') AS key
+         FROM (${paymentRows(this.table, `${IN_RANGE} AND type IN ('purchase', 'refund')`, "AND currency = {currency:String}")}) AS pay
+         LEFT JOIN (
+           SELECT visitor_id, min(ts) AS first_ts, argMin(${touch}, ts) AS touch
+           FROM ${this.table}
+           WHERE site_id = {site:String} AND type = 'pageview' AND ts >= {lookback:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')}
+           GROUP BY visitor_id
+         ) AS first USING (visitor_id)
+       )
+       GROUP BY key ORDER BY revenue DESC, purchases DESC, key ASC
+       LIMIT {limit:UInt32}`,
+      params(siteId, range, { currency, limit, lookback: ts(lookback) }),
+    );
+    return rows.map((r) => ({ key: r.key, revenueCents: Number(r.revenue), purchases: Number(r.purchases), customers: Number(r.customers) }));
+  }
+
+  async eventsOfVisitors(siteId: string, visitorIds: readonly string[], from: Date, to: Date, limit: number): Promise<VisitorEvent[]> {
+    if (visitorIds.length === 0) return [];
+    const rows = await this.rows<Record<string, string>>(
+      `SELECT visitor_id, event_id, toUnixTimestamp64Milli(ts) AS ts_ms, type, name, host, path, referrer, country, device, browser, os, props
+       FROM ${this.table}
+       WHERE site_id = {site:String} AND visitor_id IN {ids:Array(String)} AND type IN ('pageview', 'event')
+         AND ts >= {start:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')}
+       ORDER BY visitor_id ASC, ts ASC, event_id ASC
+       LIMIT {limit:UInt32}`,
+      { site: siteId, ids: [...visitorIds], start: ts(from), end: ts(to), limit },
+    );
+    return rows.map((r) => ({
+      visitorId: r.visitor_id!,
       id: r.event_id!,
       ts: new Date(Number(r.ts_ms)).toISOString(),
       type: r.type === "event" ? "event" : "pageview",
