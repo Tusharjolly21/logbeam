@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AllMetrics } from "./all-metrics";
+import { ChartNotes, type NoteView } from "./chart-notes";
 import { Kpi } from "./kpi";
+import { noteMarkers, type NoteMarker } from "@/lib/notes/markers";
 import { bucketLabel, bucketTitle, formatCount, formatDuration, formatMoney, formatRate, niceTicks, percentChange } from "@/lib/format";
 import type { RevenueKpis } from "@/lib/revenue/kpis";
 import { bounceRate, type Engagement } from "@/lib/stats/sessions";
@@ -25,6 +27,10 @@ export function OverviewChart({
   previousEngagement,
   revenue = null,
   interval,
+  notes = [],
+  siteId,
+  canEditNotes = false,
+  today,
 }: {
   series: Point[];
   summary: Summary;
@@ -34,6 +40,12 @@ export function OverviewChart({
   /** Left out when the site has no revenue. */
   revenue?: RevenueKpis | null;
   interval: "hour" | "day";
+  /** Notes inside the charted period, shown as markers and in a list under the chart. */
+  notes?: NoteView[];
+  siteId: string;
+  canEditNotes?: boolean;
+  /** Today as "YYYY-MM-DD" in UTC, the default day for a new note. */
+  today: string;
 }) {
   const [metric, setMetric] = useState<Metric>("visitors");
   const [view, setView] = useState<"chart" | "table" | "all">("chart");
@@ -119,10 +131,11 @@ export function OverviewChart({
         ) : view === "all" ? (
           <AllMetrics series={series} summary={summary} previous={previous} interval={interval} />
         ) : (
-          <LineChart series={series} metric={metric} interval={interval} />
+          <LineChart series={series} metric={metric} interval={interval} markers={noteMarkers(series, notes.map((n) => ({ ...n, siteId, createdAt: new Date(0) })))} />
         )}
       </div>
-      <p className="px-5 pb-3 text-xs text-muted">Change compares with the previous period, up to the same point in time. Times are UTC.</p>
+      <ChartNotes siteId={siteId} notes={notes} canEdit={canEditNotes} today={today} />
+      <p className="px-5 pb-3 pt-3 text-xs text-muted">Change compares with the previous period, up to the same point in time. Times are UTC.</p>
     </section>
   );
 }
@@ -131,7 +144,7 @@ function rateChange(current: number | null, previous: number | null): number | n
   return current === null || previous === null ? null : percentChange(current, previous);
 }
 
-function LineChart({ series, metric, interval }: { series: Point[]; metric: Metric; interval: "hour" | "day" }) {
+function LineChart({ series, metric, interval, markers }: { series: Point[]; metric: Metric; interval: "hour" | "day"; markers: NoteMarker[] }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
   const [hover, setHover] = useState<number | null>(null);
@@ -205,6 +218,20 @@ function LineChart({ series, metric, interval }: { series: Point[]; metric: Metr
           onPointerMove={onMove}
           onPointerLeave={() => setHover(null)}
         />
+        {markers.map((m) => (
+          <g key={m.index}>
+            <line x1={x(m.index)} x2={x(m.index)} y1={PAD.top} y2={PAD.top + plotH} stroke="var(--accent)" strokeWidth={1} strokeDasharray="3 3" opacity={0.45} pointerEvents="none" />
+            <g tabIndex={0} role="img" aria-label={m.notes.map((n) => n.text).join("; ")}>
+              <title>{m.notes.map((n) => n.text).join("\n")}</title>
+              <circle cx={x(m.index)} cy={PAD.top + plotH} r={6} fill="var(--accent)" stroke="var(--surface-1)" strokeWidth={2} />
+              {m.notes.length > 1 && (
+                <text x={x(m.index)} y={PAD.top + plotH} dy="0.34em" textAnchor="middle" fontSize={8} fontWeight={700} fill="white" pointerEvents="none">
+                  {m.notes.length}
+                </text>
+              )}
+            </g>
+          </g>
+        ))}
       </svg>
       {hp && (
         <div
