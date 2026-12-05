@@ -29,7 +29,9 @@ Type: Inter Variable for everything, tight tracking on large numbers. Radii: 20p
 
 `AppHeader`, `PageContainer`, `PageTitle` (every signed-in page), `Card`, `EmptyState`, `ErrorPanel`, `Notice`, `Segmented` (every tab strip and toggle), `Kpi` (tray tile), `BarList` with `MarkTile`, `VisitorAvatar`, `CodeBlock`, `Menu`, `Logo`, `CountUp`, `Skeleton`.
 
-Pure helpers with tests: `lib/dashboard/marks.ts` (letter tiles for sources and browsers, computed locally so no referrer reaches an icon service), `lib/journeys/avatar.ts` (the face of a visitor), `lib/chart.ts` (smooth line paths).
+Icons: source rows show the site's favicon and browser/OS rows a brand logo, served by `/api/icons/<site|brand>/<name>`. The server fetches them (Google favicons, Simple Icons), validates the name, caches for a week, and the dashboard falls back to a letter tile when there is none. Set `LOGBEAM_REMOTE_ICONS=off` to never contact an icon service.
+
+Pure helpers with tests: `lib/icons/` (which icon a row gets, safe URLs, the fetch), `lib/dashboard/marks.ts` (letter tiles for sources and browsers, computed locally so no referrer reaches an icon service), `lib/journeys/avatar.ts` (the face of a visitor), `lib/chart.ts` (smooth line paths).
 
 ## Motion
 

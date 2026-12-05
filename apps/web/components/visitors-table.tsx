@@ -5,11 +5,27 @@ import { visitorLabel } from "@/lib/journeys/label";
 import type { VisitorRow } from "@/lib/journeys/types";
 import { EmptyState } from "./card";
 import { PersonIcon } from "./icons";
+import { SourceMark } from "./source-mark";
 import { VisitorAvatar } from "./visitor-avatar";
 
 /** Visitors of the period, most recently active first. Each row opens that visitor's journey. */
-export function VisitorsTable({ rows, basePath, query, timeZone = "UTC" }: { rows: VisitorRow[]; basePath: string; query: string; timeZone?: string }) {
-  if (rows.length === 0) return <EmptyState icon={<PersonIcon />} title="No visitors in this period">Try a longer date range, or check that the tracking script is installed.</EmptyState>;
+export function VisitorsTable({
+  rows,
+  basePath,
+  query,
+  timeZone = "UTC",
+}: {
+  rows: VisitorRow[];
+  basePath: string;
+  query: string;
+  timeZone?: string;
+}) {
+  if (rows.length === 0)
+    return (
+      <EmptyState icon={<PersonIcon />} title="No visitors in this period">
+        Try a longer date range, or check that the tracking script is installed.
+      </EmptyState>
+    );
   return (
     <div className="tray mt-4 overflow-x-auto">
       <table className="dtable min-w-[640px]">
@@ -30,16 +46,31 @@ export function VisitorsTable({ rows, basePath, query, timeZone = "UTC" }: { row
             return (
               <tr key={r.visitorId}>
                 <td>
-                  <Link href={`${basePath}/${encodeURIComponent(r.visitorId)}${query}`} className="flex items-center gap-2.5 rounded-lg hover:underline">
+                  <Link
+                    href={`${basePath}/${encodeURIComponent(r.visitorId)}${query}`}
+                    className="flex items-center gap-2.5 rounded-lg hover:underline"
+                  >
                     <VisitorAvatar label={label} />
                     <span className="font-medium">{label}</span>
                   </Link>
                 </td>
-                <td className="max-w-64 truncate" title={`${r.entryReferrer || "Direct"} · ${r.entryPath || "(no page view)"}`}>
-                  <span className="text-muted">{r.entryReferrer || "Direct"}</span> · {r.entryPath || "–"}
+                <td
+                  className="max-w-64 truncate"
+                  title={`${r.entryReferrer || "Direct"} · ${r.entryPath || "(no page view)"}`}
+                >
+                  <span className="inline-flex max-w-full items-center gap-2 align-middle">
+                    <SourceMark referrer={r.entryReferrer} />
+                    <span className="truncate">
+                      <span className="text-muted">
+                        {r.entryReferrer || "Direct"}
+                      </span>{" "}
+                      · {r.entryPath || "–"}
+                    </span>
+                  </span>
                 </td>
                 <td className="text-muted">
-                  {[r.browser, r.os, r.device].filter(Boolean).join(" · ") || "–"}
+                  {[r.browser, r.os, r.device].filter(Boolean).join(" · ") ||
+                    "–"}
                   {r.country && (
                     <span title={countryName(r.country)}>
                       {" "}
@@ -47,9 +78,15 @@ export function VisitorsTable({ rows, basePath, query, timeZone = "UTC" }: { row
                     </span>
                   )}
                 </td>
-                <td className="tabular text-right">{formatCount(r.pageviews)}</td>
-                <td className="tabular text-right text-muted">{formatCount(r.events)}</td>
-                <td className="text-right text-muted">{formatDateTime(r.lastSeen, timeZone)}</td>
+                <td className="tabular text-right">
+                  {formatCount(r.pageviews)}
+                </td>
+                <td className="tabular text-right text-muted">
+                  {formatCount(r.events)}
+                </td>
+                <td className="text-right text-muted">
+                  {formatDateTime(r.lastSeen, timeZone)}
+                </td>
               </tr>
             );
           })}
