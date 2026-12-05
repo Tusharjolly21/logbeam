@@ -1,6 +1,7 @@
 import type { DateRange } from "../range";
 import type { GoalMatcher } from "../goals/types";
 import type { Dimension } from "./dimensions";
+import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import type { ActiveTimes } from "./active-times";
 import type { Engagement } from "./sessions";
 
@@ -96,5 +97,12 @@ export interface ActivityStats {
   activeTimes(siteId: string, now: Date, timeZone: string): Promise<ActiveTimes>;
 }
 
+export interface VisitorStats {
+  /** Visitor ids active in the range, most recently active first. `offset` pages through them. */
+  visitors(siteId: string, range: DateRange, limit: number, offset: number): Promise<VisitorRow[]>;
+  /** One visitor's page views and custom events in [from, to), oldest first, at most `limit`. */
+  visitorEvents(siteId: string, visitorId: string, from: Date, to: Date, limit: number): Promise<JourneyEvent[]>;
+}
+
 /** Everything the dashboard reads. Both adapters implement all of it. */
-export type AnalyticsStore = StatsSource & EventStats & GoalStats & FunnelStats & EngagementStats & ActivityStats;
+export type AnalyticsStore = StatsSource & EventStats & GoalStats & FunnelStats & EngagementStats & ActivityStats & VisitorStats;

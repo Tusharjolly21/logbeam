@@ -1,4 +1,5 @@
 import type { DateRange } from "../range";
+import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import { activeTimesWindow, localWeekdayHour, toActiveTimes, type ActiveHourRow, type ActiveTimes } from "./active-times";
 import { isAiHost } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
@@ -6,8 +7,9 @@ import { fillSeries } from "./series";
 import { pathPatternToRegex } from "../goals/pattern";
 import type { GoalMatcher } from "../goals/types";
 import { funnelLevel, reachedPerStep } from "./funnel";
+import { parseProps } from "./props";
 import { sessionize, summarizeSessions, type Engagement } from "./sessions";
-import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
+import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary, VisitorStats } from "./types";
 
 /** The columns the dashboard reads. A subset of the ClickHouse events table. */
 export interface StoredEvent {
@@ -54,7 +56,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per UTC day summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats {
+export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats {
   constructor(private readonly events: StoredEvent[]) {}
 
   private select(siteId: string, range: DateRange, type = "pageview"): StoredEvent[] {
@@ -122,6 +124,52 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
       sums.set(key, row);
     }
     return toActiveTimes(window, [...sums.values()]);
+  }
+
+  async visitors(siteId: string, range: DateRange, limit: number, offset: number): Promise<VisitorRow[]> {
+    const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
+    const rows = [...groupBy(events, (ev) => ev.visitor_id)].map(([visitorId, evs]): VisitorRow => {
+      const sorted = [...evs].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+      const first = sorted[0]!;
+      const entry = sorted.find((e) => e.type === "pageview");
+      return {
+        visitorId,
+        firstSeen: new Date(first.ts).toISOString(),
+        lastSeen: new Date(sorted[sorted.length - 1]!.ts).toISOString(),
+        pageviews: new Set(sorted.filter((e) => e.type === "pageview").map((e) => e.event_id)).size,
+        events: new Set(sorted.filter((e) => e.type === "event").map((e) => e.event_id)).size,
+        entryPath: entry?.path ?? "",
+        entryReferrer: entry ? READ.source(entry) : "",
+        country: first.country,
+        device: first.device,
+        browser: first.browser,
+        os: first.os,
+      };
+    });
+    rows.sort((a, b) => Date.parse(b.lastSeen) - Date.parse(a.lastSeen) || compare(a.visitorId, b.visitorId));
+    return rows.slice(offset, offset + limit);
+  }
+
+  async visitorEvents(siteId: string, visitorId: string, from: Date, to: Date, limit: number): Promise<JourneyEvent[]> {
+    const range = { preset: "custom" as const, start: from, end: to, interval: "day" as const };
+    return [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")]
+      .filter((ev) => ev.visitor_id === visitorId)
+      .sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts) || compare(a.event_id, b.event_id))
+      .slice(0, limit)
+      .map((ev) => ({
+        id: ev.event_id,
+        ts: new Date(ev.ts).toISOString(),
+        type: ev.type === "event" ? "event" : "pageview",
+        name: ev.name,
+        host: ev.host,
+        path: ev.path,
+        referrer: ev.referrer,
+        country: ev.country,
+        device: ev.device,
+        browser: ev.browser,
+        os: ev.os,
+        props: parseProps(ev.props),
+      }));
   }
 
   async goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]> {
@@ -206,15 +254,6 @@ export function goalPredicate(goal: GoalMatcher): (ev: StoredEvent) => boolean {
   if (goal.kind === "event") return (ev) => ev.type === "event" && ev.name === goal.match;
   const re = new RegExp(pathPatternToRegex(goal.match));
   return (ev) => ev.type === "pageview" && re.test(ev.path);
-}
-
-function parseProps(text: string): Record<string, unknown> {
-  try {
-    const v: unknown = JSON.parse(text);
-    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
 }
 
 /** Mirrors PROP_VALUE in clickhouse.ts. */

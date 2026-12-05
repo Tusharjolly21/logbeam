@@ -52,3 +52,29 @@ export function formatDuration(seconds: number | null): string {
   if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`;
   return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
 }
+
+const dateOnlyFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const timeFmt = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+
+/** "Nov 27, 2026, 6:23 PM" in UTC. */
+export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  return `${dateOnlyFmt.format(d)}, ${timeFmt.format(d)}`;
+}
+
+/** "6:23 PM" in UTC. */
+export function formatTime(iso: string): string {
+  return timeFmt.format(new Date(iso));
+}
+
+/** A span in seconds as its two largest units: "8d 19h", "5h 12m", "2m 18s", "47s". */
+export function formatSpan(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s % 60}s`;
+  return `${s}s`;
+}
