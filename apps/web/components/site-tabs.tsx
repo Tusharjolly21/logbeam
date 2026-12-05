@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 /** Tabs under a site. Add a tab here for a new section at /dashboard/<siteId>/<path>. */
 export const TABS: { path: string; label: string }[] = [
   { path: "", label: "Overview" },
+  { path: "visitors", label: "Visitors" },
   { path: "goals", label: "Goals" },
   { path: "funnels", label: "Funnels" },
   { path: "settings", label: "Settings" },

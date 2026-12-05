@@ -1,15 +1,17 @@
 import { createClient, type ClickHouseClient } from "@clickhouse/client";
 import type { DateRange } from "../range";
 import { activeTimesWindow, toActiveTimes, type ActiveTimes } from "./active-times";
+import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import { AI_HOSTS } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { reachedPerStep } from "./funnel";
 import { fillSeries } from "./series";
 import type { GoalMatcher } from "../goals/types";
 import { pathPatternToRegex } from "../goals/pattern";
+import { parseProps } from "./props";
 import { sessionsSql } from "./sessions-sql";
 import type { Engagement } from "./sessions";
-import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
+import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary, VisitorStats } from "./types";
 
 /**
  * Queries the `events` table written by the ingestion consumer:
@@ -80,7 +82,7 @@ function goalConditions(goals: readonly GoalMatcher[], values: Record<string, st
   });
 }
 
-export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats {
+export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -218,6 +220,63 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
       { site: siteId, start: ts(window.start), end: ts(window.end), tz: timeZone },
     );
     return toActiveTimes(window, rows.map((r) => ({ weekday: Number(r.weekday), hour: Number(r.hour), visitors: Number(r.visitors) })));
+  }
+
+  async visitors(siteId: string, range: DateRange, limit: number, offset: number): Promise<VisitorRow[]> {
+    const rows = await this.rows<Record<string, string>>(
+      `SELECT visitor_id,
+              toUnixTimestamp64Milli(min(ts)) AS first_seen,
+              toUnixTimestamp64Milli(max(ts)) AS last_seen,
+              uniqExactIf(event_id, type = 'pageview') AS pageviews,
+              uniqExactIf(event_id, type = 'event') AS events,
+              argMinIf(path, ts, type = 'pageview') AS entry_path,
+              argMinIf(if(referrer = host, '', referrer), ts, type = 'pageview') AS entry_referrer,
+              argMin(country, ts) AS country, argMin(device, ts) AS device, argMin(browser, ts) AS browser, argMin(os, ts) AS os
+       FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
+       GROUP BY visitor_id
+       ORDER BY max(ts) DESC, visitor_id ASC
+       LIMIT {limit:UInt32} OFFSET {offset:UInt32}`,
+      params(siteId, range, { limit, offset }),
+    );
+    return rows.map((r) => ({
+      visitorId: r.visitor_id!,
+      firstSeen: new Date(Number(r.first_seen)).toISOString(),
+      lastSeen: new Date(Number(r.last_seen)).toISOString(),
+      pageviews: Number(r.pageviews),
+      events: Number(r.events),
+      entryPath: r.entry_path!,
+      entryReferrer: r.entry_referrer!,
+      country: r.country!,
+      device: r.device!,
+      browser: r.browser!,
+      os: r.os!,
+    }));
+  }
+
+  async visitorEvents(siteId: string, visitorId: string, from: Date, to: Date, limit: number): Promise<JourneyEvent[]> {
+    const rows = await this.rows<Record<string, string>>(
+      `SELECT event_id, toUnixTimestamp64Milli(ts) AS ts_ms, type, name, host, path, referrer, country, device, browser, os, props
+       FROM ${this.table}
+       WHERE site_id = {site:String} AND visitor_id = {visitor:String} AND type IN ('pageview', 'event')
+         AND ts >= {start:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')}
+       ORDER BY ts ASC, event_id ASC
+       LIMIT {limit:UInt32}`,
+      { site: siteId, visitor: visitorId, start: ts(from), end: ts(to), limit },
+    );
+    return rows.map((r) => ({
+      id: r.event_id!,
+      ts: new Date(Number(r.ts_ms)).toISOString(),
+      type: r.type === "event" ? "event" : "pageview",
+      name: r.name!,
+      host: r.host!,
+      path: r.path!,
+      referrer: r.referrer!,
+      country: r.country!,
+      device: r.device!,
+      browser: r.browser!,
+      os: r.os!,
+      props: parseProps(r.props!),
+    }));
   }
 
   async goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]> {

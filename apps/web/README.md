@@ -74,3 +74,9 @@ CLICKHOUSE_PARITY_URL=http://localhost:8123 pnpm --filter @logbeam/web test
 
 It is skipped when the variable is not set.
 
+## Visitors and journeys
+
+- **Visitors** (`/dashboard/<siteId>/visitors`): visitor ids active in the range, most recently active first, with entry referrer and page, client and country. "Load more" grows `?limit=` by 50 up to 500.
+- **Journey** (`/dashboard/<siteId>/visitors/<visitorId>`): the visitor's page views and custom events over the 30 days up to now (or `?until=<ISO time>`), grouped into visits (30 minute gap) with time on page, and custom event properties on expand. If the site has goals, the journey ends at the first goal the visitor completed, which is shown as the conversion with "came from", "landed on", "converted on", client and country, first seen and time to convert. Pure logic: `lib/journeys/build.ts`.
+- In Private mode ids rotate daily, so a journey is one day. Product mode keeps ids across days, so the 30 day lookback and "first seen" are real there.
+

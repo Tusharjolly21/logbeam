@@ -1,0 +1,77 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FlagIcon } from "@/components/icons";
+import { JourneyView } from "@/components/journey-view";
+import { VisitorAvatar } from "@/components/visitor-avatar";
+import { formatDateTime } from "@/lib/format";
+import { getGoalStore } from "@/lib/goals";
+import { visitorLabel } from "@/lib/journeys/label";
+import { loadJourney, LOOKBACK_DAYS } from "@/lib/journeys/load";
+import { getSiteForPage } from "@/lib/sites";
+import { getStatsSource } from "@/lib/stats";
+import { firstValues, hrefWith } from "@/lib/dashboard/href";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Visitor · LogBeam" };
+
+type Search = Promise<Record<string, string | string[] | undefined>>;
+
+/** `?until=` as a date, or null when missing or invalid. */
+function parseUntil(value: string | undefined): Date | null {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export default async function VisitorPage({ params, searchParams }: { params: Promise<{ siteId: string; visitorId: string }>; searchParams: Search }) {
+  const { siteId, visitorId: rawId } = await params;
+  const visitorId = decodeURIComponent(rawId);
+  const { site } = await getSiteForPage(siteId);
+  const query = firstValues(await searchParams);
+  const until = parseUntil(query.until);
+  const label = visitorLabel(visitorId);
+
+  let journey = null;
+  let error: string | null = null;
+  try {
+    journey = await loadJourney(getStatsSource(), await getGoalStore().list(site.id), site.id, visitorId, until ?? new Date());
+  } catch (e) {
+    console.error("journey query failed", e);
+    error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load this visitor. Check the server logs.";
+  }
+  if (!error && !journey) notFound();
+
+  return (
+    <>
+      <Link href={hrefWith(`/dashboard/${site.id}/visitors`, { range: query.range, from: query.from, to: query.to }, {})} className="mb-4 inline-block text-sm text-muted hover:text-ink">
+        ← All visitors
+      </Link>
+      {error || !journey ? (
+        <div role="alert" className="rounded-xl border border-line bg-surface-1 p-8 text-center text-sm text-critical">
+          {error}
+        </div>
+      ) : (
+        <>
+          <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <VisitorAvatar label={label} size={52} />
+              <div>
+                <h1 className="text-2xl font-semibold tracking-tight">{label}</h1>
+                <p className="mt-0.5 text-sm text-muted">
+                  {journey.conversion ? `Converted ${formatDateTime(journey.conversion.ts)}` : `Last seen ${formatDateTime(journey.visits.at(-1)!.steps.at(-1)!.ts)}`}
+                </p>
+              </div>
+            </div>
+            {journey.conversion && (
+              <span className="inline-flex items-center gap-2 rounded-full bg-accent/10 px-3 py-1.5 text-sm font-medium text-accent ring-1 ring-accent/25">
+                <FlagIcon />
+                {journey.conversion.goal ?? "Converted"}
+              </span>
+            )}
+          </header>
+          <JourneyView journey={journey} lookbackDays={LOOKBACK_DAYS} />
+        </>
+      )}
+    </>
+  );
+}

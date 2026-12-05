@@ -297,3 +297,60 @@ describe("MemoryStats active times", () => {
     expect(t.cells[1]![9]).toBeNull();
   });
 });
+
+describe("MemoryStats visitors", () => {
+  const range = resolveRange({ range: "7d" }, now);
+  const stats = new MemoryStats([
+    ev("2026-12-03T10:00:00Z", "a", "/blog", "www.bing.com", { country: "IN", device: "desktop", browser: "Chrome", os: "macOS" }),
+    ev("2026-12-03T10:01:00Z", "a", "/pricing", "example.com"),
+    ev("2026-12-03T10:02:00Z", "a", "/pricing", "", { type: "event", name: "pricing_viewed", props: '{"plan":"pro"}' }),
+    { ...ev("2026-12-03T10:01:00Z", "a", "/pricing", "example.com"), event_id: "id-dup" },
+    { ...ev("2026-12-03T10:01:00Z", "a", "/pricing", "example.com"), event_id: "id-dup" }, // retried
+    ev("2026-12-04T09:00:00Z", "b", "/", "example.com"), // self-referral is direct
+    ev("2026-12-04T09:00:00Z", "c", "/", "", { type: "event", name: "signup" }), // only a custom event
+    ev("2026-12-03T10:00:00Z", "z", "/", "", { site_id: "other" }),
+  ]);
+
+  it("lists visitors most recently active first, with their entry and client", async () => {
+    const rows = await stats.visitors("s1", range, 10, 0);
+    expect(rows.map((r) => r.visitorId)).toEqual(["b", "c", "a"]);
+    expect(rows[2]).toEqual({
+      visitorId: "a",
+      firstSeen: "2026-12-03T10:00:00.000Z",
+      lastSeen: "2026-12-03T10:02:00.000Z",
+      pageviews: 3,
+      events: 1,
+      entryPath: "/blog",
+      entryReferrer: "www.bing.com",
+      country: "IN",
+      device: "desktop",
+      browser: "Chrome",
+      os: "macOS",
+    });
+    expect(rows[0]).toMatchObject({ entryReferrer: "", entryPath: "/" });
+    expect(rows[1]).toMatchObject({ pageviews: 0, events: 1, entryPath: "" });
+  });
+
+  it("pages with limit and offset", async () => {
+    expect((await stats.visitors("s1", range, 1, 1)).map((r) => r.visitorId)).toEqual(["c"]);
+    expect(await stats.visitors("s1", range, 10, 3)).toEqual([]);
+  });
+
+  it("returns one visitor's events in order with parsed props", async () => {
+    const events = await stats.visitorEvents("s1", "a", new Date("2026-12-01T00:00:00Z"), new Date("2026-12-05T00:00:00Z"), 100);
+    expect(events.map((e) => [e.type, e.path])).toEqual([
+      ["pageview", "/blog"],
+      ["pageview", "/pricing"],
+      ["pageview", "/pricing"],
+      ["pageview", "/pricing"],
+      ["event", "/pricing"],
+    ]);
+    expect(events.at(-1)).toMatchObject({ name: "pricing_viewed", props: { plan: "pro" } });
+  });
+
+  it("respects the time window, the limit and the site", async () => {
+    expect(await stats.visitorEvents("s1", "a", new Date("2026-12-03T10:01:00Z"), new Date("2026-12-03T10:02:00Z"), 100)).toHaveLength(3);
+    expect(await stats.visitorEvents("s1", "a", new Date("2026-12-01T00:00:00Z"), new Date("2026-12-05T00:00:00Z"), 2)).toHaveLength(2);
+    expect(await stats.visitorEvents("other", "a", new Date("2026-12-01T00:00:00Z"), new Date("2026-12-05T00:00:00Z"), 100)).toEqual([]);
+  });
+});

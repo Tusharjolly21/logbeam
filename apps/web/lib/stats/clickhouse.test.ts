@@ -181,4 +181,30 @@ describe("ClickHouseStats", () => {
     expect(query).toContain("type IN ('pageview', 'event')");
     expect(query_params).toEqual({ site: "s1", tz: "Asia/Kolkata", start: "2026-11-06 18:30:00.000", end: "2026-12-04 18:30:00.000" });
   });
+
+  it("lists visitors with parameters for paging and converts epoch milliseconds to ISO", async () => {
+    const { client, calls } = fakeClient([
+      {
+        visitor_id: "v1", first_seen: "1796374800000", last_seen: "1796374860000", pageviews: "2", events: "1",
+        entry_path: "/", entry_referrer: "www.bing.com", country: "IN", device: "desktop", browser: "Chrome", os: "macOS",
+      },
+    ]);
+    const [row] = await new ClickHouseStats(client).visitors("s1", range, 25, 50);
+    expect(row).toEqual({
+      visitorId: "v1", firstSeen: "2026-12-04T09:00:00.000Z", lastSeen: "2026-12-04T09:01:00.000Z", pageviews: 2, events: 1,
+      entryPath: "/", entryReferrer: "www.bing.com", country: "IN", device: "desktop", browser: "Chrome", os: "macOS",
+    });
+    expect(calls[0]!.query).toContain("GROUP BY visitor_id");
+    expect(calls[0]!.query_params).toMatchObject({ limit: 25, offset: 50, site: "s1" });
+  });
+
+  it("reads one visitor's events with the id bound as a parameter", async () => {
+    const { client, calls } = fakeClient([
+      { event_id: "e1", ts_ms: "1796374800000", type: "event", name: "signup", host: "example.com", path: "/", referrer: "", country: "", device: "", browser: "", os: "", props: '{"plan":"pro"}' },
+    ]);
+    const [e] = await new ClickHouseStats(client).visitorEvents("s1", "v'1", new Date("2026-12-01T00:00:00Z"), new Date("2026-12-05T00:00:00Z"), 100);
+    expect(e).toMatchObject({ id: "e1", ts: "2026-12-04T09:00:00.000Z", type: "event", name: "signup", props: { plan: "pro" } });
+    expect(calls[0]!.query).not.toContain("v'1");
+    expect(calls[0]!.query_params).toMatchObject({ visitor: "v'1", limit: 100, start: "2026-12-01 00:00:00.000", end: "2026-12-05 00:00:00.000" });
+  });
 });
