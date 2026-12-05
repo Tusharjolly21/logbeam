@@ -46,6 +46,10 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     expect(await ch.engagement(SITE, range)).toEqual(await memory.engagement(SITE, range));
   });
 
+  it.each(["UTC", "Asia/Kolkata", "America/Los_Angeles"])("active times in %s", async (zone) => {
+    expect(await ch.activeTimes(SITE, now, zone)).toEqual(await memory.activeTimes(SITE, now, zone));
+  });
+
   it.each(DIMENSIONS.map((d) => [d] as const))("breakdown by %s", async (dimension) => {
     const range = resolveRange({ range: "30d" }, now);
     expect(await ch.breakdown(SITE, range, dimension, 50)).toEqual(await memory.breakdown(SITE, range, dimension, 50));

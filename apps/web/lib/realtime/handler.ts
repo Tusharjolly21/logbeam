@@ -1,4 +1,4 @@
-import type { RealtimeSnapshot, RealtimeSource } from "./types";
+import type { RealtimeOptions, RealtimeSnapshot, RealtimeSource } from "./types";
 
 export type RealtimeResponse =
   | { status: 200; body: RealtimeSnapshot }
@@ -13,6 +13,8 @@ export interface RealtimeRequest {
   canRead: (siteId: string) => boolean | Promise<boolean>;
   source: () => RealtimeSource;
   now: Date;
+  /** Passed to the source, e.g. tiny limits when only the visitor count is needed. */
+  options?: RealtimeOptions;
 }
 
 /** Framework-free core of GET /api/realtime, so auth and error mapping are unit tested. */
@@ -21,7 +23,7 @@ export async function handleRealtime(req: RealtimeRequest): Promise<RealtimeResp
   // 404 rather than 403, so the endpoint does not reveal which site ids exist.
   if (!req.siteId || !(await req.canRead(req.siteId))) return { status: 404, body: { error: "Site not found" } };
   try {
-    return { status: 200, body: await req.source().snapshot(req.siteId, req.now) };
+    return { status: 200, body: await req.source().snapshot(req.siteId, req.now, req.options) };
   } catch (e) {
     console.error("realtime query failed", e);
     return { status: 503, body: { error: "Live data is unavailable right now" } };

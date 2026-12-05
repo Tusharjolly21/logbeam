@@ -267,3 +267,33 @@ describe("MemoryStats entry, exit, hostname and AI referrals", () => {
     ]);
   });
 });
+
+describe("MemoryStats active times", () => {
+  // now is Friday 2026-12-04, so the window is 2026-11-07 .. 2026-12-04 (28 days).
+  const stats = new MemoryStats([
+    ev("2026-12-01T09:05:00Z", "a", "/"), // Tuesday 09:00
+    ev("2026-12-01T09:40:00Z", "a", "/pricing"), // same visitor, same hour: once
+    ev("2026-12-01T09:50:00Z", "b", "/"), // second visitor in that hour
+    ev("2026-11-24T09:10:00Z", "c", "/"), // Tuesday a week earlier
+    ev("2026-12-02T14:00:00Z", "a", "/", "", { type: "event", name: "signup" }), // custom events are activity too
+    ev("2026-11-06T09:00:00Z", "d", "/"), // before the window
+    ev("2026-12-01T09:00:00Z", "z", "/", "", { site_id: "other" }),
+  ]);
+
+  it("averages unique visitors per weekday and hour over the 4 occurrences of that weekday", async () => {
+    const t = await stats.activeTimes("s1", now, "UTC");
+    expect(t.cells[1]![9]).toBe(0.8); // Tuesday 09:00: (2 + 1) / 4
+    expect(t.cells[2]![14]).toBe(0.3); // Wednesday 14:00: 1 / 4
+    expect(t.cells[0]![9]).toBeNull();
+    expect(t.max).toBe(0.8);
+    expect(t).toMatchObject({ timeZone: "UTC", firstDay: "2026-11-07", lastDay: "2026-12-04" });
+  });
+
+  it("buckets by the local hour of the requested zone", async () => {
+    const t = await stats.activeTimes("s1", now, "Asia/Kolkata"); // UTC+5:30
+    // Tuesday Dec 1: a at 14:35 and 15:10, b at 15:20. Tuesday Nov 24: c at 14:40.
+    expect(t.cells[1]![14]).toBe(0.5); // a on Dec 1 + c on Nov 24 = 2, over 4 Tuesdays
+    expect(t.cells[1]![15]).toBe(0.5); // a and b on Dec 1 = 2
+    expect(t.cells[1]![9]).toBeNull();
+  });
+});

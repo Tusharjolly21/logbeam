@@ -1,5 +1,6 @@
 import { createClient, type ClickHouseClient } from "@clickhouse/client";
 import type { DateRange } from "../range";
+import { activeTimesWindow, toActiveTimes, type ActiveTimes } from "./active-times";
 import { AI_HOSTS } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { reachedPerStep } from "./funnel";
@@ -8,7 +9,7 @@ import type { GoalMatcher } from "../goals/types";
 import { pathPatternToRegex } from "../goals/pattern";
 import { sessionsSql } from "./sessions-sql";
 import type { Engagement } from "./sessions";
-import type { EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
+import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
 
 /**
  * Queries the `events` table written by the ingestion consumer:
@@ -79,7 +80,7 @@ function goalConditions(goals: readonly GoalMatcher[], values: Record<string, st
   });
 }
 
-export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats {
+export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -201,6 +202,22 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
       bounces: Number(r?.bounces ?? 0),
       medianDurationSeconds: Number(r?.timed ?? 0) > 0 ? Math.floor(Number(r?.median)) : null,
     };
+  }
+
+  async activeTimes(siteId: string, now: Date, timeZone: string): Promise<ActiveTimes> {
+    const window = activeTimesWindow(now, timeZone);
+    const local = "toTimeZone(ts, {tz:String})";
+    // Per weekday, hour and local date first, so a visitor counts once per hour of each day.
+    const rows = await this.rows<{ weekday: string; hour: string; visitors: string }>(
+      `SELECT weekday, hour, sum(v) AS visitors FROM (
+         SELECT toDayOfWeek(${local}) - 1 AS weekday, toHour(${local}) AS hour, toDate(${local}) AS d, uniqExact(visitor_id) AS v
+         FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
+         GROUP BY weekday, hour, d
+       )
+       GROUP BY weekday, hour`,
+      { site: siteId, start: ts(window.start), end: ts(window.end), tz: timeZone },
+    );
+    return toActiveTimes(window, rows.map((r) => ({ weekday: Number(r.weekday), hour: Number(r.hour), visitors: Number(r.visitors) })));
   }
 
   async goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]> {

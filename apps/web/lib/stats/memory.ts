@@ -1,4 +1,5 @@
 import type { DateRange } from "../range";
+import { activeTimesWindow, localWeekdayHour, toActiveTimes, type ActiveHourRow, type ActiveTimes } from "./active-times";
 import { isAiHost } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { fillSeries } from "./series";
@@ -6,7 +7,7 @@ import { pathPatternToRegex } from "../goals/pattern";
 import type { GoalMatcher } from "../goals/types";
 import { funnelLevel, reachedPerStep } from "./funnel";
 import { sessionize, summarizeSessions, type Engagement } from "./sessions";
-import type { EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
+import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary } from "./types";
 
 /** The columns the dashboard reads. A subset of the ClickHouse events table. */
 export interface StoredEvent {
@@ -53,7 +54,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per UTC day summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats {
+export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats {
   constructor(private readonly events: StoredEvent[]) {}
 
   private select(siteId: string, range: DateRange, type = "pageview"): StoredEvent[] {
@@ -98,6 +99,29 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
       sessionize(day.map((ev) => ({ id: ev.event_id, t: Date.parse(ev.ts), kind: ev.type === "event" ? "event" : "pageview" }))),
     );
     return summarizeSessions(sessions);
+  }
+
+  async activeTimes(siteId: string, now: Date, timeZone: string): Promise<ActiveTimes> {
+    const window = activeTimesWindow(now, timeZone);
+    const range = { preset: "custom" as const, start: window.start, end: window.end, interval: "day" as const };
+    const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
+    // Unique visitors per weekday, hour and local date, summed over the dates.
+    const perHour = new Map<string, { weekday: number; hour: number; visitors: Set<string> }>();
+    for (const ev of events) {
+      const { weekday, hour, date } = localWeekdayHour(new Date(ev.ts), timeZone);
+      const key = `${date}|${hour}`;
+      const slot = perHour.get(key) ?? { weekday, hour, visitors: new Set<string>() };
+      slot.visitors.add(ev.visitor_id);
+      perHour.set(key, slot);
+    }
+    const sums = new Map<string, ActiveHourRow>();
+    for (const { weekday, hour, visitors } of perHour.values()) {
+      const key = `${weekday}|${hour}`;
+      const row = sums.get(key) ?? { weekday, hour, visitors: 0 };
+      row.visitors += visitors.size;
+      sums.set(key, row);
+    }
+    return toActiveTimes(window, [...sums.values()]);
   }
 
   async goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]> {
