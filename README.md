@@ -1,4 +1,9 @@
-# LogBeam
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logbeam-lockup-white.svg">
+    <img src="docs/brand/logbeam-lockup.svg" alt="LogBeam" height="40">
+  </picture>
+</h1>
 
 Privacy-friendly web and product analytics: see which traffic turns into signups and revenue. Open core, with a hosted cloud at [logbeam.io](https://logbeam.io).
 

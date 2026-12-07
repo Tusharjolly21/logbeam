@@ -1,6 +1,7 @@
 import type { InviteNotifier } from "@logbeam/auth";
 import { renderEmail } from "@logbeam/mailer";
-import { createSender, tokenLink, type AuthEmailDeps } from "./auth-emails";
+import { createSender, resolveBaseUrl, tokenLink, type AuthEmailDeps } from "./auth-emails";
+import { emailLogo } from "./brand/files";
 
 const ROLE_WORDS = { admin: "an admin", viewer: "a viewer" } as const;
 
@@ -18,6 +19,7 @@ export function createInviteNotifier(deps: AuthEmailDeps): InviteNotifier {
         ],
         action: { label: "Accept invitation", url: tokenLink(deps.baseUrl, "/invite", token) },
         footnote: `The link works once, only for ${e.to}, and expires in ${days} day${days === 1 ? "" : "s"}. If you were not expecting this, ignore this email.`,
+        logo: emailLogo(resolveBaseUrl(deps.baseUrl)),
       });
       await send({ to: e.to, subject: `${e.invitedBy.email} invited you to ${e.workspaceName} on LogBeam`, category: "team_invite", ...body });
     },

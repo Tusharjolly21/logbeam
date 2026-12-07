@@ -1,4 +1,5 @@
 import { renderEmail, type EmailList, type EmailStat } from "@logbeam/mailer";
+import { emailLogo } from "../brand/files";
 import { formatDuration, formatMoney, formatRate, percentChange } from "../format";
 import { hrefWith } from "../dashboard/href";
 import { formatDay } from "../range";
@@ -110,6 +111,7 @@ export function reportEmail(input: ReportEmailInput): ReportEmail {
       { label: "Manage email reports", url: `${baseUrl}/settings/notifications` },
       ...(unsubscribePage ? [{ label: `Unsubscribe from this ${period.frequency} report`, url: unsubscribePage }] : []),
     ],
+    logo: emailLogo(baseUrl),
   });
   return { subject: subject(input), ...body, unsubscribeUrl };
 }

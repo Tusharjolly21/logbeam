@@ -39,6 +39,17 @@ export interface EmailContent {
   footnote?: string;
   /** Small links under the card, e.g. "Manage email reports" and "Unsubscribe". */
   links?: { label: string; url: string }[];
+  /**
+   * The LogBeam mark shown before the name at the top: an http(s) PNG (email clients do not show SVG)
+   * and its size in CSS pixels. Without it, or when the client blocks images, the name stands alone.
+   */
+  logo?: EmailLogo;
+}
+
+export interface EmailLogo {
+  url: string;
+  width: number;
+  height: number;
 }
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -106,10 +117,26 @@ function statText(s: EmailStat): string {
   return `${s.label}: ${s.value}${change}`;
 }
 
+const NAME_STYLE = `font-size:15px;font-weight:600;letter-spacing:-0.01em;color:${INK}`;
+
+/** The name at the top of every email, after the mark when there is one. The alt text is empty: the name is right there. */
+function brandHtml(logo: EmailLogo | undefined): string {
+  if (!logo) return `<p style="margin:0 0 24px;${NAME_STYLE}">LogBeam</p>`;
+  const w = Math.round(logo.width);
+  const h = Math.round(logo.height);
+  return (
+    `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px"><tr>` +
+    `<td style="vertical-align:middle;padding:0 9px 0 0"><img src="${escapeHtml(logo.url)}" width="${w}" height="${h}" alt="" style="display:block;border:0;width:${w}px;height:${h}px"></td>` +
+    `<td style="vertical-align:middle;${NAME_STYLE}">LogBeam</td>` +
+    `</tr></table>`
+  );
+}
+
 /** Renders the one LogBeam email layout: a heading, paragraphs, optional numbers and lists, a button, small print. */
 export function renderEmail(c: EmailContent): { html: string; text: string } {
   if (c.action && !isHttp(c.action.url)) throw new Error("Email links must be http(s) URLs");
   if (c.links?.some((l) => !isHttp(l.url))) throw new Error("Email links must be http(s) URLs");
+  if (c.logo && !isHttp(c.logo.url)) throw new Error("Email images must be http(s) URLs");
 
   const p = (s: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:${INK}">${escapeHtml(s)}</p>`;
   const eyebrow = c.eyebrow ? `<p style="margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:0.01em;color:${MUTED}">${escapeHtml(c.eyebrow)}</p>` : "";
@@ -129,7 +156,7 @@ export function renderEmail(c: EmailContent): { html: string; text: string } {
     `<!doctype html><html><head><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>` +
     `<body style="margin:0;padding:0;background:#f5f5f7">` +
     `<div style="max-width:520px;margin:0 auto;padding:32px 20px;font-family:${FONT}">` +
-    `<p style="margin:0 0 24px;font-size:15px;font-weight:600;color:${INK}">LogBeam</p>` +
+    brandHtml(c.logo) +
     `<div style="background:#ffffff;border:1px solid ${LINE};border-radius:16px;padding:28px 24px">` +
     eyebrow +
     `<h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;color:${INK}">${escapeHtml(c.heading)}</h1>` +

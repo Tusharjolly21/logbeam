@@ -1,5 +1,6 @@
 import type { AuthNotifier, User } from "@logbeam/auth";
 import { renderEmail, type EmailMessage, type Mailer } from "@logbeam/mailer";
+import { emailLogo } from "./brand/files";
 
 type Env = Record<string, string | undefined>;
 
@@ -20,9 +21,12 @@ export interface AuthEmailDeps {
   replyTo?: string;
 }
 
+/** The app's base URL, resolving the per-email function form. */
+export const resolveBaseUrl = (baseUrl: AuthEmailDeps["baseUrl"]): string => (typeof baseUrl === "function" ? baseUrl() : baseUrl);
+
 /** A link into the app carrying an emailed token: `${base}${path}?token=...`. */
 export function tokenLink(baseUrl: AuthEmailDeps["baseUrl"], path: string, token: string): string {
-  return `${typeof baseUrl === "function" ? baseUrl() : baseUrl}${path}?token=${encodeURIComponent(token)}`;
+  return `${resolveBaseUrl(baseUrl)}${path}?token=${encodeURIComponent(token)}`;
 }
 
 /** Sends one email, throwing (after logging the reason for operators) when the provider refuses it. */
@@ -49,6 +53,7 @@ export function createAuthNotifier({ mailer, baseUrl, replyTo }: AuthEmailDeps):
         paragraphs: [`Someone asked to reset the password of the LogBeam account for ${user.email}.`, "If that was you, choose a new password below."],
         action: { label: "Choose a new password", url: link("/reset-password", token) },
         footnote: "The link works once and expires in 1 hour. Resetting signs you out on every device. If you did not ask for this, ignore this email: your password stays the same.",
+        logo: emailLogo(resolveBaseUrl(baseUrl)),
       });
       await send({ to: user.email, subject: "Reset your LogBeam password", category: "password_reset", ...body });
     },
@@ -59,6 +64,7 @@ export function createAuthNotifier({ mailer, baseUrl, replyTo }: AuthEmailDeps):
         paragraphs: [`Confirm that ${user.email} is your address, so we can send you password resets and usage alerts.`],
         action: { label: "Confirm email", url: link("/verify-email", token) },
         footnote: "The link expires in 24 hours. If you did not create a LogBeam account, ignore this email.",
+        logo: emailLogo(resolveBaseUrl(baseUrl)),
       });
       await send({ to: user.email, subject: "Confirm your email for LogBeam", category: "email_verification", ...body });
     },

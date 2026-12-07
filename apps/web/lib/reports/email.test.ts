@@ -53,6 +53,12 @@ describe("report email", () => {
     expect(email.text).toContain("https://logbeam.io/dashboard/s1?from=2026-11-30&range=custom&to=2026-12-06");
   });
 
+  it("shows the LogBeam mark, served by the app", async () => {
+    const period = lastFullPeriod("weekly", now);
+    const email = reportEmail({ site, period, data: await loadReportData(stats, "s1", period), baseUrl: "https://logbeam.io", unsubscribeToken: null });
+    expect(email.html).toContain('src="https://logbeam.io/brand/email-mark.png"');
+  });
+
   it("gives a page to unsubscribe in the body and a one-click POST link for the header", async () => {
     const period = lastFullPeriod("monthly", now);
     const email = reportEmail({ site, period, data: await loadReportData(stats, "s1", period), baseUrl: "https://logbeam.io", unsubscribeToken: "tok_abcdefghijklmnopqrstuv" });
