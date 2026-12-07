@@ -22,11 +22,19 @@ export interface AuthStore {
   findUserById(id: string): Promise<User | null>;
   /** Creates user, a workspace named after them, and an owner membership atomically. Returns null if the email exists. */
   createUserWithWorkspace(user: StoredUser, workspace: { id: string; name: string }): Promise<boolean>;
+  /** Creates a user with no workspace (someone joining through an invitation). Returns false if the email exists. */
+  createUser(user: StoredUser): Promise<boolean>;
+  /** Creates a workspace owned by an existing user. */
+  createWorkspaceFor(userId: string, workspace: { id: string; name: string }): Promise<void>;
   findWorkspace(workspaceId: string, userId: string): Promise<Workspace | null>;
   firstWorkspaceFor(userId: string): Promise<Workspace | null>;
+  /** Every workspace the user belongs to, oldest first. */
+  listWorkspacesFor(userId: string): Promise<Workspace[]>;
   saveSession(s: SessionRecord): Promise<void>;
   findSession(tokenHash: string): Promise<SessionRecord | null>;
   deleteSession(tokenHash: string): Promise<void>;
+  /** Points a session at another workspace (switching, or after leaving one). */
+  moveSession(tokenHash: string, workspaceId: string): Promise<void>;
   saveAuthToken(t: AuthTokenRecord): Promise<void>;
   /**
    * Deletes the token and returns its user when it exists, has this purpose and has not expired at `now`.
