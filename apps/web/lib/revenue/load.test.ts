@@ -27,9 +27,22 @@ describe("loadRevenue", () => {
     expect(total).toBe(report.summary.netCents);
   });
 
+  it("drills into the requested row only", async () => {
+    const range = resolveRange({ range: "30d" }, now);
+    const plain = await loadRevenue(stats, "demo", range, { by: "source", limit: 10, now });
+    expect(plain.detail).toBeNull();
+    const top = plain.attribution[0]!;
+    const report = await loadRevenue(stats, "demo", range, { by: "source", limit: 10, row: top.key, now });
+    expect(report.detail?.total).toEqual(top);
+    expect(report.detail?.breakdowns.landing.length).toBeGreaterThan(0);
+    expect(report.detail?.breakdowns.landing.length).toBeLessThanOrEqual(10);
+  });
+
   it("is empty for a quiet range", async () => {
     const report = await loadRevenue(new MemoryStats([]), "demo", resolveRange({ range: "7d" }, now), { by: "landing", limit: 10, now });
     expect(report).toMatchObject({ journeys: [], attribution: [], summary: { currency: "", netCents: 0 } });
+    const drilled = await loadRevenue(new MemoryStats([]), "demo", resolveRange({ range: "7d" }, now), { by: "landing", limit: 10, row: "/", now });
+    expect(drilled.detail).toBeNull();
   });
 });
 

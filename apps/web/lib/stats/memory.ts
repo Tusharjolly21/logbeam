@@ -12,7 +12,7 @@ import { parseProps } from "./props";
 import { SESSION_GAP_SECONDS, sessionize, summarizeSessions, type Engagement } from "./sessions";
 import { paymentProps } from "../revenue/props";
 import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
-import { ATTRIBUTION_LOOKBACK_DAYS, type AttributionBy, type AttributionRow, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
+import { ATTRIBUTION_LOOKBACK_DAYS, BUYER_DIMENSIONS, type AttributionBy, type AttributionDetail, type AttributionRow, type BuyerDimension, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
 import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
 import { DEFAULT_VISITOR_SORT, type VisitorSort } from "./visitor-sort";
 
@@ -256,32 +256,47 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
       }));
   }
 
-  async attribution(siteId: string, range: DateRange, by: AttributionBy, currency: string, limit: number): Promise<AttributionRow[]> {
+  /**
+   * The range's payments in `currency`, each with its touch: the visitor's first page view in the
+   * look-back window up to the range's end, or null when there is none or it came after the payment.
+   */
+  private touchedPayments(siteId: string, range: DateRange, currency: string): { p: PaymentEvent; touch: StoredEvent | null }[] {
     const lookback = new Date(range.start.getTime() - ATTRIBUTION_LOOKBACK_DAYS * 86_400_000);
     const window = { preset: "custom" as const, start: lookback, end: range.end, interval: "day" as const };
-    const read = { source: READ.source, landing: (ev: StoredEvent) => ev.path, campaign: READ.utm_campaign }[by];
-    const firstTouch = new Map<string, { t: number; key: string }>();
+    const first = new Map<string, { t: number; ev: StoredEvent }>();
     for (const ev of this.select(siteId, window)) {
       const t = Date.parse(ev.ts);
-      const prior = firstTouch.get(ev.visitor_id);
-      if (!prior || t < prior.t) firstTouch.set(ev.visitor_id, { t, key: read(ev) });
+      const prior = first.get(ev.visitor_id);
+      if (!prior || t < prior.t) first.set(ev.visitor_id, { t, ev });
     }
-    const rows = new Map<string, { revenue: number; purchases: number; customers: Set<string> }>();
-    for (const p of this.payments(siteId, range).filter((x) => x.currency === currency)) {
-      const touch = firstTouch.get(p.ev.visitor_id);
-      const key = touch && touch.t <= p.t ? touch.key : "";
-      const row = rows.get(key) ?? { revenue: 0, purchases: 0, customers: new Set<string>() };
-      row.revenue += p.type === "refund" ? -p.amountCents : p.amountCents;
-      if (p.type === "purchase") {
-        row.purchases += 1;
-        if (p.amountCents > 0) row.customers.add(p.customer);
-      }
-      rows.set(key, row);
+    return this.payments(siteId, range)
+      .filter((p) => p.currency === currency)
+      .map((p) => {
+        const touch = first.get(p.ev.visitor_id);
+        return { p, touch: touch && touch.t <= p.t ? touch.ev : null };
+      });
+  }
+
+  async attribution(siteId: string, range: DateRange, by: AttributionBy, currency: string, limit: number): Promise<AttributionRow[]> {
+    const read = TOUCH_READ[by];
+    const rows = new RevenueRows();
+    for (const { p, touch } of this.touchedPayments(siteId, range, currency)) rows.add(touch ? read(touch) : "", p);
+    return rows.ranked(limit);
+  }
+
+  async attributionDetail(siteId: string, range: DateRange, by: AttributionBy, key: string, currency: string, limit: number): Promise<AttributionDetail> {
+    const read = TOUCH_READ[by];
+    const total = new RevenueRows();
+    const per = Object.fromEntries(BUYER_DIMENSIONS.map((d) => [d, new RevenueRows()])) as Record<BuyerDimension, RevenueRows>;
+    for (const { p, touch } of this.touchedPayments(siteId, range, currency)) {
+      if ((touch ? read(touch) : "") !== key) continue;
+      total.add(key, p);
+      for (const d of BUYER_DIMENSIONS) per[d].add(touch ? BUYER_READ[d](touch) : "", p);
     }
-    return [...rows]
-      .map(([key, r]) => ({ key, revenueCents: r.revenue, purchases: r.purchases, customers: r.customers.size }))
-      .sort((a, b) => b.revenueCents - a.revenueCents || b.purchases - a.purchases || compare(a.key, b.key))
-      .slice(0, limit);
+    return {
+      total: total.ranked(1)[0] ?? { key, revenueCents: 0, purchases: 0, customers: 0 },
+      breakdowns: Object.fromEntries(BUYER_DIMENSIONS.map((d) => [d, per[d].ranked(limit)])) as Record<BuyerDimension, AttributionRow[]>,
+    };
   }
 
   async eventsOfVisitors(siteId: string, visitorIds: readonly string[], from: Date, to: Date, limit: number): Promise<VisitorEvent[]> {
@@ -466,6 +481,46 @@ function byVisitDay(events: StoredEvent[], read: (ev: StoredEvent) => string, wh
 }
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The value of a first touch that revenue is attributed to. Mirrors TOUCH in clickhouse.ts. */
+const TOUCH_READ: Record<AttributionBy, (ev: StoredEvent) => string> = {
+  source: READ.source,
+  landing: (ev) => ev.path,
+  campaign: READ.utm_campaign,
+};
+
+/** How a buyer dimension is read from the first touch. Mirrors BUYER_COLUMN in clickhouse.ts. */
+const BUYER_READ: Record<BuyerDimension, (ev: StoredEvent) => string> = {
+  source: READ.source,
+  landing: (ev) => ev.path,
+  country: READ.country,
+  device: READ.device,
+  browser: READ.browser,
+  os: READ.os,
+};
+
+/** Net revenue, purchases and paying customers per key. Refunds subtract and count as nothing else. */
+class RevenueRows {
+  private readonly rows = new Map<string, { revenue: number; purchases: number; customers: Set<string> }>();
+
+  add(key: string, p: PaymentEvent): void {
+    const row = this.rows.get(key) ?? { revenue: 0, purchases: 0, customers: new Set<string>() };
+    row.revenue += p.type === "refund" ? -p.amountCents : p.amountCents;
+    if (p.type === "purchase") {
+      row.purchases += 1;
+      if (p.amountCents > 0) row.customers.add(p.customer);
+    }
+    this.rows.set(key, row);
+  }
+
+  /** Most revenue first, then most purchases, then key. */
+  ranked(limit: number): AttributionRow[] {
+    return [...this.rows]
+      .map(([key, r]) => ({ key, revenueCents: r.revenue, purchases: r.purchases, customers: r.customers.size }))
+      .sort((a, b) => b.revenueCents - a.revenueCents || b.purchases - a.purchases || compare(a.key, b.key))
+      .slice(0, limit);
+  }
+}
 
 /** Leading comparison per visitor sort, mirroring VISITOR_ORDER in clickhouse.ts. Ties fall to last activity, then id. */
 const VISITOR_ORDER: Record<VisitorSort, (a: VisitorRow, b: VisitorRow) => number> = {

@@ -11,7 +11,7 @@ import type { GoalMatcher } from "../goals/types";
 import { pathPatternToRegex } from "../goals/pattern";
 import { paymentRows } from "../revenue/sql";
 import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
-import { ATTRIBUTION_LOOKBACK_DAYS, type AttributionBy, type AttributionRow, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
+import { ATTRIBUTION_LOOKBACK_DAYS, BUYER_DIMENSIONS, type AttributionBy, type AttributionDetail, type AttributionRow, type BuyerDimension, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
 import { parseProps } from "./props";
 import { sessionEventsSql, sessionsSql } from "./sessions-sql";
 import type { Engagement } from "./sessions";
@@ -50,6 +50,27 @@ const PROP_VALUE = `if(JSONType(props, {prop:String}) = 'String', JSONExtractStr
  * Self-referrals (referrer = own host) count as direct.
  */
 const SOURCE = "if(referrer = host, '', referrer)";
+
+/** What revenue is attributed to, read from the first touch. Mirrors TOUCH_READ in memory.ts. */
+const TOUCH: Record<AttributionBy, string> = { source: SOURCE, landing: "path", campaign: "utm['utm_campaign']" };
+
+/** Buyer dimensions, read from the first touch. Mirrors BUYER_READ in memory.ts. */
+const BUYER_COLUMN: Record<BuyerDimension, string> = { source: SOURCE, landing: "path", country: "country", device: "device", browser: "browser", os: "os" };
+
+/** The drill-down's name for its total row; not a buyer dimension. */
+const TOTAL = "total";
+
+/** Net revenue, purchases and paying customers of a group of touched payments. */
+const REVENUE_COLUMNS = "sum(signed) AS revenue, countIf(type = 'purchase') AS purchases, uniqExactIf(customer, type = 'purchase' AND amount > 0) AS customers";
+
+const revenueRow = (key: string, r: { revenue: string; purchases: string; customers: string }): AttributionRow => ({
+  key,
+  revenueCents: Number(r.revenue),
+  purchases: Number(r.purchases),
+  customers: Number(r.customers),
+});
+
+const lookbackStart = (range: DateRange) => new Date(range.start.getTime() - ATTRIBUTION_LOOKBACK_DAYS * 86_400_000);
 
 const COLUMN: Record<Dimension, string> = {
   page: "path",
@@ -457,27 +478,59 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
     }));
   }
 
+  /**
+   * The range's payments in {currency:String}: type, amount, customer, signed (refunds negative),
+   * key (the value of the first touch for `by`) and b0, b1... (`columns` read from that same page view).
+   * The touch is the visitor's first page view in the look-back window up to the range's end. One
+   * that comes after the payment does not count, so then key and every column are ''.
+   */
+  private touchedPayments(by: AttributionBy, columns: readonly string[] = []): string {
+    const values = [TOUCH[by], ...columns];
+    const picked = values.map((_, i) => `if(touched, tupleElement(touch_row, ${i + 1}), '') AS ${i === 0 ? "key" : `b${i - 1}`}`);
+    return `SELECT type, amount, customer, if(type = 'refund', -amount, amount) AS signed,
+              (first_ts != toDateTime64(0, 3, 'UTC') AND first_ts <= ts) AS touched,
+              ${picked.join(", ")}
+       FROM (${paymentRows(this.table, `${IN_RANGE} AND type IN ('purchase', 'refund')`, "AND currency = {currency:String}")}) AS pay
+       LEFT JOIN (
+         SELECT visitor_id, min(ts) AS first_ts, argMin(tuple(${values.join(", ")}), ts) AS touch_row
+         FROM ${this.table}
+         WHERE site_id = {site:String} AND type = 'pageview' AND ts >= {lookback:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')}
+         GROUP BY visitor_id
+       ) AS first USING (visitor_id)`;
+  }
+
   async attribution(siteId: string, range: DateRange, by: AttributionBy, currency: string, limit: number): Promise<AttributionRow[]> {
-    const touch = { source: SOURCE, landing: "path", campaign: "utm['utm_campaign']" }[by];
-    const lookback = new Date(range.start.getTime() - ATTRIBUTION_LOOKBACK_DAYS * 86_400_000);
-    // The first page view in the window before the range ends is the visitor's touch. A touch that
-    // comes after the payment does not count, so that payment is unattributed.
     const rows = await this.rows<{ key: string; revenue: string; purchases: string; customers: string }>(
-      `SELECT key, sum(signed) AS revenue, countIf(type = 'purchase') AS purchases, uniqExactIf(customer, type = 'purchase' AND amount > 0) AS customers FROM (
-         SELECT type, amount, customer, if(type = 'refund', -amount, amount) AS signed, if(first_ts != toDateTime64(0, 3, 'UTC') AND first_ts <= ts, touch, '') AS key
-         FROM (${paymentRows(this.table, `${IN_RANGE} AND type IN ('purchase', 'refund')`, "AND currency = {currency:String}")}) AS pay
-         LEFT JOIN (
-           SELECT visitor_id, min(ts) AS first_ts, argMin(${touch}, ts) AS touch
-           FROM ${this.table}
-           WHERE site_id = {site:String} AND type = 'pageview' AND ts >= {lookback:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')}
-           GROUP BY visitor_id
-         ) AS first USING (visitor_id)
-       )
+      `SELECT key, ${REVENUE_COLUMNS} FROM (${this.touchedPayments(by)})
        GROUP BY key ORDER BY revenue DESC, purchases DESC, key ASC
        LIMIT {limit:UInt32}`,
-      params(siteId, range, { currency, limit, lookback: ts(lookback) }),
+      params(siteId, range, { currency, limit, lookback: ts(lookbackStart(range)) }),
     );
-    return rows.map((r) => ({ key: r.key, revenueCents: Number(r.revenue), purchases: Number(r.purchases), customers: Number(r.customers) }));
+    return rows.map((r) => revenueRow(r.key, r));
+  }
+
+  async attributionDetail(siteId: string, range: DateRange, by: AttributionBy, key: string, currency: string, limit: number): Promise<AttributionDetail> {
+    // One row per payment and dimension (plus one for the total), so one scan answers every breakdown.
+    // Only the constant dimension names go into the SQL text.
+    const pairs = [`('${TOTAL}', key)`, ...BUYER_DIMENSIONS.map((d, i) => `('${d}', b${i})`)];
+    const rows = await this.rows<{ dim: string; value: string; revenue: string; purchases: string; customers: string }>(
+      `SELECT dim, value, ${REVENUE_COLUMNS} FROM (
+         SELECT type, amount, customer, signed, arrayJoin([${pairs.join(", ")}]) AS pair
+         FROM (${this.touchedPayments(by, BUYER_DIMENSIONS.map((d) => BUYER_COLUMN[d]))})
+         WHERE key = {touch:String}
+       )
+       GROUP BY tupleElement(pair, 1) AS dim, tupleElement(pair, 2) AS value
+       ORDER BY dim ASC, revenue DESC, purchases DESC, value ASC
+       LIMIT {limit:UInt32} BY dim`,
+      params(siteId, range, { currency, limit, touch: key, lookback: ts(lookbackStart(range)) }),
+    );
+    const breakdowns = Object.fromEntries(BUYER_DIMENSIONS.map((d) => [d, [] as AttributionRow[]])) as Record<BuyerDimension, AttributionRow[]>;
+    let total: AttributionRow = { key, revenueCents: 0, purchases: 0, customers: 0 };
+    for (const r of rows) {
+      if (r.dim === TOTAL) total = revenueRow(key, r);
+      else if ((BUYER_DIMENSIONS as readonly string[]).includes(r.dim)) breakdowns[r.dim as BuyerDimension].push(revenueRow(r.value, r));
+    }
+    return { total, breakdowns };
   }
 
   async eventsOfVisitors(siteId: string, visitorIds: readonly string[], from: Date, to: Date, limit: number): Promise<VisitorEvent[]> {
