@@ -1,0 +1,12 @@
+// LogBeam's scheduled jobs (src/index.ts): `pnpm cf:deploy`. Set the secret with `wrangler secret put CRON_SECRET`,
+// the same value as the website's.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "logbeam-cron",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "triggers": { "crons": ["17 3 * * *", "5 * * * *"] },
+  "services": [{ "binding": "WEB", "service": "logbeam-web" }],
+  "vars": { "LOGBEAM_APP_URL": "https://logbeam.io" },
+  "observability": { "enabled": true }
+}
