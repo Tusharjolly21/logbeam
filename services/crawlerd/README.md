@@ -27,7 +27,7 @@ Crawlers do not run JavaScript, so the tracking script never sees them. The site
 
 | Variable | Meaning |
 |---|---|
-| `DATABASE_URL` | Postgres with `db/postgres/001`, `002` and `011` applied (keys are looked up here, hashed) |
+| `DATABASE_URL` | Postgres with `db/postgres/001`, `002` and `013` applied (keys are looked up here, hashed) |
 | `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_DATABASE` | Where `crawler_requests` lives (`db/clickhouse/002_crawler_requests.sql`) |
 | `LOGBEAM_KEY_CACHE_MS` | How long a key lookup is cached (default 60000). A revoked key stops working within this time |
 | `PORT` | Default 8788 |

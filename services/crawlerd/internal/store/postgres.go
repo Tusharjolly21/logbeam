@@ -12,7 +12,7 @@ import (
 	"github.com/Tusharjolly21/logbeam/services/crawlerd/internal/ingest"
 )
 
-// Postgres looks crawler keys up in site_crawler_keys (db/postgres/011_crawler_keys.sql).
+// Postgres looks crawler keys up in site_crawler_keys (db/postgres/013_crawler_keys.sql).
 // Only SHA-256 hashes of keys are stored; the key itself is never written anywhere.
 type Postgres struct {
 	Pool *pgxpool.Pool

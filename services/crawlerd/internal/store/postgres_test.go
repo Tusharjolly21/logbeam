@@ -44,7 +44,7 @@ func TestPostgresSiteForKey(t *testing.T) {
 	}
 	defer pool.Close()
 
-	for _, f := range []string{"001_auth.sql", "002_sites.sql", "011_crawler_keys.sql"} {
+	for _, f := range []string{"001_auth.sql", "002_sites.sql", "013_crawler_keys.sql"} {
 		sql, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "postgres", f))
 		if err != nil {
 			t.Fatal(err)
