@@ -86,7 +86,7 @@ Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATAB
 
 ### Quota emails (Cloud)
 
-When billing is on, owners and admins get an email at 80% and at 100% of the monthly event limit, each at most once per month (`lib/usage-alerts.ts`, ledger in `db/postgres/012_usage_alerts.sql`). Each dashboard load checks its workspace after the response; schedule `GET /api/cron/usage-alerts` hourly with `Authorization: Bearer $CRON_SECRET` to cover workspaces nobody is looking at.
+When billing is on, owners and admins get an email at 80% and at 100% of the monthly event limit, each at most once per month (`lib/usage-alerts.ts`, ledger in `db/postgres/012_usage_alerts.sql`). Each dashboard load checks its workspace after the response; schedule `GET /api/cron/usage-alerts` hourly with `Authorization: Bearer $CRON_SECRET` to cover workspaces nobody is looking at. Every usage count is also saved in `workspace_usage` (`db/postgres/018_workspace_usage.sql`), which is what the collector checks against the plan's hard cap, so that hourly job also keeps the limit enforced.
 
 ### Password reset and email verification
 

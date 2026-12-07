@@ -1,5 +1,5 @@
 import "server-only";
-import { createClickHouseUsage, type UsageSource } from "@logbeam/billing";
+import { createClickHouseUsage, createPostgresSavedUsageStore, savingUsage, type UsageSource } from "@logbeam/billing";
 import { clickHouseClient } from "./clickhouse-client";
 import { createBillingFromEnv, statsUsage, type BillingRuntime } from "./billing-core";
 import { poolFor } from "./db";
@@ -10,12 +10,25 @@ import { getStatsSource } from "./stats";
 /** Sites whose events count toward a workspace's pooled usage. */
 const sitesOf = (workspaceId: string) => siteStore().listSiteIds(workspaceId);
 
-function usageFromEnv(env: NodeJS.ProcessEnv): UsageSource {
+function countingUsage(env: NodeJS.ProcessEnv): UsageSource {
   if (!env.CLICKHOUSE_URL) return statsUsage(getStatsSource(env), sitesOf);
   const client = clickHouseClient(env, { timeoutMs: 15_000, readonly: true });
   return createClickHouseUsage({
     sitesOf,
     query: async (query, query_params) => (await client.query({ query, query_params, format: "JSONEachRow" })).json<Record<string, unknown>>(),
+  });
+}
+
+/**
+ * Counts usage, and with a database saves each count (018_workspace_usage.sql): the collector
+ * enforces the hard cap from the saved count. The hourly usage-alerts job keeps every workspace's
+ * count at most an hour old; page loads refresh it in between.
+ */
+function usageFromEnv(env: NodeJS.ProcessEnv): UsageSource {
+  const counting = countingUsage(env);
+  if (!env.DATABASE_URL) return counting;
+  return savingUsage(counting, createPostgresSavedUsageStore(poolFor(env.DATABASE_URL)), {
+    onError: (err, workspaceId) => console.error(`[billing] could not save usage for ${workspaceId}`, err),
   });
 }
 
