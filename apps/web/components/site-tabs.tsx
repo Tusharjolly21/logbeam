@@ -10,6 +10,7 @@ export const TABS: { path: string; label: string }[] = [
   { path: "realtime", label: "Realtime" },
   { path: "visitors", label: "Visitors" },
   { path: "revenue", label: "Revenue" },
+  { path: "crawlers", label: "AI crawlers" },
   { path: "goals", label: "Goals" },
   { path: "funnels", label: "Funnels" },
   { path: "settings", label: "Settings" },
