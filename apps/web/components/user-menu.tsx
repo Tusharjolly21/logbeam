@@ -1,7 +1,7 @@
 import type { Role } from "@logbeam/auth";
 import Link from "next/link";
 import { logout, switchWorkspace } from "@/app/login/actions";
-import { CardIcon, CheckIcon, KeyIcon, LogoutIcon, PeopleIcon, PersonIcon } from "./icons";
+import { CardIcon, CheckIcon, KeyIcon, LogoutIcon, MailIcon, PeopleIcon, PersonIcon } from "./icons";
 import { Menu } from "./menu";
 import { PersonAvatar, WorkspaceTile } from "./team/avatars";
 import { ROLE_LABEL } from "@/lib/teams-core";
@@ -17,7 +17,7 @@ export interface MenuWorkspace {
 
 /**
  * Account menu: your avatar, the workspaces to switch between
- * (when there is more than one), then account, members, billing, AI access and log out.
+ * (when there is more than one), then account, members, billing, AI access, notifications and log out.
  */
 export function UserMenu({ email, userId, name, workspaces = [], currentWorkspaceId }: { email: string; /** Picks their avatar; the email does when absent. */ userId?: string; name?: string | null; workspaces?: MenuWorkspace[]; currentWorkspaceId?: string }) {
   const who = name || email;
@@ -79,6 +79,9 @@ export function UserMenu({ email, userId, name, workspaces = [], currentWorkspac
         </Link>
         <Link href="/settings/ai-access" className={item}>
           <KeyIcon className="text-muted" /> AI access
+        </Link>
+        <Link href="/settings/notifications" className={item}>
+          <MailIcon className="text-muted" /> Notifications
         </Link>
         <form action={logout}>
           <button type="submit" className={item}>

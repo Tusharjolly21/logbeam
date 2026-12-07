@@ -13,6 +13,18 @@ export interface EmailMessage {
   idempotencyKey?: string;
   /** Short machine name for logs and provider analytics, e.g. `password_reset`. Letters, digits, `_` and `-`. */
   category?: string;
+  /**
+   * For recurring emails (reports): an https link that stops them in one click. Sent as the
+   * List-Unsubscribe and List-Unsubscribe-Post headers (RFC 8058), which Gmail and Yahoo ask of
+   * senders of regular mail, so the inbox shows its own Unsubscribe button. The link must accept
+   * a POST with the body `List-Unsubscribe=One-Click`.
+   */
+  unsubscribeUrl?: string;
+}
+
+/** The List-Unsubscribe headers for a message, or none. Shared by the providers that take raw headers. */
+export function unsubscribeHeaders(m: Pick<EmailMessage, "unsubscribeUrl">): Record<string, string> {
+  return m.unsubscribeUrl ? { "List-Unsubscribe": `<${m.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : {};
 }
 
 /**

@@ -96,6 +96,12 @@ export const KeyIcon = icon(
     <path d="m7.2 8.8 6.3-6.3M11 4.9l1.6 1.6M9.2 6.7l1.4 1.4" />
   </>,
 );
+export const MailIcon = icon(
+  <>
+    <rect x="2" y="3.5" width="12" height="9" rx="2" />
+    <path d="m2.6 4.6 5.4 4 5.4-4" />
+  </>,
+);
 export const SettingsIcon = icon(
   <>
     <circle cx="8" cy="8" r="2.2" />

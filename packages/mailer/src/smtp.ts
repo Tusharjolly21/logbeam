@@ -1,5 +1,5 @@
 import { createTransport } from "nodemailer";
-import type { Mailer } from "./types";
+import { unsubscribeHeaders, type Mailer } from "./types";
 import { invalid, validateMessage } from "./validate";
 
 export interface SmtpConfig {
@@ -32,7 +32,7 @@ export function createSmtpMailer(cfg: SmtpConfig, transportFor: (url: string) =>
           text: m.text,
           html: m.html,
           ...(m.replyTo ? { replyTo: m.replyTo } : {}),
-          ...(m.category ? { headers: { "X-LogBeam-Category": m.category } } : {}),
+          headers: { ...(m.category ? { "X-LogBeam-Category": m.category } : {}), ...unsubscribeHeaders(m) },
         });
         return { ok: true, id: info.messageId ?? "" };
       } catch (e) {

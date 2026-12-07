@@ -2,6 +2,8 @@ import type { EmailMessage, SendResult } from "./types";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LINE_BREAK = /[\r\n]/;
+// One https URL with nothing that could end the header or the <...> around it.
+const UNSUBSCRIBE_RE = /^https:\/\/[^\s<>]{1,2000}$/;
 const CATEGORY_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
@@ -17,6 +19,7 @@ export function validateMessage(m: EmailMessage): string | null {
   if (m.idempotencyKey !== undefined && (!m.idempotencyKey || m.idempotencyKey.length > 256 || LINE_BREAK.test(m.idempotencyKey))) {
     return "idempotency key must be 1 to 256 characters on one line";
   }
+  if (m.unsubscribeUrl !== undefined && !UNSUBSCRIBE_RE.test(m.unsubscribeUrl)) return "unsubscribe link must be one https URL";
   return null;
 }
 

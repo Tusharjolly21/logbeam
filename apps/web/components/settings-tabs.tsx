@@ -9,6 +9,7 @@ export const SETTINGS_TABS: { href: string; label: string }[] = [
   { href: "/settings/members", label: "Members" },
   { href: "/billing", label: "Billing" },
   { href: "/settings/ai-access", label: "AI access" },
+  { href: "/settings/notifications", label: "Notifications" },
   { href: "/settings/account", label: "Account" },
 ];
 
