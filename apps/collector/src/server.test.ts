@@ -1,7 +1,17 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createPostgresRevenueKeyStore, createPostgresSiteStore, createRevenueKeyService, createSiteService } from "@logbeam/sites";
+import { sign } from "@logbeam/shared";
+import {
+  createPostgresRevenueKeyStore,
+  createPostgresRevenueWebhookStore,
+  createPostgresSiteStore,
+  createRevenueKeyService,
+  createRevenueWebhookService,
+  createSecretBox,
+  createSiteService,
+} from "@logbeam/sites";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildDeps, readConfig, type RuntimeConfig } from "./runtime";
@@ -16,6 +26,12 @@ describe("readConfig", () => {
   it("defaults to no plan limits and a 60s site cache", () => {
     expect(readConfig(base)).toMatchObject({ port: 8787, billing: false, siteCacheMs: 60_000, clickhouse: { user: "default", database: "logbeam" } });
     expect(readConfig({ ...base, LOGBEAM_BILLING: "1", LOGBEAM_SITE_CACHE_MS: "0" })).toMatchObject({ billing: true, siteCacheMs: 0 });
+  });
+  it("turns provider webhooks on only with a valid 32-byte secrets key", () => {
+    expect(readConfig(base).secretsKey).toBeNull();
+    const key = randomBytes(32);
+    expect(readConfig({ ...base, LOGBEAM_SECRETS_KEY: key.toString("base64") }).secretsKey?.equals(key)).toBe(true);
+    expect(() => readConfig({ ...base, LOGBEAM_SECRETS_KEY: "too-short" })).toThrow(/LOGBEAM_SECRETS_KEY/);
   });
 });
 
@@ -36,7 +52,7 @@ describe.skipIf(!url)("collector server", () => {
     await setup.query("DROP SCHEMA IF EXISTS collector_test CASCADE; CREATE SCHEMA collector_test");
     await setup.end();
     pool = new Pool({ connectionString: url, options: "-c search_path=collector_test" });
-    for (const f of ["001_auth.sql", "002_sites.sql", "003_billing.sql", "007_revenue_keys.sql", "009_site_timezone.sql"]) await pool.query(sql(f));
+    for (const f of ["001_auth.sql", "002_sites.sql", "003_billing.sql", "007_revenue_keys.sql", "009_site_timezone.sql", "014_revenue_webhooks.sql"]) await pool.query(sql(f));
 
     ch = createServer((req, res) => {
       let body = "";
@@ -74,6 +90,7 @@ describe.skipIf(!url)("collector server", () => {
       hashSecret: "h".repeat(32),
       billing: false,
       siteCacheMs: 60_000,
+      secretsKey: null,
       ...cfg,
     };
     const logs: string[] = [];
@@ -135,6 +152,38 @@ describe.skipIf(!url)("collector server", () => {
     expect((await pay(site.publicKey)).status).toBe(401); // the public key cannot record revenue
     await keys.revoke("w1", site.id);
     expect((await pay(made.value.key)).status).toBe(401);
+    expect(inserted).toHaveLength(1);
+    await app.close();
+  });
+
+  it("takes a signed Dodo payment for a connected site, and not after it is disconnected", async () => {
+    const key = randomBytes(32);
+    const app = await start({ secretsKey: key });
+    const r = await svc().create("w1", { domain: "pay.example.com", mode: "product" }, { maxSites: 10 });
+    if (!r.ok) throw new Error(r.error);
+    const webhooks = createRevenueWebhookService(createPostgresSiteStore(pool), createPostgresRevenueWebhookStore(pool), createSecretBox(key));
+    const secret = "whsec_" + randomBytes(24).toString("base64");
+    const made = await webhooks.createEndpoint("w1", r.value.id, "dodo");
+    if (!made.ok) throw new Error(made.error);
+    await webhooks.saveSecret("w1", r.value.id, "dodo", secret);
+    const body = JSON.stringify({
+      type: "payment.succeeded",
+      data: { payment_id: "pay_1", total_amount: 4900, currency: "USD", created_at: new Date().toISOString(), metadata: { logbeam_visitor_id: "anon-3" }, customer: { customer_id: "cus_1" } },
+    });
+    const deliver = async () => {
+      const ts = String(Math.floor(Date.now() / 1000));
+      const sig = await sign(secret, "msg_1", ts, body);
+      return fetch(`${app.base}/v1/webhooks/dodo/${made.value.webhookId}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "webhook-id": "msg_1", "webhook-timestamp": ts, "webhook-signature": `v1,${sig}` },
+        body,
+      });
+    };
+    expect((await deliver()).status).toBe(202);
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({ site_id: r.value.id, type: "purchase", visitor_id: "anon-3", user_id: "cus_1" });
+    await webhooks.disconnect("w1", r.value.id, "dodo");
+    expect((await deliver()).status).toBe(404);
     expect(inserted).toHaveLength(1);
     await app.close();
   });

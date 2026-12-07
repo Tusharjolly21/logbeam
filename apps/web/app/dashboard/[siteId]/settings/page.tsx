@@ -11,6 +11,8 @@ import { getSiteForPage } from "@/lib/sites";
 import { revenueKeys } from "@/lib/revenue-keys";
 import { shareLinks } from "@/lib/share-links";
 import { RevenueKeyForm } from "./revenue-key-form";
+import { DodoWebhookForm, type WebhookEndpoint } from "./dodo-webhook-form";
+import { revenueWebhooks } from "@/lib/revenue-webhooks";
 import { CrawlerKeyForm } from "./crawler-key-form";
 import { crawlerKeys } from "@/lib/crawler-keys";
 import { ShareForm } from "./share-form";
@@ -38,6 +40,10 @@ export default async function SiteSettingsPage({
   const crawlerKey = crawlerStatus.ok && crawlerStatus.value ? { prefix: crawlerStatus.value.prefix, createdAt: crawlerStatus.value.createdAt.toISOString() } : null;
   const crawlerUrl = process.env.LOGBEAM_CRAWLER_URL || "https://crawl.logbeam.io";
   const collectorUrl = process.env.LOGBEAM_COLLECTOR_URL || "https://collect.logbeam.io";
+  const webhookService = revenueWebhooks();
+  const connections = webhookService ? await webhookService.list(workspace.id, site.id) : null;
+  const dodo = connections?.ok ? connections.value.find((c) => c.provider === "dodo") : undefined;
+  const dodoEndpoint: WebhookEndpoint | null = dodo ? { url: `${collectorUrl}/v1/webhooks/dodo/${dodo.webhookId}`, hasSecret: dodo.hasSecret } : null;
   const share = await shareLinks().status(workspace.id, site.id);
   const shareToken = share.ok && share.value ? share.value.token : null;
   const installStatus = await readInstallStatus(site.id);
@@ -113,6 +119,45 @@ export default async function SiteSettingsPage({
           Read the visitor id in the browser with <code className="text-ink">logbeam(&quot;visitorId&quot;)</code> and send it to your server with the order. Amounts are in cents. Sending the same order again is safe: it is counted once. Record a refund with{" "}
           <code className="text-ink">&quot;type&quot;: &quot;refund&quot;</code> and the same <code className="text-ink">order_id</code> (add a <code className="text-ink">refund_id</code> when an order has several refunds).
         </p>
+      </section>
+
+      <section id="payments" className={`${section} scroll-mt-24`}>
+        <h2 className={heading}>Payment provider</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Let Dodo Payments send purchases and refunds to LogBeam directly, instead of calling the revenue API from your server. Each delivery is checked with the endpoint&apos;s signing secret, which LogBeam stores encrypted.
+        </p>
+        {site.mode !== "product" ? (
+          <div className="mt-4">
+            <Notice tone="info">Payments need Product mode, so each one can be tied to the visitor who made it. Switch the tracking mode above first.</Notice>
+          </div>
+        ) : !webhookService ? (
+          <div className="mt-4">
+            <Notice tone="info">
+              Set <code>LOGBEAM_SECRETS_KEY</code> (32 random bytes in base64, the same value on the web app and the collector) to connect a payment provider.
+            </Notice>
+          </div>
+        ) : canEdit ? (
+          <DodoWebhookForm siteId={site.id} endpoint={dodoEndpoint} />
+        ) : (
+          <p className="mt-2 text-sm text-muted">Viewers cannot connect a payment provider.</p>
+        )}
+        <p className="mt-5 text-sm font-medium">Tie each payment to its visitor</p>
+        <p className="mt-1 text-xs leading-relaxed text-muted">
+          When your server creates the Dodo checkout, put the visitor id from the browser in its metadata. Dodo copies it onto the payment, and LogBeam reads it from there. Payments without it still count, without their visits.
+        </p>
+        <div className="mt-2">
+          <CodeBlock
+            label="Checkout"
+            text={`// In the browser: send this with the "Buy" request to your server.
+const visitorId = logbeam("visitorId");
+
+// On your server, when creating the checkout session:
+await dodo.checkoutSessions.create({
+  product_cart: [{ product_id: "pdt_…", quantity: 1 }],
+  metadata: { logbeam_visitor_id: visitorId },
+});`}
+          />
+        </div>
       </section>
 
       <section id="crawlers" className={`${section} scroll-mt-24`}>

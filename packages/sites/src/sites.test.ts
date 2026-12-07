@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -6,9 +7,13 @@ import {
   createCrawlerKeyService,
   createPostgresCrawlerKeyStore,
   createPostgresRevenueKeyStore,
+  createPostgresRevenueWebhookStore,
   createPostgresShareLinkStore,
   createPostgresSiteStore,
   createRevenueKeyService,
+  createRevenueWebhookLookup,
+  createRevenueWebhookService,
+  createSecretBox,
   createShareLinkService,
   hashRevenueKey,
   createSiteService,
@@ -218,6 +223,32 @@ describe.skipIf(!url)("postgres site store", () => {
     expect(await keys.status("w1", made.value.id)).toMatchObject({ ok: true, value: { prefix: second.value.prefix } });
     await svc.remove("w1", made.value.id);
     expect((await pool.query("SELECT 1 FROM site_crawler_keys")).rows).toHaveLength(0);
+  });
+
+  it("keeps one sealed webhook secret per site and provider, and drops it with the site", async () => {
+    await pool.query("TRUNCATE sites, workspaces CASCADE");
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ('w1', 'one')");
+    const sites = createPostgresSiteStore(pool);
+    const svc = createSiteService(sites);
+    const made = await svc.create("w1", { domain: "pay.example.com", mode: "product" }, { maxSites: 2 });
+    if (!made.ok) throw new Error("setup");
+    await pool.query(sql("014_revenue_webhooks.sql"));
+    const box = createSecretBox(randomBytes(32));
+    const store = createPostgresRevenueWebhookStore(pool);
+    const webhooks = createRevenueWebhookService(sites, store, box);
+    const secret = "whsec_" + randomBytes(24).toString("base64");
+    const first = await webhooks.createEndpoint("w1", made.value.id, "dodo");
+    const again = await webhooks.createEndpoint("w1", made.value.id, "dodo");
+    if (!first.ok || !again.ok) throw new Error("create");
+    expect(again.value.webhookId).toBe(first.value.webhookId);
+    expect(await createRevenueWebhookLookup(store, box)(first.value.webhookId)).toBeNull();
+    expect(await webhooks.saveSecret("w1", made.value.id, "dodo", secret)).toMatchObject({ ok: true, value: { hasSecret: true } });
+    expect(await createRevenueWebhookLookup(store, box)(first.value.webhookId)).toEqual({ site: { id: made.value.id, mode: "product" }, provider: "dodo", signingSecret: secret });
+    const raw = await pool.query("SELECT * FROM site_revenue_webhooks");
+    expect(raw.rows).toHaveLength(1);
+    expect(JSON.stringify(raw.rows)).not.toContain(secret.slice(6));
+    await svc.remove("w1", made.value.id);
+    expect((await pool.query("SELECT 1 FROM site_revenue_webhooks")).rows).toHaveLength(0);
   });
 
   it("keeps one share link per site, replaces it, and drops it with the site", async () => {

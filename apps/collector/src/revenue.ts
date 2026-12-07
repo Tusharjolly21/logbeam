@@ -1,8 +1,31 @@
-import { revenueEventId, revenueProps, validateRevenueBatch } from "@logbeam/shared";
+import { revenueEventId, revenueProps, validateRevenueBatch, type IncomingRevenueEvent } from "@logbeam/shared";
 import type { CollectorDeps, EventRow, Site } from "./collect";
 
 const MAX_BODY_BYTES = 256 * 1024;
 const BEARER_RE = /^Bearer\s+(\S+)$/i;
+
+/** The stored row for a checked purchase or refund. Shared by POST /v1/revenue and the provider webhooks, so both count a payment the same way. */
+export async function revenueRow(siteId: string, e: IncomingRevenueEvent, now: Date): Promise<EventRow> {
+  return {
+    event_id: await revenueEventId(siteId, e),
+    site_id: siteId,
+    ts: (e.occurred_at ? new Date(e.occurred_at) : now).toISOString(),
+    type: e.type,
+    name: e.type,
+    host: "",
+    path: "",
+    referrer: "",
+    utm: {},
+    country: "",
+    device: "",
+    browser: "",
+    os: "",
+    visitor_id: e.anonymous_id ?? "",
+    session_id: "",
+    user_id: e.user_id ?? "",
+    props: revenueProps(e),
+  };
+}
 
 function json(status: number, body: unknown, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...extra } });
@@ -44,27 +67,7 @@ export async function handleRevenue(request: Request, deps: CollectorDeps): Prom
   const batch = validateRevenueBatch(parsed, now);
   if (!batch.ok) return json(400, { error: "invalid_batch", detail: batch.error });
 
-  const rows: EventRow[] = await Promise.all(
-    batch.value.events.map(async (e) => ({
-      event_id: await revenueEventId(site!.id, e),
-      site_id: site!.id,
-      ts: (e.occurred_at ? new Date(e.occurred_at) : now).toISOString(),
-      type: e.type,
-      name: e.type,
-      host: "",
-      path: "",
-      referrer: "",
-      utm: {},
-      country: "",
-      device: "",
-      browser: "",
-      os: "",
-      visitor_id: e.anonymous_id ?? "",
-      session_id: "",
-      user_id: e.user_id ?? "",
-      props: revenueProps(e),
-    })),
-  );
+  const rows = await Promise.all(batch.value.events.map((e) => revenueRow(site!.id, e, now)));
 
   try {
     await deps.enqueue(rows);

@@ -7,6 +7,10 @@ import {
 } from "@logbeam/billing";
 import {
   createPostgresRevenueKeyStore,
+  createPostgresRevenueWebhookStore,
+  createRevenueWebhookLookup,
+  createSecretBox,
+  parseSecretKey,
   createPostgresSiteStore,
   createSiteLookup,
   looksLikeRevenueKey,
@@ -26,6 +30,8 @@ export interface RuntimeConfig {
   /** Plan limits (hosted cloud). Off by default so self-hosted installs have no caps. */
   billing: boolean;
   siteCacheMs: number;
+  /** Opens payment providers' webhook signing secrets (LOGBEAM_SECRETS_KEY, same value as the web app). Null turns /v1/webhooks off. */
+  secretsKey: Buffer | null;
 }
 
 /** Reads and checks env once at startup, so a misconfigured collector fails fast instead of per request. */
@@ -34,6 +40,8 @@ export function readConfig(env: Env = process.env): RuntimeConfig {
   if (missing.length) throw new Error(`collector: missing ${missing.join(", ")}`);
   if (env.LOGBEAM_HASH_SECRET!.length < 32) throw new Error("collector: LOGBEAM_HASH_SECRET must be at least 32 characters");
   const cache = Number(env.LOGBEAM_SITE_CACHE_MS ?? 60_000);
+  const secretsKey = parseSecretKey(env.LOGBEAM_SECRETS_KEY);
+  if (env.LOGBEAM_SECRETS_KEY && !secretsKey) throw new Error("collector: LOGBEAM_SECRETS_KEY must be 32 bytes in base64 (openssl rand -base64 32)");
   return {
     port: Number(env.PORT ?? 8787),
     databaseUrl: env.DATABASE_URL!,
@@ -46,6 +54,7 @@ export function readConfig(env: Env = process.env): RuntimeConfig {
     hashSecret: env.LOGBEAM_HASH_SECRET!,
     billing: env.LOGBEAM_BILLING === "1",
     siteCacheMs: Number.isFinite(cache) && cache >= 0 ? cache : 60_000,
+    secretsKey,
   };
 }
 
@@ -70,6 +79,8 @@ export function buildDeps(cfg: RuntimeConfig, pool: SitePool, log: (msg: string,
     enqueue: (rows) => insertEvents(cfg.clickhouse, rows),
     hashSecret: cfg.hashSecret,
   };
+  // Webhook deliveries are rare next to page views, so they are looked up without a cache: a disconnected provider stops at once.
+  if (cfg.secretsKey) deps.getRevenueWebhook = createRevenueWebhookLookup(createPostgresRevenueWebhookStore(pool), createSecretBox(cfg.secretsKey));
 
   if (cfg.billing) {
     const billing = createBillingService({
