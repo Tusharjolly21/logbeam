@@ -66,6 +66,10 @@ Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATAB
 
 `/signup` only exists when `LOGBEAM_ALLOW_SIGNUP=1`. Pages call `requireUser()` and `getCurrentWorkspace()` from `lib/auth.ts`.
 
+### Quota emails (Cloud)
+
+When billing is on, owners and admins get an email at 80% and at 100% of the monthly event limit, each at most once per month (`lib/usage-alerts.ts`, ledger in `db/postgres/012_usage_alerts.sql`). Each dashboard load checks its workspace after the response; schedule `GET /api/cron/usage-alerts` hourly with `Authorization: Bearer $CRON_SECRET` to cover workspaces nobody is looking at.
+
 ### Password reset and email verification
 
 Apply `db/postgres/011_email_auth.sql`. Emails go through `@logbeam/mailer` (`lib/mail.ts`): Resend with `RESEND_API_KEY`, SMTP with `SMTP_URL`, otherwise printed to the server log. Links point at `LOGBEAM_APP_URL` (required in production; `http://localhost:3000` in development).

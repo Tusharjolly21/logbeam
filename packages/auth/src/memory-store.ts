@@ -52,6 +52,14 @@ export function createMemoryStore(): AuthStore {
       if (u) users.set(userId, { ...u, passwordHash });
       for (const [h, s] of sessions) if (s.userId === userId) sessions.delete(h);
     },
+    async listWorkspaceAdmins(workspaceId) {
+      return memberships
+        .filter((m) => m.workspaceId === workspaceId && (m.role === "owner" || m.role === "admin"))
+        .flatMap((m) => {
+          const u = users.get(m.userId);
+          return u ? [publicUser(u)] : [];
+        });
+    },
     async markEmailVerified(userId, at) {
       const u = users.get(userId);
       if (u && !u.emailVerifiedAt) users.set(userId, { ...u, emailVerifiedAt: at });

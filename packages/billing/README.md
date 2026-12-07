@@ -14,6 +14,8 @@ Self-hosted builds skip all of it: create the service without a `provider` and d
 | `quota.ts` | `createQuotaGate`: cached per-workspace allow/deny for the collector. Fails open. |
 | `dodo/` | Dodo adapter: Standard Webhooks signature check (WebCrypto) and `POST /checkouts`. |
 | `postgres-store.ts` | `BillingStore` for `db/postgres/003_billing.sql`. |
+| `usage-alerts.ts` | `createUsageAlerts`: the 80% and 100% quota emails, each at most once per workspace and month. Ports: `UsageAlertStore`, `UsageAlertNotifier`. |
+| `postgres-usage-alerts.ts` | `UsageAlertStore` for `db/postgres/012_usage_alerts.sql`, plus the list of workspaces a full run walks. |
 | `clickhouse-usage.ts` | `UsageSource` counting `uniqExact(event_id)` over a workspace's sites. |
 
 ## Lifecycle
@@ -22,6 +24,8 @@ Self-hosted builds skip all of it: create the service without a `provider` and d
 2. Customer picks a plan: `startCheckout(...)` returns the Dodo checkout URL. The workspace id travels in checkout metadata.
 3. Dodo calls the webhook route: pass the raw body and headers to `handleWebhook`. Answer 401 for `invalid_signature`, 400 for other errors (Dodo retries), 200 otherwise.
 4. Collector: `allowCollection: gate.allows`, where `gate = createQuotaGate({ workspaceOfSite, status: billing.getStatus })`. A blocked workspace gets 402 `plan_limit_reached`.
+
+5. Quota emails: `alerts.checkWorkspace(id, status?)` after a dashboard load and `alerts.run()` hourly. A workspace gets the 80% email from the warning level and the 100% email from the limit; one that jumps past 100% gets only the 100% one. Claims are recorded before sending and released if sending fails, so the next check retries. Workspaces without a plan (limit 0) get nothing.
 
 Webhook handling is idempotent and ordered: state only moves forward by event time, and events for an older Dodo subscription cannot overwrite the one the workspace is paying for.
 
