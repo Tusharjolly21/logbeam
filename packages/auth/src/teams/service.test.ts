@@ -70,6 +70,14 @@ function teamScenarios(label: string, stores: () => Stores, opts: { skip?: boole
       notifierFails = false;
     });
 
+    it("shows the inviter's display name on the invitation once they set one", async () => {
+      const ada = await signUp("ada@example.com");
+      await s.auth.setName(ada.user.id, "Ada Lovelace");
+      const { team } = setup();
+      expect((await team.invite(ada.actor, "bob@example.com", "viewer")).ok).toBe(true);
+      expect(await team.previewInvite(sent[0]!.token)).toMatchObject({ invitedById: ada.user.id, invitedByEmail: "ada@example.com", invitedByName: "Ada Lovelace" });
+    });
+
     it("invites by email, then the invitee accepts and gets the role", async () => {
       const ada = await signUp("ada@example.com");
       const { team } = setup();
@@ -78,7 +86,7 @@ function teamScenarios(label: string, stores: () => Stores, opts: { skip?: boole
       expect(sent).toHaveLength(1);
       expect(sent[0]!.email).toMatchObject({ to: "Bob@Example.com", role: "viewer", invitedBy: { email: "ada@example.com" } });
       expect(sent[0]!.email.workspaceName).toBe("ada's workspace");
-      expect(await team.previewInvite(sent[0]!.token)).toMatchObject({ email: "Bob@Example.com", role: "viewer", workspaceId: ada.actor.workspaceId, workspaceName: "ada's workspace", invitedByEmail: "ada@example.com" });
+      expect(await team.previewInvite(sent[0]!.token)).toMatchObject({ email: "Bob@Example.com", role: "viewer", workspaceId: ada.actor.workspaceId, workspaceName: "ada's workspace", invitedByEmail: "ada@example.com", invitedByName: null });
 
       const bob = await signUp("bob@example.com");
       const acc = await team.acceptInvite(sent[0]!.token, bob.user);

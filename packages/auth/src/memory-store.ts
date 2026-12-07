@@ -163,7 +163,7 @@ function memoryTeamStore(t: MemoryTables): TeamStore {
       const i = [...t.invites.values()].find((x) => x.tokenHash === tokenHash);
       const w = i && t.workspaces.get(i.workspaceId);
       const by = i?.invitedBy ? t.users.get(i.invitedBy) : undefined;
-      return i && w ? { ...i, workspaceName: w.name, invitedByEmail: by?.email ?? null } : null;
+      return i && w ? { ...i, workspaceName: w.name, invitedByEmail: by?.email ?? null, invitedByName: by?.name ?? null } : null;
     },
     async acceptInvite(tokenHash, userId, now) {
       const i = [...t.invites.values()].find((x) => x.tokenHash === tokenHash);

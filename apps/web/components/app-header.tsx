@@ -28,7 +28,7 @@ export async function AppHeader({ email, children }: { email: string; children?:
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <UserMenu email={email} workspaces={workspaces} currentWorkspaceId={session?.workspace.id} />
+          <UserMenu email={email} userId={session?.user.id} name={session?.user.name} workspaces={workspaces} currentWorkspaceId={session?.workspace.id} />
         </div>
       </div>
     </header>

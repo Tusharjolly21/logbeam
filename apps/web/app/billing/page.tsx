@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SettingsTabs } from "@/components/settings-tabs";
 import { AppHeader, PageContainer, PageTitle } from "@/components/app-header";
 import { Notice } from "@/components/card";
 import { CheckIcon } from "@/components/icons";
@@ -47,6 +48,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
         <span className="text-sm font-medium">Billing</span>
       </AppHeader>
       <PageContainer width="max-w-5xl">
+        <SettingsTabs />
         <PageTitle title="Billing" />
         {!status ? (
           <p className="card p-8 text-center text-sm text-muted">This is a self-hosted LogBeam. There are no plans or event limits.</p>

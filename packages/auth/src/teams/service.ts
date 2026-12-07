@@ -59,7 +59,10 @@ export interface InvitePreview {
   workspaceId: string;
   workspaceName: string;
   /** Who sent it, when that account still exists. */
+  invitedById: string | null;
   invitedByEmail: string | null;
+  /** Their display name, when they set one. */
+  invitedByName: string | null;
   expiresAt: Date;
 }
 
@@ -166,7 +169,7 @@ export function createTeamService(opts: TeamServiceOptions) {
       if (!token) return null;
       const inv = await store.findInviteByTokenHash(sha256(token));
       if (!inv || !live(inv)) return null;
-      return { email: inv.email, role: inv.role, workspaceId: inv.workspaceId, workspaceName: inv.workspaceName, invitedByEmail: inv.invitedByEmail, expiresAt: inv.expiresAt };
+      return { email: inv.email, role: inv.role, workspaceId: inv.workspaceId, workspaceName: inv.workspaceName, invitedById: inv.invitedByEmail ? inv.invitedBy : null, invitedByEmail: inv.invitedByEmail, invitedByName: inv.invitedByName, expiresAt: inv.expiresAt };
     },
 
     /**

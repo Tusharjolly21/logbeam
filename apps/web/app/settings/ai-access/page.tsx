@@ -1,5 +1,6 @@
 import { isActive } from "@logbeam/access-tokens";
 import Link from "next/link";
+import { SettingsTabs } from "@/components/settings-tabs";
 import { AppHeader, PageContainer, PageTitle } from "@/components/app-header";
 import { EmptyState } from "@/components/card";
 import { KeyIcon } from "@/components/icons";
@@ -28,6 +29,7 @@ export default async function AiAccessPage() {
         <span className="text-sm font-medium">AI access</span>
       </AppHeader>
       <PageContainer width="max-w-3xl">
+        <SettingsTabs />
         <PageTitle title="AI access">
           Ask Claude, Cursor or Codex about your traffic. Each token gives read-only access to the sites you pick, and nothing can be changed through it.
         </PageTitle>
