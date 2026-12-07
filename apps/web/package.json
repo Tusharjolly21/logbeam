@@ -16,6 +16,7 @@
     "@logbeam/access-tokens": "workspace:*",
     "@logbeam/auth": "workspace:*",
     "@logbeam/billing": "workspace:*",
+    "@logbeam/mailer": "workspace:*",
     "@logbeam/mcp": "workspace:*",
     "@logbeam/shared": "workspace:*",
     "@logbeam/sites": "workspace:*",

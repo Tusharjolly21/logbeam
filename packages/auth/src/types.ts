@@ -1,9 +1,18 @@
 export type Role = "owner" | "admin" | "viewer";
 
-export interface User { id: string; email: string }
+export interface User {
+  id: string;
+  email: string;
+  /** When the user proved they read this address (verification link or password reset). Null until then. */
+  emailVerifiedAt: Date | null;
+}
 export interface Workspace { id: string; name: string; role: Role }
 
 export interface StoredUser extends User { passwordHash: string }
+
+/** Single-use emailed tokens. Only a SHA-256 hash is stored. */
+export type AuthTokenPurpose = "password_reset" | "email_verification";
+export interface AuthTokenRecord { tokenHash: string; userId: string; purpose: AuthTokenPurpose; expiresAt: Date }
 
 export interface SessionRecord { tokenHash: string; userId: string; workspaceId: string; expiresAt: Date }
 
@@ -18,4 +27,26 @@ export interface AuthStore {
   saveSession(s: SessionRecord): Promise<void>;
   findSession(tokenHash: string): Promise<SessionRecord | null>;
   deleteSession(tokenHash: string): Promise<void>;
+  saveAuthToken(t: AuthTokenRecord): Promise<void>;
+  /**
+   * Deletes the token and returns its user when it exists, has this purpose and has not expired at `now`.
+   * Atomic, so two requests racing with one link cannot both succeed.
+   */
+  consumeAuthToken(tokenHash: string, purpose: AuthTokenPurpose, now: Date): Promise<{ userId: string } | null>;
+  deleteAuthTokens(userId: string, purpose: AuthTokenPurpose): Promise<void>;
+  /** Replaces the password hash and deletes every session of the user, together. */
+  setPasswordAndRevokeSessions(userId: string, passwordHash: string): Promise<void>;
+  /** Owners and admins of a workspace: who gets account emails such as usage alerts. */
+  listWorkspaceAdmins(workspaceId: string): Promise<User[]>;
+  /** Sets email_verified_at unless it is already set. */
+  markEmailVerified(userId: string, at: Date): Promise<void>;
+}
+
+/**
+ * Delivers the emails that carry auth tokens. The app implements it with @logbeam/mailer; auth never knows
+ * about providers or templates. Throw when the email could not be handed to the provider.
+ */
+export interface AuthNotifier {
+  passwordReset(user: User, token: string): Promise<void>;
+  emailVerification(user: User, token: string): Promise<void>;
 }
