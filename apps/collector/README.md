@@ -26,7 +26,7 @@ DATABASE_URL=postgres://… CLICKHOUSE_URL=http://localhost:8123 LOGBEAM_HASH_SE
 The hosted cloud runs the collector as a Cloudflare Worker: `src/worker.ts`, `wrangler.jsonc`. `pnpm cf:dev` runs it locally against `.dev.vars` and the Hyperdrive `localConnectionString`. `pnpm cf:deploy` ships it. The Node server above stays for self-hosting.
 
 - **Settings:** the same names as the table above, set as Worker secrets (`wrangler secret put NAME`). They are read once per isolate, so a missing one answers `500` and logs the reason. `PORT` and `LOGBEAM_TRUST_PROXY` do not apply: Cloudflare always sets `cf-connecting-ip`, and clients cannot forge it.
-- **Postgres** goes through Hyperdrive (binding `HYPERDRIVE`, the same config as the website). Each request opens its own small pool and closes it after the response (`ctx.waitUntil`), because a Worker may not reuse another request's connection. Site and key lookups stay cached across requests in the isolate.
+- **Postgres** goes through Hyperdrive (binding `HYPERDRIVE`, the same config as the website, with query caching disabled so a deleted site, revoked key or disconnected webhook stops at once). Each request opens its own small pool and closes it after the response (`ctx.waitUntil`), because a Worker may not reuse another request's connection. Site and key lookups stay cached across requests in the isolate.
 - **ClickHouse** inserts already use `fetch`, with async inserts.
 
 ## Site lookup

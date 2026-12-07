@@ -9,7 +9,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "hyperdrive": [
     {
-      // The same Hyperdrive config as the website (logbeam-db).
+      // The same Hyperdrive config as the website (logbeam-db), created with caching disabled: cached
+      // reads would keep deleted sites, revoked keys and disconnected webhooks working for up to 75 s.
       "binding": "HYPERDRIVE",
       "id": "REPLACE_WITH_HYPERDRIVE_ID",
       "localConnectionString": "postgres://postgres:postgres@localhost:5432/logbeam"
