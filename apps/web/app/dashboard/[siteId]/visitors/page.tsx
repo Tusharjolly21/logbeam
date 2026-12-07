@@ -16,6 +16,7 @@ import { parseSessionKey, sessionKey } from "@/lib/sessions/key";
 import { getSiteForPage } from "@/lib/sites";
 import { getStatsSource, type AnalyticsStore } from "@/lib/stats";
 import type { SessionRow } from "@/lib/stats/types";
+import { DEFAULT_VISITOR_SORT, parseVisitorSort, VISITOR_SORT_HINTS, VISITOR_SORT_LABELS, VISITOR_SORTS } from "@/lib/stats/visitor-sort";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Visitors · LogBeam" };
@@ -55,6 +56,7 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
   const range = resolveRange(query);
   const limit = parseLimit(query.limit);
   const view = query.view === "sessions" ? "sessions" : "visitors";
+  const sort = parseVisitorSort(query.sort);
   const basePath = `/dashboard/${site.id}/visitors`;
   const keepRange = { range: query.range, from: query.from, to: query.to };
   const keep = hrefWith("", keepRange, {});
@@ -72,7 +74,7 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
     else {
       goals = await getGoalStore().list(site.id);
       goal = goals.find((g) => g.id === query.goal);
-      visitors = await store.visitors(site.id, range, limit + 1, 0, goal);
+      visitors = await store.visitors(site.id, range, limit + 1, 0, { goal, sort });
     }
   } catch (e) {
     console.error("visitors query failed", e);
@@ -82,12 +84,12 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
   const more = rows !== null && rows.length > limit;
   const tabs = [
     { label: "Visitors", href: hrefWith(basePath, query, { view: null, limit: null, session: null }), active: view === "visitors" },
-    { label: "Sessions", href: hrefWith(basePath, query, { view: "sessions", limit: null, goal: null }), active: view === "sessions" },
+    { label: "Sessions", href: hrefWith(basePath, query, { view: "sessions", limit: null, goal: null, sort: null }), active: view === "sessions" },
   ];
   const hint =
     view === "sessions"
       ? `Newest first, times in ${site.timezone}. A session is a visitor's activity with no gap over 30 minutes, within one UTC day. Open one to see its steps.`
-      : `${goal ? `Visitors who completed ${goal.name} in this period, with all of their activity. ` : ""}Most recently active first, times in ${site.timezone}. In Private mode a visitor is one person on one day, because ids rotate at midnight UTC; in Product mode a visitor keeps their id across days.`;
+      : `${goal ? `Visitors who completed ${goal.name} in this period, with all of their activity. ` : ""}${VISITOR_SORT_HINTS[sort]}, times in ${site.timezone}. In Private mode a visitor is one person on one day, because ids rotate at midnight UTC; in Product mode a visitor keeps their id across days.`;
 
   return (
     <>
@@ -102,8 +104,8 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
             <SessionsTable rows={sessions.slice(0, limit)} href={(r) => hrefWith(basePath, query, { session: sessionKey(r.start, r.visitorId) })} timeZone={site.timezone} />
           ) : (
             <>
-              {goals.length > 0 && (
-                <div className="mt-3">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {goals.length > 0 && (
                   <ParamPicker
                     action={basePath}
                     param="goal"
@@ -113,8 +115,17 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
                     value={goal?.id ?? ""}
                     keep={{ ...query, limit: undefined }}
                   />
-                </div>
-              )}
+                )}
+                <ParamPicker
+                  action={basePath}
+                  param="sort"
+                  label="Sort visitors"
+                  allLabel={VISITOR_SORT_LABELS[DEFAULT_VISITOR_SORT]}
+                  options={VISITOR_SORTS.filter((s) => s !== DEFAULT_VISITOR_SORT).map((s) => ({ value: s, label: VISITOR_SORT_LABELS[s] }))}
+                  value={sort === DEFAULT_VISITOR_SORT ? "" : sort}
+                  keep={{ ...query, limit: undefined }}
+                />
+              </div>
               <VisitorsTable rows={visitors!.slice(0, limit)} basePath={basePath} query={keep} timeZone={site.timezone} goalName={goal?.name} />
             </>
           )}

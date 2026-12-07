@@ -200,13 +200,24 @@ describe("ClickHouseStats", () => {
 
   it("filters visitors by goal with the pattern bound as a parameter", async () => {
     const { client, calls } = fakeClient([]);
-    await new ClickHouseStats(client).visitors("s1", range, 25, 0, { kind: "page", match: "/blog/*'" });
+    await new ClickHouseStats(client).visitors("s1", range, 25, 0, { goal: { kind: "page", match: "/blog/*'" } });
     expect(calls[0]!.query).toMatch(/GROUP BY visitor_id\s+HAVING countIf\(\(type = 'pageview' AND match\(path, \{g0:String\}\)\)\) > 0/);
     expect(calls[0]!.query).not.toContain("/blog/");
     expect(calls[0]!.query_params).toMatchObject({ g0: expect.stringContaining("^/blog/") });
     const { client: plain, calls: plainCalls } = fakeClient([]);
     await new ClickHouseStats(plain).visitors("s1", range, 25, 0);
     expect(plainCalls[0]!.query).not.toContain("HAVING");
+  });
+
+  it.each([
+    ["recent", "ORDER BY max(ts) DESC, visitor_id ASC"],
+    ["new", "ORDER BY min(ts) DESC, max(ts) DESC, visitor_id ASC"],
+    ["pageviews", "ORDER BY pageviews DESC, max(ts) DESC, visitor_id ASC"],
+    ["events", "ORDER BY events DESC, max(ts) DESC, visitor_id ASC"],
+  ] as const)("orders visitors by %s", async (sort, order) => {
+    const { client, calls } = fakeClient([]);
+    await new ClickHouseStats(client).visitors("s1", range, 25, 0, { sort });
+    expect(calls[0]!.query).toContain(order);
   });
 
   it("reads one visitor's events with the id bound as a parameter", async () => {

@@ -1,5 +1,6 @@
 import type { DateRange } from "../range";
 import type { GoalMatcher } from "../goals/types";
+import type { VisitorSort } from "./visitor-sort";
 import type { Dimension } from "./dimensions";
 import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import type { RevenueStats } from "../revenue/types";
@@ -133,12 +134,18 @@ export interface ActivityStats {
   activeTimes(siteId: string, now: Date, timeZone: string): Promise<ActiveTimes>;
 }
 
+export interface VisitorListOptions {
+  goal?: GoalMatcher;
+  sort?: VisitorSort;
+}
+
 export interface VisitorStats {
   /**
    * Visitor ids active in the range, most recently active first. `offset` pages through them.
    * With `goal`, only visitors who completed it in the range; their rows still sum all their activity.
+   * `sort` picks the order (default: most recently active first).
    */
-  visitors(siteId: string, range: DateRange, limit: number, offset: number, goal?: GoalMatcher): Promise<VisitorRow[]>;
+  visitors(siteId: string, range: DateRange, limit: number, offset: number, options?: VisitorListOptions): Promise<VisitorRow[]>;
   /** One visitor's page views and custom events in [from, to), oldest first, at most `limit`. */
   visitorEvents(siteId: string, visitorId: string, from: Date, to: Date, limit: number): Promise<JourneyEvent[]>;
 }
