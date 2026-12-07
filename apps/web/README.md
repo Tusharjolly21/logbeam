@@ -26,6 +26,7 @@ The hosted cloud runs this app on Cloudflare Workers through [OpenNext](https://
 - **Settings** are Worker secrets (`wrangler secret put NAME`), the same names as in the tables of this README.
 - Needs the Workers Paid plan: a password check takes more than the free plan's 10 ms of CPU.
 - **Sign-in limits** are kept in Postgres (`db/postgres/017_auth_rate_limits.sql`), because each Worker isolate would otherwise count on its own: 5 wrong passwords per address and email in 15 minutes, 5 sign-ups per address an hour, 3 reset or verification emails per account an hour. Keys are stored as hashes.
+- **Security headers** on every response (`lib/security-headers.ts`): HTTPS only for two years (HSTS, not preloaded), no framing by other sites, no MIME sniffing, a strict referrer policy. A full Content-Security-Policy is still to do; it needs per-request nonces for Next.js's inline scripts.
 - **Bot check on sign-up:** set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (a Cloudflare Turnstile widget) and the sign-up form shows the check; the server verifies each pass with Cloudflare and refuses the sign-up if it cannot (`lib/turnstile.ts`). Leave both unset to turn it off. One without the other is an error.
 
 ## Sites
