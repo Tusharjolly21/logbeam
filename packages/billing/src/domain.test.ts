@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CatalogError, DEFAULT_CATALOG, createCatalog, findPlan, type Plan } from "./plans";
-import { resolveEntitlement, retentionMonthsFor, type Subscription } from "./subscription";
+import { resolveEntitlement, retentionMonthsFor, stillBilling, type Subscription } from "./subscription";
 import { evaluateUsage, usagePeriod } from "./usage";
 
 const plan = (id: string, monthlyEvents: number): Plan => ({
@@ -123,5 +123,15 @@ describe("retentionMonthsFor", () => {
   it("keeps everything with no subscription and no free plan, or a plan missing from the catalog", () => {
     expect(retentionMonthsFor(null, DEFAULT_CATALOG, NOW)).toBeNull();
     expect(retentionMonthsFor(sub({ planId: "retired", status: "expired" }), DEFAULT_CATALOG, NOW)).toBeNull();
+  });
+});
+
+describe("stillBilling", () => {
+  it("is true only for a paid subscription the provider may still charge", () => {
+    const paid = { provider: "dodo", providerSubscriptionId: "s1" };
+    expect(stillBilling(null)).toBe(false);
+    expect(stillBilling(sub({ status: "trialing", provider: null }))).toBe(false);
+    for (const status of ["active", "past_due", "on_hold"] as const) expect(stillBilling(sub({ ...paid, status }))).toBe(true);
+    for (const status of ["cancelled", "expired"] as const) expect(stillBilling(sub({ ...paid, status }))).toBe(false);
   });
 });

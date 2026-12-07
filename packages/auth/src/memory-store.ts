@@ -1,7 +1,7 @@
 import type { AuthStore, AuthTokenRecord, SessionRecord, StoredUser, Workspace, Role, User } from "./types";
 import type { InviteRole, Member, StoredInvite, TeamStore } from "./teams/types";
 
-const publicUser = (u: StoredUser): User => ({ id: u.id, email: u.email, emailVerifiedAt: u.emailVerifiedAt });
+const publicUser = (u: StoredUser): User => ({ id: u.id, email: u.email, name: u.name ?? null, emailVerifiedAt: u.emailVerifiedAt });
 
 interface MembershipRow { workspaceId: string; userId: string; role: Role; createdAt: Date }
 
@@ -106,6 +106,26 @@ function memoryAuthStore(t: MemoryTables): AuthStore {
       const u = t.users.get(userId);
       if (u && !u.emailVerifiedAt) t.users.set(userId, { ...u, emailVerifiedAt: at });
     },
+    async memberCount(workspaceId) {
+      return t.memberships.filter((m) => m.workspaceId === workspaceId).length;
+    },
+    async setName(userId, name) {
+      const u = t.users.get(userId);
+      if (u) t.users.set(userId, { ...u, name });
+    },
+    async deleteUser(userId) {
+      if (!t.users.has(userId)) return null;
+      const owned = t.memberships.filter((m) => m.userId === userId && m.role === "owner").map((m) => m.workspaceId);
+      if (t.memberships.some((m) => owned.includes(m.workspaceId) && m.userId !== userId)) return null;
+      for (const id of owned) t.workspaces.delete(id);
+      for (const [id, i] of t.invites) if (owned.includes(i.workspaceId)) t.invites.delete(id);
+      t.memberships = t.memberships.filter((m) => m.userId !== userId && !owned.includes(m.workspaceId));
+      for (const [h, s] of t.sessions) if (s.userId === userId) t.sessions.delete(h);
+      for (const [h, tok] of t.tokens) if (tok.userId === userId) t.tokens.delete(h);
+      for (const i of t.invites.values()) if (i.invitedBy === userId) i.invitedBy = null;
+      t.users.delete(userId);
+      return { deletedWorkspaceIds: [...owned].sort() };
+    },
   };
 }
 
@@ -119,7 +139,7 @@ function memoryTeamStore(t: MemoryTables): TeamStore {
         .sort((a, b) => rank(a.role) - rank(b.role) || a.createdAt.getTime() - b.createdAt.getTime())
         .flatMap((m): Member[] => {
           const u = t.users.get(m.userId);
-          return u ? [{ userId: u.id, email: u.email, role: m.role, joinedAt: m.createdAt }] : [];
+          return u ? [{ userId: u.id, email: u.email, name: u.name ?? null, role: m.role, joinedAt: m.createdAt }] : [];
         });
     },
     async listInvites(workspaceId) {

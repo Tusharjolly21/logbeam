@@ -15,7 +15,7 @@ describe.skipIf(!url)("postgres store", () => {
     await setup.query("DROP SCHEMA IF EXISTS auth_test CASCADE; CREATE SCHEMA auth_test");
     await setup.end();
     pool = new Pool({ connectionString: url, options: "-c search_path=auth_test" });
-    for (const f of ["001_auth.sql", "011_email_auth.sql", "017_auth_rate_limits.sql"]) {
+    for (const f of ["001_auth.sql", "011_email_auth.sql", "017_auth_rate_limits.sql", "020_account.sql"]) {
       await pool.query(readFileSync(new URL(`../../../db/postgres/${f}`, import.meta.url), "utf8"));
     }
   });

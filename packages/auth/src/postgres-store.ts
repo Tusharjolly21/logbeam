@@ -7,21 +7,22 @@ export interface Queryable {
   query(text: string, params?: unknown[]): Promise<{ rows: Record<string, any>[] }>;
 }
 
+const toUser = (r: Record<string, any>): User => ({ id: r.id, email: r.email, name: r.name ?? null, emailVerifiedAt: verifiedAt(r.email_verified_at) });
+
 const toWorkspace = (r: Record<string, any>): Workspace => ({ id: r.id, name: r.name, role: r.role as Role });
 
 /** Postgres adapter for the tables in db/postgres/001_auth.sql. */
 export function createPostgresStore(db: Queryable): AuthStore {
   return {
     async findUserByEmail(email) {
-      const { rows } = await db.query("SELECT id, email, password_hash, email_verified_at FROM users WHERE lower(email) = lower($1)", [email]);
+      const { rows } = await db.query("SELECT id, email, name, password_hash, email_verified_at FROM users WHERE lower(email) = lower($1)", [email]);
       const r = rows[0];
-      return r ? ({ id: r.id, email: r.email, emailVerifiedAt: verifiedAt(r.email_verified_at), passwordHash: r.password_hash } satisfies StoredUser) : null;
+      return r ? ({ ...toUser(r), passwordHash: r.password_hash } satisfies StoredUser) : null;
     },
 
     async findUserById(id): Promise<User | null> {
-      const { rows } = await db.query("SELECT id, email, email_verified_at FROM users WHERE id = $1", [id]);
-      const r = rows[0];
-      return r ? { id: r.id, email: r.email, emailVerifiedAt: verifiedAt(r.email_verified_at) } : null;
+      const { rows } = await db.query("SELECT id, email, name, email_verified_at FROM users WHERE id = $1", [id]);
+      return rows[0] ? toUser(rows[0]) : null;
     },
 
     // One statement, so the user, workspace and owner membership are created together or not at all.
@@ -139,15 +140,45 @@ export function createPostgresStore(db: Queryable): AuthStore {
 
     async listWorkspaceAdmins(workspaceId) {
       const { rows } = await db.query(
-        `SELECT u.id, u.email, u.email_verified_at FROM memberships m JOIN users u ON u.id = m.user_id
+        `SELECT u.id, u.email, u.name, u.email_verified_at FROM memberships m JOIN users u ON u.id = m.user_id
          WHERE m.workspace_id = $1 AND m.role IN ('owner', 'admin') ORDER BY u.created_at, u.id`,
         [workspaceId],
       );
-      return rows.map((r) => ({ id: r.id, email: r.email, emailVerifiedAt: verifiedAt(r.email_verified_at) }));
+      return rows.map(toUser);
     },
 
     async markEmailVerified(userId, at) {
       await db.query("UPDATE users SET email_verified_at = $2 WHERE id = $1 AND email_verified_at IS NULL", [userId, at]);
+    },
+
+    async memberCount(workspaceId) {
+      const { rows } = await db.query("SELECT count(*)::int AS n FROM memberships WHERE workspace_id = $1", [workspaceId]);
+      return rows[0]?.n ?? 0;
+    },
+
+    async setName(userId, name) {
+      await db.query("UPDATE users SET name = $2 WHERE id = $1", [userId, name]);
+    },
+
+    // One statement, so a member who joins a workspace mid-way cannot be left in one with no
+    // owner: the check and both deletes see the same snapshot. Workspace rows cascade to their
+    // sites, subscriptions and invitations; the user row cascades to memberships, sessions and tokens.
+    async deleteUser(userId) {
+      const { rows } = await db.query(
+        `WITH owned AS (
+           SELECT workspace_id FROM memberships WHERE user_id = $1 AND role = 'owner'
+         ), shared AS (
+           SELECT 1 FROM memberships m JOIN owned o ON o.workspace_id = m.workspace_id WHERE m.user_id <> $1 LIMIT 1
+         ), dw AS (
+           DELETE FROM workspaces WHERE id IN (SELECT workspace_id FROM owned) AND NOT EXISTS (SELECT 1 FROM shared) RETURNING id
+         ), du AS (
+           DELETE FROM users WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM shared) RETURNING id
+         )
+         SELECT (SELECT count(*)::int FROM du) AS deleted, ARRAY(SELECT id FROM dw) AS workspace_ids`,
+        [userId],
+      );
+      const r = rows[0];
+      return r?.deleted === 1 ? { deletedWorkspaceIds: (r.workspace_ids as string[]).sort() } : null;
     },
   };
 }

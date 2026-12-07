@@ -26,7 +26,7 @@ describe.skipIf(!url)("usage alerts end to end", () => {
     await setup.query(`CREATE SCHEMA ${SCHEMA}`);
     await setup.end();
     pool = new Pool({ connectionString: url, options: `-c search_path=${SCHEMA}` });
-    for (const f of ["001_auth.sql", "003_billing.sql", "011_email_auth.sql", "012_usage_alerts.sql"]) await pool.query(sql(f));
+    for (const f of ["001_auth.sql", "003_billing.sql", "011_email_auth.sql", "012_usage_alerts.sql", "020_account.sql"]) await pool.query(sql(f));
   });
   afterAll(async () => { await pool?.end(); });
 

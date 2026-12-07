@@ -3,6 +3,8 @@ export type Role = "owner" | "admin" | "viewer";
 export interface User {
   id: string;
   email: string;
+  /** Display name from the account page. Null until set. */
+  name?: string | null;
   /** When the user proved they read this address (verification link or password reset). Null until then. */
   emailVerifiedAt: Date | null;
 }
@@ -48,6 +50,16 @@ export interface AuthStore {
   listWorkspaceAdmins(workspaceId: string): Promise<User[]>;
   /** Sets email_verified_at unless it is already set. */
   markEmailVerified(userId: string, at: Date): Promise<void>;
+  /** How many people belong to the workspace. */
+  memberCount(workspaceId: string): Promise<number>;
+  /** Sets the display name; null clears it. */
+  setName(userId: string, name: string | null): Promise<void>;
+  /**
+   * Deletes the user, and with them every workspace where they are the only member (its sites go
+   * too). Refuses, deleting nothing, while they own a workspace that has other members.
+   * Returns the ids of the deleted workspaces, or null when refused or the user is gone.
+   */
+  deleteUser(userId: string): Promise<{ deletedWorkspaceIds: string[] } | null>;
 }
 
 /**

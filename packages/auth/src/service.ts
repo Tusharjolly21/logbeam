@@ -9,6 +9,7 @@ export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
 export const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const MAX_NAME_LENGTH = 80;
 
 export type AuthError =
   | "invalid_email"
@@ -20,7 +21,10 @@ export type AuthError =
   | "invalid_token"
   | "already_verified"
   /** No notifier configured, or it could not hand the email over. */
-  | "email_unavailable";
+  | "email_unavailable"
+  | "invalid_name"
+  /** The account owns a workspace that has other members: transfer it first. */
+  | "owns_shared_workspace";
 export type Result<T> = { ok: true; value: T } | { ok: false; error: AuthError };
 
 /**
@@ -228,6 +232,69 @@ export function createAuthService(opts: AuthOptions) {
       await store.markEmailVerified(hit.userId, now());
       await store.deleteAuthTokens(hit.userId, "email_verification");
       return { ok: true, value: undefined };
+    },
+
+    /** Sets the display name shown to teammates. Blank clears it. */
+    async updateProfile(userId: string, name: string): Promise<Result<User>> {
+      const n = name.trim().replace(/\s+/g, " ");
+      if (n.length > MAX_NAME_LENGTH || /[\u0000-\u001f<>]/.test(n)) return { ok: false, error: "invalid_name" };
+      await store.setName(userId, n || null);
+      const user = await store.findUserById(userId);
+      return user ? { ok: true, value: user } : { ok: false, error: "invalid_credentials" };
+    },
+
+    /**
+     * Changes the password after checking the current one. Every session ends (a change often
+     * follows a worry about who else is signed in) and a new one starts in `workspaceId`, so the
+     * person making the change stays signed in here.
+     */
+    async changePassword(userId: string, workspaceId: string, current: string, next: string): Promise<Result<{ token: string; expiresAt: Date }>> {
+      const key = `change|${userId}`;
+      if (!(await limiter.allow(key))) return { ok: false, error: "rate_limited" };
+      const user = await store.findUserById(userId);
+      const stored = user ? await store.findUserByEmail(user.email) : null;
+      if (!stored || !(await verifyPassword(current, stored.passwordHash))) {
+        await limiter.fail(key);
+        return { ok: false, error: "invalid_credentials" };
+      }
+      await limiter.reset(key);
+      if (next.length < 10 || next.length > 200) return { ok: false, error: "weak_password" };
+      await store.setPasswordAndRevokeSessions(userId, await hashPassword(next));
+      const ws = (await store.findWorkspace(workspaceId, userId)) ?? (await workspaceOrNew(stored));
+      return { ok: true, value: await startSession(userId, ws.id) };
+    },
+
+    /**
+     * What deleting the account would do: workspaces deleted with it (they have no one else),
+     * workspaces it would just leave, and owned workspaces with other members, which block it.
+     */
+    async deletionPlan(userId: string): Promise<{ deletes: Workspace[]; leaves: Workspace[]; blocking: Workspace[] }> {
+      const all = await store.listWorkspacesFor(userId);
+      const plan = { deletes: [] as Workspace[], leaves: [] as Workspace[], blocking: [] as Workspace[] };
+      for (const w of all) {
+        if (w.role !== "owner") plan.leaves.push(w);
+        else if ((await store.memberCount(w.id)) > 1) plan.blocking.push(w);
+        else plan.deletes.push(w);
+      }
+      return plan;
+    },
+
+    /**
+     * Deletes the account after checking the password, with every workspace only this account
+     * belongs to (and their sites). Refused while it owns a workspace that has other members.
+     */
+    async deleteAccount(userId: string, password: string): Promise<Result<{ deletedWorkspaceIds: string[] }>> {
+      const key = `delete|${userId}`;
+      if (!(await limiter.allow(key))) return { ok: false, error: "rate_limited" };
+      const user = await store.findUserById(userId);
+      const stored = user ? await store.findUserByEmail(user.email) : null;
+      if (!stored || !(await verifyPassword(password, stored.passwordHash))) {
+        await limiter.fail(key);
+        return { ok: false, error: "invalid_credentials" };
+      }
+      await limiter.reset(key);
+      const done = await store.deleteUser(userId);
+      return done ? { ok: true, value: done } : { ok: false, error: "owns_shared_workspace" };
     },
 
     async signOut(token: string): Promise<void> {

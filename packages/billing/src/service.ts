@@ -1,6 +1,6 @@
 import { findPlan, type BillingInterval, type PlanCatalog } from "./plans";
 import type { BillingStore, PaymentProvider, UsageSource, WebhookError } from "./ports";
-import { resolveEntitlement, retentionMonthsFor, type Entitlement, type Subscription } from "./subscription";
+import { resolveEntitlement, retentionMonthsFor, stillBilling, type Entitlement, type Subscription } from "./subscription";
 import { evaluateUsage, usagePeriod, type LimitPolicy, type UsageReport } from "./usage";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -29,9 +29,6 @@ export interface BillingDeps {
   onWarning?: (message: string, detail: Record<string, unknown>) => void;
 }
 
-/** A workspace with a paid subscription that is still billing must change plans, not buy a second subscription. */
-const isBilling = (s: Subscription | null) => !!s?.provider && (s.status === "active" || s.status === "past_due" || s.status === "on_hold");
-
 export function createBillingService(deps: BillingDeps) {
   const { store, catalog, usage } = deps;
   const now = deps.now ?? (() => new Date());
@@ -48,6 +45,11 @@ export function createBillingService(deps: BillingDeps) {
 
   return {
     getStatus,
+
+    /** The stored subscription, or null when the workspace never had one. One store read. */
+    getSubscription(workspaceId: string): Promise<Subscription | null> {
+      return store.getSubscription(workspaceId);
+    },
 
     /** Limits only, without counting usage. Cheap: one store read. */
     async getEntitlement(workspaceId: string): Promise<Entitlement> {
@@ -87,7 +89,8 @@ export function createBillingService(deps: BillingDeps) {
     }): Promise<Result<{ url: string }, CheckoutError>> {
       if (!deps.provider) return { ok: false, error: "billing_disabled" };
       if (!catalog.plans.some((p) => p.id === input.planId)) return { ok: false, error: "unknown_plan" };
-      if (isBilling(await store.getSubscription(input.workspaceId))) return { ok: false, error: "already_subscribed" };
+      // A workspace still paying must change plans, not buy a second subscription.
+      if (stillBilling(await store.getSubscription(input.workspaceId))) return { ok: false, error: "already_subscribed" };
       return { ok: true, value: await deps.provider.createCheckout(input) };
     },
 
@@ -120,7 +123,7 @@ export function createBillingService(deps: BillingDeps) {
 
       const previous = await store.getSubscription(workspaceId);
       // An event for an older provider subscription must not overwrite the one the workspace is paying for now.
-      if (previous?.providerSubscriptionId && previous.providerSubscriptionId !== event.providerSubscriptionId && isBilling(previous)) {
+      if (previous?.providerSubscriptionId && previous.providerSubscriptionId !== event.providerSubscriptionId && stillBilling(previous)) {
         await store.markEventProcessed(provider.name, event.eventId);
         return { ok: true, value: "superseded" };
       }

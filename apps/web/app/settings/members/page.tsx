@@ -89,13 +89,14 @@ export default async function MembersPage() {
                 return (
                   <li key={m.userId} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
                     <div className="flex min-w-0 items-center gap-3">
-                      <Avatar email={m.email} />
+                      <Avatar email={m.name ?? m.email} />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">
-                          {m.email}
+                          {m.name ?? m.email}
                           {self && <span className="font-normal text-muted"> (you)</span>}
                         </p>
-                        <p className="text-xs text-muted">
+                        <p className="truncate text-xs text-muted">
+                          {m.name ? `${m.email} · ` : ""}
                           {ROLE_LABEL[m.role]} · joined {m.joinedAt.toISOString().slice(0, 10)}
                         </p>
                       </div>
