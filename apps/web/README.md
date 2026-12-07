@@ -107,7 +107,7 @@ It is skipped when the variable is not set.
 
 ## Visitors and journeys
 
-- **Visitors** (`/dashboard/<siteId>/visitors`): visitor ids active in the range, most recently active first, with entry referrer and page, client and country. "Load more" grows `?limit=` by 50 up to 500. When the site has goals, a picker narrows the list to the visitors who completed one in the range (`?goal=<goalId>`); their rows still count all of their activity. Each goal's name on the Goals tab opens that list.
+- **Visitors** (`/dashboard/<siteId>/visitors`): visitor ids active in the range, most recently active first, with entry referrer and page, client and country. "Load more" grows `?limit=` by 50 up to 500. When the site has goals, a picker narrows the list to the visitors who completed one in the range (`?goal=<goalId>`); their rows still count all of their activity. Each goal's name on the Goals tab opens that list. A second picker sorts it (`?sort=`): recently active (default), newest, most page views or most events; ties fall to last activity, then id, so paging stays stable (`lib/stats/visitor-sort.ts`).
 - **Journey** (`/dashboard/<siteId>/visitors/<visitorId>`): the visitor's page views and custom events over the 30 days up to now (or `?until=<ISO time>`), grouped into visits (30 minute gap) with time on page, and custom event properties on expand. If the site has goals, the journey ends at the first goal the visitor completed, which is shown as the conversion with "came from", "landed on", "converted on", client and country, first seen and time to convert. Pure logic: `lib/journeys/build.ts`.
 - In Private mode ids rotate daily, so a journey is one day. Product mode keeps ids across days, so the 30 day lookback and "first seen" are real there.
 

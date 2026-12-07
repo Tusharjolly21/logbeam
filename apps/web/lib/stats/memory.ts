@@ -13,7 +13,8 @@ import { SESSION_GAP_SECONDS, sessionize, summarizeSessions, type Engagement } f
 import { paymentProps } from "../revenue/props";
 import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
 import { ATTRIBUTION_LOOKBACK_DAYS, type AttributionBy, type AttributionRow, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
-import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorStats } from "./types";
+import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
+import { DEFAULT_VISITOR_SORT, type VisitorSort } from "./visitor-sort";
 
 /** The columns the dashboard reads. A subset of the ClickHouse events table. */
 export interface StoredEvent {
@@ -158,7 +159,7 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
     return toActiveTimes(window, [...sums.values()]);
   }
 
-  async visitors(siteId: string, range: DateRange, limit: number, offset: number, goal?: GoalMatcher): Promise<VisitorRow[]> {
+  async visitors(siteId: string, range: DateRange, limit: number, offset: number, { goal, sort = DEFAULT_VISITOR_SORT }: VisitorListOptions = {}): Promise<VisitorRow[]> {
     const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
     const converted = goal ? goalPredicate(goal) : null;
     const groups = [...groupBy(events, (ev) => ev.visitor_id)].filter(([, evs]) => !converted || evs.some(converted));
@@ -180,7 +181,7 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
         os: first.os,
       };
     });
-    rows.sort((a, b) => Date.parse(b.lastSeen) - Date.parse(a.lastSeen) || compare(a.visitorId, b.visitorId));
+    rows.sort((a, b) => VISITOR_ORDER[sort](a, b) || Date.parse(b.lastSeen) - Date.parse(a.lastSeen) || compare(a.visitorId, b.visitorId));
     return rows.slice(offset, offset + limit);
   }
 
@@ -465,6 +466,14 @@ function byVisitDay(events: StoredEvent[], read: (ev: StoredEvent) => string, wh
 }
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Leading comparison per visitor sort, mirroring VISITOR_ORDER in clickhouse.ts. Ties fall to last activity, then id. */
+const VISITOR_ORDER: Record<VisitorSort, (a: VisitorRow, b: VisitorRow) => number> = {
+  recent: () => 0,
+  new: (a, b) => Date.parse(b.firstSeen) - Date.parse(a.firstSeen),
+  pageviews: (a, b) => b.pageviews - a.pageviews,
+  events: (a, b) => b.events - a.events,
+};
 
 function rank(rows: Row[], limit: number): Row[] {
   rows.sort((a, b) => b.visitors - a.visitors || b.pageviews - a.pageviews || compare(a.key, b.key));

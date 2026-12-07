@@ -332,12 +332,20 @@ describe("MemoryStats visitors", () => {
   });
 
   it("keeps only the visitors who completed a goal, with all of their activity", async () => {
-    const signedUp = await stats.visitors("s1", range, 10, 0, { kind: "event", match: "signup" });
+    const signedUp = await stats.visitors("s1", range, 10, 0, { goal: { kind: "event", match: "signup" } });
     expect(signedUp.map((r) => r.visitorId)).toEqual(["c"]);
-    const pricing = await stats.visitors("s1", range, 10, 0, { kind: "page", match: "/pri*" });
+    const pricing = await stats.visitors("s1", range, 10, 0, { goal: { kind: "page", match: "/pri*" } });
     expect(pricing.map((r) => r.visitorId)).toEqual(["a"]);
     expect(pricing[0]).toMatchObject({ pageviews: 3, events: 1, entryPath: "/blog" });
-    expect(await stats.visitors("s1", range, 10, 0, { kind: "event", match: "nobody" })).toEqual([]);
+    expect(await stats.visitors("s1", range, 10, 0, { goal: { kind: "event", match: "nobody" } })).toEqual([]);
+  });
+
+  it("sorts by first seen, page views or events, breaking ties by last activity then id", async () => {
+    const order = async (sort: "recent" | "new" | "pageviews" | "events") => (await stats.visitors("s1", range, 10, 0, { sort })).map((r) => r.visitorId);
+    expect(await order("recent")).toEqual(["b", "c", "a"]);
+    expect(await order("new")).toEqual(["b", "c", "a"]);
+    expect(await order("pageviews")).toEqual(["a", "b", "c"]);
+    expect(await order("events")).toEqual(["c", "a", "b"]);
   });
 
   it("pages with limit and offset", async () => {

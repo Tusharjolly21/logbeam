@@ -15,7 +15,8 @@ import { ATTRIBUTION_LOOKBACK_DAYS, type AttributionBy, type AttributionRow, typ
 import { parseProps } from "./props";
 import { sessionEventsSql, sessionsSql } from "./sessions-sql";
 import type { Engagement } from "./sessions";
-import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorStats } from "./types";
+import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
+import { DEFAULT_VISITOR_SORT, type VisitorSort } from "./visitor-sort";
 
 /**
  * Queries the `events` table written by the ingestion consumer:
@@ -69,6 +70,14 @@ const COLUMN: Record<Dimension, string> = {
 function params(siteId: string, range: DateRange, extra: Record<string, unknown> = {}) {
   return { site: siteId, start: ts(range.start), end: ts(range.end), ...extra };
 }
+
+/** Leading ORDER BY keys per visitor sort; only these constants go into the SQL text. Ties fall to last activity, then id. */
+const VISITOR_ORDER: Record<VisitorSort, string> = {
+  recent: "",
+  new: "min(ts) DESC, ",
+  pageviews: "pageviews DESC, ",
+  events: "events DESC, ",
+};
 
 /**
  * SQL condition for one goal. Only the parameter name is put into the SQL text; the pattern
@@ -312,7 +321,7 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
     return toActiveTimes(window, rows.map((r) => ({ weekday: Number(r.weekday), hour: Number(r.hour), visitors: Number(r.visitors) })));
   }
 
-  async visitors(siteId: string, range: DateRange, limit: number, offset: number, goal?: GoalMatcher): Promise<VisitorRow[]> {
+  async visitors(siteId: string, range: DateRange, limit: number, offset: number, { goal, sort = DEFAULT_VISITOR_SORT }: VisitorListOptions = {}): Promise<VisitorRow[]> {
     const values: Record<string, string> = {};
     const converted = goal ? `HAVING countIf(${goalConditions([goal], values)[0]}) > 0` : "";
     const rows = await this.rows<Record<string, string>>(
@@ -327,7 +336,7 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
        FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
        GROUP BY visitor_id
        ${converted}
-       ORDER BY max(ts) DESC, visitor_id ASC
+       ORDER BY ${VISITOR_ORDER[sort]}max(ts) DESC, visitor_id ASC
        LIMIT {limit:UInt32} OFFSET {offset:UInt32}`,
       params(siteId, range, { limit, offset, ...values }),
     );

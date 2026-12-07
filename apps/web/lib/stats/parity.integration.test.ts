@@ -7,6 +7,7 @@ import { demoEvents } from "./demo";
 import { DIMENSIONS } from "./dimensions";
 import type { Filter } from "./filters";
 import { MemoryStats } from "./memory";
+import { VISITOR_SORTS } from "./visitor-sort";
 import { ATTRIBUTION_BYS } from "../revenue/types";
 
 /**
@@ -59,10 +60,14 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     expect(await ch.visitors(SITE, range, 100, 0)).toEqual(list);
     expect(await ch.visitors(SITE, range, 20, 30)).toEqual(list.slice(30, 50));
     for (const goal of [{ kind: "event", match: "signup" }, { kind: "page", match: "/docs/**" }] as const) {
-      const converted = await memory.visitors(SITE, range, 10_000, 0, goal);
+      const converted = await memory.visitors(SITE, range, 10_000, 0, { goal });
       expect(converted.length).toBeGreaterThan(0);
       expect(converted.length).toBeLessThan((await memory.visitors(SITE, range, 10_000, 0)).length);
-      expect(await ch.visitors(SITE, range, 10_000, 0, goal)).toEqual(converted);
+      expect(await ch.visitors(SITE, range, 10_000, 0, { goal })).toEqual(converted);
+    }
+    for (const sort of VISITOR_SORTS) {
+      const sorted = await memory.visitors(SITE, range, 60, 10, { sort });
+      expect(await ch.visitors(SITE, range, 60, 10, { sort })).toEqual(sorted);
     }
     const id = list[3]!.visitorId;
     const from = new Date("2026-11-01T00:00:00Z");
