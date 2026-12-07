@@ -8,6 +8,7 @@ import {
   type RevenueEventType,
 } from "@logbeam/shared";
 import { handleRevenue } from "./revenue";
+import { handleWebhook, isWebhookPath } from "./webhooks";
 
 export type CollectionMode = "private" | "product";
 
@@ -47,6 +48,11 @@ export interface CollectorDeps {
    * Leave it out to turn POST /v1/revenue off. Throwing answers 503 so the caller retries.
    */
   getRevenueSite?(revenueKey: string): Promise<Pick<Site, "id" | "mode"> | null>;
+  /**
+   * Looks up a payment provider connection by the id in its webhook URL, with the opened signing
+   * secret. Leave it out to turn /v1/webhooks off. Throwing answers 503 so the provider retries.
+   */
+  getRevenueWebhook?(webhookId: string): Promise<{ site: Pick<Site, "id" | "mode">; provider: string; signingSecret: string } | null>;
   /** Hands accepted rows to the queue. Throwing means "not accepted". */
   enqueue(rows: EventRow[]): Promise<void>;
   /** Secret for the cookieless visitor hash. Rotate by deploying a new value. */
@@ -86,6 +92,7 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   const origin = request.headers.get("origin");
   const url = new URL(request.url);
   if (url.pathname === "/v1/revenue") return handleRevenue(request, deps);
+  if (isWebhookPath(url.pathname)) return handleWebhook(request, deps);
   if (url.pathname !== "/v1/events") return json(404, { error: "not_found" });
 
   const projectKey = request.headers.get("x-logbeam-key") ?? url.searchParams.get("key") ?? "";
