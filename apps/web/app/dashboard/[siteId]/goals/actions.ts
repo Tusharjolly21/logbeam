@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getGoalStore, MAX_GOALS_PER_SITE } from "@/lib/goals";
-import { parseGoalInput } from "@/lib/goals/validate";
+import { getGoalStore } from "@/lib/goals";
+import { GOAL_CREATE_ERRORS, parseGoalInput } from "@/lib/goals/validate";
 import { editableSite } from "@/lib/site-access";
 
 export interface GoalFormState {
@@ -17,11 +17,7 @@ export async function createGoal(prev: GoalFormState, form: FormData): Promise<G
   const input = parseGoalInput({ kind: form.get("kind"), match: form.get("match"), name: form.get("name") });
   if (!input.ok) return { error: input.error };
   const result = await getGoalStore().create(access.siteId, input.value);
-  if (!result.ok) {
-    return {
-      error: result.error === "duplicate" ? "A goal for this already exists." : `A site can have at most ${MAX_GOALS_PER_SITE} goals. Delete one first.`,
-    };
-  }
+  if (!result.ok) return { error: GOAL_CREATE_ERRORS[result.error] };
   revalidatePath(`/dashboard/${access.siteId}/goals`);
   return { saved: (prev.saved ?? 0) + 1 };
 }

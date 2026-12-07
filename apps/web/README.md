@@ -130,6 +130,8 @@ It is skipped when the variable is not set.
 
 A note pins a sentence to one UTC day ("Launched on Product Hunt"). Notes show as markers on the overview chart (a number when several share a day) and in a list under it, where owners, admins and members can add and delete them; viewers only read. Up to 500 per site, 280 characters each. Stored in Postgres (`db/postgres/008_chart_notes.sql`), or in memory with sample notes in demo mode. If the notes cannot be read, the charts still load.
 
+Deploy pipelines and scripts can add notes with `POST /api/v1/notes` and a "Notes only" access token (Settings > AI access): `{"text": "Deployed v2.3"}`, plus `site_id` when the token has several sites and `day` (`YYYY-MM-DD`) for a day other than today. Sending the same note again answers 200 with the existing one, so retries never stack duplicates. 30 requests a minute per token. "Read and add" tokens can also add notes, goals and funnels through the MCP tools. No token can delete anything.
+
 ## Site time zone
 
 Each site has an IANA time zone (default UTC, set in site settings, `db/postgres/009_site_timezone.sql`). Times in the visitors list and journeys, and the active-times heatmap, use it. Counting does not: charts, ranges, "today" and the per-visitor-day rules stay on UTC days, because private-mode visitor ids rotate at midnight UTC and the same events must give the same numbers everywhere.

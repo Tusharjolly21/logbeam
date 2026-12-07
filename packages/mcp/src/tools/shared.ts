@@ -1,13 +1,15 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { PERIOD_PRESETS, type AnalyticsReader, type BreakdownRow, type Logger, type Period, type Principal, type SiteCatalog } from "../ports";
+import { PERIOD_PRESETS, type AnalyticsReader, type AnalyticsWriter, type BreakdownRow, type Logger, type Period, type Principal, type SiteCatalog, type WriteResult } from "../ports";
 
 export const MAX_LIMIT = 100;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Same answer for a site that does not exist and one the token cannot see, so ids cannot be probed. */
-export const SITE_NOT_FOUND = "Site not found, or this token has no access to it. Call list_sites to see the sites you can read.";
+export const SITE_NOT_FOUND = "Site not found, or this token has no access to it. Call list_sites to see the sites you can use.";
 
 export const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+/** Adds something new. Never deletes or overwrites. */
+export const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
 
 export const siteId = z.string().min(1).max(100).describe("Site id from list_sites.");
 export const periodShape = {
@@ -53,6 +55,7 @@ export function withShares<T extends Record<string, unknown>>(rows: BreakdownRow
 export interface ToolDeps {
   principal: Principal;
   reader: AnalyticsReader;
+  writer: AnalyticsWriter;
   sites: SiteCatalog;
   logger: Logger;
 }
@@ -72,6 +75,22 @@ export function scopedTool(deps: ToolDeps) {
       } catch (err) {
         deps.logger.error("mcp tool failed", { tool: name, tokenId: deps.principal.tokenId, siteId: args.site_id, error: String(err) });
         return fail("The analytics store could not answer right now. Try again in a moment.");
+      }
+    };
+}
+
+/** Wraps a site-scoped tool that adds something: checks access, turns validation errors into tool errors, hides internal errors. */
+export function writeTool(deps: ToolDeps) {
+  const allowed = new Set(deps.principal.siteIds);
+  return <A extends { site_id: string }, T>(name: string, write: (site: string, args: A) => Promise<WriteResult<T>>, answer: (value: T) => Record<string, unknown>) =>
+    async (args: A): Promise<CallToolResult> => {
+      if (!allowed.has(args.site_id)) return fail(SITE_NOT_FOUND);
+      try {
+        const r = await write(args.site_id, args);
+        return r.ok ? ok(answer(r.value)) : fail(r.error);
+      } catch (err) {
+        deps.logger.error("mcp tool failed", { tool: name, tokenId: deps.principal.tokenId, siteId: args.site_id, error: String(err) });
+        return fail("LogBeam could not save this right now. Try again in a moment.");
       }
     };
 }

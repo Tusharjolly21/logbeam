@@ -2,14 +2,14 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { describe, expect, it, vi } from "vitest";
 import { createMcpHandler, createMemoryRateLimiter, MAX_BODY_BYTES, SITE_NOT_FOUND, type AnalyticsReader } from "./index";
-import { fakeAuth, fakeReader, fakeSites, PRINCIPAL, SECRET, type Call } from "./fakes.test-helpers";
+import { fakeAuth, fakeReader, fakeSites, fakeWriter, PRINCIPAL, SECRET, type Call } from "./fakes.test-helpers";
 
 const URL_ = "https://app.logbeam.io/api/mcp";
 
 function setup(overrides: { reader?: AnalyticsReader; auth?: ReturnType<typeof fakeAuth>; limiter?: ReturnType<typeof createMemoryRateLimiter> } = {}) {
   const calls: Call[] = [];
   const logger = { error: vi.fn() };
-  const handler = createMcpHandler({ auth: overrides.auth ?? fakeAuth(), reader: overrides.reader ?? fakeReader(calls), sites: fakeSites, logger, limiter: overrides.limiter });
+  const handler = createMcpHandler({ auth: overrides.auth ?? fakeAuth(), reader: overrides.reader ?? fakeReader(calls), writer: fakeWriter(), sites: fakeSites, logger, limiter: overrides.limiter });
   return { handler, calls, logger };
 }
 
@@ -45,7 +45,7 @@ describe("HTTP layer", () => {
     expect((await handler(post(INIT, { authorization: `Basic ${SECRET}` }))).status).toBe(401);
   });
 
-  it("rejects a token without the analytics:read scope", async () => {
+  it("rejects a token that has no scope left", async () => {
     const { handler } = setup({ auth: fakeAuth({ ...PRINCIPAL, scopes: [] }) });
     expect((await handler(post(INIT, { authorization: `Bearer ${SECRET}` }))).status).toBe(403);
   });
@@ -76,7 +76,7 @@ describe("HTTP layer", () => {
 });
 
 describe("tools over MCP", () => {
-  it("advertises only read-only tools", async () => {
+  it("advertises only read-only tools to a read token", async () => {
     const client = await connect(setup().handler);
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
@@ -85,6 +85,7 @@ describe("tools over MCP", () => {
       "get_custom_events",
       "get_funnels",
       "get_goals",
+      "get_notes",
       "get_recent_visitors",
       "get_revenue",
       "get_top_pages",
@@ -94,6 +95,7 @@ describe("tools over MCP", () => {
     ]);
     for (const t of tools) expect(t.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
     expect(client.getInstructions()).toContain("list_sites");
+    expect(client.getInstructions()).toContain("Nothing here can change data.");
   });
 
   it("list_sites shows only the sites the token was given", async () => {

@@ -1,27 +1,39 @@
 import "server-only";
 import type { AccessTokenService } from "@logbeam/access-tokens";
-import { createMcpHandler } from "@logbeam/mcp";
+import { createMcpHandler, createMemoryRateLimiter } from "@logbeam/mcp";
 import { auth } from "./auth";
-import { createAccessTokensFromEnv, createAnalyticsReader, createAuthenticator, createSiteCatalog, createWorkspaceDirectory } from "./mcp-core";
+import { createAccessTokensFromEnv, createAnalyticsReader, createAnalyticsWriter, createAuthenticator, createSiteCatalog, createWorkspaceDirectory } from "./mcp-core";
 import { siteStore } from "./sites";
 import { getCrawlerStats } from "./crawlers";
 import { getFunnelStore } from "./funnels";
 import { getGoalStore } from "./goals";
+import { getNoteStore } from "./notes";
+import { createNotesApi } from "./notes-api";
 import { getStatsSource } from "./stats";
 
 // One token service and MCP handler per server process, kept across dev hot reloads.
-const g = globalThis as unknown as { __logbeamTokens?: AccessTokenService; __logbeamMcp?: (req: Request) => Promise<Response> };
+type Handler = (req: Request) => Promise<Response>;
+const g = globalThis as unknown as { __logbeamTokens?: AccessTokenService; __logbeamMcp?: Handler; __logbeamNotesApi?: Handler };
 
 export function accessTokens(): AccessTokenService {
   g.__logbeamTokens ??= createAccessTokensFromEnv(createWorkspaceDirectory(siteStore(), auth().store));
   return g.__logbeamTokens;
 }
 
-export function mcpHandler(): (req: Request) => Promise<Response> {
+const writer = () => createAnalyticsWriter({ goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore() });
+
+export function mcpHandler(): Handler {
   g.__logbeamMcp ??= createMcpHandler({
     auth: createAuthenticator(accessTokens()),
-    reader: createAnalyticsReader({ stats: getStatsSource(), goals: getGoalStore(), funnels: getFunnelStore(), crawlers: getCrawlerStats() }),
+    reader: createAnalyticsReader({ stats: getStatsSource(), goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore(), crawlers: getCrawlerStats() }),
+    writer: writer(),
     sites: createSiteCatalog(siteStore()),
   });
   return g.__logbeamMcp;
+}
+
+/** POST /api/v1/notes for deploy pipelines. 30 notes a minute per token is plenty for any pipeline. */
+export function notesApi(): Handler {
+  g.__logbeamNotesApi ??= createNotesApi({ auth: createAuthenticator(accessTokens()), writer: writer(), limiter: createMemoryRateLimiter(30) });
+  return g.__logbeamNotesApi;
 }

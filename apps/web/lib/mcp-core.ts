@@ -1,5 +1,10 @@
 import {
+  ACCESS_LEVELS,
+  accessLevelOf,
   createAccessTokenService,
+  isAccessLevel,
+  type AccessLevel,
+  type Scope,
   createMemoryTokenStore,
   createPostgresTokenStore,
   type AccessTokenService,
@@ -7,13 +12,17 @@ import {
   type WorkspaceDirectory,
 } from "@logbeam/access-tokens";
 import type { AuthStore } from "@logbeam/auth";
-import type { AnalyticsReader, Authenticator, Period, ResolvedPeriod, RevenueTotals, SiteCatalog } from "@logbeam/mcp";
+import type { AnalyticsReader, AnalyticsWriter, Authenticator, Period, ResolvedPeriod, RevenueTotals, SiteCatalog } from "@logbeam/mcp";
 import type { SiteStore } from "@logbeam/sites";
 import { poolFor } from "./db";
 import { previousRange, resolveRange, type DateRange } from "./range";
 import type { CrawlerStats } from "./crawlers/types";
 import type { FunnelStore } from "./funnels/types";
+import { FUNNEL_CREATE_ERRORS, parseFunnelSteps } from "./funnels/validate";
 import type { GoalStore } from "./goals/types";
+import { GOAL_CREATE_ERRORS, parseGoalInput } from "./goals/validate";
+import type { NoteStore } from "./notes/types";
+import { NOTE_LIMIT_ERROR, parseNoteInput } from "./notes/validate";
 import type { RevenueSummary } from "./revenue/types";
 import type { AnalyticsStore, Row } from "./stats/types";
 
@@ -24,6 +33,7 @@ export function toDateRange(period: Period, now: Date): DateRange {
   return "preset" in period ? resolveRange({ range: period.preset }, now) : resolveRange({ range: "custom", from: period.from, to: period.to }, now);
 }
 
+const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const resolved = (r: DateRange): ResolvedPeriod => ({ start: r.start.toISOString(), end: r.end.toISOString(), interval: r.interval });
 const rows = (r: Row[]) => r.map(({ key, visitors, pageviews }) => ({ key, visitors, pageviews }));
 
@@ -41,13 +51,14 @@ export interface ReaderDeps {
   stats: AnalyticsStore;
   goals: Pick<GoalStore, "list">;
   funnels: Pick<FunnelStore, "list">;
+  notes: Pick<NoteStore, "list">;
   /** Left out where AI crawlers are not tracked. */
   crawlers?: CrawlerStats;
   now?: () => Date;
 }
 
 /** The MCP server's read port, implemented with the dashboard's own queries so both always agree. */
-export function createAnalyticsReader({ stats, goals, funnels, crawlers, now = () => new Date() }: ReaderDeps): AnalyticsReader {
+export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, now = () => new Date() }: ReaderDeps): AnalyticsReader {
   const breakdown = async (siteId: string, period: Period, dimension: Parameters<AnalyticsStore["breakdown"]>[2], limit: number) => {
     const range = toDateRange(period, now());
     return { period: resolved(range), rows: rows(await stats.breakdown(siteId, range, dimension, limit)) };
@@ -130,6 +141,54 @@ export function createAnalyticsReader({ stats, goals, funnels, crawlers, now = (
       const range = toDateRange(period, now());
       return { period: resolved(range), visitors: await stats.visitors(siteId, range, limit, 0) };
     },
+    async notes(siteId, period) {
+      const range = toDateRange(period, now());
+      const list = await notes.list(siteId, utcDay(range.start.getTime()), utcDay(range.end.getTime() - 1));
+      return { period: resolved(range), notes: list.map(({ id, day, text }) => ({ id, day, text })) };
+    },
+  };
+}
+
+export interface WriterDeps {
+  goals: Pick<GoalStore, "create">;
+  funnels: Pick<FunnelStore, "create">;
+  notes: Pick<NoteStore, "add" | "list">;
+  now?: () => Date;
+}
+
+/**
+ * The MCP server's write port: the dashboard's own validation and stores, so a goal made by an AI
+ * follows the same rules as one made in the form. It only ever adds.
+ */
+export function createAnalyticsWriter({ goals, funnels, notes, now = () => new Date() }: WriterDeps): AnalyticsWriter {
+  return {
+    async createGoal(siteId, input) {
+      const parsed = parseGoalInput(input);
+      if (!parsed.ok) return parsed;
+      const r = await goals.create(siteId, parsed.value);
+      if (!r.ok) return { ok: false, error: GOAL_CREATE_ERRORS[r.error] };
+      const { id, name, kind, match } = r.goal;
+      return { ok: true, value: { id, name, kind, match } };
+    },
+    async createFunnel(siteId, input) {
+      const parsed = parseFunnelSteps(input);
+      if (!parsed.ok) return parsed;
+      const r = await funnels.create(siteId, parsed.value);
+      if (!r.ok) return { ok: false, error: FUNNEL_CREATE_ERRORS[r.error] };
+      const { id, name, steps } = r.funnel;
+      return { ok: true, value: { id, name, steps: steps.map(({ name, kind, match }) => ({ name, kind, match })) } };
+    },
+    async addNote(siteId, input) {
+      const parsed = parseNoteInput({ day: input.day ?? utcDay(now().getTime()), text: input.text });
+      if (!parsed.ok) return parsed;
+      const { day, text } = parsed.value;
+      // A retried deploy step or a repeated AI call must not stack the same note twice.
+      const same = (await notes.list(siteId, day, day)).find((n) => n.text === text);
+      if (same) return { ok: true, value: { note: { id: same.id, day, text }, existed: true } };
+      const r = await notes.add(siteId, parsed.value);
+      if (!r.ok) return { ok: false, error: NOTE_LIMIT_ERROR };
+      return { ok: true, value: { note: { id: r.note.id, day: r.note.day, text: r.note.text }, existed: false } };
+    },
   };
 }
 
@@ -144,7 +203,11 @@ export function createSiteCatalog(store: Pick<SiteStore, "listForWorkspace">): S
 export function createWorkspaceDirectory(sites: Pick<SiteStore, "listSiteIds">, auth: Pick<AuthStore, "findWorkspace">): WorkspaceDirectory {
   return {
     siteIds: (workspaceId) => sites.listSiteIds(workspaceId),
-    isMember: async (workspaceId, userId) => (await auth.findWorkspace(workspaceId, userId)) !== null,
+    // Same rule as the dashboard (lib/site-access.ts): viewers cannot change a site.
+    memberAccess: async (workspaceId, userId) => {
+      const ws = await auth.findWorkspace(workspaceId, userId);
+      return ws ? (ws.role === "viewer" ? "view" : "edit") : null;
+    },
   };
 }
 
@@ -169,15 +232,43 @@ const MESSAGES: Record<CreateError, string> = {
   no_sites: "Pick at least one site.",
   unknown_site: "One of the sites no longer exists. Reload and try again.",
   invalid_expiry: "Pick an expiry.",
-  invalid_scope: "Unknown permission.",
+  invalid_scope: "Choose what the token can do.",
   too_many_tokens: "This workspace has 50 active tokens. Revoke one first.",
 };
 export const tokenErrorMessage = (e: CreateError) => MESSAGES[e];
 
+const appUrl = (env: Env) => (env.LOGBEAM_APP_URL || "https://app.logbeam.io").replace(/\/+$/, "");
+
 /** Public URL of the MCP endpoint, shown in setup instructions. */
 export function mcpUrl(env: Env = process.env): string {
-  return `${(env.LOGBEAM_APP_URL || "https://app.logbeam.io").replace(/\/+$/, "")}/api/mcp`;
+  return `${appUrl(env)}/api/mcp`;
 }
+
+/** Public URL of the notes endpoint for deploy pipelines. */
+export function notesApiUrl(env: Env = process.env): string {
+  return `${appUrl(env)}/api/v1/notes`;
+}
+
+/** The access levels offered when creating a token, in the order shown. */
+export const ACCESS_CHOICES: { value: AccessLevel; label: string; help: string }[] = [
+  { value: "read", label: "Read only", help: "Answers questions about traffic, goals, revenue and more. Changes nothing." },
+  { value: "write", label: "Read and add", help: "Can also add goals, funnels and chart notes when you ask. Never deletes or edits anything." },
+  { value: "notes", label: "Notes only", help: "For deploy pipelines. Adds chart notes like \"Deployed v2.3\" and reads nothing." },
+];
+const ACCESS_LABEL = Object.fromEntries(ACCESS_CHOICES.map((c) => [c.value, c.label])) as Record<AccessLevel, string>;
+
+export function parseAccess(value: unknown): AccessLevel | undefined {
+  return isAccessLevel(value) ? value : undefined;
+}
+
+/** Label for a token's scopes, as shown in the token list. */
+export function accessLabel(scopes: readonly Scope[]): string {
+  const level = accessLevelOf(scopes);
+  return level ? ACCESS_LABEL[level] : scopes.join(", ");
+}
+
+/** Whether a token with these scopes can add anything. */
+export const canAdd = (scopes: readonly Scope[]) => scopes.some((s) => !ACCESS_LEVELS.read.includes(s));
 
 /** Expiry choices offered in the form. null = never. */
 export const EXPIRY_CHOICES: { value: string; days: number | null; label: string }[] = [

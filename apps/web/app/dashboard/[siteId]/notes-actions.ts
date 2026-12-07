@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getNoteStore, MAX_NOTES_PER_SITE } from "@/lib/notes";
-import { parseNoteInput } from "@/lib/notes/validate";
+import { getNoteStore } from "@/lib/notes";
+import { NOTE_LIMIT_ERROR, parseNoteInput } from "@/lib/notes/validate";
 import { editableSite } from "@/lib/site-access";
 
 export interface NoteFormState {
@@ -17,7 +17,7 @@ export async function createNote(prev: NoteFormState, form: FormData): Promise<N
   const input = parseNoteInput({ day: form.get("day"), text: form.get("text") });
   if (!input.ok) return { error: input.error };
   const result = await getNoteStore().add(access.siteId, input.value);
-  if (!result.ok) return { error: `A site can have at most ${MAX_NOTES_PER_SITE} notes. Delete one first.` };
+  if (!result.ok) return { error: NOTE_LIMIT_ERROR };
   revalidatePath(`/dashboard/${access.siteId}`);
   return { saved: (prev.saved ?? 0) + 1 };
 }

@@ -35,29 +35,10 @@ const EMPTY_LABEL: Record<BreakdownDimension, string> = {
   hostname: "(unknown)",
 };
 
-/** list_sites, the overview, top pages and sources, and any other breakdown. */
+/** The overview, top pages and sources, and any other breakdown. */
 export function registerTrafficTools(server: McpServer, deps: ToolDeps): void {
-  const { principal, reader, sites, logger } = deps;
+  const { reader } = deps;
   const scoped = scopedTool(deps);
-  const allowed = new Set(principal.siteIds);
-
-  server.registerTool(
-    "list_sites",
-    {
-      title: "List sites",
-      description: "Lists the websites this connection can read, with their ids. Call this first to get a site_id.",
-      annotations: READ_ONLY,
-    },
-    async () => {
-      try {
-        const all = await sites.listForWorkspace(principal.workspaceId);
-        return ok({ sites: all.filter((s) => allowed.has(s.id)).map((s) => ({ site_id: s.id, name: s.name, domain: s.domain })) });
-      } catch (err) {
-        logger.error("mcp tool failed", { tool: "list_sites", tokenId: principal.tokenId, error: String(err) });
-        return fail("Could not load sites right now. Try again in a moment.");
-      }
-    },
-  );
 
   server.registerTool(
     "get_traffic_overview",

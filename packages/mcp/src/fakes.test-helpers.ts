@@ -1,4 +1,4 @@
-import type { AnalyticsReader, Authenticator, Period, Principal, SiteCatalog } from "./ports";
+import type { AnalyticsReader, AnalyticsWriter, Authenticator, Period, Principal, SiteCatalog } from "./ports";
 
 export const PRINCIPAL: Principal = { tokenId: "tok1", workspaceId: "ws1", siteIds: ["s1", "s2"], scopes: ["analytics:read"] };
 export const SECRET = "lb_at_good";
@@ -102,6 +102,10 @@ export function fakeReader(calls: Call[] = []): AnalyticsReader {
         visitors: [{ visitorId: "v1", firstSeen: "2026-12-04T10:00:00Z", lastSeen: "2026-12-04T10:05:00Z", pageviews: 3, events: 1, entryPath: "/", entryReferrer: "", country: "DE", device: "desktop", browser: "Firefox", os: "Linux" }],
       };
     },
+    async notes(siteId, period) {
+      calls.push({ method: "notes", siteId, period });
+      return { period: P, notes: [{ id: "n1", day: "2026-12-01", text: "Launched on Product Hunt" }] };
+    },
     async topPages(siteId, period, limit) {
       calls.push({ method: "topPages", siteId, period, limit });
       return { period: P, rows: [{ key: "/", visitors: 3, pageviews: 5 }, { key: "/pricing", visitors: 1, pageviews: 1 }] };
@@ -109,6 +113,27 @@ export function fakeReader(calls: Call[] = []): AnalyticsReader {
     async topSources(siteId, period, limit) {
       calls.push({ method: "topSources", siteId, period, limit });
       return { period: P, rows: [{ key: "google.com", visitors: 62, pageviews: 90 }, { key: "", visitors: 25, pageviews: 30 }, { key: "news.ycombinator.com", visitors: 13, pageviews: 13 }] };
+    },
+  };
+}
+
+export type Write = { method: string; siteId: string; input: unknown };
+
+/** Accepts everything except a goal on /taken and a note saying "again" (which already exists). */
+export function fakeWriter(writes: Write[] = []): AnalyticsWriter {
+  return {
+    async createGoal(siteId, input) {
+      writes.push({ method: "createGoal", siteId, input });
+      if (input.match === "/taken") return { ok: false, error: "A goal for this already exists." };
+      return { ok: true, value: { id: "g9", name: input.name ?? `Visit ${input.match}`, kind: input.kind, match: input.match } };
+    },
+    async createFunnel(siteId, input) {
+      writes.push({ method: "createFunnel", siteId, input });
+      return { ok: true, value: { id: "f9", name: input.name, steps: input.steps.map((s) => ({ kind: s.kind, match: s.match, name: s.name ?? s.match })) } };
+    },
+    async addNote(siteId, input) {
+      writes.push({ method: "addNote", siteId, input });
+      return { ok: true, value: { note: { id: "n9", day: input.day ?? "2026-12-04", text: input.text }, existed: input.text === "again" } };
     },
   };
 }

@@ -5,14 +5,22 @@ import { createMemorySiteStore } from "@logbeam/sites";
 import { describe, expect, it } from "vitest";
 import {
   createAnalyticsReader,
+  createAnalyticsWriter,
   createAuthenticator,
   createSiteCatalog,
   createWorkspaceDirectory,
+  accessLabel,
+  canAdd,
   mcpUrl,
+  notesApiUrl,
+  parseAccess,
   parseExpiry,
   toDateRange,
 } from "./mcp-core";
 import { MemoryCrawlerStats } from "./crawlers/memory";
+import { MemoryFunnelStore } from "./funnels/memory-store";
+import { MemoryGoalStore } from "./goals/memory-store";
+import { MemoryNoteStore } from "./notes/memory-store";
 import { MemoryStats, type StoredEvent } from "./stats/memory";
 
 const now = new Date("2026-12-04T15:30:00Z");
@@ -38,7 +46,7 @@ describe("toDateRange", () => {
 });
 
 describe("analytics reader", () => {
-  const reader = createAnalyticsReader({ stats: new MemoryStats(EVENTS), goals: { list: async () => [] }, funnels: { list: async () => [] }, now: () => now });
+  const reader = createAnalyticsReader({ stats: new MemoryStats(EVENTS), goals: { list: async () => [] }, funnels: { list: async () => [] }, notes: { list: async () => [] }, now: () => now });
 
   it("returns the same totals the dashboard computes, with the previous period", async () => {
     const r = await reader.overview("s1", { preset: "7d" });
@@ -95,6 +103,7 @@ describe("analytics reader, wider tools", () => {
     stats: new MemoryStats(events),
     goals: { list: async (site) => (site === "s1" ? [goal] : []) },
     funnels: { list: async (site) => (site === "s1" ? [funnel] : []) },
+    notes: { list: async () => [] },
     crawlers,
     now: () => now,
   });
@@ -115,7 +124,7 @@ describe("analytics reader, wider tools", () => {
 
   it("reports AI crawlers, or null where they are not tracked", async () => {
     expect(await reader.aiCrawlers("s1", week, 5)).toMatchObject({ requests: 1, providers: ["OpenAI"], rows: [{ crawler: "GPTBot", path: "/docs" }] });
-    const untracked = createAnalyticsReader({ stats: new MemoryStats(events), goals: { list: async () => [] }, funnels: { list: async () => [] }, now: () => now });
+    const untracked = createAnalyticsReader({ stats: new MemoryStats(events), goals: { list: async () => [] }, funnels: { list: async () => [] }, notes: { list: async () => [] }, now: () => now });
     expect(await untracked.aiCrawlers("s1", week, 5)).toBeNull();
   });
 
@@ -142,15 +151,86 @@ describe("analytics reader, wider tools", () => {
   });
 });
 
+describe("analytics writer", () => {
+  function setup() {
+    const goals = new MemoryGoalStore();
+    const funnels = new MemoryFunnelStore();
+    const notes = new MemoryNoteStore(() => now);
+    return { goals, funnels, notes, writer: createAnalyticsWriter({ goals, funnels, notes, now: () => now }) };
+  }
+
+  it("creates goals with the dashboard's rules and messages", async () => {
+    const { writer, goals } = setup();
+    expect(await writer.createGoal("s1", { kind: "page", match: "/pricing" })).toMatchObject({ ok: true, value: { name: "Visit /pricing", kind: "page", match: "/pricing" } });
+    expect(await writer.createGoal("s1", { kind: "page", match: "/pricing", name: "Again" })).toEqual({ ok: false, error: "A goal for this already exists." });
+    expect(await writer.createGoal("s1", { kind: "page", match: "pricing" })).toMatchObject({ ok: false, error: expect.stringContaining("starts with /") });
+    expect(await writer.createGoal("s1", { kind: "event", match: "page_view" })).toMatchObject({ ok: false, error: expect.stringContaining("reserved") });
+    expect(await goals.list("s1")).toHaveLength(1);
+    expect(await goals.list("s2")).toEqual([]);
+  });
+
+  it("creates funnels from steps, checking each step like a goal", async () => {
+    const { writer, funnels } = setup();
+    const r = await writer.createFunnel("s1", { name: " Checkout ", steps: [{ kind: "page", match: "/pricing" }, { kind: "event", match: "purchase", name: "Paid" }] });
+    expect(r).toMatchObject({ ok: true, value: { name: "Checkout", steps: [{ name: "Visit /pricing", kind: "page", match: "/pricing" }, { name: "Paid", kind: "event", match: "purchase" }] } });
+    expect(await writer.createFunnel("s1", { name: "Checkout", steps: [{ kind: "page", match: "/a" }, { kind: "page", match: "/b" }] })).toEqual({ ok: false, error: "A funnel with this name already exists." });
+    expect(await writer.createFunnel("s1", { name: "Bad", steps: [{ kind: "page", match: "/a" }, { kind: "page", match: "b" }] })).toMatchObject({ ok: false, error: expect.stringMatching(/^Step 2: /) });
+    expect(await writer.createFunnel("s1", { name: "Twice", steps: [{ kind: "page", match: "/a" }, { kind: "page", match: "/a" }] })).toEqual({ ok: false, error: "The same step cannot come twice in a row." });
+    expect(await writer.createFunnel("s1", { name: "Short", steps: [{ kind: "page", match: "/a" }] })).toMatchObject({ ok: false });
+    expect(await funnels.list("s1")).toHaveLength(1);
+  });
+
+  it("adds a note on today by default and never stacks the same note twice", async () => {
+    const { writer, notes } = setup();
+    const first = await writer.addNote("s1", { text: "  Deployed   v2.3 " });
+    expect(first).toMatchObject({ ok: true, value: { existed: false, note: { day: "2026-12-04", text: "Deployed v2.3" } } });
+    const again = await writer.addNote("s1", { text: "Deployed v2.3", day: "2026-12-04" });
+    expect(again).toMatchObject({ ok: true, value: { existed: true } });
+    if (!first.ok || !again.ok) throw new Error("add");
+    expect(again.value.note.id).toBe(first.value.note.id);
+    expect(await writer.addNote("s1", { text: "Deployed v2.3", day: "2026-12-03" })).toMatchObject({ ok: true, value: { existed: false } });
+    expect(await writer.addNote("s1", { text: "x", day: "2026-02-30" })).toEqual({ ok: false, error: "Pick a day." });
+    expect(await notes.list("s1", "2026-12-01", "2026-12-31")).toHaveLength(2);
+  });
+
+  it("reads back the notes of a period", async () => {
+    const { writer, notes } = setup();
+    await writer.addNote("s1", { text: "Old", day: "2026-11-01" });
+    await writer.addNote("s1", { text: "Launch", day: "2026-12-01" });
+    const reader = createAnalyticsReader({ stats: new MemoryStats([]), goals: { list: async () => [] }, funnels: { list: async () => [] }, notes, now: () => now });
+    expect((await reader.notes("s1", { preset: "7d" })).notes.map((n) => n.text)).toEqual(["Launch"]);
+  });
+});
+
+describe("workspace directory", () => {
+  it("treats viewers as read-only and former members as nobody", async () => {
+    const roles: Record<string, "owner" | "admin" | "viewer"> = { u1: "owner", u2: "admin", u3: "viewer" };
+    const dir = createWorkspaceDirectory(
+      { listSiteIds: async () => [] },
+      { findWorkspace: async (ws, user) => (roles[user] ? { id: ws, name: "W", role: roles[user]! } : null) },
+    );
+    expect(await Promise.all(["u1", "u2", "u3", "u4"].map((u) => dir.memberAccess("ws1", u)))).toEqual(["edit", "edit", "view", null]);
+  });
+});
+
 describe("helpers", () => {
   it("parses expiry choices", () => {
     expect(parseExpiry("90")).toBe(90);
     expect(parseExpiry("never")).toBeNull();
     expect(parseExpiry("7")).toBeUndefined();
   });
-  it("builds the endpoint URL", () => {
+  it("builds the endpoint URLs", () => {
     expect(mcpUrl({})).toBe("https://app.logbeam.io/api/mcp");
     expect(mcpUrl({ LOGBEAM_APP_URL: "http://localhost:3000/" })).toBe("http://localhost:3000/api/mcp");
+    expect(notesApiUrl({ LOGBEAM_APP_URL: "http://localhost:3000/" })).toBe("http://localhost:3000/api/v1/notes");
+  });
+  it("names access levels and reads them from the form", () => {
+    expect(parseAccess("notes")).toBe("notes");
+    expect(parseAccess("admin")).toBeUndefined();
+    expect(accessLabel(["analytics:write", "analytics:read"])).toBe("Read and add");
+    expect(accessLabel(["notes:write"])).toBe("Notes only");
+    expect(canAdd(["analytics:read"])).toBe(false);
+    expect(canAdd(["notes:write"])).toBe(true);
   });
 });
 
@@ -165,7 +245,8 @@ describe("end to end: token → /api/mcp → real query layer", () => {
     const tokens = createAccessTokenService({ store: createMemoryTokenStore(), directory: createWorkspaceDirectory(siteStore, authStore), now: () => now });
     const handler = createMcpHandler({
       auth: createAuthenticator(tokens),
-      reader: createAnalyticsReader({ stats: new MemoryStats(EVENTS), goals: { list: async () => [] }, funnels: { list: async () => [] }, now: () => now }),
+      reader: createAnalyticsReader({ stats: new MemoryStats(EVENTS), goals: { list: async () => [] }, funnels: { list: async () => [] }, notes: { list: async () => [] }, now: () => now }),
+      writer: createAnalyticsWriter({ goals: new MemoryGoalStore(), funnels: new MemoryFunnelStore(), notes: new MemoryNoteStore() }),
       sites: createSiteCatalog(siteStore),
       logger: { error: () => {} },
     });
@@ -194,6 +275,22 @@ describe("end to end: token → /api/mcp → real query layer", () => {
     const hidden = await (await call(handler, secret, "get_top_pages", { site_id: "s2" })).json();
     expect(hidden.result.isError).toBe(true);
     expect(JSON.stringify(hidden)).not.toContain("/secret");
+  });
+
+  it("a read and add token creates a goal that the read tools then report", async () => {
+    const { handler, tokens } = await setup();
+    const t = await tokens.create({ workspaceId: "ws1", userId: "u1", name: "Writer", siteIds: ["s1"], access: "write", expiresInDays: 30 });
+    if (!t.ok) throw new Error(t.error);
+    const made = await (await call(handler, t.secret, "create_goal", { site_id: "s1", kind: "page", match: "/pricing" })).json();
+    expect(made.result.structuredContent.goal).toMatchObject({ name: "Visit /pricing", match: "/pricing" });
+    const blocked = await (await call(handler, t.secret, "create_goal", { site_id: "s2", kind: "page", match: "/pricing" })).json();
+    expect(blocked.result.isError).toBe(true);
+  });
+
+  it("a read token is not offered tools that add", async () => {
+    const { handler, secret } = await setup();
+    const r = await (await call(handler, secret, "add_note", { site_id: "s1", text: "Hi" })).json();
+    expect(r.result?.isError ?? r.error).toBeTruthy();
   });
 
   it("stops answering once the token is revoked", async () => {
