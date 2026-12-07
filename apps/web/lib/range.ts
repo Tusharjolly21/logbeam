@@ -3,7 +3,7 @@
  * comes later with the sites table.
  */
 
-export type Preset = "today" | "yesterday" | "7d" | "30d" | "90d" | "custom";
+export type Preset = "today" | "yesterday" | "7d" | "30d" | "90d" | "12m" | "24m" | "custom";
 export type Interval = "hour" | "day";
 
 export interface DateRange {
@@ -21,12 +21,14 @@ export const PRESETS: { value: Exclude<Preset, "custom">; label: string }[] = [
   { value: "7d", label: "Last 7 days" },
   { value: "30d", label: "Last 30 days" },
   { value: "90d", label: "Last 90 days" },
+  { value: "12m", label: "Last 12 months" },
+  { value: "24m", label: "Last 24 months" },
 ];
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
-/** Longest custom range we allow, to keep queries bounded. */
-export const MAX_RANGE_DAYS = 366;
+/** Longest custom range we allow (24 months plus a leap day), to keep queries bounded. */
+export const MAX_RANGE_DAYS = 731;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function startOfUtcDay(d: Date): Date {
@@ -66,6 +68,10 @@ export function resolveRange(params: { range?: string; from?: string; to?: strin
       return make("30d", new Date(tomorrow.getTime() - 30 * DAY), tomorrow);
     case "90d":
       return make("90d", new Date(tomorrow.getTime() - 90 * DAY), tomorrow);
+    case "12m":
+      return make("12m", new Date(tomorrow.getTime() - 365 * DAY), tomorrow);
+    case "24m":
+      return make("24m", new Date(tomorrow.getTime() - 730 * DAY), tomorrow);
     case "custom": {
       let from = parseDay(params.from);
       let to = parseDay(params.to);
