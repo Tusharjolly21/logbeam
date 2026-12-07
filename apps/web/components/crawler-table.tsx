@@ -1,0 +1,54 @@
+import { PURPOSE_LABELS, type CrawlerRow } from "@/lib/crawlers/types";
+import { formatCount, formatDateTime } from "@/lib/format";
+import { EmptyState } from "./card";
+import { PURPOSE_COLORS } from "./crawler-chart";
+import { InboxIcon } from "./icons";
+
+/** Requested pages, busiest first: which crawler asked for each page, why, how often and when last. */
+export function CrawlerTable({ rows, siteDomain, timeZone }: { rows: CrawlerRow[]; siteDomain: string; timeZone: string }) {
+  if (rows.length === 0)
+    return (
+      <EmptyState icon={<InboxIcon />} title="No crawler requests match">
+        Try another purpose or provider, or a longer date range.
+      </EmptyState>
+    );
+  return (
+    <div className="tray mt-4 overflow-x-auto">
+      <table className="dtable min-w-[680px]">
+        <thead>
+          <tr>
+            <th className="text-left">Page</th>
+            <th className="text-left">Crawler</th>
+            <th className="text-left">Purpose</th>
+            <th className="text-right">Last seen</th>
+            <th className="w-24 text-right">Requests</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            // The host only adds information when it is not the site's own domain (www, for example).
+            const page = r.host && r.host !== siteDomain ? `${r.host}${r.path}` : r.path;
+            return (
+              <tr key={`${r.host}|${r.path}|${r.crawler}|${r.purpose}`}>
+                <td className="max-w-72 truncate font-medium" title={`${r.host}${r.path}`}>
+                  {page}
+                </td>
+                <td>
+                  <span className="font-medium">{r.crawler}</span> <span className="text-muted">· {r.provider}</span>
+                </td>
+                <td>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden className="size-2 rounded-full" style={{ background: PURPOSE_COLORS[r.purpose] }} />
+                    {PURPOSE_LABELS[r.purpose]}
+                  </span>
+                </td>
+                <td className="tabular text-right text-muted">{formatDateTime(r.lastSeen, timeZone)}</td>
+                <td className="tabular text-right font-medium">{formatCount(r.requests)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

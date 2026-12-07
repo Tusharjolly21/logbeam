@@ -115,7 +115,7 @@ export default async function SiteSettingsPage({
         </p>
       </section>
 
-      <section className={section}>
+      <section id="crawlers" className={`${section} scroll-mt-24`}>
         <h2 className={heading}>AI crawlers</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           Crawlers such as GPTBot and ClaudeBot do not run the tracking script, so your server has to tell LogBeam about them. Send the requests you serve to the crawler endpoint with this key; LogBeam keeps only the ones from known AI crawlers and drops the query string. The key is secret: keep it on your server.
