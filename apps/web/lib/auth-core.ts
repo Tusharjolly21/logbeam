@@ -1,4 +1,4 @@
-import { createAuthService, createMemoryStore, createPostgresStore, type AuthError, type AuthStore } from "@logbeam/auth";
+import { createAuthService, createMemoryStore, createPostgresStore, type AuthError, type AuthNotifier, type AuthStore } from "@logbeam/auth";
 import { poolFor } from "./db";
 
 export const SESSION_COOKIE = "lb_session";
@@ -11,14 +11,17 @@ export type AuthService = ReturnType<typeof createAuthService>;
  * Postgres when DATABASE_URL is set (apply db/postgres/001_auth.sql first). In demo mode without a
  * database, an in-memory store is used: accounts last until the server restarts.
  */
-export function createAuthFromEnv(env: Env = process.env): { service: AuthService; store: AuthStore; persistent: boolean } {
+export function createAuthFromEnv(
+  env: Env = process.env,
+  notifier?: AuthNotifier,
+): { service: AuthService; store: AuthStore; persistent: boolean } {
   if (env.DATABASE_URL) {
     const store = createPostgresStore(poolFor(env.DATABASE_URL));
-    return { service: createAuthService({ store }), store, persistent: true };
+    return { service: createAuthService({ store, notifier }), store, persistent: true };
   }
   if (env.LOGBEAM_DEMO_DATA === "1") {
     const store = createMemoryStore();
-    return { service: createAuthService({ store }), store, persistent: false };
+    return { service: createAuthService({ store, notifier }), store, persistent: false };
   }
   throw new Error("No account database configured: set DATABASE_URL (or LOGBEAM_DEMO_DATA=1 for a throwaway in-memory store)");
 }
@@ -33,7 +36,10 @@ const MESSAGES: Record<AuthError, string> = {
   weak_password: "Use a password of at least 10 characters.",
   email_taken: "An account with this email already exists. Log in instead.",
   invalid_credentials: "Wrong email or password.",
-  rate_limited: "Too many attempts. Try again in 15 minutes.",
+  rate_limited: "Too many attempts. Try again later.",
+  invalid_token: "This link has expired or was already used. Ask for a new one.",
+  already_verified: "Your email is already verified.",
+  email_unavailable: "We could not send the email. Try again in a few minutes.",
 };
 
 export function authErrorMessage(error: AuthError): string {

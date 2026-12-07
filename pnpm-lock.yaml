@@ -60,6 +60,9 @@ importers:
       '@logbeam/billing':
         specifier: workspace:*
         version: link:../../packages/billing
+      '@logbeam/mailer':
+        specifier: workspace:*
+        version: link:../../packages/mailer
       '@logbeam/mcp':
         specifier: workspace:*
         version: link:../../packages/mcp

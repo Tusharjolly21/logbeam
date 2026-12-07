@@ -3,11 +3,16 @@ import { createGuards } from "@logbeam/auth";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createAuthFromEnv, SESSION_COOKIE } from "./auth-core";
+import { createAuthNotifier, emailBaseUrl } from "./auth-emails";
+import { mail } from "./mail";
 
 // One service (and Postgres pool) per server process, kept across dev hot reloads.
 const g = globalThis as unknown as { __logbeamAuth?: ReturnType<typeof createAuthFromEnv> };
 export function auth() {
-  g.__logbeamAuth ??= createAuthFromEnv();
+  if (!g.__logbeamAuth) {
+    const { mailer, replyTo } = mail();
+    g.__logbeamAuth = createAuthFromEnv(process.env, createAuthNotifier({ mailer, replyTo, baseUrl: () => emailBaseUrl(process.env) }));
+  }
   return g.__logbeamAuth;
 }
 
