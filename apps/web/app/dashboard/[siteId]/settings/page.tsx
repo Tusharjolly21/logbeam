@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Notice } from "@/components/card";
 import { CodeBlock } from "@/components/code-block";
 import { CopyButton } from "@/components/copy-button";
+import { InstallCheck } from "@/components/install-check";
 import { getCurrentWorkspace } from "@/lib/auth";
+import { readInstallStatus } from "@/lib/install-status";
 import { scriptUrl } from "@/lib/sites-core";
 import { getSiteForPage } from "@/lib/sites";
 import { revenueKeys } from "@/lib/revenue-keys";
@@ -33,6 +35,7 @@ export default async function SiteSettingsPage({
   const collectorUrl = process.env.LOGBEAM_COLLECTOR_URL || "https://collect.logbeam.io";
   const share = await shareLinks().status(workspace.id, site.id);
   const shareToken = share.ok && share.value ? share.value.token : null;
+  const installStatus = await readInstallStatus(site.id);
 
   const section = "card p-5 sm:p-6";
   const heading = "font-display text-base font-semibold tracking-tight";
@@ -40,11 +43,11 @@ export default async function SiteSettingsPage({
     <div className="max-w-3xl space-y-5">
       {created && (
         <Notice tone="good" title={`${site.domain} is added.`}>
-          Paste the snippet below into every page, then open your site: visits show up on the dashboard within a few seconds.
+          Paste the snippet below into every page, then open your site. The check under the snippet turns green as soon as the first visit arrives.
         </Notice>
       )}
 
-      <section className={section}>
+      <section id="install" className={`${section} scroll-mt-24`}>
         <h2 className={heading}>Install</h2>
         <p className="mt-1 text-sm text-muted">
           Add this to the <code className="rounded bg-surface-0 px-1 py-0.5 text-[0.8rem] text-ink ring-1 ring-line">&lt;head&gt;</code> of every page on {site.domain}.
@@ -52,6 +55,7 @@ export default async function SiteSettingsPage({
         <div className="mt-4">
           <CodeBlock label="Tracking script" text={snippet} copyLabel="Copy snippet" />
         </div>
+        <InstallCheck siteId={site.id} domain={site.domain} initial={installStatus} />
         <dl className="mt-5 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">
           <dt className="text-muted">Project key</dt>
           <dd className="flex min-w-0 items-center gap-2">
@@ -128,7 +132,7 @@ export default async function SiteSettingsPage({
         <section className="card border-critical/30 p-5 sm:p-6">
           <h2 className={heading}>Delete site</h2>
           <p className="mt-1 text-sm leading-relaxed text-muted">
-            Removes {site.domain} from this workspace and stops accepting its events. Events already collected stay in storage for now.
+            Removes {site.domain} from this workspace, stops accepting its events and permanently deletes the events already collected. This cannot be undone.
           </p>
           <DeleteSiteForm siteId={site.id} domain={site.domain} />
         </section>

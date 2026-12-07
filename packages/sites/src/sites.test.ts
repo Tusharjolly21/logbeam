@@ -15,6 +15,8 @@ import {
   normalizeDomain,
   isTimeZone,
   parseOrigins,
+  type SiteDirectory,
+  type SiteRef,
   type SiteStore,
 } from "./index";
 
@@ -55,9 +57,9 @@ describe("installSnippet", () => {
   });
 });
 
-function serviceTests(name: string, makeStore: () => Promise<SiteStore>) {
+function serviceTests(name: string, makeStore: () => Promise<SiteStore & SiteDirectory>) {
   describe(name, () => {
-    let store: SiteStore;
+    let store: SiteStore & SiteDirectory;
     beforeEach(async () => {
       store = await makeStore();
     });
@@ -81,6 +83,25 @@ function serviceTests(name: string, makeStore: () => Promise<SiteStore>) {
       expect(await svc.remove("w2", r.value.id)).toBe(false);
       expect(await svc.remove("w1", r.value.id)).toBe(true);
       expect(await svc.forCollector(r.value.publicKey)).toBeNull();
+    });
+
+    it("lists every site of every workspace for maintenance jobs", async () => {
+      const svc = createSiteService(store);
+      expect(await store.listAllSites()).toEqual([]);
+      const a = await svc.create("w1", { domain: "a.example.com" }, { maxSites: 5 });
+      const b = await svc.create("w2", { domain: "b.example.com" }, { maxSites: 5 });
+      const c = await svc.create("w1", { domain: "c.example.com" }, { maxSites: 5 });
+      if (!a.ok || !b.ok || !c.ok) throw new Error("create");
+      const byId = (x: SiteRef, y: SiteRef) => x.id.localeCompare(y.id);
+      expect((await store.listAllSites()).sort(byId)).toEqual(
+        [
+          { id: a.value.id, workspaceId: "w1" },
+          { id: b.value.id, workspaceId: "w2" },
+          { id: c.value.id, workspaceId: "w1" },
+        ].sort(byId),
+      );
+      await svc.remove("w1", a.value.id);
+      expect((await store.listAllSites()).map((s) => s.id).sort()).toEqual([b.value.id, c.value.id].sort());
     });
 
     it("shows times in UTC until a time zone is set, keeps it when it is not sent, and rejects unknown zones", async () => {

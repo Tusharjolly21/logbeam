@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { login, signup, type AuthFormState } from "./actions";
 
@@ -13,7 +14,14 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <input name="email" type="email" autoComplete={mode === "login" ? "username" : "email"} defaultValue={state.email} required className={input} />
       </label>
       <label className="block">
-        <span className="text-sm font-medium">Password</span>
+        <span className="flex items-baseline justify-between">
+          <span className="text-sm font-medium">Password</span>
+          {mode === "login" && (
+            <Link href="/forgot-password" className="text-xs font-medium text-accent hover:underline">
+              Forgot password?
+            </Link>
+          )}
+        </span>
         <input
           name="password"
           type="password"

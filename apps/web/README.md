@@ -14,13 +14,25 @@ Open http://localhost:3000/signup, create an account and add a site. With `LOGBE
 
 ## Run it on real events
 
-Set `CLICKHOUSE_URL` (plus user, password, database) to read the events the collector writes into `logbeam.events` (schema in `db/clickhouse/001_events.sql`). The dashboard only reads; it sets `readonly=1` on every query.
+Set `CLICKHOUSE_URL` (plus user, password, database) to read the events the collector writes into `logbeam.events` (schema in `db/clickhouse/001_events.sql`). Dashboard queries only read; they set `readonly=1`. The one exception is deleting events (data retention and deleted sites, below), so the ClickHouse user needs the `ALTER DELETE` grant on `logbeam.events`.
 
 ## Sites
 
 Each workspace has its own sites (`packages/sites`, table in `db/postgres/002_sites.sql`). Adding a site gives it a public project key (`lb_live_…`), default allowed origins (the domain and its www), and an install snippet on its settings page. URLs are per site: `/dashboard/<siteId>` (overview) and `/dashboard/<siteId>/settings`; `/dashboard` goes to the first site, or to `/sites/new` when there are none. New sections go in `components/site-tabs.tsx`.
 
 The site limit is a placeholder (`LOGBEAM_MAX_SITES`, default 5) until billing supplies plan entitlements; `siteLimit()` in `lib/sites-core.ts` is the one place to swap. The collector can look sites up with `createSiteService(store).forCollector(key)`, which returns the shape its `getSite` dependency expects.
+
+Deleting a site deletes its Postgres rows (goals, funnels, notes, keys, share link cascade) and then its events in ClickHouse. If the event delete fails, the site is still gone and the next retention run removes its events.
+
+## Data retention
+
+`GET` or `POST /api/cron/retention` with `Authorization: Bearer $CRON_SECRET` runs one retention pass (`lib/retention`). Schedule it once a day: Vercel Cron sends exactly that request when `CRON_SECRET` is set; any other scheduler can `curl -X POST`. Without `CRON_SECRET` the route answers 404. A pass:
+
+- Deletes each site's events older than its workspace's retention: the start of the UTC day that many calendar months ago. On LogBeam Cloud this is the plan's retention (12, 24 or 48 months). When access lapses (trial ended, payment on hold, expired), the last plan's retention still applies, so nothing is wiped the day a trial ends. Self-hosted builds keep everything unless `LOGBEAM_RETENTION_MONTHS` is set.
+- Deletes events of sites that no longer exist. It refuses when Postgres lists no sites at all while ClickHouse holds events, which points to a wrong `DATABASE_URL` rather than a real wipe.
+- Skips the run while an earlier delete is still being applied, and counts before deleting, so a quiet day queues no work. Deletes are ClickHouse mutations (`ALTER TABLE events DELETE`), applied in the background.
+
+It answers with a JSON report (cutoff, sites and matched rows per retention, orphaned sites, workspaces whose plan lookup failed) and logs the same line. `lib/retention/clickhouse.integration.test.ts` runs the real SQL when `CLICKHOUSE_PARITY_URL` is set, in its own database.
 
 ## How numbers are counted
 
@@ -48,13 +60,32 @@ Rules live in `lib/realtime/clickhouse.ts`, mirrored by `lib/realtime/memory.ts`
 
 In demo mode the feed is generated per minute from a fixed seed, so visitors keep their pages between polls and new ones keep arriving.
 
+## Install check and On hold
+
+A site is **On hold** until LogBeam has received its first page view or custom event (`identify` does not count), and **live** after that. The header shows an On hold chip linking to the install section of site settings, where a live check under the snippet polls `GET /api/sites/<siteId>/install-status` every 3 seconds while waiting (backing off to 60 seconds on errors, pausing when hidden), then once a minute to keep "last event" fresh. When the first event lands, the page refreshes so the chip goes away.
+
+The check reads the newest event of the site (`ORDER BY ts DESC LIMIT 1` inside one `site_id`, so ClickHouse reads in key order), in `lib/install-status/clickhouse.ts`, mirrored by `lib/install-status/memory.ts`. If storage cannot be reached, pages render without the chip and the check keeps retrying.
+
 ## Accounts
 
 Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATABASE_URL` and apply `db/postgres/001_auth.sql`. Each sign-up gets its own workspace as owner. Sessions are opaque 30-day tokens in the `lb_session` cookie (httpOnly, sameSite lax, secure in production); only their hash is stored, and logging out deletes the session row. Failed logins are limited per IP and email (5 per 15 minutes, per server process for now).
 
 `/signup` only exists when `LOGBEAM_ALLOW_SIGNUP=1`. Pages call `requireUser()` and `getCurrentWorkspace()` from `lib/auth.ts`.
 
-Not yet: password reset, email verification, Google sign-in, invitations.
+### Quota emails (Cloud)
+
+When billing is on, owners and admins get an email at 80% and at 100% of the monthly event limit, each at most once per month (`lib/usage-alerts.ts`, ledger in `db/postgres/012_usage_alerts.sql`). Each dashboard load checks its workspace after the response; schedule `GET /api/cron/usage-alerts` hourly with `Authorization: Bearer $CRON_SECRET` to cover workspaces nobody is looking at.
+
+### Password reset and email verification
+
+Apply `db/postgres/011_email_auth.sql`. Emails go through `@logbeam/mailer` (`lib/mail.ts`): Resend with `RESEND_API_KEY`, SMTP with `SMTP_URL`, otherwise printed to the server log. Links point at `LOGBEAM_APP_URL` (required in production; `http://localhost:3000` in development).
+
+- **Reset** (`/forgot-password`, `/reset-password`): the request page answers the same way whether or not the account exists, and sends after the response so timing does not tell either. Links are single use, expire after 1 hour, and are checked only on submit, so a mail scanner opening the page does not use them up. A reset signs out every session, voids the user's other reset links, marks the email verified and signs in afresh. At most 3 reset emails per address per hour.
+- **Verification** (`/verify-email`): a link is sent after sign-up; it expires after 24 hours. Unverified users see a banner with "Resend link" (3 per hour) on site pages, but nothing is blocked. The banner is hidden on production instances without a mail provider.
+
+Tokens are 32 random bytes; only their SHA-256 hash is stored (`auth_tokens`).
+
+Not yet: Google sign-in, magic links, invitations.
 
 ## Overview metrics
 

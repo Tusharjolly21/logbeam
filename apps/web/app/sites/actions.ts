@@ -6,6 +6,8 @@ import { getCurrentWorkspace } from "@/lib/auth";
 import { siteErrorMessage } from "@/lib/sites-core";
 import { siteLimit } from "@/lib/billing";
 import { sites } from "@/lib/sites";
+import { eventPurger } from "@/lib/retention";
+import { deleteSiteWithEvents } from "@/lib/retention/delete-site";
 
 export interface SiteFormState {
   error?: string;
@@ -42,6 +44,6 @@ export async function deleteSite(_prev: SiteFormState, form: FormData): Promise<
   const site = await sites().get(workspace.id, siteId);
   if (!site) return { error: siteErrorMessage("not_found") };
   if (str(form, "confirm").trim().toLowerCase() !== site.domain) return { error: `Type ${site.domain} to confirm.` };
-  await sites().remove(workspace.id, siteId);
+  await deleteSiteWithEvents({ remove: sites().remove, purger: eventPurger() }, workspace.id, siteId);
   redirect("/dashboard");
 }

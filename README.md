@@ -9,9 +9,10 @@ Status: early scaffold. Nothing is deployed yet.
 | Path | What it is |
 |---|---|
 | `packages/shared` | Event schema and validation, URL sanitizing, cookieless daily-rotating visitor hash, bot filter, coarse user-agent parsing |
-| `packages/script` | Browser tracker: page views including single-page-app navigation, `track()`, `identify()` (product mode), consent, Do Not Track, batching with `sendBeacon` on page hide. `pnpm build` makes `dist/script.js` and fails above 2 KB gzipped |
+| `packages/script` | Browser tracker, published to npm as `@logbeam/script`: page views including single-page-app navigation, `track()`, `identify()` (product mode), consent, Do Not Track, batching with `sendBeacon` on page hide. `pnpm build` makes `dist/script.js` (fails above 2 KB gzipped) plus ESM and CommonJS builds with types, then checks the packed package. See `packages/script/RELEASING.md` |
 | `packages/sites` | Sites per workspace: Postgres and memory stores, domain and origin validation, public project keys, install snippet, site limit check |
 | `apps/collector` | `POST /v1/events`: validates, checks the site's key and allowed origins (cached lookup), applies plan limits, writes to ClickHouse. Runs on Node (`src/server.ts`) or a Worker. See [apps/collector/README.md](apps/collector/README.md) |
+| `services/crawlerd` | Go service for the AI crawler report: `POST /v1/crawlers` stores requests made by known AI crawlers, reported by the site's own server. See [services/crawlerd/README.md](services/crawlerd/README.md) |
 | `apps/web` | Dashboard (Next.js): visitors, pageviews, top pages and referrers for a date range, with sign-up and login on `packages/auth`. See [apps/web/README.md](apps/web/README.md) |
 
 Planned: multiple sites and accounts, more reports, billing (Dodo Payments).
@@ -26,11 +27,13 @@ pnpm test
 
 ## Install on a site
 
+Guides for the script tag, React, Next.js, Vue, Nuxt, Svelte, SvelteKit and Astro, and for serving the script from your own domain, are in [docs/install](docs/install/README.md).
+
 ```html
 <script defer src="https://cdn.logbeam.io/script.js" data-key="lb_live_..."></script>
 ```
 
-Options: `data-mode="product"` (stable anonymous id and 30-minute sessions in localStorage, enables `identify`), `data-consent="required"` (nothing is sent or stored until consent), `data-endpoint` (first-party proxy), `data-dnt="false"` (ignore Do Not Track). Page views are counted on load and on every `history.pushState`, `replaceState` and back/forward navigation; `#hash` changes are ignored.
+Options: `data-mode="product"` (stable anonymous id and 30-minute sessions in localStorage, enables `identify`), `data-consent="required"` (nothing is sent or stored until consent), `data-endpoint` (first-party proxy or your own collector, see [docs/install/self-hosting-the-script.md](docs/install/self-hosting-the-script.md)), `data-dnt="false"` (ignore Do Not Track). Page views are counted on load and on every `history.pushState`, `replaceState` and back/forward navigation; `#hash` changes are ignored.
 
 ```js
 logbeam("track", "signup_completed", { plan: "pro" }); // call after the outcome succeeds

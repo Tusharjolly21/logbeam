@@ -53,6 +53,18 @@ describe("getEntitlement", () => {
   });
 });
 
+describe("getRetentionMonths", () => {
+  it("keeps everything before a trial and the trial plan's months after it lapses", async () => {
+    const { billing, advance } = setup();
+    expect(await billing.getRetentionMonths("w1")).toBeNull();
+    await billing.startTrial("w1");
+    expect(await billing.getRetentionMonths("w1")).toBe(12);
+    advance(30 * DAY);
+    expect((await billing.getEntitlement("w1")).source).toBe("none");
+    expect(await billing.getRetentionMonths("w1")).toBe(12);
+  });
+});
+
 describe("getStatus", () => {
   it("reports usage against the entitlement for the current month", async () => {
     const { billing, usage } = setup();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buckets, previousRange, resolveRange } from "./range";
+import { buckets, PRESETS, previousRange, resolveRange } from "./range";
 
 const now = new Date("2026-12-04T15:30:00Z");
 const iso = (d: Date) => d.toISOString();
@@ -38,7 +38,22 @@ describe("resolveRange", () => {
 
   it("caps very long custom ranges", () => {
     const r = resolveRange({ range: "custom", from: "2000-01-01", to: "2026-12-04" }, now);
-    expect((r.end.getTime() - r.start.getTime()) / 86_400_000).toBe(366);
+    expect((r.end.getTime() - r.start.getTime()) / 86_400_000).toBe(731);
+  });
+
+  it("resolves 12 and 24 month presets as whole days ending today", () => {
+    const y = resolveRange({ range: "12m" }, now);
+    expect(y.preset).toBe("12m");
+    expect(iso(y.start)).toBe("2025-12-05T00:00:00.000Z");
+    expect(iso(y.end)).toBe("2026-12-05T00:00:00.000Z");
+    expect(y.interval).toBe("day");
+    const t = resolveRange({ range: "24m" }, now);
+    expect(t.preset).toBe("24m");
+    expect((t.end.getTime() - t.start.getTime()) / 86_400_000).toBe(730);
+  });
+
+  it("offers the new presets in the picker menu", () => {
+    expect(PRESETS.map((p) => p.value)).toEqual(["today", "yesterday", "7d", "30d", "90d", "12m", "24m"]);
   });
 
   it("builds the previous period of equal length", () => {

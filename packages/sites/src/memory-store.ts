@@ -1,6 +1,6 @@
-import type { Site, SiteStore } from "./types";
+import type { Site, SiteDirectory, SiteStore } from "./types";
 
-export function createMemorySiteStore(now: () => Date = () => new Date()): SiteStore {
+export function createMemorySiteStore(now: () => Date = () => new Date()): SiteStore & SiteDirectory {
   const sites: Site[] = [];
   const copy = (s: Site): Site => ({ ...s, allowedOrigins: [...s.allowedOrigins] });
   const find = (ws: string, id: string) => sites.find((s) => s.workspaceId === ws && s.id === id);
@@ -32,6 +32,9 @@ export function createMemorySiteStore(now: () => Date = () => new Date()): SiteS
     },
     async listSiteIds(ws) {
       return sites.filter((s) => s.workspaceId === ws).map((s) => s.id);
+    },
+    async listAllSites() {
+      return sites.map((s) => ({ id: s.id, workspaceId: s.workspaceId }));
     },
     async updateSettings(ws, id, patch) {
       const s = find(ws, id);

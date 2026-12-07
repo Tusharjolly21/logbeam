@@ -30,3 +30,11 @@ describe("auth-core", () => {
     expect(clientIp(headers({}))).toBe("unknown");
   });
 });
+
+describe("auth error messages", () => {
+  it("has a message for the email flows", () => {
+    expect(authErrorMessage("invalid_token")).toMatch(/expired|used/);
+    expect(authErrorMessage("email_unavailable")).toMatch(/email/i);
+    expect(authErrorMessage("already_verified")).toMatch(/verified/i);
+  });
+});

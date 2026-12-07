@@ -1,11 +1,23 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { hashPassword, verifyPassword } from "./password";
-import type { AuthStore, User, Workspace } from "./types";
+import type { AuthNotifier, AuthStore, AuthTokenPurpose, User, Workspace } from "./types";
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
+export const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export type AuthError = "invalid_email" | "weak_password" | "email_taken" | "invalid_credentials" | "rate_limited";
+export type AuthError =
+  | "invalid_email"
+  | "weak_password"
+  | "email_taken"
+  | "invalid_credentials"
+  | "rate_limited"
+  /** Reset or verification link that is unknown, used, expired or for another purpose. */
+  | "invalid_token"
+  | "already_verified"
+  /** No notifier configured, or it could not hand the email over. */
+  | "email_unavailable";
 export type Result<T> = { ok: true; value: T } | { ok: false; error: AuthError };
 
 export interface Limiter {
@@ -26,7 +38,16 @@ export function createLimiter(now: () => number = Date.now, max = 5, windowMs = 
   };
 }
 
-export interface AuthOptions { store: AuthStore; now?: () => Date; limiter?: Limiter }
+export interface AuthOptions {
+  store: AuthStore;
+  now?: () => Date;
+  /** Failed sign-ins. */
+  limiter?: Limiter;
+  /** Emails a user can trigger (reset, verification): every request counts. Default 3 per address per hour. */
+  requestLimiter?: Limiter;
+  /** Sends reset and verification emails. Without it those flows answer email_unavailable. */
+  notifier?: AuthNotifier;
+}
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -34,6 +55,21 @@ export function createAuthService(opts: AuthOptions) {
   const { store } = opts;
   const now = opts.now ?? (() => new Date());
   const limiter = opts.limiter ?? createLimiter();
+  const requestLimiter = opts.requestLimiter ?? createLimiter(() => now().getTime(), 3, 60 * 60 * 1000);
+  const notifier = opts.notifier;
+
+  async function issueToken(userId: string, purpose: AuthTokenPurpose, ttlMs: number): Promise<string> {
+    const token = randomBytes(32).toString("base64url");
+    await store.saveAuthToken({ tokenHash: sha256(token), userId, purpose, expiresAt: new Date(now().getTime() + ttlMs) });
+    return token;
+  }
+
+  /** Counts one request against the key; false when the key is over its limit. */
+  function takeRequest(key: string): boolean {
+    if (!requestLimiter.allow(key)) return false;
+    requestLimiter.fail(key);
+    return true;
+  }
 
   async function startSession(userId: string, workspaceId: string) {
     const token = randomBytes(32).toString("base64url");
@@ -47,12 +83,12 @@ export function createAuthService(opts: AuthOptions) {
       const e = email.trim();
       if (!EMAIL_RE.test(e) || e.length > 254) return { ok: false, error: "invalid_email" };
       if (password.length < 10 || password.length > 200) return { ok: false, error: "weak_password" };
-      const user = { id: randomUUID(), email: e, passwordHash: await hashPassword(password) };
+      const user = { id: randomUUID(), email: e, emailVerifiedAt: null, passwordHash: await hashPassword(password) };
       const created = await store.createUserWithWorkspace(user, { id: randomUUID(), name: `${e.split("@")[0]}'s workspace` });
       if (!created) return { ok: false, error: "email_taken" };
       const ws = await store.firstWorkspaceFor(user.id);
       const s = await startSession(user.id, ws!.id);
-      return { ok: true, value: { user: { id: user.id, email: user.email }, ...s } };
+      return { ok: true, value: { user: { id: user.id, email: user.email, emailVerifiedAt: null }, ...s } };
     },
 
     /** `limitKey` should combine email and client IP so one attacker cannot lock out a victim from everywhere. */
@@ -67,7 +103,73 @@ export function createAuthService(opts: AuthOptions) {
       const ws = await store.firstWorkspaceFor(u.id);
       if (!ws) return { ok: false, error: "invalid_credentials" };
       const s = await startSession(u.id, ws.id);
-      return { ok: true, value: { user: { id: u.id, email: u.email }, ...s } };
+      return { ok: true, value: { user: { id: u.id, email: u.email, emailVerifiedAt: u.emailVerifiedAt }, ...s } };
+    },
+
+    /**
+     * Emails a reset link when the address has an account. Answers the same way whether or not it does,
+     * so the form cannot be used to find out who has an account. Run it after the response is sent
+     * (Next.js `after`) so response timing does not reveal it either.
+     */
+    async requestPasswordReset(email: string, limitKey: string): Promise<Result<void>> {
+      const e = email.trim().toLowerCase();
+      if (!EMAIL_RE.test(e)) return { ok: false, error: "invalid_email" };
+      if (!takeRequest(`reset|${e}`)) return { ok: false, error: "rate_limited" };
+      if (!limiter.allow(`reset-ip|${limitKey}`)) return { ok: false, error: "rate_limited" };
+      limiter.fail(`reset-ip|${limitKey}`);
+      const u = await store.findUserByEmail(e);
+      if (!u) return { ok: true, value: undefined };
+      if (!notifier) return { ok: false, error: "email_unavailable" };
+      const token = await issueToken(u.id, "password_reset", PASSWORD_RESET_TTL_MS);
+      try {
+        await notifier.passwordReset({ id: u.id, email: u.email, emailVerifiedAt: u.emailVerifiedAt }, token);
+      } catch {
+        return { ok: false, error: "email_unavailable" };
+      }
+      return { ok: true, value: undefined };
+    },
+
+    /**
+     * Sets a new password from a reset link, signs out every session (a reset often follows a compromise),
+     * voids the user's other reset links, and starts a fresh session. Opening the link also proves the
+     * address, so it counts as verified. A weak password leaves the link usable.
+     */
+    async resetPassword(token: string, newPassword: string): Promise<Result<{ user: User; token: string; expiresAt: Date }>> {
+      if (newPassword.length < 10 || newPassword.length > 200) return { ok: false, error: "weak_password" };
+      const hit = await store.consumeAuthToken(sha256(token), "password_reset", now());
+      if (!hit) return { ok: false, error: "invalid_token" };
+      await store.setPasswordAndRevokeSessions(hit.userId, await hashPassword(newPassword));
+      await store.deleteAuthTokens(hit.userId, "password_reset");
+      await store.markEmailVerified(hit.userId, now());
+      const [user, ws] = await Promise.all([store.findUserById(hit.userId), store.firstWorkspaceFor(hit.userId)]);
+      if (!user || !ws) return { ok: false, error: "invalid_token" };
+      const s = await startSession(user.id, ws.id);
+      return { ok: true, value: { user, ...s } };
+    },
+
+    /** Emails a verification link. Call after sign-up and from the "resend" button. */
+    async sendEmailVerification(userId: string): Promise<Result<void>> {
+      const user = await store.findUserById(userId);
+      if (!user) return { ok: false, error: "invalid_credentials" };
+      if (user.emailVerifiedAt) return { ok: false, error: "already_verified" };
+      if (!notifier) return { ok: false, error: "email_unavailable" };
+      if (!takeRequest(`verify|${userId}`)) return { ok: false, error: "rate_limited" };
+      const token = await issueToken(userId, "email_verification", EMAIL_VERIFICATION_TTL_MS);
+      try {
+        await notifier.emailVerification(user, token);
+      } catch {
+        return { ok: false, error: "email_unavailable" };
+      }
+      return { ok: true, value: undefined };
+    },
+
+    /** Marks the address verified. Older verification links stop working once one is used. */
+    async verifyEmail(token: string): Promise<Result<void>> {
+      const hit = await store.consumeAuthToken(sha256(token), "email_verification", now());
+      if (!hit) return { ok: false, error: "invalid_token" };
+      await store.markEmailVerified(hit.userId, now());
+      await store.deleteAuthTokens(hit.userId, "email_verification");
+      return { ok: true, value: undefined };
     },
 
     async signOut(token: string): Promise<void> {

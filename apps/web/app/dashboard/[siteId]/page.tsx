@@ -10,7 +10,8 @@ import { loadEventsReport } from "@/lib/dashboard/events";
 import { firstValues } from "@/lib/dashboard/href";
 import { selectTabs } from "@/lib/dashboard/panels";
 import { revenueKpis } from "@/lib/revenue/kpis";
-import { previousRange, resolveRange } from "@/lib/range";
+import { loadRevenueComparison } from "@/lib/revenue/load";
+import { resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { getNoteStore } from "@/lib/notes";
 import { getCurrentWorkspace } from "@/lib/auth";
@@ -37,8 +38,9 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   let error: string | null = null;
   try {
     const store = getStatsSource();
-    let revenueNow, revenueBefore;
-    [overview, events, activeTimes, revenueNow, revenueBefore] = await Promise.all([
+    const now = new Date();
+    let revenueSummaries;
+    [overview, events, activeTimes, revenueSummaries] = await Promise.all([
       loadOverview(
         store,
         site.id,
@@ -46,13 +48,10 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         panels.map((p) => p.tab.dimension),
       ),
       loadEventsReport(store, site.id, range, { event: query.event, prop: query.prop }),
-      store.activeTimes(site.id, new Date(), site.timezone),
-      store.revenueSummary(site.id, range),
-      store.revenueSummary(site.id, previousRange(range, new Date())),
-      store.revenueSummary(site.id, range),
-      store.revenueSummary(site.id, previousRange(range, new Date())),
+      store.activeTimes(site.id, now, site.timezone),
+      loadRevenueComparison(store, site.id, range, now),
     ]);
-    revenue = revenueKpis(revenueNow, revenueBefore, overview.summary.visitors, overview.previous.visitors);
+    revenue = revenueKpis(revenueSummaries.current, revenueSummaries.previous, overview.summary.visitors, overview.previous.visitors);
   } catch (e) {
     console.error("dashboard query failed", e);
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load analytics data. Check the server logs.";

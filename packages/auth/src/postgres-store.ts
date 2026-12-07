@@ -1,5 +1,7 @@
 import type { AuthStore, Role, StoredUser, User, Workspace } from "./types";
 
+const verifiedAt = (v: unknown): Date | null => (v == null ? null : new Date(v as string | Date));
+
 /** The slice of pg.Pool / pg.Client the adapter needs, so the package has no hard dependency on `pg`. */
 export interface Queryable {
   query(text: string, params?: unknown[]): Promise<{ rows: Record<string, any>[] }>;
@@ -11,14 +13,15 @@ const toWorkspace = (r: Record<string, any>): Workspace => ({ id: r.id, name: r.
 export function createPostgresStore(db: Queryable): AuthStore {
   return {
     async findUserByEmail(email) {
-      const { rows } = await db.query("SELECT id, email, password_hash FROM users WHERE lower(email) = lower($1)", [email]);
+      const { rows } = await db.query("SELECT id, email, password_hash, email_verified_at FROM users WHERE lower(email) = lower($1)", [email]);
       const r = rows[0];
-      return r ? ({ id: r.id, email: r.email, passwordHash: r.password_hash } satisfies StoredUser) : null;
+      return r ? ({ id: r.id, email: r.email, emailVerifiedAt: verifiedAt(r.email_verified_at), passwordHash: r.password_hash } satisfies StoredUser) : null;
     },
 
     async findUserById(id): Promise<User | null> {
-      const { rows } = await db.query("SELECT id, email FROM users WHERE id = $1", [id]);
-      return rows[0] ? { id: rows[0].id, email: rows[0].email } : null;
+      const { rows } = await db.query("SELECT id, email, email_verified_at FROM users WHERE id = $1", [id]);
+      const r = rows[0];
+      return r ? { id: r.id, email: r.email, emailVerifiedAt: verifiedAt(r.email_verified_at) } : null;
     },
 
     // One statement, so the user, workspace and owner membership are created together or not at all.
@@ -71,6 +74,49 @@ export function createPostgresStore(db: Queryable): AuthStore {
 
     async deleteSession(tokenHash) {
       await db.query("DELETE FROM sessions WHERE token_hash = $1", [tokenHash]);
+    },
+  
+    async saveAuthToken(t) {
+      await db.query("INSERT INTO auth_tokens (token_hash, user_id, purpose, expires_at) VALUES ($1, $2, $3, $4)", [
+        t.tokenHash, t.userId, t.purpose, t.expiresAt,
+      ]);
+    },
+
+    // DELETE ... RETURNING makes use-once atomic: of two racing requests, only one gets the row back.
+    // Expired rows are deleted too, but only a live one is returned.
+    async consumeAuthToken(tokenHash, purpose, now) {
+      const { rows } = await db.query(
+        "DELETE FROM auth_tokens WHERE token_hash = $1 AND purpose = $2 RETURNING user_id, expires_at",
+        [tokenHash, purpose],
+      );
+      const r = rows[0];
+      return r && new Date(r.expires_at).getTime() > now.getTime() ? { userId: r.user_id } : null;
+    },
+
+    async deleteAuthTokens(userId, purpose) {
+      await db.query("DELETE FROM auth_tokens WHERE user_id = $1 AND purpose = $2", [userId, purpose]);
+    },
+
+    // One statement, so the new password never coexists with sessions opened under the old one.
+    async setPasswordAndRevokeSessions(userId, passwordHash) {
+      await db.query(
+        `WITH u AS (UPDATE users SET password_hash = $2 WHERE id = $1 RETURNING id)
+         DELETE FROM sessions WHERE user_id IN (SELECT id FROM u)`,
+        [userId, passwordHash],
+      );
+    },
+
+    async listWorkspaceAdmins(workspaceId) {
+      const { rows } = await db.query(
+        `SELECT u.id, u.email, u.email_verified_at FROM memberships m JOIN users u ON u.id = m.user_id
+         WHERE m.workspace_id = $1 AND m.role IN ('owner', 'admin') ORDER BY u.created_at, u.id`,
+        [workspaceId],
+      );
+      return rows.map((r) => ({ id: r.id, email: r.email, emailVerifiedAt: verifiedAt(r.email_verified_at) }));
+    },
+
+    async markEmailVerified(userId, at) {
+      await db.query("UPDATE users SET email_verified_at = $2 WHERE id = $1 AND email_verified_at IS NULL", [userId, at]);
     },
   };
 }
