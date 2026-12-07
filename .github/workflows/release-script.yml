@@ -1,0 +1,31 @@
+# Publishes @logbeam/script to npm when a tag like script-v0.1.0 is pushed.
+# Nothing runs until such a tag exists and the NPM_TOKEN secret is set. See packages/script/RELEASING.md.
+name: Release @logbeam/script
+on:
+  push:
+    tags: ["script-v*"]
+permissions:
+  contents: read
+  id-token: write # npm provenance: links the published package to this workflow run
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - name: Tag must match the package version
+        run: |
+          version=$(node -p "require('./packages/script/package.json').version")
+          test "script-v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
+      - run: pnpm --filter @logbeam/script typecheck
+      - run: pnpm --filter @logbeam/script test
+      - run: pnpm --filter @logbeam/script build
+      - run: pnpm --filter @logbeam/script publish --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

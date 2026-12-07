@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AppHeader, PageContainer } from "@/components/app-header";
 import { OnlineNow } from "@/components/online-now";
+import { SiteStatusChip } from "@/components/site-status-chip";
 import { SiteSwitcher } from "@/components/site-switcher";
 import { SiteTabs } from "@/components/site-tabs";
 import { UsageBanner } from "@/components/usage-banner";
@@ -18,6 +19,9 @@ export default async function SiteLayout({ children, params }: { children: React
     <>
       <AppHeader email={user.email}>
         <SiteSwitcher current={site} sites={all} />
+        <Suspense>
+          <SiteStatusChip siteId={site.id} />
+        </Suspense>
         <OnlineNow siteId={site.id} />
         {demo && <span className="chip hidden !border-accent/25 !bg-accent/10 !text-accent sm:inline-flex">Sample data</span>}
       </AppHeader>

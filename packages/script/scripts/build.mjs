@@ -1,0 +1,28 @@
+// Builds everything the npm package ships, from a clean dist/:
+//   dist/script.js   the script-tag build (IIFE, minified), also served from the CDN
+//   dist/esm/        ES module + type declarations, for bundlers and `import`
+//   dist/cjs/        CommonJS + type declarations, for `require` (its own package.json marks it as CommonJS)
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { build } from "esbuild";
+
+const root = new URL("..", import.meta.url);
+const dist = new URL("dist/", root);
+const require = createRequire(import.meta.url);
+
+rmSync(dist, { recursive: true, force: true });
+
+const common = { bundle: true, target: "es2017", absWorkingDir: root.pathname, logLevel: "warning" };
+await build({ ...common, entryPoints: ["src/embed.ts"], format: "iife", minify: true, outfile: "dist/script.js" });
+await build({ ...common, entryPoints: ["src/index.ts"], format: "esm", outfile: "dist/esm/index.js" });
+await build({ ...common, entryPoints: ["src/index.ts"], format: "cjs", outfile: "dist/cjs/index.js" });
+
+const tsc = require.resolve("typescript/bin/tsc");
+execFileSync(process.execPath, [tsc, "-p", "tsconfig.build.json"], { cwd: root, stdio: "inherit" });
+
+// Same declarations for CommonJS: inside dist/cjs they are read as CommonJS because of the package.json below.
+mkdirSync(new URL("cjs/", dist), { recursive: true });
+for (const f of readdirSync(new URL("esm/", dist))) if (f.endsWith(".d.ts")) copyFileSync(new URL(`esm/${f}`, dist), new URL(`cjs/${f}`, dist));
+writeFileSync(new URL("cjs/package.json", dist), '{ "type": "commonjs" }\n');
+console.log("built dist/script.js, dist/esm, dist/cjs");
