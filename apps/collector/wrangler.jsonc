@@ -1,0 +1,19 @@
+// The collector on Cloudflare Workers: `pnpm cf:dev` to run it locally, `pnpm cf:deploy` to ship it.
+// Settings (DATABASE_URL, CLICKHOUSE_*, LOGBEAM_HASH_SECRET, LOGBEAM_SECRETS_KEY, LOGBEAM_BILLING) are
+// secrets: `wrangler secret put NAME`. See README "Cloudflare".
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "logbeam-collector",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "hyperdrive": [
+    {
+      // The same Hyperdrive config as the website (logbeam-db).
+      "binding": "HYPERDRIVE",
+      "id": "REPLACE_WITH_HYPERDRIVE_ID",
+      "localConnectionString": "postgres://postgres:postgres@localhost:5432/logbeam"
+    }
+  ],
+  "observability": { "enabled": true }
+}

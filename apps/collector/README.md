@@ -21,6 +21,14 @@ DATABASE_URL=postgres://… CLICKHOUSE_URL=http://localhost:8123 LOGBEAM_HASH_SE
 | `LOGBEAM_SECRETS_KEY` | 32 random bytes in base64 (`openssl rand -base64 32`), the same value as the web app. Opens the payment providers' signing secrets. Without it `/v1/webhooks` answers 404; a malformed value stops startup |
 | `PORT` | Default 8787. `GET /healthz` answers `ok` |
 
+## Cloudflare
+
+The hosted cloud runs the collector as a Cloudflare Worker: `src/worker.ts`, `wrangler.jsonc`. `pnpm cf:dev` runs it locally against `.dev.vars` and the Hyperdrive `localConnectionString`. `pnpm cf:deploy` ships it. The Node server above stays for self-hosting.
+
+- **Settings:** the same names as the table above, set as Worker secrets (`wrangler secret put NAME`). They are read once per isolate, so a missing one answers `500` and logs the reason. `PORT` and `LOGBEAM_TRUST_PROXY` do not apply: Cloudflare always sets `cf-connecting-ip`, and clients cannot forge it.
+- **Postgres** goes through Hyperdrive (binding `HYPERDRIVE`, the same config as the website). Each request opens its own small pool and closes it after the response (`ctx.waitUntil`), because a Worker may not reuse another request's connection. Site and key lookups stay cached across requests in the isolate.
+- **ClickHouse** inserts already use `fetch`, with async inserts.
+
 ## Site lookup
 
 The project key in each request is resolved through a cache (`createSiteLookup` in `packages/sites`), so events cost no database query:
