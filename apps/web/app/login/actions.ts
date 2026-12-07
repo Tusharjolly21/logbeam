@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { auth, requireUser } from "@/lib/auth";
 import { billing } from "@/lib/billing";
 import { authErrorMessage, clientIp, SESSION_COOKIE, signupEnabled } from "@/lib/auth-core";
+import { TURNSTILE_FIELD, turnstileConfig, turnstileMessage, verifyTurnstile } from "@/lib/turnstile";
 
 export interface AuthFormState {
   error?: string;
@@ -38,7 +39,13 @@ export async function login(_prev: AuthFormState, form: FormData): Promise<AuthF
 export async function signup(_prev: AuthFormState, form: FormData): Promise<AuthFormState> {
   const { email, password } = fields(form);
   if (!signupEnabled()) return { error: "Sign-up is closed on this server.", email };
-  const result = await auth().service.signUp(email, password);
+  const ip = clientIp(await headers());
+  const turnstile = turnstileConfig();
+  if (turnstile) {
+    const check = await verifyTurnstile(String(form.get(TURNSTILE_FIELD) ?? ""), ip, turnstile.secretKey);
+    if (!check.ok) return { error: turnstileMessage(check.reason), email };
+  }
+  const result = await auth().service.signUp(email, password, ip);
   if (!result.ok) return { error: authErrorMessage(result.error), email };
   await setSessionCookie(result.value.token, result.value.expiresAt);
   await startTrial(result.value.token);

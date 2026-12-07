@@ -20,14 +20,19 @@ export type AuthError =
   | "email_unavailable";
 export type Result<T> = { ok: true; value: T } | { ok: false; error: AuthError };
 
+/**
+ * Counts attempts per key in a sliding window. The in-memory one below suits one long-lived server;
+ * where requests are spread over many short-lived processes (Cloudflare Workers), use a shared one
+ * such as createPostgresLimiter, or each process would get its own allowance.
+ */
 export interface Limiter {
   /** Returns true when this key may try again. Called before the password check. */
-  allow(key: string): boolean;
-  fail(key: string): void;
-  reset(key: string): void;
+  allow(key: string): boolean | Promise<boolean>;
+  fail(key: string): void | Promise<void>;
+  reset(key: string): void | Promise<void>;
 }
 
-/** In-memory failed-attempt limiter: 5 failures per key per 15 minutes. Use a shared store in production. */
+/** In-memory failed-attempt limiter: 5 failures per key per 15 minutes, per process. */
 export function createLimiter(now: () => number = Date.now, max = 5, windowMs = 15 * 60 * 1000): Limiter {
   const fails = new Map<string, number[]>();
   const recent = (k: string) => (fails.get(k) ?? []).filter((t) => now() - t < windowMs);
@@ -45,6 +50,8 @@ export interface AuthOptions {
   limiter?: Limiter;
   /** Emails a user can trigger (reset, verification): every request counts. Default 3 per address per hour. */
   requestLimiter?: Limiter;
+  /** New accounts per client (the `limitKey` given to signUp): every attempt counts. Default 5 per hour. */
+  signupLimiter?: Limiter;
   /** Sends reset and verification emails. Without it those flows answer email_unavailable. */
   notifier?: AuthNotifier;
 }
@@ -56,6 +63,7 @@ export function createAuthService(opts: AuthOptions) {
   const now = opts.now ?? (() => new Date());
   const limiter = opts.limiter ?? createLimiter();
   const requestLimiter = opts.requestLimiter ?? createLimiter(() => now().getTime(), 3, 60 * 60 * 1000);
+  const signupLimiter = opts.signupLimiter ?? createLimiter(() => now().getTime(), 5, 60 * 60 * 1000);
   const notifier = opts.notifier;
 
   async function issueToken(userId: string, purpose: AuthTokenPurpose, ttlMs: number): Promise<string> {
@@ -65,9 +73,9 @@ export function createAuthService(opts: AuthOptions) {
   }
 
   /** Counts one request against the key; false when the key is over its limit. */
-  function takeRequest(key: string): boolean {
-    if (!requestLimiter.allow(key)) return false;
-    requestLimiter.fail(key);
+  async function take(l: Limiter, key: string): Promise<boolean> {
+    if (!(await l.allow(key))) return false;
+    await l.fail(key);
     return true;
   }
 
@@ -79,10 +87,12 @@ export function createAuthService(opts: AuthOptions) {
   }
 
   return {
-    async signUp(email: string, password: string): Promise<Result<{ user: User; token: string; expiresAt: Date }>> {
+    /** `limitKey` (the client IP) caps how many accounts one client can create; leave it out only in tests and scripts. */
+    async signUp(email: string, password: string, limitKey?: string): Promise<Result<{ user: User; token: string; expiresAt: Date }>> {
       const e = email.trim();
       if (!EMAIL_RE.test(e) || e.length > 254) return { ok: false, error: "invalid_email" };
       if (password.length < 10 || password.length > 200) return { ok: false, error: "weak_password" };
+      if (limitKey !== undefined && !(await take(signupLimiter, `signup|${limitKey}`))) return { ok: false, error: "rate_limited" };
       const user = { id: randomUUID(), email: e, emailVerifiedAt: null, passwordHash: await hashPassword(password) };
       const created = await store.createUserWithWorkspace(user, { id: randomUUID(), name: `${e.split("@")[0]}'s workspace` });
       if (!created) return { ok: false, error: "email_taken" };
@@ -94,12 +104,12 @@ export function createAuthService(opts: AuthOptions) {
     /** `limitKey` should combine email and client IP so one attacker cannot lock out a victim from everywhere. */
     async signIn(email: string, password: string, limitKey: string): Promise<Result<{ user: User; token: string; expiresAt: Date }>> {
       const key = `${limitKey}|${email.trim().toLowerCase()}`;
-      if (!limiter.allow(key)) return { ok: false, error: "rate_limited" };
+      if (!(await limiter.allow(key))) return { ok: false, error: "rate_limited" };
       const u = await store.findUserByEmail(email.trim());
       // Verify against a dummy hash when the user is missing so timing does not reveal which emails exist.
       const ok = await verifyPassword(password, u?.passwordHash ?? DUMMY_HASH);
-      if (!u || !ok) { limiter.fail(key); return { ok: false, error: "invalid_credentials" }; }
-      limiter.reset(key);
+      if (!u || !ok) { await limiter.fail(key); return { ok: false, error: "invalid_credentials" }; }
+      await limiter.reset(key);
       const ws = await store.firstWorkspaceFor(u.id);
       if (!ws) return { ok: false, error: "invalid_credentials" };
       const s = await startSession(u.id, ws.id);
@@ -114,9 +124,8 @@ export function createAuthService(opts: AuthOptions) {
     async requestPasswordReset(email: string, limitKey: string): Promise<Result<void>> {
       const e = email.trim().toLowerCase();
       if (!EMAIL_RE.test(e)) return { ok: false, error: "invalid_email" };
-      if (!takeRequest(`reset|${e}`)) return { ok: false, error: "rate_limited" };
-      if (!limiter.allow(`reset-ip|${limitKey}`)) return { ok: false, error: "rate_limited" };
-      limiter.fail(`reset-ip|${limitKey}`);
+      if (!(await take(requestLimiter, `reset|${e}`))) return { ok: false, error: "rate_limited" };
+      if (!(await take(limiter, `reset-ip|${limitKey}`))) return { ok: false, error: "rate_limited" };
       const u = await store.findUserByEmail(e);
       if (!u) return { ok: true, value: undefined };
       if (!notifier) return { ok: false, error: "email_unavailable" };
@@ -153,7 +162,7 @@ export function createAuthService(opts: AuthOptions) {
       if (!user) return { ok: false, error: "invalid_credentials" };
       if (user.emailVerifiedAt) return { ok: false, error: "already_verified" };
       if (!notifier) return { ok: false, error: "email_unavailable" };
-      if (!takeRequest(`verify|${userId}`)) return { ok: false, error: "rate_limited" };
+      if (!(await take(requestLimiter, `verify|${userId}`))) return { ok: false, error: "rate_limited" };
       const token = await issueToken(userId, "email_verification", EMAIL_VERIFICATION_TTL_MS);
       try {
         await notifier.emailVerification(user, token);

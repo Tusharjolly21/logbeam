@@ -65,6 +65,29 @@ describe("auth service", () => {
     advance(16 * 60_000);
     expect((await service.signIn("a@b.co", PW, "ip1")).ok).toBe(true);
   });
+  it("caps sign-ups per client, counting only well-formed attempts", async () => {
+    const { service, advance } = setup();
+    expect(await service.signUp("nope", PW, "ip1")).toEqual({ ok: false, error: "invalid_email" });
+    for (let i = 0; i < 5; i++) expect((await service.signUp(`u${i}@b.co`, PW, "ip1")).ok).toBe(true);
+    expect(await service.signUp("u5@b.co", PW, "ip1")).toEqual({ ok: false, error: "rate_limited" });
+    expect((await service.signUp("u5@b.co", PW, "ip2")).ok).toBe(true);
+    advance(61 * 60_000);
+    expect((await service.signUp("u6@b.co", PW, "ip1")).ok).toBe(true);
+  });
+  it("waits for a limiter that answers asynchronously", async () => {
+    const fails: string[] = [];
+    const limiter = {
+      allow: async (k: string) => fails.filter((f) => f === k).length < 2,
+      fail: async (k: string) => void fails.push(k),
+      reset: async () => {},
+    };
+    const service = createAuthService({ store: createMemoryStore(), limiter });
+    await service.signUp("a@b.co", PW);
+    await service.signIn("a@b.co", "wrongpassword!", "ip");
+    await service.signIn("a@b.co", "wrongpassword!", "ip");
+    expect(fails).toEqual(["ip|a@b.co", "ip|a@b.co"]);
+    expect(await service.signIn("a@b.co", PW, "ip")).toEqual({ ok: false, error: "rate_limited" });
+  });
   it("does not store the raw token", async () => {
     const { service, store } = setup();
     const r = await service.signUp("a@b.co", PW);

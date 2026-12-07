@@ -15,7 +15,9 @@
   "hyperdrive": [
     {
       // Postgres through Hyperdrive (lib/db.ts). Create it with
-      // `wrangler hyperdrive create logbeam-db --connection-string="<direct Postgres URL>"` and paste its id.
+      // `wrangler hyperdrive create logbeam-db --caching-disabled --connection-string="<direct Postgres URL>"`
+      // and paste its id. Keep caching OFF: Hyperdrive caches reads for up to 75 s and never on writes,
+      // so signed-out sessions, revoked keys, disconnected webhooks and billing changes would lag.
       "binding": "HYPERDRIVE",
       "id": "REPLACE_WITH_HYPERDRIVE_ID",
       // Used by `wrangler dev` / `pnpm cf:preview` only.

@@ -1,4 +1,4 @@
-import { createAuthService, createMemoryStore, createPostgresStore, type AuthError, type AuthNotifier, type AuthStore } from "@logbeam/auth";
+import { createAuthService, createMemoryStore, createPostgresLimiter, createPostgresStore, type AuthError, type AuthNotifier, type AuthStore } from "@logbeam/auth";
 import { poolFor } from "./db";
 
 export const SESSION_COOKIE = "lb_session";
@@ -7,17 +7,28 @@ type Env = Record<string, string | undefined>;
 
 export type AuthService = ReturnType<typeof createAuthService>;
 
+const MINUTE = 60_000;
+
 /**
- * Postgres when DATABASE_URL is set (apply db/postgres/001_auth.sql first). In demo mode without a
- * database, an in-memory store is used: accounts last until the server restarts.
+ * Postgres when DATABASE_URL is set (apply db/postgres/001_auth.sql first). Attempt limits are kept
+ * there too (017_auth_rate_limits.sql), so they hold across every server process. In demo mode
+ * without a database, an in-memory store is used: accounts last until the server restarts.
  */
 export function createAuthFromEnv(
   env: Env = process.env,
   notifier?: AuthNotifier,
 ): { service: AuthService; store: AuthStore; persistent: boolean } {
   if (env.DATABASE_URL) {
-    const store = createPostgresStore(poolFor(env.DATABASE_URL));
-    return { service: createAuthService({ store, notifier }), store, persistent: true };
+    const db = poolFor(env.DATABASE_URL);
+    const store = createPostgresStore(db);
+    const service = createAuthService({
+      store,
+      notifier,
+      limiter: createPostgresLimiter(db, { name: "signin", max: 5, windowMs: 15 * MINUTE }),
+      requestLimiter: createPostgresLimiter(db, { name: "email", max: 3, windowMs: 60 * MINUTE }),
+      signupLimiter: createPostgresLimiter(db, { name: "signup", max: 5, windowMs: 60 * MINUTE }),
+    });
+    return { service, store, persistent: true };
   }
   if (env.LOGBEAM_DEMO_DATA === "1") {
     const store = createMemoryStore();
