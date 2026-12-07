@@ -34,16 +34,22 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export async function sign(secret: string, id: string, timestamp: string, body: string): Promise<string | null> {
-  const key = base64ToBytes(secret.startsWith("whsec_") ? secret.slice(6) : secret);
-  if (!key || key.length === 0) return null;
+async function macBase64(key: Uint8Array<ArrayBuffer>, content: string): Promise<string> {
   const cryptoKey = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = await crypto.subtle.sign("HMAC", cryptoKey, new TextEncoder().encode(`${id}.${timestamp}.${body}`));
-  return bytesToBase64(new Uint8Array(mac));
+  return bytesToBase64(new Uint8Array(await crypto.subtle.sign("HMAC", cryptoKey, new TextEncoder().encode(content))));
 }
 
-export async function verifyWebhookSignature(
-  secret: string,
+export async function sign(secret: string, id: string, timestamp: string, body: string): Promise<string | null> {
+  const key = standardWebhookKey(secret);
+  return key && key.length > 0 ? macBase64(key, `${id}.${timestamp}.${body}`) : null;
+}
+
+/**
+ * Checks the Standard Webhooks headers against any of the given HMAC keys. Providers differ only in
+ * how the key comes from the secret they show (Polar's older secrets use its UTF-8 bytes).
+ */
+export async function verifyWithKeys(
+  keys: Uint8Array<ArrayBuffer>[],
   headers: Headers,
   rawBody: string,
   now: Date,
@@ -56,11 +62,31 @@ export async function verifyWebhookSignature(
   if (!/^\d{1,12}$/.test(timestamp)) return { ok: false, reason: "bad_timestamp" };
   // Rejecting old (and far-future) timestamps stops a captured delivery from being replayed later.
   if (Math.abs(now.getTime() / 1000 - Number(timestamp)) > toleranceSec) return { ok: false, reason: "too_old" };
-  const expected = await sign(secret, id, timestamp, rawBody);
-  if (!expected) return { ok: false, reason: "bad_secret" };
-  for (const part of header.split(" ")) {
+  const usable = keys.filter((k) => k.length > 0);
+  if (usable.length === 0) return { ok: false, reason: "bad_secret" };
+  const sent = header.split(" ").flatMap((part) => {
     const [version, sig] = part.split(",", 2);
-    if (version === "v1" && sig && constantTimeEqual(sig, expected)) return { ok: true, id };
+    return version === "v1" && sig ? [sig] : [];
+  });
+  for (const key of usable) {
+    const expected = await macBase64(key, `${id}.${timestamp}.${rawBody}`);
+    if (sent.some((sig) => constantTimeEqual(sig, expected))) return { ok: true, id };
   }
   return { ok: false, reason: "mismatch" };
+}
+
+/** The Standard Webhooks key: the base64 part of a "whsec_…" secret. */
+export function standardWebhookKey(secret: string): Uint8Array<ArrayBuffer> | null {
+  return base64ToBytes(secret.startsWith("whsec_") ? secret.slice(6) : secret);
+}
+
+export async function verifyWebhookSignature(
+  secret: string,
+  headers: Headers,
+  rawBody: string,
+  now: Date,
+  toleranceSec = DEFAULT_TOLERANCE_SEC,
+): Promise<SignatureCheck> {
+  const key = standardWebhookKey(secret);
+  return verifyWithKeys(key ? [key] : [], headers, rawBody, now, toleranceSec);
 }

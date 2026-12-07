@@ -2,6 +2,7 @@ import { validateRevenueEvent, verifyWebhookSignature } from "@logbeam/shared";
 import type { CollectorDeps } from "./collect";
 import type { WebhookProvider } from "./providers/common";
 import { mapDodoEvent } from "./providers/dodo";
+import { mapPolarEvent, verifyPolarSignature } from "./providers/polar";
 import { mapStripeEvent } from "./providers/stripe";
 import { verifyStripeSignature } from "./providers/stripe-signature";
 import { revenueRow } from "./revenue";
@@ -9,10 +10,11 @@ import { revenueRow } from "./revenue";
 const MAX_BODY_BYTES = 256 * 1024;
 const PATH_RE = /^\/v1\/webhooks\/([a-z]+)\/([^/]+)$/;
 
-/** How each provider signs and shapes its deliveries. Polar plugs in here. */
+/** How each provider signs and shapes its deliveries. */
 const PROVIDERS: Record<string, WebhookProvider> = {
   dodo: { verify: verifyWebhookSignature, map: mapDodoEvent },
   stripe: { verify: verifyStripeSignature, map: mapStripeEvent },
+  polar: { verify: verifyPolarSignature, map: mapPolarEvent },
 };
 
 function json(status: number, body: unknown, extra: Record<string, string> = {}): Response {
@@ -25,7 +27,7 @@ export const isWebhookPath = (pathname: string): boolean => PATH_RE.test(pathnam
  * POST /v1/webhooks/<provider>/<webhook id>
  * A payment provider posts its events here. The id names the site's connection (set up in site
  * settings); the delivery must carry a valid signature made with the provider's signing secret
- * (Standard Webhooks for Dodo, Stripe-Signature for Stripe), which also stops replays older than 5 minutes. Purchases and refunds are stored
+ * (Standard Webhooks for Dodo and Polar, Stripe-Signature for Stripe), which also stops replays older than 5 minutes. Purchases and refunds are stored
  * like POST /v1/revenue, with the same event ids, so a redelivery is counted once.
  *
  * Status codes follow what the provider does with them: 2xx for anything it should not resend,

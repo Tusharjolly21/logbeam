@@ -251,9 +251,11 @@ describe.skipIf(!url)("postgres site store", () => {
     expect(stripe.value.webhookId).not.toBe(first.value.webhookId);
     expect(await webhooks.saveSecret("w1", made.value.id, "stripe", stripeSecret)).toMatchObject({ ok: true });
     expect(await createRevenueWebhookLookup(store, box)(stripe.value.webhookId)).toMatchObject({ provider: "stripe", signingSecret: stripeSecret });
+    await pool.query(sql("016_polar_webhooks.sql"));
+    expect(await webhooks.createEndpoint("w1", made.value.id, "polar")).toMatchObject({ ok: true, value: { provider: "polar", hasSecret: false } });
     await expect(pool.query("INSERT INTO site_revenue_webhooks (site_id, provider, webhook_id) VALUES ($1, 'paypal', 'lb_wh_x')", [made.value.id])).rejects.toThrow();
     const raw = await pool.query("SELECT * FROM site_revenue_webhooks");
-    expect(raw.rows).toHaveLength(2);
+    expect(raw.rows).toHaveLength(3);
     for (const s of [secret, stripeSecret]) expect(JSON.stringify(raw.rows)).not.toContain(s.slice(6));
     await svc.remove("w1", made.value.id);
     expect((await pool.query("SELECT 1 FROM site_revenue_webhooks")).rows).toHaveLength(0);

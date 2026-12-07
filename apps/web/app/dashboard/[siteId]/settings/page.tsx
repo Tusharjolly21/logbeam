@@ -127,7 +127,7 @@ export default async function SiteSettingsPage({
       <section id="payments" className={`${section} scroll-mt-24`}>
         <h2 className={heading}>Payment providers</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted">
-          Let Dodo Payments or Stripe send purchases and refunds to LogBeam directly, instead of calling the revenue API from your server. Each delivery is checked with the endpoint&apos;s signing secret, which LogBeam stores encrypted.
+          Let Dodo Payments, Stripe or Polar send purchases and refunds to LogBeam directly, instead of calling the revenue API from your server. Each delivery is checked with the endpoint&apos;s signing secret, which LogBeam stores encrypted.
         </p>
         {site.mode !== "product" ? (
           <div className="mt-4">
