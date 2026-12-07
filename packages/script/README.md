@@ -1,0 +1,72 @@
+# @logbeam/script
+
+The browser tracker for [LogBeam](https://github.com/Tusharjolly21/logbeam), privacy-friendly web and product analytics. Page views (including single-page-app navigation), custom events, consent and Do Not Track, batched and sent with `sendBeacon` when the page is hidden. Under 2 KB gzipped, no dependencies.
+
+## Install
+
+```sh
+npm install @logbeam/script
+```
+
+Prefer no build step? Use the script tag from your site's settings instead:
+
+```html
+<script defer src="https://cdn.logbeam.io/script.js" data-key="lb_live_..."></script>
+```
+
+## Quick start
+
+Call `init` once, in code that runs in the browser. Page views are recorded from then on, including client-side navigation.
+
+```ts
+import { init, track } from "@logbeam/script";
+
+init({ projectKey: "lb_live_..." });
+
+// After the outcome, not on the click:
+track("signup_completed", { plan: "pro" });
+```
+
+- `init` does nothing on the server, so it is safe in server-rendered apps. Calling it again returns the first instance, so React Strict Mode and hot reloads do not count twice.
+- `track`, `identify` and the other calls can be made from anywhere. Calls made before `init` in the browser are kept (up to 100) and sent once it runs. Calls made on the server are dropped.
+
+## Options
+
+| Option | Default | |
+|---|---|---|
+| `projectKey` | required | The public key from your site's settings (`lb_live_…`). It only lets your allowed origins send events, it cannot read data. |
+| `collectionMode` | `"private"` | Must match the site's mode in LogBeam. `"private"` stores nothing in the browser. `"product"` keeps an anonymous id in `localStorage` so visits, sessions and `identify` link up. |
+| `consent` | `"granted"` | `"required"` sends nothing until `setConsent("granted")`. |
+| `respectDoNotTrack` | `true` | Sends nothing when the browser has Do Not Track on. |
+| `endpoint` | `https://collect.logbeam.io/v1/events` | Where events go: your self-hosted collector or a proxy on your own domain. |
+| `autoTrack` | `true` | Set to `false` to record page views yourself with `page()`. |
+| `flushDelay` | `1000` | Milliseconds to wait before sending queued events. |
+
+## API
+
+| Call | |
+|---|---|
+| `init(options)` | Starts tracking and returns the instance. |
+| `track(name, props?)` | Records a custom event. Names start with a letter and use letters, digits, `.`, `_`, `:` or `-` (up to 100 characters). |
+| `identify(userId)` | Product mode only: links this browser to your own user id. Never send emails or names. |
+| `visitorId()` | Product mode only: the anonymous id, to send to your server with an order so revenue is tied to the visits before it. |
+| `setConsent("granted" \| "denied")` | Updates consent. `"denied"` drops queued events and forgets stored ids. |
+| `reset()` | Forgets stored ids, for example on sign-out. |
+| `page()` | Records a page view for the current URL. Only needed with `autoTrack: false`. |
+| `flush()` | Sends queued events now. |
+
+For full control, `createLogBeam(options)` returns an instance without starting anything, and `autoTrack(instance)` hooks it to the History API.
+
+## Serving the script yourself
+
+The package ships the script-tag build at `@logbeam/script/script.js`, so you can serve it from your own domain instead of the CDN. Copy `node_modules/@logbeam/script/dist/script.js` into your public folder as part of your build, and point the tag at it:
+
+```html
+<script defer src="/js/script.js" data-key="lb_live_..." data-endpoint="https://example.com/lb/events"></script>
+```
+
+`data-endpoint` (or the `endpoint` option) sends events to a proxy on your domain. See the self-hosting guide in the repository docs for proxy setups.
+
+## License
+
+MIT

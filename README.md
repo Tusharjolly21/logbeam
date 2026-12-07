@@ -9,7 +9,7 @@ Status: early scaffold. Nothing is deployed yet.
 | Path | What it is |
 |---|---|
 | `packages/shared` | Event schema and validation, URL sanitizing, cookieless daily-rotating visitor hash, bot filter, coarse user-agent parsing |
-| `packages/script` | Browser tracker: page views including single-page-app navigation, `track()`, `identify()` (product mode), consent, Do Not Track, batching with `sendBeacon` on page hide. `pnpm build` makes `dist/script.js` and fails above 2 KB gzipped |
+| `packages/script` | Browser tracker, published to npm as `@logbeam/script`: page views including single-page-app navigation, `track()`, `identify()` (product mode), consent, Do Not Track, batching with `sendBeacon` on page hide. `pnpm build` makes `dist/script.js` (fails above 2 KB gzipped) plus ESM and CommonJS builds with types, then checks the packed package. See `packages/script/RELEASING.md` |
 | `packages/sites` | Sites per workspace: Postgres and memory stores, domain and origin validation, public project keys, install snippet, site limit check |
 | `apps/collector` | `POST /v1/events`: validates, checks the site's key and allowed origins (cached lookup), applies plan limits, writes to ClickHouse. Runs on Node (`src/server.ts`) or a Worker. See [apps/collector/README.md](apps/collector/README.md) |
 | `apps/web` | Dashboard (Next.js): visitors, pageviews, top pages and referrers for a date range, with sign-up and login on `packages/auth`. See [apps/web/README.md](apps/web/README.md) |

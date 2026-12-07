@@ -1,16 +1,39 @@
 {
   "name": "@logbeam/script",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "Privacy-friendly web and product analytics for the browser: page views, single-page-app navigation, custom events and consent, in under 2 KB.",
+  "keywords": ["analytics", "web-analytics", "product-analytics", "privacy", "cookieless", "gdpr", "tracking", "logbeam"],
+  "homepage": "https://github.com/Tusharjolly21/logbeam/tree/main/packages/script#readme",
+  "bugs": "https://github.com/Tusharjolly21/logbeam/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tusharjolly21/logbeam.git",
+    "directory": "packages/script"
+  },
+  "license": "MIT",
   "type": "module",
+  "sideEffects": false,
   "main": "src/index.ts",
+  "files": ["dist", "README.md", "CHANGELOG.md", "LICENSE"],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "main": "./dist/cjs/index.js",
+    "module": "./dist/esm/index.js",
+    "types": "./dist/esm/index.d.ts",
+    "exports": {
+      ".": {
+        "import": { "types": "./dist/esm/index.d.ts", "default": "./dist/esm/index.js" },
+        "require": { "types": "./dist/cjs/index.d.ts", "default": "./dist/cjs/index.js" }
+      },
+      "./script.js": "./dist/script.js",
+      "./package.json": "./package.json"
+    }
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p .",
-    "build": "esbuild src/embed.ts --bundle --minify --format=iife --target=es2017 --outfile=dist/script.js && node scripts/size.mjs"
-  },
-  "dependencies": {
-    "@logbeam/shared": "workspace:*"
+    "build": "node scripts/build.mjs && node scripts/size.mjs && node scripts/check-package.mjs"
   },
   "devDependencies": {
     "esbuild": "0.24.2"
