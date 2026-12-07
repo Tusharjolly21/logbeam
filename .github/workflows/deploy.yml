@@ -29,9 +29,6 @@ jobs:
     runs-on: ubuntu-latest
     # Add required reviewers to this environment in GitHub to approve each deploy by hand.
     environment: production
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,6 +39,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      # The Cloudflare token is only given to the deploy steps below, not to installs or builds of dependencies.
       - run: pnpm install --frozen-lockfile
 
       - name: Fill in the Hyperdrive id
@@ -66,7 +64,16 @@ jobs:
 
       - name: Deploy website
         run: pnpm --filter @logbeam/web cf:deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy collector
         run: pnpm --filter @logbeam/collector cf:deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy cron Worker
         run: pnpm --filter @logbeam/cron cf:deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
