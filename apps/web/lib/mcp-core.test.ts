@@ -12,6 +12,7 @@ import {
   parseExpiry,
   toDateRange,
 } from "./mcp-core";
+import { MemoryCrawlerStats } from "./crawlers/memory";
 import { MemoryStats, type StoredEvent } from "./stats/memory";
 
 const now = new Date("2026-12-04T15:30:00Z");
@@ -37,7 +38,7 @@ describe("toDateRange", () => {
 });
 
 describe("analytics reader", () => {
-  const reader = createAnalyticsReader(new MemoryStats(EVENTS), () => now);
+  const reader = createAnalyticsReader({ stats: new MemoryStats(EVENTS), goals: { list: async () => [] }, funnels: { list: async () => [] }, now: () => now });
 
   it("returns the same totals the dashboard computes, with the previous period", async () => {
     const r = await reader.overview("s1", { preset: "7d" });
@@ -53,6 +54,91 @@ describe("analytics reader", () => {
       { key: "/pricing", visitors: 1, pageviews: 1 },
     ]);
     expect((await reader.topSources("s1", { preset: "7d" }, 10)).rows.map((r) => r.key).sort()).toEqual(["", "www.google.com"]);
+  });
+});
+
+describe("analytics reader, wider tools", () => {
+  const custom = (site: string, ts: string, visitor: string, name: string, props: Record<string, unknown>): StoredEvent => ({
+    ...ev(site, ts, visitor, "/signup"),
+    type: "event",
+    name,
+    props: JSON.stringify(props),
+  });
+  const pay = (ts: string, visitor: string, cents: number): StoredEvent => ({
+    ...ev("s1", ts, visitor),
+    type: "purchase",
+    name: "purchase",
+    props: JSON.stringify({ amount_cents: cents, currency: "USD", order_id: `o${++n}` }),
+  });
+  const events = [
+    ...EVENTS,
+    { ...ev("s1", "2026-12-03T12:00:00Z", "c", "/", "chatgpt.com"), country: "DE" },
+    custom("s1", "2026-12-03T12:01:00Z", "c", "signup", { plan: "pro" }),
+    custom("s1", "2026-12-04T09:01:00Z", "b", "signup", {}),
+    pay("2026-12-03T12:02:00Z", "c", 4900),
+  ];
+  const goal = { id: "g1", siteId: "s1", name: "Signed up", kind: "event" as const, match: "signup", createdAt: now };
+  const funnel = {
+    id: "f1",
+    siteId: "s1",
+    name: "Home to signup",
+    steps: [
+      { name: "Home", kind: "page" as const, match: "/" },
+      { name: "Signup", kind: "event" as const, match: "signup" },
+    ],
+    createdAt: now,
+  };
+  const crawlers = new MemoryCrawlerStats([
+    { eventId: "c1", siteId: "s1", ts: "2026-12-03T08:00:00Z", host: "example.com", path: "/docs", provider: "OpenAI", crawler: "GPTBot", purpose: "training" },
+  ]);
+  const reader = createAnalyticsReader({
+    stats: new MemoryStats(events),
+    goals: { list: async (site) => (site === "s1" ? [goal] : []) },
+    funnels: { list: async (site) => (site === "s1" ? [funnel] : []) },
+    crawlers,
+    now: () => now,
+  });
+  const week = { preset: "7d" } as const;
+
+  it("adds engagement to the overview", async () => {
+    const r = await reader.overview("s1", week);
+    expect(r.engagement.sessions).toBeGreaterThan(0);
+    expect(r.previousEngagement).toMatchObject({ sessions: 1, bounces: 1 });
+  });
+
+  it("breaks down by any dimension and finds AI assistant referrals", async () => {
+    expect((await reader.breakdown("s1", week, "country", 10)).rows[0]).toMatchObject({ key: "", visitors: 2 });
+    const ai = await reader.aiReferrals("s1", week, 10);
+    expect(ai.totalVisitors).toBe(3);
+    expect(ai.rows).toEqual([{ key: "chatgpt.com", visitors: 1, pageviews: 1 }]);
+  });
+
+  it("reports AI crawlers, or null where they are not tracked", async () => {
+    expect(await reader.aiCrawlers("s1", week, 5)).toMatchObject({ requests: 1, providers: ["OpenAI"], rows: [{ crawler: "GPTBot", path: "/docs" }] });
+    const untracked = createAnalyticsReader({ stats: new MemoryStats(events), goals: { list: async () => [] }, funnels: { list: async () => [] }, now: () => now });
+    expect(await untracked.aiCrawlers("s1", week, 5)).toBeNull();
+  });
+
+  it("computes goals and funnels with the dashboard's rules", async () => {
+    expect((await reader.goals("s1", week)).goals).toEqual([{ id: "g1", name: "Signed up", kind: "event", match: "signup", visitors: 2, conversions: 2 }]);
+    expect((await reader.goals("s2", week)).goals).toEqual([]);
+    expect((await reader.funnels("s1", week)).funnels[0]!.steps.map((s) => s.visitors)).toEqual([3, 2]);
+  });
+
+  it("drills into custom events", async () => {
+    expect((await reader.events("s1", week, 10)).rows).toEqual([{ key: "signup", events: 2, visitors: 2 }]);
+    expect((await reader.eventPropertyKeys("s1", week, "signup", 10)).keys).toEqual(["plan"]);
+    expect((await reader.eventPropertyValues("s1", week, "signup", "plan", 10)).rows.map((r) => r.key).sort()).toEqual(["", "pro"]);
+  });
+
+  it("reads revenue with attribution and lists visitors", async () => {
+    const r = await reader.revenue("s1", week, "source", 10);
+    expect(r.current).toMatchObject({ currency: "USD", netCents: 4900, purchases: 1, payingCustomers: 1 });
+    expect(r.previous.currency).toBe("");
+    expect(r.attribution).toEqual([{ key: "chatgpt.com", revenueCents: 4900, purchases: 1, customers: 1 }]);
+    const v = await reader.visitors("s1", week, 2);
+    expect(v.visitors).toHaveLength(2);
+    expect(v.visitors[0]!.visitorId).toBe("b");
   });
 });
 
@@ -79,7 +165,7 @@ describe("end to end: token → /api/mcp → real query layer", () => {
     const tokens = createAccessTokenService({ store: createMemoryTokenStore(), directory: createWorkspaceDirectory(siteStore, authStore), now: () => now });
     const handler = createMcpHandler({
       auth: createAuthenticator(tokens),
-      reader: createAnalyticsReader(new MemoryStats(EVENTS), () => now),
+      reader: createAnalyticsReader({ stats: new MemoryStats(EVENTS), goals: { list: async () => [] }, funnels: { list: async () => [] }, now: () => now }),
       sites: createSiteCatalog(siteStore),
       logger: { error: () => {} },
     });

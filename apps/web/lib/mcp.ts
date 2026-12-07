@@ -4,6 +4,9 @@ import { createMcpHandler } from "@logbeam/mcp";
 import { auth } from "./auth";
 import { createAccessTokensFromEnv, createAnalyticsReader, createAuthenticator, createSiteCatalog, createWorkspaceDirectory } from "./mcp-core";
 import { siteStore } from "./sites";
+import { getCrawlerStats } from "./crawlers";
+import { getFunnelStore } from "./funnels";
+import { getGoalStore } from "./goals";
 import { getStatsSource } from "./stats";
 
 // One token service and MCP handler per server process, kept across dev hot reloads.
@@ -17,7 +20,7 @@ export function accessTokens(): AccessTokenService {
 export function mcpHandler(): (req: Request) => Promise<Response> {
   g.__logbeamMcp ??= createMcpHandler({
     auth: createAuthenticator(accessTokens()),
-    reader: createAnalyticsReader(getStatsSource()),
+    reader: createAnalyticsReader({ stats: getStatsSource(), goals: getGoalStore(), funnels: getFunnelStore(), crawlers: getCrawlerStats() }),
     sites: createSiteCatalog(siteStore()),
   });
   return g.__logbeamMcp;

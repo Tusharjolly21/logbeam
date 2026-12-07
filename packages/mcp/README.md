@@ -9,9 +9,16 @@ All tools are annotated `readOnlyHint: true`. Nothing can change data.
 | Tool | Answers |
 |---|---|
 | `list_sites` | Sites this token can read, with ids. |
-| `get_traffic_overview` | Visitors and pageviews, change vs previous period, time series. |
+| `get_traffic_overview` | Visitors, pageviews, sessions, bounce rate and median visit time, change vs previous period, time series. |
 | `get_top_pages` | Most visited paths. |
 | `get_traffic_sources` | Entry referrer per visitor-day, `(direct)` for none, with shares. |
+| `get_breakdown` | Traffic by country, device, browser, os, hostname, page, entry/exit page, source or UTM tag. |
+| `get_ai_traffic` | Visitors referred by AI assistants (share of all visitors), and AI crawler requests by bot, page and purpose. |
+| `get_goals` | Every goal with converting visitors, conversions and conversion rate. |
+| `get_funnels` | Every funnel (or one) with visitors per step, share of the first step and drop-off. |
+| `get_custom_events` | Event names; then one event's property keys; then one property's values. |
+| `get_revenue` | Net, gross, refunds, purchases, customers, change, revenue per visitor, first-touch attribution by source, landing page or campaign. |
+| `get_recent_visitors` | Most recently active visitors with entry page, source, country and device. |
 
 Period: `period` = `today | yesterday | 7d | 30d | 90d` (default `7d`), or `from` + `to` as inclusive UTC days.
 

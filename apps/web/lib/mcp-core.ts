@@ -7,11 +7,15 @@ import {
   type WorkspaceDirectory,
 } from "@logbeam/access-tokens";
 import type { AuthStore } from "@logbeam/auth";
-import type { AnalyticsReader, Authenticator, Period, ResolvedPeriod, SiteCatalog } from "@logbeam/mcp";
+import type { AnalyticsReader, Authenticator, Period, ResolvedPeriod, RevenueTotals, SiteCatalog } from "@logbeam/mcp";
 import type { SiteStore } from "@logbeam/sites";
 import { poolFor } from "./db";
 import { previousRange, resolveRange, type DateRange } from "./range";
-import type { Row, StatsSource } from "./stats/types";
+import type { CrawlerStats } from "./crawlers/types";
+import type { FunnelStore } from "./funnels/types";
+import type { GoalStore } from "./goals/types";
+import type { RevenueSummary } from "./revenue/types";
+import type { AnalyticsStore, Row } from "./stats/types";
 
 type Env = Record<string, string | undefined>;
 
@@ -23,26 +27,108 @@ export function toDateRange(period: Period, now: Date): DateRange {
 const resolved = (r: DateRange): ResolvedPeriod => ({ start: r.start.toISOString(), end: r.end.toISOString(), interval: r.interval });
 const rows = (r: Row[]) => r.map(({ key, visitors, pageviews }) => ({ key, visitors, pageviews }));
 
+const money = (r: RevenueSummary): RevenueTotals => ({
+  currency: r.currency,
+  netCents: r.netCents,
+  grossCents: r.grossCents,
+  refundedCents: r.refundedCents,
+  purchases: r.purchases,
+  refunds: r.refunds,
+  payingCustomers: r.payingCustomers,
+});
+
+export interface ReaderDeps {
+  stats: AnalyticsStore;
+  goals: Pick<GoalStore, "list">;
+  funnels: Pick<FunnelStore, "list">;
+  /** Left out where AI crawlers are not tracked. */
+  crawlers?: CrawlerStats;
+  now?: () => Date;
+}
+
 /** The MCP server's read port, implemented with the dashboard's own queries so both always agree. */
-export function createAnalyticsReader(stats: StatsSource, now: () => Date = () => new Date()): AnalyticsReader {
+export function createAnalyticsReader({ stats, goals, funnels, crawlers, now = () => new Date() }: ReaderDeps): AnalyticsReader {
+  const breakdown = async (siteId: string, period: Period, dimension: Parameters<AnalyticsStore["breakdown"]>[2], limit: number) => {
+    const range = toDateRange(period, now());
+    return { period: resolved(range), rows: rows(await stats.breakdown(siteId, range, dimension, limit)) };
+  };
   return {
     async overview(siteId, period) {
       const at = now();
       const range = toDateRange(period, at);
-      const [current, previous, series] = await Promise.all([
+      const before = previousRange(range, at);
+      const [current, previous, engagement, previousEngagement, series] = await Promise.all([
         stats.summary(siteId, range),
-        stats.summary(siteId, previousRange(range, at)),
+        stats.summary(siteId, before),
+        stats.engagement(siteId, range),
+        stats.engagement(siteId, before),
         stats.series(siteId, range, at),
       ]);
-      return { period: resolved(range), current, previous, series };
+      return { period: resolved(range), current, previous, engagement, previousEngagement, series };
     },
-    async topPages(siteId, period, limit) {
+    topPages: (siteId, period, limit) => breakdown(siteId, period, "page", limit),
+    topSources: (siteId, period, limit) => breakdown(siteId, period, "source", limit),
+    breakdown,
+    async aiReferrals(siteId, period, limit) {
       const range = toDateRange(period, now());
-      return { period: resolved(range), rows: rows(await stats.breakdown(siteId, range, "page", limit)) };
+      const [summary, ai] = await Promise.all([stats.summary(siteId, range), stats.breakdown(siteId, range, "ai_source", limit)]);
+      return { period: resolved(range), totalVisitors: summary.visitors, rows: rows(ai) };
     },
-    async topSources(siteId, period, limit) {
+    async aiCrawlers(siteId, period, limit) {
+      if (!crawlers) return null;
+      const at = now();
+      const range = toDateRange(period, at);
+      const r = await crawlers.report(siteId, range, previousRange(range, at), {}, at);
+      return {
+        period: resolved(range),
+        requests: r.requests,
+        previousRequests: r.previousRequests,
+        pages: r.pages,
+        providers: r.providerNames,
+        rows: r.rows.slice(0, limit).map(({ provider, crawler, purpose, path, requests, lastSeen }) => ({ provider, crawler, purpose, path, requests, lastSeen })),
+      };
+    },
+    async goals(siteId, period) {
       const range = toDateRange(period, now());
-      return { period: resolved(range), rows: rows(await stats.breakdown(siteId, range, "source", limit)) };
+      const list = await goals.list(siteId);
+      const [summary, results] = await Promise.all([stats.summary(siteId, range), list.length ? stats.goalConversions(siteId, range, list) : Promise.resolve([])]);
+      return {
+        period: resolved(range),
+        totalVisitors: summary.visitors,
+        goals: list.map((g, i) => ({ id: g.id, name: g.name, kind: g.kind, match: g.match, ...(results[i] ?? { visitors: 0, conversions: 0 }) })),
+      };
+    },
+    async funnels(siteId, period) {
+      const range = toDateRange(period, now());
+      const list = await funnels.list(siteId);
+      const reached = await Promise.all(list.map((f) => stats.funnel(siteId, range, f.steps)));
+      return {
+        period: resolved(range),
+        funnels: list.map((f, i) => ({ id: f.id, name: f.name, steps: f.steps.map((s, j) => ({ name: s.name, kind: s.kind, match: s.match, visitors: reached[i]![j] ?? 0 })) })),
+      };
+    },
+    async events(siteId, period, limit) {
+      const range = toDateRange(period, now());
+      return { period: resolved(range), rows: await stats.eventNames(siteId, range, limit) };
+    },
+    async eventPropertyKeys(siteId, period, event, limit) {
+      const range = toDateRange(period, now());
+      return { period: resolved(range), keys: await stats.eventPropertyKeys(siteId, range, event, limit) };
+    },
+    async eventPropertyValues(siteId, period, event, property, limit) {
+      const range = toDateRange(period, now());
+      return { period: resolved(range), rows: await stats.eventProperty(siteId, range, event, property, limit) };
+    },
+    async revenue(siteId, period, by, limit) {
+      const at = now();
+      const range = toDateRange(period, at);
+      const [current, previous, summary] = await Promise.all([stats.revenueSummary(siteId, range), stats.revenueSummary(siteId, previousRange(range, at)), stats.summary(siteId, range)]);
+      const attribution = current.currency ? await stats.attribution(siteId, range, by, current.currency, limit) : [];
+      return { period: resolved(range), current: money(current), previous: money(previous), visitors: summary.visitors, attribution };
+    },
+    async visitors(siteId, period, limit) {
+      const range = toDateRange(period, now());
+      return { period: resolved(range), visitors: await stats.visitors(siteId, range, limit, 0) };
     },
   };
 }
