@@ -14,6 +14,8 @@ Status: early scaffold. Nothing is deployed yet.
 | `apps/collector` | `POST /v1/events`: validates, checks the site's key and allowed origins (cached lookup), applies plan limits, writes to ClickHouse. Runs on Node (`src/server.ts`) or a Worker. See [apps/collector/README.md](apps/collector/README.md) |
 | `services/crawlerd` | Go service for the AI crawler report: `POST /v1/crawlers` stores requests made by known AI crawlers, reported by the site's own server. See [services/crawlerd/README.md](services/crawlerd/README.md) |
 | `apps/web` | Dashboard (Next.js): visitors, pageviews, top pages and referrers for a date range, with sign-up and login on `packages/auth`. See [apps/web/README.md](apps/web/README.md) |
+| `apps/cron` | Cloudflare Cron Worker that runs the website's scheduled jobs (retention daily, usage alerts hourly) |
+| `packages/migrate` | Database migration runner for `db/postgres` and `db/clickhouse` |
 
 Planned: multiple sites and accounts, more reports, billing (Dodo Payments).
 
@@ -24,6 +26,14 @@ pnpm install
 pnpm typecheck
 pnpm test
 ```
+
+## Database changes
+
+Schema changes are numbered SQL files in `db/postgres` and `db/clickhouse`. `pnpm db:migrate` runs, in order, the files a database has not run yet, and records each one (`schema_migrations` in Postgres, `logbeam.schema_migrations` in ClickHouse). Set `DATABASE_URL` (the direct Postgres address, not Hyperdrive or a pooler) and/or `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` (a user allowed to create tables). `--dry-run` lists what would run.
+
+- Never edit a file that has run anywhere: the runner refuses to continue when a recorded file's contents changed. Add a new file instead.
+- In Postgres each file runs in one transaction with its record, under a lock, so two runs at once are safe. ClickHouse has neither, so write its files with `IF NOT EXISTS` and run one migration at a time.
+- Run migrations before deploying code that needs them, and write them so the code still running keeps working (add columns and tables first, remove old ones in a later release).
 
 ## Install on a site
 

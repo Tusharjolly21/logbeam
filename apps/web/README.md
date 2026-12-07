@@ -80,7 +80,7 @@ The check reads the newest event of the site (`ORDER BY ts DESC LIMIT 1` inside 
 
 ## Accounts
 
-Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATABASE_URL` and apply `db/postgres/001_auth.sql`. Each sign-up gets its own workspace as owner. Sessions are opaque 30-day tokens in the `lb_session` cookie (httpOnly, sameSite lax, secure in production); only their hash is stored, and logging out deletes the session row. Failed logins are limited per IP and email (5 per 15 minutes, per server process for now).
+Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATABASE_URL` and apply `db/postgres/001_auth.sql`. Each sign-up gets its own workspace as owner. Sessions are opaque 30-day tokens in the `lb_session` cookie (httpOnly, sameSite lax, secure in production); only their hash is stored, and logging out deletes the session row. Failed logins are limited per IP and email (5 per 15 minutes), counted in Postgres (`db/postgres/017_auth_rate_limits.sql`) so the limit holds across server processes.
 
 `/signup` only exists when `LOGBEAM_ALLOW_SIGNUP=1`. Pages call `requireUser()` and `getCurrentWorkspace()` from `lib/auth.ts`.
 

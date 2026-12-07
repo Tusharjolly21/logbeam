@@ -1,0 +1,19 @@
+{
+  "name": "@logbeam/migrate",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/migrate.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p .",
+    "migrate": "node src/cli.ts"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1"
+  }
+}
