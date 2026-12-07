@@ -3,6 +3,8 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   createMemorySiteStore,
+  createCrawlerKeyService,
+  createPostgresCrawlerKeyStore,
   createPostgresRevenueKeyStore,
   createPostgresShareLinkStore,
   createPostgresSiteStore,
@@ -195,6 +197,27 @@ describe.skipIf(!url)("postgres site store", () => {
     expect(await keys.status("w1", made.value.id)).toMatchObject({ ok: true, value: { prefix: second.value.prefix } });
     await svc.remove("w1", made.value.id);
     expect((await pool.query("SELECT 1 FROM site_revenue_keys")).rows).toHaveLength(0);
+  });
+
+  it("keeps one crawler key per site, hashed, and drops it with the site", async () => {
+    await pool.query("TRUNCATE sites, workspaces CASCADE");
+    await pool.query("INSERT INTO workspaces (id, name) VALUES ('w1', 'one')");
+    const sites = createPostgresSiteStore(pool);
+    const svc = createSiteService(sites);
+    const made = await svc.create("w1", { domain: "example.com" }, { maxSites: 2 });
+    if (!made.ok) throw new Error("setup");
+    await pool.query(sql("013_crawler_keys.sql"));
+    const keys = createCrawlerKeyService(sites, createPostgresCrawlerKeyStore(pool));
+    await keys.rotate("w1", made.value.id);
+    const second = await keys.rotate("w1", made.value.id);
+    if (!second.ok) throw new Error("rotate");
+    const raw = await pool.query("SELECT key_hash, display_prefix FROM site_crawler_keys");
+    expect(raw.rows).toHaveLength(1);
+    expect(raw.rows[0].key_hash).toBe(hashRevenueKey(second.value.key));
+    expect(JSON.stringify(raw.rows)).not.toContain(second.value.key);
+    expect(await keys.status("w1", made.value.id)).toMatchObject({ ok: true, value: { prefix: second.value.prefix } });
+    await svc.remove("w1", made.value.id);
+    expect((await pool.query("SELECT 1 FROM site_crawler_keys")).rows).toHaveLength(0);
   });
 
   it("keeps one share link per site, replaces it, and drops it with the site", async () => {

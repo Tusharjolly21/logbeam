@@ -40,13 +40,17 @@ export function revenueKeyLookupSource(keys: Pick<RevenueKeyStore, "getSiteByHas
 export type RevenueKeyError = "not_found";
 export type RevenueKeyResult<T> = { ok: true; value: T } | { ok: false; error: RevenueKeyError };
 
-export function createRevenueKeyService(sites: Pick<SiteStore, "get">, keys: RevenueKeyStore) {
+/** What rotate, status and revoke need from a key store. Revenue and crawler keys share it. */
+export type KeyManagementStore = Pick<RevenueKeyStore, "set" | "info" | "remove">;
+
+/** Rotate, status and revoke for one secret key per site, shared by every kind of server key. */
+export function createSiteKeyService(sites: Pick<SiteStore, "get">, keys: KeyManagementStore, generate: () => string, prefixOf: (key: string) => string) {
   return {
     /** Makes a new key for the site, which stops the old one. The only time the key is returned. */
     async rotate(workspaceId: string, siteId: string): Promise<RevenueKeyResult<{ key: string; prefix: string }>> {
       if (!(await sites.get(workspaceId, siteId))) return { ok: false, error: "not_found" };
-      const key = newRevenueKey();
-      const prefix = revenueKeyPrefix(key);
+      const key = generate();
+      const prefix = prefixOf(key);
       await keys.set(siteId, hashRevenueKey(key), prefix);
       return { ok: true, value: { key, prefix } };
     },
@@ -62,6 +66,10 @@ export function createRevenueKeyService(sites: Pick<SiteStore, "get">, keys: Rev
       return { ok: true, value: true };
     },
   };
+}
+
+export function createRevenueKeyService(sites: Pick<SiteStore, "get">, keys: RevenueKeyStore) {
+  return createSiteKeyService(sites, keys, newRevenueKey, revenueKeyPrefix);
 }
 
 export type RevenueKeyService = ReturnType<typeof createRevenueKeyService>;

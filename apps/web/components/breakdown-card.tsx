@@ -5,7 +5,7 @@ import type { Row } from "@/lib/stats";
 import { filterFor, filterParam, filterValueParam } from "@/lib/stats/filters";
 import { rowMark, type Tone } from "@/lib/dashboard/marks";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
-import { iconTarget, iconUrl } from "@/lib/icons/resolve";
+import { rowIcon } from "@/lib/icons/resolve";
 import { BarList } from "./bar-list";
 import { Card } from "./card";
 import { MarkTile } from "./mark-tile";
@@ -62,13 +62,8 @@ export function BreakdownCard({
         href={filterable ? filterHref : undefined}
         mark={(key) => {
           const letter = rowMark(tab.dimension, key);
-          const target = icons ? iconTarget(tab.dimension, key) : null;
-          return letter || target ? (
-            <MarkTile
-              mark={letter}
-              src={target ? iconUrl(target) : undefined}
-            />
-          ) : null;
+          const icon = rowIcon(tab.dimension, key, { remote: icons });
+          return letter || icon ? <MarkTile mark={letter} icon={icon} /> : null;
         }}
       />
     </Card>

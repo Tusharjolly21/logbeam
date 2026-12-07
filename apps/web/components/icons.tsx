@@ -95,3 +95,15 @@ export const SettingsIcon = icon(
     <path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2" />
   </>,
 );
+export const PhoneIcon = icon(
+  <>
+    <rect x="4.5" y="1.5" width="7" height="13" rx="1.8" />
+    <path d="M7 12.5h2" />
+  </>,
+);
+export const TabletIcon = icon(
+  <>
+    <rect x="2.5" y="1.5" width="11" height="13" rx="1.8" />
+    <path d="M7 12.5h2" />
+  </>,
+);

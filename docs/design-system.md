@@ -29,9 +29,9 @@ Type: Inter Variable for everything, tight tracking on large numbers. Radii: 20p
 
 `AppHeader`, `PageContainer`, `PageTitle` (every signed-in page), `Card`, `EmptyState`, `ErrorPanel`, `Notice`, `Segmented` (every tab strip and toggle), `Kpi` (tray tile), `BarList` with `MarkTile`, `VisitorAvatar`, `CodeBlock`, `Menu`, `Logo`, `CountUp`, `Skeleton`.
 
-Icons: source rows show the site's favicon and browser/OS rows a brand logo, served by `/api/icons/<site|brand>/<name>`. The server fetches them (Google favicons, Simple Icons), validates the name, caches for a week, and the dashboard falls back to a letter tile when there is none. Set `LOGBEAM_REMOTE_ICONS=off` to never contact an icon service.
+Icons: rows show a real logo wherever we know one. Browser, OS, device and well-known source logos (Google, DuckDuckGo, X, GitHub, Reddit, Hacker News, ChatGPT, Claude, Perplexity, Gemini...) are bundled in `lib/icons/brand-icons.generated.ts` and drawn inline, so they need no network, work offline and leak nothing; near-black marks follow the text colour so they stay visible in dark mode. Any other source domain falls back to its favicon from `/api/icons/site/<domain>`, which fetches Google's favicon service server-side (visitors' browsers never contact it), caches for a week and 404s on failure, and the last resort is a letter tile. Set `LOGBEAM_REMOTE_ICONS=off` to never contact an icon service. The bundled logos come from Simple Icons (CC0-1.0), see `apps/web/lib/icons/NOTICE.md` and regenerate them with `apps/web/scripts/generate-brand-icons.mjs`.
 
-Pure helpers with tests: `lib/icons/` (which icon a row gets, safe URLs, the fetch), `lib/dashboard/marks.ts` (letter tiles for sources and browsers, computed locally so no referrer reaches an icon service), `lib/journeys/avatar.ts` (the face of a visitor), `lib/chart.ts` (smooth line paths).
+Pure helpers with tests: `lib/icons/` (which icon a row gets: brands, hosts and names; safe URLs; the favicon fetch), `lib/dashboard/marks.ts` (letter tiles for sources and browsers, computed locally so no referrer reaches an icon service), `lib/journeys/avatar.ts` (the face of a visitor), `lib/chart.ts` (smooth line paths).
 
 ## Motion
 

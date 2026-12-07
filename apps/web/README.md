@@ -127,6 +127,12 @@ The overview chart has a Chart, Table and All metrics switch. All metrics draws 
 
 Site settings can create one public, read-only link per site (`/share/<token>`, `lb_share_` plus 192 random bits). It shows the overview (chart, pages, sources, devices, countries, events, active times) with the date range picker, and nothing else: no visitors list or journeys, goals, funnels, revenue or settings, and no way to change anything. Turning the link off or replacing it stops the old one at once. The page is `noindex` and sends no referrer. Stored in Postgres (`db/postgres/010_share_links.sql`) or in memory in demo mode; a deleted site's link stops working.
 
+## AI crawlers
+
+AI crawlers (GPTBot, ClaudeBot, PerplexityBot and others) do not run JavaScript, so the tracking script never sees them. The site's own server reports the requests it serves to `services/crawlerd` with a per-site crawler key (`lb_crawl_`, created in site settings, stored as a SHA-256 hash in `db/postgres/013_crawler_keys.sql`). crawlerd keeps only known AI crawlers and writes them to ClickHouse `crawler_requests` (`db/clickhouse/002_crawler_requests.sql`).
+
+The AI crawlers tab (`/dashboard/<siteId>/crawlers`) shows requests (with the change against the previous period), pages crawled and providers, a stacked bar chart per purpose (AI fetches, indexing, training, general crawling), and the requested pages, filtered by purpose and provider. Requests are counted with `uniqExact(event_id)`, so a retried batch counts once. Set `LOGBEAM_CRAWLER_URL` to where crawlerd runs (default `https://crawl.logbeam.io`) so the setup snippet in settings points at it. `lib/crawlers/parity.integration.test.ts` checks the ClickHouse queries against the memory adapter (see "Checking ClickHouse SQL against a real server").
+
 ## Report filters
 
 Click any row in the overview panels (a source, page, country, device...) to filter the whole overview by it; filters on different dimensions combine. They live in the URL as `f_<dimension>=<value>` (`(none)` for the empty value, such as direct traffic), so a filtered view can be bookmarked, and the chips above the KPIs remove them. AI referral rows filter by their source host.

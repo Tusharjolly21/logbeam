@@ -11,6 +11,8 @@ import { getSiteForPage } from "@/lib/sites";
 import { revenueKeys } from "@/lib/revenue-keys";
 import { shareLinks } from "@/lib/share-links";
 import { RevenueKeyForm } from "./revenue-key-form";
+import { CrawlerKeyForm } from "./crawler-key-form";
+import { crawlerKeys } from "@/lib/crawler-keys";
 import { ShareForm } from "./share-form";
 import { DeleteSiteForm, SiteSettingsForm } from "./settings-forms";
 
@@ -32,6 +34,9 @@ export default async function SiteSettingsPage({
   const canEdit = workspace.role !== "viewer";
   const keyStatus = await revenueKeys().status(workspace.id, site.id);
   const revenueKey = keyStatus.ok && keyStatus.value ? { prefix: keyStatus.value.prefix, createdAt: keyStatus.value.createdAt.toISOString() } : null;
+  const crawlerStatus = await crawlerKeys().status(workspace.id, site.id);
+  const crawlerKey = crawlerStatus.ok && crawlerStatus.value ? { prefix: crawlerStatus.value.prefix, createdAt: crawlerStatus.value.createdAt.toISOString() } : null;
+  const crawlerUrl = process.env.LOGBEAM_CRAWLER_URL || "https://crawl.logbeam.io";
   const collectorUrl = process.env.LOGBEAM_COLLECTOR_URL || "https://collect.logbeam.io";
   const share = await shareLinks().status(workspace.id, site.id);
   const shareToken = share.ok && share.value ? share.value.token : null;
@@ -107,6 +112,31 @@ export default async function SiteSettingsPage({
         <p className="mt-3 text-xs leading-relaxed text-muted">
           Read the visitor id in the browser with <code className="text-ink">logbeam(&quot;visitorId&quot;)</code> and send it to your server with the order. Amounts are in cents. Sending the same order again is safe: it is counted once. Record a refund with{" "}
           <code className="text-ink">&quot;type&quot;: &quot;refund&quot;</code> and the same <code className="text-ink">order_id</code> (add a <code className="text-ink">refund_id</code> when an order has several refunds).
+        </p>
+      </section>
+
+      <section id="crawlers" className={`${section} scroll-mt-24`}>
+        <h2 className={heading}>AI crawlers</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Crawlers such as GPTBot and ClaudeBot do not run the tracking script, so your server has to tell LogBeam about them. Send the requests you serve to the crawler endpoint with this key; LogBeam keeps only the ones from known AI crawlers and drops the query string. The key is secret: keep it on your server.
+        </p>
+        {canEdit ? <CrawlerKeyForm siteId={site.id} existing={crawlerKey} /> : <p className="mt-2 text-sm text-muted">Viewers cannot manage the crawler key.</p>}
+        <p className="mt-5 text-sm font-medium">Report requests</p>
+        <div className="mt-2">
+          <CodeBlock
+            label="curl"
+            text={`curl -X POST ${crawlerUrl}/v1/crawlers \\
+  -H "Authorization: Bearer $LOGBEAM_CRAWLER_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"requests":[{
+    "url": "https://${site.domain}/pricing",
+    "user_agent": "<the request's User-Agent header>",
+    "status": 200
+  }]}'`}
+          />
+        </div>
+        <p className="mt-3 text-xs leading-relaxed text-muted">
+          Send up to 500 requests per call. Add <code className="text-ink">ts</code> (ISO time) when you report requests later than they happened; retries of the same request are counted once.
         </p>
       </section>
 

@@ -7,5 +7,7 @@ export * from "./postgres-store";
 export * from "./lookup";
 export * from "./revenue-keys";
 export * from "./postgres-revenue-keys";
+export * from "./crawler-keys";
+export * from "./postgres-crawler-keys";
 export * from "./share-links";
 export * from "./postgres-share-links";

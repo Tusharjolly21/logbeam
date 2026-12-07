@@ -7,35 +7,28 @@ export interface IconBody {
 
 const TIMEOUT_MS = 4000;
 const MAX_BYTES = 64 * 1024;
-const BRAND_SLUG = /^[a-z0-9]{2,40}$/;
 
-/** Where an icon comes from. Hosts are fixed here; only a validated domain or slug is ever put in the path. */
-export function iconSource(kind: string, name: string): string | null {
-  if (kind === "site") {
-    const domain = siteDomain(name);
-    return domain
-      ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`
-      : null;
-  }
-  if (kind === "brand" && BRAND_SLUG.test(name))
-    return `https://cdn.simpleicons.org/${name}`;
-  return null;
+/** Where a favicon comes from. The host is fixed here; only a validated domain is ever put in the URL. */
+export function faviconSource(name: string): string | null {
+  const domain = siteDomain(name);
+  return domain
+    ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`
+    : null;
 }
 
-/** Remote icons can be turned off for deployments that must not contact any third party. */
+/** Remote favicons can be turned off for deployments that must not contact any third party. */
 export function remoteIconsEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   return env.LOGBEAM_REMOTE_ICONS !== "off";
 }
 
-/** Fetches one icon from the icon service, or null when it has none or is slow, large or not an image. */
-export async function fetchIcon(
-  kind: string,
+/** Fetches one favicon, or null when there is none or the service is slow, large or not answering with an image. */
+export async function fetchFavicon(
   name: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<IconBody | null> {
-  const url = iconSource(kind, name);
+  const url = faviconSource(name);
   if (!url) return null;
   try {
     const res = await fetchImpl(url, {
