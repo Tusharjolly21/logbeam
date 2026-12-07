@@ -1,4 +1,4 @@
-import type { Mailer, SendError } from "./types";
+import { unsubscribeHeaders, type Mailer, type SendError } from "./types";
 import { invalid, validateMessage } from "./validate";
 
 export interface ResendConfig {
@@ -36,6 +36,7 @@ export function createResendMailer(cfg: ResendConfig): Mailer {
         html: m.html,
         ...(m.replyTo ? { reply_to: m.replyTo } : {}),
         ...(m.category ? { tags: [{ name: "category", value: m.category }] } : {}),
+        ...(m.unsubscribeUrl ? { headers: unsubscribeHeaders(m) } : {}),
       };
       let res: Response;
       try {

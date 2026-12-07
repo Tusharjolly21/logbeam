@@ -20,6 +20,8 @@ describe("validateMessage", () => {
     ["subject with a line break", { subject: "Hi\nBcc: x@evil.test" }],
     ["empty subject", { subject: "  " }],
     ["category with spaces", { category: "password reset" }],
+    ["plain-http unsubscribe link", { unsubscribeUrl: "http://logbeam.io/unsubscribe?t=a" }],
+    ["unsubscribe link that would close the header's <...>", { unsubscribeUrl: "https://logbeam.io/u?t=a>, <mailto:x@evil.test" }],
   ])("rejects a %s", (_name, patch) => {
     expect(validateMessage({ ...msg, ...patch })).toMatch(/.+/);
   });
@@ -110,6 +112,30 @@ describe("resend mailer", () => {
     const mailer = createResendMailer({ apiKey: "k", from: "a@b.co", fetch });
     expect(await mailer.send({ ...msg, subject: "a\nb" })).toMatchObject({ ok: false, error: "invalid_message" });
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("unsubscribe headers", () => {
+  const url = "https://logbeam.io/api/unsubscribe?token=abc";
+
+  it("asks Resend for one-click List-Unsubscribe headers", async () => {
+    const fetch = vi.fn(async (_u: string | URL | Request, _i?: RequestInit) => new Response(JSON.stringify({ id: "re_1" }), { status: 200 }));
+    await createResendMailer({ apiKey: "k", from: "a@b.co", fetch }).send({ ...msg, unsubscribeUrl: url });
+    const body = JSON.parse(String(fetch.mock.calls[0]![1]!.body));
+    expect(body.headers).toEqual({ "List-Unsubscribe": `<${url}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
+  });
+
+  it("sets them on SMTP too, next to the category, and leaves them out when there is no link", async () => {
+    const sendMail = vi.fn(async (_m: Record<string, unknown>) => ({ messageId: "<1@smtp>" }));
+    const mailer = createSmtpMailer({ url: "smtp://h", from: "a@b.co" }, () => ({ sendMail }));
+    await mailer.send({ ...msg, unsubscribeUrl: url });
+    expect(sendMail.mock.calls[0]![0].headers).toEqual({
+      "X-LogBeam-Category": "password_reset",
+      "List-Unsubscribe": `<${url}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    });
+    await mailer.send(msg);
+    expect(sendMail.mock.calls[1]![0].headers).toEqual({ "X-LogBeam-Category": "password_reset" });
   });
 });
 
