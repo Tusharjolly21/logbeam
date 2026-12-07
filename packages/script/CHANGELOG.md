@@ -1,0 +1,12 @@
+# Changelog
+
+All notable changes to `@logbeam/script`. The package follows [semantic versioning](https://semver.org): while it is 0.x, a minor version can include breaking changes, and each one is listed here.
+
+## 0.1.0
+
+First public release.
+
+- `init()` starts tracking once per page, does nothing on the server, and queues calls made before it runs.
+- Module-level `track`, `identify`, `page`, `reset`, `setConsent`, `flush` and `visitorId`.
+- `createLogBeam()` and `autoTrack()` for apps that manage their own instance.
+- ES module and CommonJS builds with type declarations, and the script-tag build at `@logbeam/script/script.js`.

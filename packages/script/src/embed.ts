@@ -13,7 +13,7 @@
  * In Product mode, logbeam("visitorId") returns the visitor's anonymous id once the script has
  * loaded. Send it to your server with an order so the payment is tied to the visits before it.
  */
-import { autoTrack, createLogBeam, type CollectionMode, type Consent } from "./index";
+import { autoTrack, createLogBeam, type CollectionMode, type Consent } from "./core.js";
 
 type Command = [string, ...unknown[]];
 type Stub = ((...args: unknown[]) => void) & { q?: ArrayLike<unknown>[] };

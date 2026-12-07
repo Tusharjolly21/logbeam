@@ -1,0 +1,19 @@
+/**
+ * A site is "on hold" until LogBeam has received its first page view or custom event, and "live" after that.
+ * The settings page polls this so a new install is confirmed the moment the snippet works.
+ */
+export type InstallState = "on_hold" | "live";
+
+export interface InstallStatus {
+  /** Server time the status was read at, ISO string. Lets the client say "2m ago" without trusting its own clock. */
+  now: string;
+  state: InstallState;
+  /** Time of the most recent page view or custom event, ISO string; null while on hold. */
+  lastEventAt: string | null;
+}
+
+/** Read side: when did this site last send anything? ClickHouse in production, memory in tests and demo mode. */
+export interface EventPresenceSource {
+  /** Time of the newest page view or custom event for the site, or null if it has never sent one. */
+  lastEventAt(siteId: string): Promise<Date | null>;
+}
