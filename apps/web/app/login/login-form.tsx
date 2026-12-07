@@ -6,14 +6,16 @@ import { login, signup, type AuthFormState } from "./actions";
 import { TurnstileWidget } from "./turnstile-widget";
 
 /** `turnstileSiteKey` turns on the bot check (sign-up only). */
-export function AuthForm({ mode, turnstileSiteKey }: { mode: "login" | "signup"; turnstileSiteKey?: string }) {
+/** `next` is where to go after logging in (an invitation link); `email` pre-fills the address. */
+export function AuthForm({ mode, turnstileSiteKey, next, email }: { mode: "login" | "signup"; turnstileSiteKey?: string; next?: string; email?: string }) {
   const [state, action, pending] = useActionState<AuthFormState, FormData>(mode === "login" ? login : signup, {});
   const input = "field mt-1.5";
   return (
     <form action={action} className="space-y-4">
+      {next && <input type="hidden" name="next" value={next} />}
       <label className="block">
         <span className="text-sm font-medium">Email</span>
-        <input name="email" type="email" autoComplete={mode === "login" ? "username" : "email"} defaultValue={state.email} required className={input} />
+        <input name="email" type="email" autoComplete={mode === "login" ? "username" : "email"} defaultValue={state.email ?? email} required className={input} />
       </label>
       <label className="block">
         <span className="flex items-baseline justify-between">

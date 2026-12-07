@@ -25,7 +25,13 @@ export default async function NewSitePage() {
           <p className="mt-1.5 text-sm text-muted">
             {existing.length} of {limit} sites used in {workspace.name}.
           </p>
-          {full ? (
+          {workspace.role === "viewer" ? (
+            <div className="mt-6">
+              <Notice title="Viewers cannot add sites.">
+                {existing.length ? "" : `There are no sites in ${workspace.name} yet. `}Ask an owner or admin of {workspace.name} to add one.
+              </Notice>
+            </div>
+          ) : full ? (
             <div className="mt-6">
               <Notice tone="warning" title="Site limit reached.">
                 You have reached your plan&apos;s limit of {limit} {limit === 1 ? "site" : "sites"}. Remove a site or upgrade to add more.

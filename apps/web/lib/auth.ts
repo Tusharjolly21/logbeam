@@ -1,5 +1,6 @@
 import "server-only";
-import { createGuards } from "@logbeam/auth";
+import type { User, Workspace } from "@logbeam/auth";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createAuthFromEnv, SESSION_COOKIE } from "./auth-core";
@@ -16,14 +17,13 @@ export function auth() {
   return g.__logbeamAuth;
 }
 
-const guards = () =>
-  createGuards({
-    service: auth().service,
-    getToken: async () => (await cookies()).get(SESSION_COOKIE)?.value,
-    redirectToLogin: () => redirect("/login"),
-  });
+/**
+ * The signed-in user and workspace for this request, looked up once however many components
+ * ask (React cache is per request). Null when there is no valid session.
+ */
+export const currentSession = cache(async () => auth().service.resolveSession((await cookies()).get(SESSION_COOKIE)?.value));
 
-export const currentUser = () => guards().currentUser();
+export const currentUser = async (): Promise<User | null> => (await currentSession())?.user ?? null;
 /** Use at the top of every protected page. Redirects to /login when there is no valid session. */
-export const requireUser = () => guards().requireUser();
-export const getCurrentWorkspace = () => guards().getCurrentWorkspace();
+export const requireUser = async (): Promise<User> => (await currentSession())?.user ?? redirect("/login");
+export const getCurrentWorkspace = async (): Promise<Workspace> => (await currentSession())?.workspace ?? redirect("/login");

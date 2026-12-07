@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { auth, requireUser } from "@/lib/auth";
 import { billing } from "@/lib/billing";
 import { authErrorMessage, clientIp, SESSION_COOKIE, signupEnabled } from "@/lib/auth-core";
+import { safeNextPath } from "@/lib/teams-core";
 import { TURNSTILE_FIELD, turnstileConfig, turnstileMessage, verifyTurnstile } from "@/lib/turnstile";
 
 export interface AuthFormState {
@@ -14,7 +15,7 @@ export interface AuthFormState {
   email?: string;
 }
 
-async function setSessionCookie(token: string, expiresAt: Date) {
+export async function setSessionCookie(token: string, expiresAt: Date) {
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -33,7 +34,7 @@ export async function login(_prev: AuthFormState, form: FormData): Promise<AuthF
   const result = await auth().service.signIn(email, password, clientIp(await headers()));
   if (!result.ok) return { error: authErrorMessage(result.error), email };
   await setSessionCookie(result.value.token, result.value.expiresAt);
-  redirect("/dashboard");
+  redirect(safeNextPath(form.get("next")));
 }
 
 export async function signup(_prev: AuthFormState, form: FormData): Promise<AuthFormState> {
@@ -118,11 +119,19 @@ async function startTrial(token: string): Promise<void> {
   }
 }
 
-/** Revokes the session in the database, not just the cookie. */
-export async function logout(): Promise<void> {
+/** Revokes the session in the database, not just the cookie. A `next` field comes back after the next login. */
+export async function logout(form?: FormData): Promise<void> {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (token) await auth().service.signOut(token);
   jar.delete(SESSION_COOKIE);
-  redirect("/login");
+  const next = form?.get("next");
+  redirect(typeof next === "string" && next ? `/login?next=${encodeURIComponent(safeNextPath(next))}` : "/login");
+}
+
+/** Moves this session to another of the user's workspaces, then opens its dashboard. */
+export async function switchWorkspace(form: FormData): Promise<void> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (token) await auth().service.switchWorkspace(token, String(form.get("workspaceId") ?? ""));
+  redirect("/dashboard");
 }

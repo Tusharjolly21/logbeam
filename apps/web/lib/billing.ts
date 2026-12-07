@@ -4,6 +4,7 @@ import { clickHouseClient } from "./clickhouse-client";
 import { createBillingFromEnv, statsUsage, type BillingRuntime } from "./billing-core";
 import { poolFor } from "./db";
 import { selfHostedSiteLimit } from "./sites-core";
+import { selfHostedSeatLimit } from "./teams-core";
 import { siteStore } from "./sites";
 import { getStatsSource } from "./stats";
 
@@ -62,4 +63,15 @@ export async function siteLimit(workspaceId: string): Promise<number> {
   if (!b.enabled) return selfHostedSiteLimit();
   await b.service.startTrial(workspaceId);
   return (await b.service.getEntitlement(workspaceId)).sites;
+}
+
+/**
+ * How many people the workspace may have (members plus open invitations): the plan's seats on
+ * Cloud, LOGBEAM_MAX_SEATS (or no limit) when self-hosted.
+ */
+export async function seatLimit(workspaceId: string): Promise<number | null> {
+  const b = billing();
+  if (!b.enabled) return selfHostedSeatLimit();
+  await b.service.startTrial(workspaceId);
+  return (await b.service.getEntitlement(workspaceId)).seats;
 }

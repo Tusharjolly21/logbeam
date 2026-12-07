@@ -1,4 +1,14 @@
-import { createAuthService, createMemoryStore, createPostgresLimiter, createPostgresStore, type AuthError, type AuthNotifier, type AuthStore } from "@logbeam/auth";
+import {
+  createAuthService,
+  createMemoryStores,
+  createPostgresLimiter,
+  createPostgresStore,
+  createPostgresTeamStore,
+  type AuthError,
+  type AuthNotifier,
+  type AuthStore,
+  type TeamStore,
+} from "@logbeam/auth";
 import { poolFor } from "./db";
 
 export const SESSION_COOKIE = "lb_session";
@@ -9,6 +19,14 @@ export type AuthService = ReturnType<typeof createAuthService>;
 
 const MINUTE = 60_000;
 
+export interface AuthRuntime {
+  service: AuthService;
+  store: AuthStore;
+  /** Memberships and invitations, over the same tables (or the same in-memory data) as `store`. */
+  teamStore: TeamStore;
+  persistent: boolean;
+}
+
 /**
  * Postgres when DATABASE_URL is set (apply db/postgres/001_auth.sql first). Attempt limits are kept
  * there too (017_auth_rate_limits.sql), so they hold across every server process. In demo mode
@@ -17,10 +35,11 @@ const MINUTE = 60_000;
 export function createAuthFromEnv(
   env: Env = process.env,
   notifier?: AuthNotifier,
-): { service: AuthService; store: AuthStore; persistent: boolean } {
+): AuthRuntime {
   if (env.DATABASE_URL) {
     const db = poolFor(env.DATABASE_URL);
     const store = createPostgresStore(db);
+    const teamStore = createPostgresTeamStore(db);
     const service = createAuthService({
       store,
       notifier,
@@ -28,11 +47,11 @@ export function createAuthFromEnv(
       requestLimiter: createPostgresLimiter(db, { name: "email", max: 3, windowMs: 60 * MINUTE }),
       signupLimiter: createPostgresLimiter(db, { name: "signup", max: 5, windowMs: 60 * MINUTE }),
     });
-    return { service, store, persistent: true };
+    return { service, store, teamStore, persistent: true };
   }
   if (env.LOGBEAM_DEMO_DATA === "1") {
-    const store = createMemoryStore();
-    return { service: createAuthService({ store, notifier }), store, persistent: false };
+    const { auth: store, team: teamStore } = createMemoryStores();
+    return { service: createAuthService({ store, notifier }), store, teamStore, persistent: false };
   }
   throw new Error("No account database configured: set DATABASE_URL (or LOGBEAM_DEMO_DATA=1 for a throwaway in-memory store)");
 }

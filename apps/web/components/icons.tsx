@@ -50,6 +50,13 @@ export const PersonIcon = icon(
     <path d="M2.8 14c.4-2.6 2.5-4.2 5.2-4.2s4.8 1.6 5.2 4.2" />
   </>,
 );
+export const PeopleIcon = icon(
+  <>
+    <circle cx="6" cy="5.5" r="2.4" />
+    <path d="M1.8 13.5c.4-2.4 2-3.8 4.2-3.8s3.8 1.4 4.2 3.8" />
+    <path d="M10.2 3.3a2.4 2.4 0 0 1 0 4.5M12 9.9c1.2.5 2 1.7 2.2 3.6" />
+  </>,
+);
 export const SunIcon = icon(
   <>
     <circle cx="8" cy="8" r="2.8" />
