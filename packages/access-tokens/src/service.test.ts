@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  accessLevelOf,
   createAccessTokenService,
   createMemoryTokenStore,
   hashSecret,
   looksLikeSecret,
   MAX_TOKENS_PER_WORKSPACE,
+  type MemberAccess,
   type WorkspaceDirectory,
 } from "./index";
 
@@ -13,10 +15,10 @@ const DAY = 86_400_000;
 function setup(start = "2026-12-04T10:00:00Z") {
   let t = new Date(start).getTime();
   const sites: Record<string, string[]> = { ws1: ["s1", "s2"], ws2: ["s3"] };
-  const members = new Set(["ws1|u1", "ws2|u2"]);
+  const members = new Map<string, MemberAccess>([["ws1|u1", "edit"], ["ws2|u2", "edit"]]);
   const directory: WorkspaceDirectory = {
     siteIds: async (ws) => [...(sites[ws] ?? [])],
-    isMember: async (ws, u) => members.has(`${ws}|${u}`),
+    memberAccess: async (ws, u) => members.get(`${ws}|${u}`) ?? null,
   };
   const store = createMemoryTokenStore();
   const service = createAccessTokenService({ store, directory, now: () => new Date(t) });
@@ -54,8 +56,8 @@ describe("create", () => {
     [{ expiresInDays: 0 }, "invalid_expiry"],
     [{ expiresInDays: 366 }, "invalid_expiry"],
     [{ expiresInDays: 1.5 }, "invalid_expiry"],
-    [{ scopes: [] }, "invalid_scope"],
-    [{ scopes: ["analytics:write"] }, "invalid_scope"],
+    [{ access: "admin" }, "invalid_scope"],
+    [{ access: "toString" }, "invalid_scope"],
   ] as const)("rejects %j with %s", async (patch, error) => {
     const { service } = setup();
     expect(await service.create({ ...base, ...(patch as object) })).toEqual({ ok: false, error });
@@ -131,6 +133,31 @@ describe("verify", () => {
     if (!r.ok) throw new Error(r.error);
     members.delete("ws1|u1");
     expect(await service.verify(r.secret)).toBeNull();
+  });
+
+  it.each([
+    ["read", ["analytics:read"]],
+    ["write", ["analytics:read", "analytics:write"]],
+    ["notes", ["notes:write"]],
+  ] as const)("creates %s tokens with their scopes", async (access, scopes) => {
+    const { service } = setup();
+    const r = await service.create({ ...base, access });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.token.scopes).toEqual(scopes);
+    expect(accessLevelOf(r.token.scopes)).toBe(access);
+    expect((await service.verify(r.secret))?.scopes).toEqual(scopes);
+  });
+
+  it("drops write scopes while the creator is a viewer, and gives them back when they can edit again", async () => {
+    const { service, members } = setup();
+    const write = await service.create({ ...base, access: "write" });
+    const notes = await service.create({ ...base, access: "notes" });
+    if (!write.ok || !notes.ok) throw new Error("create");
+    members.set("ws1|u1", "view");
+    expect((await service.verify(write.secret))?.scopes).toEqual(["analytics:read"]);
+    expect((await service.verify(notes.secret))?.scopes).toEqual([]);
+    members.set("ws1|u1", "edit");
+    expect((await service.verify(write.secret))?.scopes).toEqual(["analytics:read", "analytics:write"]);
   });
 
   it("drops sites deleted after the token was created", async () => {

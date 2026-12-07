@@ -2,11 +2,11 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { describe, expect, it, vi } from "vitest";
 import { createMcpHandler, SITE_NOT_FOUND, toMajor } from "./index";
-import { fakeAuth, fakeReader, fakeSites, SECRET, type Call } from "./fakes.test-helpers";
+import { fakeAuth, fakeReader, fakeSites, fakeWriter, SECRET, type Call } from "./fakes.test-helpers";
 
 async function setup() {
   const calls: Call[] = [];
-  const handler = createMcpHandler({ auth: fakeAuth(), reader: fakeReader(calls), sites: fakeSites, logger: { error: vi.fn() } });
+  const handler = createMcpHandler({ auth: fakeAuth(), reader: fakeReader(calls), writer: fakeWriter(), sites: fakeSites, logger: { error: vi.fn() } });
   const client = new Client({ name: "test", version: "1" });
   await client.connect(
     new StreamableHTTPClientTransport(new URL("https://app.logbeam.io/api/mcp"), {

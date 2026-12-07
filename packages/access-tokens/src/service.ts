@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { displayPrefix, generateSecret, hashSecret, looksLikeSecret } from "./secret";
-import { SCOPES, type AccessToken, type AccessTokenStore, type Scope, type TokenPrincipal, type WorkspaceDirectory } from "./types";
+import { ACCESS_LEVELS, isAccessLevel, WRITE_SCOPES, type AccessLevel, type AccessToken, type AccessTokenStore, type TokenPrincipal, type WorkspaceDirectory } from "./types";
 
 export const MAX_NAME_LENGTH = 80;
 export const MAX_TOKENS_PER_WORKSPACE = 50;
@@ -17,7 +17,8 @@ export interface CreateTokenInput {
   userId: string;
   name: string;
   siteIds: string[];
-  scopes?: Scope[];
+  /** What the token may do. Default "read". */
+  access?: AccessLevel;
   /** Days until the token stops working, or null for no expiry. */
   expiresInDays: number | null;
 }
@@ -42,8 +43,9 @@ export function createAccessTokenService(opts: AccessTokenServiceOptions) {
     async create(input: CreateTokenInput): Promise<CreateResult> {
       const name = input.name.trim();
       if (!name || name.length > MAX_NAME_LENGTH) return { ok: false, error: "invalid_name" };
-      const scopes = [...new Set(input.scopes ?? SCOPES)];
-      if (scopes.length === 0 || scopes.some((s) => !SCOPES.includes(s))) return { ok: false, error: "invalid_scope" };
+      const access = input.access ?? "read";
+      if (!isAccessLevel(access)) return { ok: false, error: "invalid_scope" };
+      const scopes = [...ACCESS_LEVELS[access]];
       const days = input.expiresInDays;
       if (days !== null && (!Number.isInteger(days) || days < 1 || days > MAX_EXPIRY_DAYS)) return { ok: false, error: "invalid_expiry" };
 
@@ -84,20 +86,22 @@ export function createAccessTokenService(opts: AccessTokenServiceOptions) {
     },
 
     /**
-     * Resolves a presented secret to what it may read, or null when it is malformed, unknown,
+     * Resolves a presented secret to what it may do, or null when it is malformed, unknown,
      * revoked, expired, or its creator has left the workspace. Sites deleted since the token was
-     * created are dropped from the result.
+     * created are dropped from the result, and so are write scopes while the creator is a viewer:
+     * a token never does more than the person who made it could do now.
      */
     async verify(secret: string | null | undefined): Promise<TokenPrincipal | null> {
       if (!secret || !looksLikeSecret(secret)) return null;
       const t = await store.findBySecretHash(hashSecret(secret));
       const at = now();
       if (!t || !isActive(t, at)) return null;
-      const [member, current] = await Promise.all([directory.isMember(t.workspaceId, t.createdBy), directory.siteIds(t.workspaceId)]);
-      if (!member) return null;
+      const [access, current] = await Promise.all([directory.memberAccess(t.workspaceId, t.createdBy), directory.siteIds(t.workspaceId)]);
+      if (!access) return null;
       const live = new Set(current);
+      const scopes = access === "edit" ? [...t.scopes] : t.scopes.filter((s) => !WRITE_SCOPES.includes(s));
       await store.touch(t.id, at);
-      return { tokenId: t.id, workspaceId: t.workspaceId, userId: t.createdBy, siteIds: t.siteIds.filter((id) => live.has(id)), scopes: t.scopes };
+      return { tokenId: t.id, workspaceId: t.workspaceId, userId: t.createdBy, siteIds: t.siteIds.filter((id) => live.has(id)), scopes };
     },
   };
 }

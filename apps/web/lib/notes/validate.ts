@@ -1,4 +1,4 @@
-import { MAX_NOTE_LENGTH, type NewNote } from "./types";
+import { MAX_NOTE_LENGTH, MAX_NOTES_PER_SITE, type NewNote } from "./types";
 
 export type NoteInputResult = { ok: true; value: NewNote } | { ok: false; error: string };
 
@@ -20,3 +20,6 @@ export function parseNoteInput(input: { day?: unknown; text?: unknown }): NoteIn
   if (text.length > MAX_NOTE_LENGTH) return { ok: false, error: `A note can be at most ${MAX_NOTE_LENGTH} characters.` };
   return { ok: true, value: { day, text } };
 }
+
+/** What to tell someone whose note the store refused (it only refuses past the limit). */
+export const NOTE_LIMIT_ERROR = `A site can have at most ${MAX_NOTES_PER_SITE} notes. Delete one first.`;

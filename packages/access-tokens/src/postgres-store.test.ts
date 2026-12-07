@@ -12,7 +12,7 @@ const sql = (name: string) => readFileSync(new URL(`../../../db/postgres/${name}
 describe.skipIf(!url)("postgres token store", () => {
   let pool: Pool;
   let t = new Date("2026-12-04T10:00:00Z").getTime();
-  const directory: WorkspaceDirectory = { siteIds: async () => ["s1", "s2"], isMember: async () => true };
+  const directory: WorkspaceDirectory = { siteIds: async () => ["s1", "s2"], memberAccess: async () => "edit" };
   const service = () => createAccessTokenService({ store: createPostgresTokenStore(pool), directory, now: () => new Date(t) });
 
   beforeAll(async () => {
@@ -22,6 +22,8 @@ describe.skipIf(!url)("postgres token store", () => {
     pool = new Pool({ connectionString: url, options: `-c search_path=${SCHEMA}` });
     await pool.query(sql("001_auth.sql"));
     await pool.query(sql("005_access_tokens.sql"));
+    await pool.query(sql("022_access_token_scopes.sql"));
+    await pool.query(sql("022_access_token_scopes.sql")); // safe to run twice
   });
   beforeEach(async () => {
     t = new Date("2026-12-04T10:00:00Z").getTime();
@@ -70,7 +72,16 @@ describe.skipIf(!url)("postgres token store", () => {
       pool.query(`INSERT INTO access_tokens (id, workspace_id, created_by, name, site_ids, scopes, display_prefix, secret_hash)
                   VALUES ('t', 'ws1', 'u1', 'n', ${sites}, ${scopes}, 'p', 'h')`);
     await expect(insert("'{}'", "'{analytics:read}'")).rejects.toThrow();
-    await expect(insert("'{s1}'", "'{analytics:write}'")).rejects.toThrow();
+    await expect(insert("'{s1}'", "'{analytics:delete}'")).rejects.toThrow();
+    await expect(insert("'{s1}'", "'{}'")).rejects.toThrow();
+  });
+
+  it("stores every access level", async () => {
+    for (const access of ["read", "write", "notes"] as const) {
+      const r = await service().create({ workspaceId: "ws1", userId: "u1", name: access, siteIds: ["s1"], access, expiresInDays: null });
+      if (!r.ok) throw new Error(r.error);
+      expect((await service().verify(r.secret))?.scopes).toEqual(r.token.scopes);
+    }
   });
 
   it("deletes tokens with their workspace", async () => {

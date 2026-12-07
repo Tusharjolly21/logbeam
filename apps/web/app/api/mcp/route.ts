@@ -1,6 +1,6 @@
 import { mcpHandler } from "@/lib/mcp";
 
-// Read-only MCP endpoint for Claude, Cursor, Codex and other MCP clients. Auth is a bearer access token.
+// MCP endpoint for Claude, Cursor, Codex and other MCP clients. Auth is a bearer access token; its scopes decide the tools.
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 

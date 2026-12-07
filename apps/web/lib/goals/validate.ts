@@ -1,5 +1,5 @@
 import { EVENT_NAME_RE, RESERVED_EVENT_NAMES } from "@logbeam/shared";
-import type { NewGoal } from "./types";
+import { MAX_GOALS_PER_SITE, type CreateResult, type NewGoal } from "./types";
 
 export type GoalInputResult = { ok: true; value: NewGoal } | { ok: false; error: string };
 
@@ -28,3 +28,9 @@ export function parseGoalInput(input: { kind?: unknown; match?: unknown; name?: 
   }
   return { ok: false, error: "Choose a page or a custom event." };
 }
+
+/** What to tell someone whose goal the store refused. */
+export const GOAL_CREATE_ERRORS: Record<Extract<CreateResult, { ok: false }>["error"], string> = {
+  duplicate: "A goal for this already exists.",
+  limit: `A site can have at most ${MAX_GOALS_PER_SITE} goals. Delete one first.`,
+};

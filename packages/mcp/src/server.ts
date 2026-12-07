@@ -1,22 +1,36 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createMemoryRateLimiter, type RateLimiter } from "./limiter";
-import type { AnalyticsReader, Authenticator, Logger, Principal, SiteCatalog } from "./ports";
+import { permissions, type AnalyticsReader, type AnalyticsWriter, type Authenticator, type Logger, type Principal, type SiteCatalog } from "./ports";
 import { registerTools } from "./tools/index";
 
-export const REQUIRED_SCOPE = "analytics:read";
 export const MAX_BODY_BYTES = 64 * 1024;
 
-const INSTRUCTIONS =
-  "Read-only access to LogBeam web analytics for the sites this token was given. Start with list_sites to get site ids. " +
-  "get_traffic_overview answers most \"how is my site doing\" questions; get_breakdown splits traffic by country, device, browser, page, source or UTM tag; " +
-  "get_goals, get_funnels, get_custom_events, get_revenue, get_ai_traffic and get_recent_visitors cover the rest of the dashboard. " +
-  "Days are UTC. Visitors are counted per day and summed over the window (LogBeam does not use cookies, so the same person on two days counts twice). " +
-  "Nothing here can change data.";
+/** What the server tells the model, matching the tools this token gets. */
+export function instructions(scopes: readonly string[]): string {
+  const can = permissions(scopes);
+  const parts = ["LogBeam web analytics for the sites this token was given. Start with list_sites to get site ids."];
+  if (can.read) {
+    parts.push(
+      "get_traffic_overview answers most \"how is my site doing\" questions; get_breakdown splits traffic by country, device, browser, page, source or UTM tag; " +
+        "get_goals, get_funnels, get_custom_events, get_revenue, get_ai_traffic, get_recent_visitors and get_notes cover the rest of the dashboard. " +
+        "Days are UTC. Visitors are counted per day and summed over the window (LogBeam does not use cookies, so the same person on two days counts twice).",
+    );
+  }
+  const adds = [can.write && "create_goal and create_funnel", can.notes && "add_note"].filter(Boolean).join(", and ");
+  parts.push(
+    adds
+      ? `${adds} add things everyone in the workspace sees, so ask the user before adding anything they did not ask for. Nothing here can change or delete what exists.`
+      : "Nothing here can change data.",
+  );
+  return parts.join(" ");
+}
 
 export interface McpHandlerOptions {
   auth: Authenticator;
   reader: AnalyticsReader;
+  /** Used only by tokens with a write scope. */
+  writer: AnalyticsWriter;
   sites: SiteCatalog;
   limiter?: RateLimiter;
   logger?: Logger;
@@ -24,9 +38,9 @@ export interface McpHandlerOptions {
 }
 
 /** Builds one MCP server bound to a principal. Exposed for in-process use and tests. */
-export function createAnalyticsServer(principal: Principal, opts: Pick<McpHandlerOptions, "reader" | "sites" | "logger" | "version">): McpServer {
-  const server = new McpServer({ name: "logbeam", title: "LogBeam Analytics", version: opts.version ?? "0.1.0" }, { instructions: INSTRUCTIONS });
-  registerTools(server, { principal, reader: opts.reader, sites: opts.sites, logger: opts.logger ?? console });
+export function createAnalyticsServer(principal: Principal, opts: Pick<McpHandlerOptions, "reader" | "writer" | "sites" | "logger" | "version">): McpServer {
+  const server = new McpServer({ name: "logbeam", title: "LogBeam Analytics", version: opts.version ?? "0.1.0" }, { instructions: instructions(principal.scopes) });
+  registerTools(server, { principal, reader: opts.reader, writer: opts.writer, sites: opts.sites, logger: opts.logger ?? console });
   return server;
 }
 
@@ -59,7 +73,12 @@ export function createMcpHandler(opts: McpHandlerOptions): (req: Request) => Pro
     const token = bearer(req);
     const principal = token ? await opts.auth.verify(token) : null;
     if (!principal) return jsonError(401, "Missing or invalid access token. Create one in LogBeam under Settings → AI access.", { "www-authenticate": CHALLENGE });
-    if (!principal.scopes.includes(REQUIRED_SCOPE)) return jsonError(403, "This token does not have analytics:read access.", { "www-authenticate": 'Bearer error="insufficient_scope"' });
+    const can = permissions(principal.scopes);
+    if (!can.read && !can.notes) {
+      return jsonError(403, "This token cannot do anything right now. Its creator may no longer be allowed to change this workspace's sites.", {
+        "www-authenticate": 'Bearer error="insufficient_scope"',
+      });
+    }
 
     const wait = limiter.hit(principal.tokenId);
     if (wait > 0) return jsonError(429, "Too many requests. Slow down and retry shortly.", { "retry-after": String(wait) });

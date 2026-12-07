@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getFunnelStore, MAX_FUNNELS_PER_SITE } from "@/lib/funnels";
-import { parseFunnelInput } from "@/lib/funnels/validate";
+import { getFunnelStore } from "@/lib/funnels";
+import { FUNNEL_CREATE_ERRORS, parseFunnelInput } from "@/lib/funnels/validate";
 import { getGoalStore } from "@/lib/goals";
 import { editableSite } from "@/lib/site-access";
 
@@ -19,11 +19,7 @@ export async function createFunnel(_prev: FunnelFormState, form: FormData): Prom
   const input = parseFunnelInput({ name: form.get("name"), goalIds: form.getAll("step") }, goals);
   if (!input.ok) return { error: input.error };
   const result = await getFunnelStore().create(access.siteId, input.value);
-  if (!result.ok) {
-    return {
-      error: result.error === "duplicate" ? "A funnel with this name already exists." : `A site can have at most ${MAX_FUNNELS_PER_SITE} funnels. Delete one first.`,
-    };
-  }
+  if (!result.ok) return { error: FUNNEL_CREATE_ERRORS[result.error] };
   revalidatePath(`/dashboard/${access.siteId}/funnels`);
   return { createdId: result.funnel.id };
 }

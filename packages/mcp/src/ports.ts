@@ -218,8 +218,76 @@ export interface VisitorReader {
   visitors(siteId: string, period: Period, limit: number): Promise<{ period: ResolvedPeriod; visitors: VisitorSummary[] }>;
 }
 
+/** A note pinned to one UTC day of a site's charts, like "Launched on Product Hunt". */
+export interface NoteSummary {
+  id: string;
+  /** YYYY-MM-DD, UTC. */
+  day: string;
+  text: string;
+}
+
+export interface NoteReader {
+  /** Notes on the days of the period, oldest first. */
+  notes(siteId: string, period: Period): Promise<{ period: ResolvedPeriod; notes: NoteSummary[] }>;
+}
+
 /** Everything the tools read, already scoped to one site by the caller. The app implements it with the dashboard's own queries. */
-export type AnalyticsReader = TrafficReader & AiTrafficReader & ConversionReader & EventReader & RevenueReader & VisitorReader;
+export type AnalyticsReader = TrafficReader & AiTrafficReader & ConversionReader & EventReader & RevenueReader & VisitorReader & NoteReader;
+
+/**
+ * Write side. Only ever adds: nothing an access token does can delete or change what exists.
+ * The app validates input with the same rules as the dashboard's forms and returns their messages.
+ */
+export type WriteResult<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export interface GoalInput {
+  kind: "page" | "event";
+  /** Page path pattern ("/pricing", "/blog/*") or custom event name. */
+  match: string;
+  /** Defaults to one made from the match. */
+  name?: string;
+}
+
+export interface GoalSummary {
+  id: string;
+  name: string;
+  kind: "page" | "event";
+  match: string;
+}
+
+export interface FunnelInput {
+  name: string;
+  /** In order. Each step matches like a goal; it does not need to be a saved goal. */
+  steps: GoalInput[];
+}
+
+export interface FunnelSummary {
+  id: string;
+  name: string;
+  steps: { name: string; kind: "page" | "event"; match: string }[];
+}
+
+export interface NoteInput {
+  /** YYYY-MM-DD, UTC. Defaults to today. */
+  day?: string;
+  text: string;
+}
+
+export interface AnalyticsWriter {
+  createGoal(siteId: string, input: GoalInput): Promise<WriteResult<GoalSummary>>;
+  createFunnel(siteId: string, input: FunnelInput): Promise<WriteResult<FunnelSummary>>;
+  /** Adding the same text to the same day again returns the existing note, so retries never make duplicates. */
+  addNote(siteId: string, input: NoteInput): Promise<WriteResult<{ note: NoteSummary; existed: boolean }>>;
+}
+
+/** Scopes an access token can carry. analytics:write implies adding notes. */
+export const SCOPE = { read: "analytics:read", write: "analytics:write", notes: "notes:write" } as const;
+
+/** What a principal's scopes let it do through these tools. */
+export function permissions(scopes: readonly string[]): { read: boolean; write: boolean; notes: boolean } {
+  const has = (s: string) => scopes.includes(s);
+  return { read: has(SCOPE.read), write: has(SCOPE.write), notes: has(SCOPE.write) || has(SCOPE.notes) };
+}
 
 export interface SiteSummary {
   id: string;
@@ -235,8 +303,9 @@ export interface SiteCatalog {
 export interface Principal {
   tokenId: string;
   workspaceId: string;
-  /** Sites this token may read. Everything else is invisible. */
+  /** Sites this token may use. Everything else is invisible. */
   siteIds: string[];
+  /** See SCOPE. */
   scopes: string[];
 }
 
