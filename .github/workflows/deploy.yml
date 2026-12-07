@@ -1,6 +1,7 @@
-# Deploys LogBeam Cloud to Cloudflare: database migrations, then the website, then the collector
-# and the cron Worker (its service binding needs the website). Runs after CI passes on main, or by
-# hand from the Actions tab. Nothing runs until the repository variable DEPLOY_ENABLED is "true".
+# Deploys LogBeam Cloud to Cloudflare: database migrations, then the website, then the collector,
+# the cron Worker (its service binding needs the website) and the AI crawler service container.
+# Runs after CI passes on main, or by hand from the Actions tab. Nothing runs until the repository
+# variable DEPLOY_ENABLED is "true".
 #
 # Repository (or "production" environment) settings, see the launch checklist:
 #   secrets   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
@@ -74,6 +75,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy cron Worker
         run: pnpm --filter @logbeam/cron cf:deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Builds services/crawlerd/Dockerfile with the runner's Docker and pushes it to Cloudflare.
+      - name: Deploy AI crawler service
+        run: pnpm --filter @logbeam/crawlerd-worker cf:deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

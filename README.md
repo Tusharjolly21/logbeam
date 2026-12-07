@@ -14,6 +14,7 @@ Status: early scaffold. Nothing is deployed yet.
 | `apps/collector` | `POST /v1/events`: validates, checks the site's key and allowed origins (cached lookup), applies plan limits, writes to ClickHouse. Runs on Node (`src/server.ts`) or a Worker. See [apps/collector/README.md](apps/collector/README.md) |
 | `services/crawlerd` | Go service for the AI crawler report: `POST /v1/crawlers` stores requests made by known AI crawlers, reported by the site's own server. See [services/crawlerd/README.md](services/crawlerd/README.md) |
 | `apps/web` | Dashboard (Next.js): visitors, pageviews, top pages and referrers for a date range, with sign-up and login on `packages/auth`. See [apps/web/README.md](apps/web/README.md) |
+| `apps/crawlerd-worker` | Runs `services/crawlerd` on Cloudflare Containers behind a small Worker |
 | `apps/cron` | Cloudflare Cron Worker that runs the website's scheduled jobs (retention daily, usage alerts hourly) |
 | `packages/migrate` | Database migration runner for `db/postgres` and `db/clickhouse` |
 
@@ -37,7 +38,7 @@ Schema changes are numbered SQL files in `db/postgres` and `db/clickhouse`. `pnp
 
 ## Deploy (LogBeam Cloud)
 
-`.github/workflows/deploy.yml` deploys to Cloudflare after CI passes on `main`, or by hand from the Actions tab: database migrations first, then the website, then the collector and the cron Worker (whose service binding needs the website). It does nothing until the repository variable `DEPLOY_ENABLED` is `true`. It needs the secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `MIGRATE_DATABASE_URL` (direct Postgres address), `CLICKHOUSE_URL`, `CLICKHOUSE_ADMIN_USER` and `CLICKHOUSE_ADMIN_PASSWORD`, and the variable `HYPERDRIVE_ID`, which it writes into both `wrangler.jsonc` files. Deploys run one at a time in the `production` environment; add required reviewers there to approve each one. The Workers' own settings are Worker secrets, set once with `wrangler secret put`.
+`.github/workflows/deploy.yml` deploys to Cloudflare after CI passes on `main`, or by hand from the Actions tab: database migrations first, then the website, then the collector, the cron Worker (whose service binding needs the website) and the AI crawler service (built with Docker). It does nothing until the repository variable `DEPLOY_ENABLED` is `true`. It needs the secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `MIGRATE_DATABASE_URL` (direct Postgres address), `CLICKHOUSE_URL`, `CLICKHOUSE_ADMIN_USER` and `CLICKHOUSE_ADMIN_PASSWORD`, and the variable `HYPERDRIVE_ID`, which it writes into both `wrangler.jsonc` files. Deploys run one at a time in the `production` environment; add required reviewers there to approve each one. The Workers' own settings are Worker secrets, set once with `wrangler secret put`.
 
 ## Install on a site
 
