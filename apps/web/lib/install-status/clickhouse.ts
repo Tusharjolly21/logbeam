@@ -1,0 +1,24 @@
+import type { ClickHouseClient } from "@clickhouse/client";
+import { fromChTs } from "../realtime/clickhouse";
+import type { EventPresenceSource } from "./types";
+
+/**
+ * Newest page view or custom event for one site. The events table is ORDER BY (site_id, ts, event_id),
+ * so `ORDER BY ts DESC LIMIT 1` inside one site reads in key order and stops at the first row.
+ * Same activity rule as realtime: 'identify' is bookkeeping, not a visit.
+ */
+export class ClickHouseEventPresence implements EventPresenceSource {
+  constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
+
+  async lastEventAt(siteId: string): Promise<Date | null> {
+    const rs = await this.client.query({
+      query: `SELECT ts FROM ${this.table}
+              WHERE site_id = {site:String} AND type IN ('pageview', 'event')
+              ORDER BY ts DESC LIMIT 1`,
+      query_params: { site: siteId },
+      format: "JSONEachRow",
+    });
+    const [row] = await rs.json<{ ts: string }>();
+    return row ? new Date(fromChTs(row.ts)) : null;
+  }
+}
