@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { Card, ErrorPanel } from "@/components/card";
+import { ParamPicker } from "@/components/param-picker";
 import { RangePicker } from "@/components/range-picker";
 import { SessionDrawer } from "@/components/session-drawer";
 import { SessionsTable } from "@/components/sessions-table";
 import { VisitorsTable } from "@/components/visitors-table";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
+import { getGoalStore, type Goal } from "@/lib/goals";
 import { PAGE_SIZE, parseLimit } from "@/lib/dashboard/limit";
 import { buildJourney } from "@/lib/journeys/build";
 import type { JourneyVisit, VisitorRow } from "@/lib/journeys/types";
@@ -57,6 +59,8 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
   const keepRange = { range: query.range, from: query.from, to: query.to };
   const keep = hrefWith("", keepRange, {});
 
+  let goals: Goal[] = [];
+  let goal: Goal | undefined;
   let visitors: VisitorRow[] | null = null;
   let sessions: SessionRow[] | null = null;
   let open: OpenSession | null = null;
@@ -65,7 +69,11 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
     const store = getStatsSource();
     // One extra row tells us whether there is more to load.
     if (view === "sessions") [sessions, open] = await Promise.all([store.sessions(site.id, range, limit + 1, 0), loadSession(store, site.id, query.session)]);
-    else visitors = await store.visitors(site.id, range, limit + 1, 0);
+    else {
+      goals = await getGoalStore().list(site.id);
+      goal = goals.find((g) => g.id === query.goal);
+      visitors = await store.visitors(site.id, range, limit + 1, 0, goal);
+    }
   } catch (e) {
     console.error("visitors query failed", e);
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : `Could not load ${view}. Check the server logs.`;
@@ -74,12 +82,12 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
   const more = rows !== null && rows.length > limit;
   const tabs = [
     { label: "Visitors", href: hrefWith(basePath, query, { view: null, limit: null, session: null }), active: view === "visitors" },
-    { label: "Sessions", href: hrefWith(basePath, query, { view: "sessions", limit: null }), active: view === "sessions" },
+    { label: "Sessions", href: hrefWith(basePath, query, { view: "sessions", limit: null, goal: null }), active: view === "sessions" },
   ];
   const hint =
     view === "sessions"
       ? `Newest first, times in ${site.timezone}. A session is a visitor's activity with no gap over 30 minutes, within one UTC day. Open one to see its steps.`
-      : `Most recently active first, times in ${site.timezone}. In Private mode a visitor is one person on one day, because ids rotate at midnight UTC; in Product mode a visitor keeps their id across days.`;
+      : `${goal ? `Visitors who completed ${goal.name} in this period, with all of their activity. ` : ""}Most recently active first, times in ${site.timezone}. In Private mode a visitor is one person on one day, because ids rotate at midnight UTC; in Product mode a visitor keeps their id across days.`;
 
   return (
     <>
@@ -93,7 +101,22 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
           {sessions ? (
             <SessionsTable rows={sessions.slice(0, limit)} href={(r) => hrefWith(basePath, query, { session: sessionKey(r.start, r.visitorId) })} timeZone={site.timezone} />
           ) : (
-            <VisitorsTable rows={visitors!.slice(0, limit)} basePath={basePath} query={keep} timeZone={site.timezone} />
+            <>
+              {goals.length > 0 && (
+                <div className="mt-3">
+                  <ParamPicker
+                    action={basePath}
+                    param="goal"
+                    label="Completed goal"
+                    allLabel="All visitors"
+                    options={goals.map((g) => ({ value: g.id, label: `Completed: ${g.name}` }))}
+                    value={goal?.id ?? ""}
+                    keep={{ ...query, limit: undefined }}
+                  />
+                </div>
+              )}
+              <VisitorsTable rows={visitors!.slice(0, limit)} basePath={basePath} query={keep} timeZone={site.timezone} goalName={goal?.name} />
+            </>
           )}
           {more && (
             <div className="mt-4 text-center">

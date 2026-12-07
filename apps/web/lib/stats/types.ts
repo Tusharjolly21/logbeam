@@ -134,8 +134,11 @@ export interface ActivityStats {
 }
 
 export interface VisitorStats {
-  /** Visitor ids active in the range, most recently active first. `offset` pages through them. */
-  visitors(siteId: string, range: DateRange, limit: number, offset: number): Promise<VisitorRow[]>;
+  /**
+   * Visitor ids active in the range, most recently active first. `offset` pages through them.
+   * With `goal`, only visitors who completed it in the range; their rows still sum all their activity.
+   */
+  visitors(siteId: string, range: DateRange, limit: number, offset: number, goal?: GoalMatcher): Promise<VisitorRow[]>;
   /** One visitor's page views and custom events in [from, to), oldest first, at most `limit`. */
   visitorEvents(siteId: string, visitorId: string, from: Date, to: Date, limit: number): Promise<JourneyEvent[]>;
 }

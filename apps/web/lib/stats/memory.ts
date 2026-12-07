@@ -158,9 +158,11 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
     return toActiveTimes(window, [...sums.values()]);
   }
 
-  async visitors(siteId: string, range: DateRange, limit: number, offset: number): Promise<VisitorRow[]> {
+  async visitors(siteId: string, range: DateRange, limit: number, offset: number, goal?: GoalMatcher): Promise<VisitorRow[]> {
     const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
-    const rows = [...groupBy(events, (ev) => ev.visitor_id)].map(([visitorId, evs]): VisitorRow => {
+    const converted = goal ? goalPredicate(goal) : null;
+    const groups = [...groupBy(events, (ev) => ev.visitor_id)].filter(([, evs]) => !converted || evs.some(converted));
+    const rows = groups.map(([visitorId, evs]): VisitorRow => {
       const sorted = [...evs].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
       const first = sorted[0]!;
       const entry = sorted.find((e) => e.type === "pageview");

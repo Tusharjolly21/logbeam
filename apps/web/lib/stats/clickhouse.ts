@@ -312,7 +312,9 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
     return toActiveTimes(window, rows.map((r) => ({ weekday: Number(r.weekday), hour: Number(r.hour), visitors: Number(r.visitors) })));
   }
 
-  async visitors(siteId: string, range: DateRange, limit: number, offset: number): Promise<VisitorRow[]> {
+  async visitors(siteId: string, range: DateRange, limit: number, offset: number, goal?: GoalMatcher): Promise<VisitorRow[]> {
+    const values: Record<string, string> = {};
+    const converted = goal ? `HAVING countIf(${goalConditions([goal], values)[0]}) > 0` : "";
     const rows = await this.rows<Record<string, string>>(
       `SELECT visitor_id,
               toUnixTimestamp64Milli(min(ts)) AS first_seen,
@@ -324,9 +326,10 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
               argMin(country, ts) AS country, argMin(device, ts) AS device, argMin(browser, ts) AS browser, argMin(os, ts) AS os
        FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
        GROUP BY visitor_id
+       ${converted}
        ORDER BY max(ts) DESC, visitor_id ASC
        LIMIT {limit:UInt32} OFFSET {offset:UInt32}`,
-      params(siteId, range, { limit, offset }),
+      params(siteId, range, { limit, offset, ...values }),
     );
     return rows.map((r) => ({
       visitorId: r.visitor_id!,
