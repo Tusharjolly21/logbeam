@@ -2,7 +2,16 @@
   "name": "@logbeam/script",
   "version": "0.1.0",
   "description": "Privacy-friendly web and product analytics for the browser: page views, single-page-app navigation, custom events and consent, in under 2 KB.",
-  "keywords": ["analytics", "web-analytics", "product-analytics", "privacy", "cookieless", "gdpr", "tracking", "logbeam"],
+  "keywords": [
+    "analytics",
+    "web-analytics",
+    "product-analytics",
+    "privacy",
+    "cookieless",
+    "gdpr",
+    "tracking",
+    "logbeam"
+  ],
   "homepage": "https://github.com/Tusharjolly21/logbeam/tree/main/packages/script#readme",
   "bugs": "https://github.com/Tusharjolly21/logbeam/issues",
   "repository": {
@@ -14,7 +23,12 @@
   "type": "module",
   "sideEffects": false,
   "main": "src/index.ts",
-  "files": ["dist", "README.md", "CHANGELOG.md", "LICENSE"],
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "publishConfig": {
     "access": "public",
     "provenance": true,
@@ -23,8 +37,14 @@
     "types": "./dist/esm/index.d.ts",
     "exports": {
       ".": {
-        "import": { "types": "./dist/esm/index.d.ts", "default": "./dist/esm/index.js" },
-        "require": { "types": "./dist/cjs/index.d.ts", "default": "./dist/cjs/index.js" }
+        "import": {
+          "types": "./dist/esm/index.d.ts",
+          "default": "./dist/esm/index.js"
+        },
+        "require": {
+          "types": "./dist/cjs/index.d.ts",
+          "default": "./dist/cjs/index.js"
+        }
       },
       "./script.js": "./dist/script.js",
       "./package.json": "./package.json"
@@ -36,6 +56,7 @@
     "build": "node scripts/build.mjs && node scripts/size.mjs && node scripts/check-package.mjs"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "esbuild": "0.24.2"
   }
 }
