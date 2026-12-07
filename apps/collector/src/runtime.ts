@@ -1,9 +1,10 @@
 import {
   createBillingService,
-  createClickHouseUsage,
   createPostgresBillingStore,
+  createPostgresSavedUsageStore,
   createQuotaGate,
   DEFAULT_CATALOG,
+  savedUsage,
 } from "@logbeam/billing";
 import {
   createPostgresRevenueKeyStore,
@@ -18,7 +19,7 @@ import {
   type Pool as SitePool,
 } from "@logbeam/sites";
 import type { CollectorDeps } from "./collect";
-import { createClickHouseQuery, insertEvents } from "./clickhouse";
+import { insertEvents } from "./clickhouse";
 
 type Env = Record<string, string | undefined>;
 
@@ -86,7 +87,9 @@ export function buildDeps(cfg: RuntimeConfig, pool: SitePool, log: (msg: string,
     const billing = createBillingService({
       store: createPostgresBillingStore(pool),
       catalog: DEFAULT_CATALOG,
-      usage: createClickHouseUsage({ query: createClickHouseQuery(cfg.clickhouse), sitesOf: (ws) => sites.listSiteIds(ws) }),
+      // The month's count the website saved (hourly and on page loads), not a ClickHouse count:
+      // one indexed Postgres read per workspace a minute, and the collector needs no ClickHouse read access.
+      usage: savedUsage(createPostgresSavedUsageStore(pool)),
     });
     const gate = createQuotaGate({
       workspaceOfSite: (siteId) => sites.getWorkspaceIdForSite(siteId),

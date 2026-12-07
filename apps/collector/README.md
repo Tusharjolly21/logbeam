@@ -54,4 +54,4 @@ The visitor comes from `logbeam_visitor_id` in metadata, which the site sets on 
 
 Stripe sends payloads in the endpoint's API version, so the Stripe mapper reads only fields that are stable across versions. Add a provider by writing a `WebhookProvider` (signature check and mapper) in `src/providers/` and listing it in `src/webhooks.ts`.
 
-Plan limits use billing's quota gate, cached per workspace for a minute; it fails open if billing lookups error.
+Plan limits use billing's quota gate, cached per workspace for a minute; it fails open if billing lookups error. The month's event count is not counted here: the website saves it in Postgres (`workspace_usage`, `db/postgres/018_workspace_usage.sql`) every hour and on dashboard loads, and the collector compares that saved count with the plan's hard cap. So the collector needs no ClickHouse read access, and a workspace can pass its cap by up to an hour of traffic before it is stopped, well inside the 20% margin. An upgrade takes effect within a minute, because the plan is read fresh.

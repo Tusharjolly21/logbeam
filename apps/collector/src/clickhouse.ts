@@ -39,30 +39,3 @@ export async function insertEvents(cfg: ClickHouseConfig, rows: EventRow[], fetc
   });
   if (!res.ok) throw new Error(`clickhouse insert failed: ${res.status}`);
 }
-
-/**
- * Runs a read query with server-side parameters ({name:Type} in the SQL, sent as param_name) and
- * returns rows. Matches billing's ClickHouseQuery. Arrays are sent in ClickHouse literal syntax.
- */
-export function createClickHouseQuery(cfg: ClickHouseConfig & { database?: string }, fetchImpl: typeof fetch = fetch) {
-  return async (query: string, params: Record<string, unknown>): Promise<Record<string, unknown>[]> => {
-    const qs = new URLSearchParams({ database: cfg.database ?? "logbeam", readonly: "1", default_format: "JSONEachRow" });
-    for (const [k, v] of Object.entries(params)) qs.set(`param_${k}`, toParam(v));
-    const res = await fetchImpl(`${cfg.url}/?${qs}`, {
-      method: "POST",
-      headers: { authorization: `Basic ${btoa(`${cfg.user}:${cfg.password}`)}`, "content-type": "text/plain" },
-      body: query,
-    });
-    if (!res.ok) throw new Error(`clickhouse query failed: ${res.status}`);
-    const text = await res.text();
-    return text
-      .split("\n")
-      .filter(Boolean)
-      .map((l) => JSON.parse(l) as Record<string, unknown>);
-  };
-}
-
-function toParam(v: unknown): string {
-  if (Array.isArray(v)) return `[${v.map((x) => `'${String(x).replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`).join(",")}]`;
-  return String(v);
-}

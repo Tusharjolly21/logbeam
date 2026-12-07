@@ -36,7 +36,7 @@ describe("readConfig", () => {
 });
 
 // End to end over HTTP: real Postgres (own schema, so it can run beside other packages' tests),
-// a fake ClickHouse that records inserts and answers the usage query.
+// a fake ClickHouse that records inserts and refuses anything else (the collector only writes).
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)("collector server", () => {
   const ORIGIN = "https://example.com";
@@ -45,6 +45,7 @@ describe.skipIf(!url)("collector server", () => {
   let chUrl = "";
   const inserted: Record<string, unknown>[] = [];
   let chDown = false;
+  let reads = 0;
   const sql = (f: string) => readFileSync(new URL(`../../../db/postgres/${f}`, import.meta.url), "utf8");
 
   beforeAll(async () => {
@@ -52,7 +53,7 @@ describe.skipIf(!url)("collector server", () => {
     await setup.query("DROP SCHEMA IF EXISTS collector_test CASCADE; CREATE SCHEMA collector_test");
     await setup.end();
     pool = new Pool({ connectionString: url, options: "-c search_path=collector_test" });
-    for (const f of ["001_auth.sql", "002_sites.sql", "003_billing.sql", "007_revenue_keys.sql", "009_site_timezone.sql", "014_revenue_webhooks.sql", "015_stripe_webhooks.sql", "016_polar_webhooks.sql"]) await pool.query(sql(f));
+    for (const f of ["001_auth.sql", "002_sites.sql", "003_billing.sql", "007_revenue_keys.sql", "009_site_timezone.sql", "014_revenue_webhooks.sql", "015_stripe_webhooks.sql", "016_polar_webhooks.sql", "018_workspace_usage.sql"]) await pool.query(sql(f));
 
     ch = createServer((req, res) => {
       let body = "";
@@ -63,7 +64,8 @@ describe.skipIf(!url)("collector server", () => {
           for (const line of body.split("\n").filter(Boolean)) inserted.push(JSON.parse(line));
           return void res.writeHead(200).end();
         }
-        res.writeHead(200).end('{"events":"0"}\n'); // usage query
+        reads++;
+        res.writeHead(400).end("the collector should not read from ClickHouse");
       });
     });
     await new Promise<void>((r) => ch.listen(0, r));
@@ -73,7 +75,7 @@ describe.skipIf(!url)("collector server", () => {
   beforeEach(async () => {
     inserted.length = 0;
     chDown = false;
-    await pool.query("TRUNCATE subscriptions, sites, workspaces CASCADE");
+    await pool.query("TRUNCATE workspace_usage, subscriptions, sites, workspaces CASCADE");
     await pool.query("INSERT INTO workspaces (id, name) VALUES ('w1', 'one')");
   });
 
@@ -241,6 +243,16 @@ describe.skipIf(!url)("collector server", () => {
     const app2 = await start({ billing: true });
     expect((await app2.send(site.publicKey)).status).toBe(202);
     await app2.close();
+
+    // The website saved a count past the trial's hard cap: events are refused, from Postgres alone.
+    const { DEFAULT_CATALOG, SOFT_LIMIT_POLICY, usagePeriod } = await import("@logbeam/billing");
+    const trialPlan = DEFAULT_CATALOG.plans.find((p) => p.id === DEFAULT_CATALOG.trial.planId)!;
+    const cap = Math.floor(trialPlan.monthlyEvents * SOFT_LIMIT_POLICY.hardCapAt);
+    await pool.query("INSERT INTO workspace_usage (workspace_id, period_start, events, counted_at) VALUES ('w1', $1, $2, now())", [usagePeriod(new Date()).start.toISOString().slice(0, 10), cap]);
+    const app3 = await start({ billing: true });
+    expect((await app3.send(site.publicKey)).status).toBe(402);
+    await app3.close();
+    expect(reads).toBe(0);
   });
 
   it("serves health checks", async () => {
