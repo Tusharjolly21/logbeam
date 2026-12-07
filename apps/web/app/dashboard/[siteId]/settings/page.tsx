@@ -128,7 +128,7 @@ export default async function SiteSettingsPage({
         <section className="card border-critical/30 p-5 sm:p-6">
           <h2 className={heading}>Delete site</h2>
           <p className="mt-1 text-sm leading-relaxed text-muted">
-            Removes {site.domain} from this workspace and stops accepting its events. Events already collected stay in storage for now.
+            Removes {site.domain} from this workspace, stops accepting its events and permanently deletes the events already collected. This cannot be undone.
           </p>
           <DeleteSiteForm siteId={site.id} domain={site.domain} />
         </section>

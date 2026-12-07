@@ -14,6 +14,17 @@ export interface RevenueReport {
   attribution: AttributionRow[];
 }
 
+/** Revenue in the range and in the period before it, for the change shown next to each figure. */
+export async function loadRevenueComparison(
+  stats: Pick<RevenueStats, "revenueSummary">,
+  siteId: string,
+  range: DateRange,
+  now: Date = new Date(),
+): Promise<{ current: RevenueSummary; previous: RevenueSummary }> {
+  const [current, previous] = await Promise.all([stats.revenueSummary(siteId, range), stats.revenueSummary(siteId, previousRange(range, now))]);
+  return { current, previous };
+}
+
 /** Everything the Revenue page shows, fetched in parallel where it can be. */
 export async function loadRevenue(
   stats: RevenueStats,
@@ -21,9 +32,8 @@ export async function loadRevenue(
   range: DateRange,
   { by, limit, now = new Date() }: { by: AttributionBy; limit: number; now?: Date },
 ): Promise<RevenueReport> {
-  const [summary, previous, purchases] = await Promise.all([
-    stats.revenueSummary(siteId, range),
-    stats.revenueSummary(siteId, previousRange(range, now)),
+  const [{ current: summary, previous }, purchases] = await Promise.all([
+    loadRevenueComparison(stats, siteId, range, now),
     stats.purchases(siteId, range, limit + 1, 0),
   ]);
   const visitorIds = [...new Set(purchases.map((p) => p.visitorId))];

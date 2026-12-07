@@ -45,3 +45,14 @@ export interface SiteStore {
   updateSettings(workspaceId: string, siteId: string, patch: { name: string; mode: CollectionMode; allowedOrigins: string[]; timezone?: string }): Promise<boolean>;
   delete(workspaceId: string, siteId: string): Promise<boolean>;
 }
+
+/** A site's id and the workspace it belongs to. */
+export interface SiteRef {
+  id: string;
+  workspaceId: string;
+}
+
+/** Every site across all workspaces. For maintenance jobs (data retention), never for request handling. */
+export interface SiteDirectory {
+  listAllSites(): Promise<SiteRef[]>;
+}

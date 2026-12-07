@@ -1,6 +1,6 @@
 import { findPlan, type BillingInterval, type PlanCatalog } from "./plans";
 import type { BillingStore, PaymentProvider, UsageSource, WebhookError } from "./ports";
-import { resolveEntitlement, type Entitlement, type Subscription } from "./subscription";
+import { resolveEntitlement, retentionMonthsFor, type Entitlement, type Subscription } from "./subscription";
 import { evaluateUsage, usagePeriod, type LimitPolicy, type UsageReport } from "./usage";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -52,6 +52,11 @@ export function createBillingService(deps: BillingDeps) {
     /** Limits only, without counting usage. Cheap: one store read. */
     async getEntitlement(workspaceId: string): Promise<Entitlement> {
       return resolveEntitlement(await store.getSubscription(workspaceId), catalog, now());
+    },
+
+    /** Months of events the workspace keeps, or null to keep everything. See retentionMonthsFor. */
+    async getRetentionMonths(workspaceId: string): Promise<number | null> {
+      return retentionMonthsFor(await store.getSubscription(workspaceId), catalog, now());
     },
 
     /** Starts the no-card trial. Idempotent: a workspace gets one trial, ever. Call when the workspace is created. */

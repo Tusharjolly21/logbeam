@@ -1,10 +1,10 @@
-import { createMemorySiteStore, createPostgresSiteStore, type SiteError, type SiteStore } from "@logbeam/sites";
+import { createMemorySiteStore, createPostgresSiteStore, type SiteDirectory, type SiteError, type SiteStore } from "@logbeam/sites";
 import { poolFor } from "./db";
 
 type Env = Record<string, string | undefined>;
 
 /** Postgres when DATABASE_URL is set (apply db/postgres/002_sites.sql), memory in demo mode. */
-export function createSiteStoreFromEnv(env: Env = process.env): SiteStore {
+export function createSiteStoreFromEnv(env: Env = process.env): SiteStore & SiteDirectory {
   if (env.DATABASE_URL) return createPostgresSiteStore(poolFor(env.DATABASE_URL));
   if (env.LOGBEAM_DEMO_DATA === "1") return createMemorySiteStore();
   throw new Error("No database configured: set DATABASE_URL (or LOGBEAM_DEMO_DATA=1 for an in-memory store)");

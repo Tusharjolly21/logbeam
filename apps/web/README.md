@@ -14,13 +14,25 @@ Open http://localhost:3000/signup, create an account and add a site. With `LOGBE
 
 ## Run it on real events
 
-Set `CLICKHOUSE_URL` (plus user, password, database) to read the events the collector writes into `logbeam.events` (schema in `db/clickhouse/001_events.sql`). The dashboard only reads; it sets `readonly=1` on every query.
+Set `CLICKHOUSE_URL` (plus user, password, database) to read the events the collector writes into `logbeam.events` (schema in `db/clickhouse/001_events.sql`). Dashboard queries only read; they set `readonly=1`. The one exception is deleting events (data retention and deleted sites, below), so the ClickHouse user needs the `ALTER DELETE` grant on `logbeam.events`.
 
 ## Sites
 
 Each workspace has its own sites (`packages/sites`, table in `db/postgres/002_sites.sql`). Adding a site gives it a public project key (`lb_live_…`), default allowed origins (the domain and its www), and an install snippet on its settings page. URLs are per site: `/dashboard/<siteId>` (overview) and `/dashboard/<siteId>/settings`; `/dashboard` goes to the first site, or to `/sites/new` when there are none. New sections go in `components/site-tabs.tsx`.
 
 The site limit is a placeholder (`LOGBEAM_MAX_SITES`, default 5) until billing supplies plan entitlements; `siteLimit()` in `lib/sites-core.ts` is the one place to swap. The collector can look sites up with `createSiteService(store).forCollector(key)`, which returns the shape its `getSite` dependency expects.
+
+Deleting a site deletes its Postgres rows (goals, funnels, notes, keys, share link cascade) and then its events in ClickHouse. If the event delete fails, the site is still gone and the next retention run removes its events.
+
+## Data retention
+
+`GET` or `POST /api/cron/retention` with `Authorization: Bearer $CRON_SECRET` runs one retention pass (`lib/retention`). Schedule it once a day: Vercel Cron sends exactly that request when `CRON_SECRET` is set; any other scheduler can `curl -X POST`. Without `CRON_SECRET` the route answers 404. A pass:
+
+- Deletes each site's events older than its workspace's retention: the start of the UTC day that many calendar months ago. On LogBeam Cloud this is the plan's retention (12, 24 or 48 months). When access lapses (trial ended, payment on hold, expired), the last plan's retention still applies, so nothing is wiped the day a trial ends. Self-hosted builds keep everything unless `LOGBEAM_RETENTION_MONTHS` is set.
+- Deletes events of sites that no longer exist. It refuses when Postgres lists no sites at all while ClickHouse holds events, which points to a wrong `DATABASE_URL` rather than a real wipe.
+- Skips the run while an earlier delete is still being applied, and counts before deleting, so a quiet day queues no work. Deletes are ClickHouse mutations (`ALTER TABLE events DELETE`), applied in the background.
+
+It answers with a JSON report (cutoff, sites and matched rows per retention, orphaned sites, workspaces whose plan lookup failed) and logs the same line. `lib/retention/clickhouse.integration.test.ts` runs the real SQL when `CLICKHOUSE_PARITY_URL` is set, in its own database.
 
 ## How numbers are counted
 
