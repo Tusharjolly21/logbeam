@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
 import { THEME_INIT_SCRIPT } from "@/components/theme-toggle";
+import { siteMetadata } from "@/lib/site-metadata";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "LogBeam",
-  description: "Privacy-friendly web analytics",
-  robots: { index: false },
-};
+// A function, not a constant: LOGBEAM_APP_URL is read per request (Cloudflare sets it at run time).
+export function generateMetadata(): Metadata {
+  return siteMetadata(process.env);
+}
 
 export const viewport: Viewport = {
   themeColor: [

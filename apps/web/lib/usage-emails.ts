@@ -1,5 +1,6 @@
 import type { UsageAlert, UsageAlertNotifier } from "@logbeam/billing";
 import { renderEmail, type Mailer } from "@logbeam/mailer";
+import { emailLogo } from "./brand/files";
 
 export interface UsageEmailDeps {
   mailer: Mailer;
@@ -35,6 +36,7 @@ export function createUsageAlertNotifier(deps: UsageEmailDeps): UsageAlertNotifi
         ],
         action: { label: reached ? "Upgrade your plan" : "See plans", url: `${base}/billing` },
         footnote: "You get this email at most once per level each month. Usage resets at the start of every month (UTC).",
+        logo: emailLogo(base),
       });
       const subject = reached ? `You have reached your LogBeam event limit for ${name}` : `You have used ${alert.threshold}% of your LogBeam events for ${name}`;
       const periodKey = alert.period.start.toISOString().slice(0, 7);

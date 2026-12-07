@@ -80,3 +80,28 @@ describe("renderEmail with numbers and lists (reports)", () => {
     expect(() => renderEmail({ heading: "x", paragraphs: [], links: [{ label: "x", url: "javascript:1" }] })).toThrow();
   });
 });
+
+describe("renderEmail with the LogBeam mark", () => {
+  const logo = { url: "https://app.logbeam.io/brand/email-mark.png", width: 32, height: 17 };
+
+  it("shows the mark before the name, sized, with empty alt text so blocked images leave just the name", () => {
+    const { html } = renderEmail({ heading: "x", paragraphs: [], logo });
+    expect(html).toContain('<img src="https://app.logbeam.io/brand/email-mark.png" width="32" height="17" alt=""');
+    expect(html.indexOf("email-mark.png")).toBeLessThan(html.indexOf(">LogBeam<"));
+  });
+
+  it("shows just the name without a mark", () => {
+    const { html } = renderEmail({ heading: "x", paragraphs: [] });
+    expect(html).not.toContain("<img");
+    expect(html).toContain(">LogBeam</p>");
+  });
+
+  it("only loads http(s) images, escaped", () => {
+    expect(() => renderEmail({ heading: "x", paragraphs: [], logo: { ...logo, url: "javascript:alert(1)" } })).toThrow();
+    expect(renderEmail({ heading: "x", paragraphs: [], logo: { ...logo, url: 'https://a.test/m.png?"><x' } }).html).toContain("m.png?&quot;&gt;&lt;x");
+  });
+
+  it("keeps the mark out of the text body", () => {
+    expect(renderEmail({ heading: "x", paragraphs: [], logo }).text).not.toContain("email-mark");
+  });
+});

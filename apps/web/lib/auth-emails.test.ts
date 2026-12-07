@@ -14,6 +14,14 @@ describe("auth emails", () => {
     expect(m!.text).toMatch(/1 hour/);
   });
 
+  it("shows the LogBeam mark, served by this app", async () => {
+    const mailer = createMemoryMailer();
+    const notifier = createAuthNotifier({ mailer, baseUrl: "https://app.logbeam.io" });
+    await notifier.passwordReset(user, "t");
+    await notifier.emailVerification(user, "t");
+    for (const m of mailer.outbox) expect(m.html).toContain('src="https://app.logbeam.io/brand/email-mark.png"');
+  });
+
   it("sends a verification link", async () => {
     const mailer = createMemoryMailer();
     await createAuthNotifier({ mailer, baseUrl: "https://app.logbeam.io", replyTo: "support@logbeam.io" }).emailVerification(user, "tok_456");
