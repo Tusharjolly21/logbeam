@@ -20,11 +20,87 @@ export const fakeSites: SiteCatalog = {
 
 const P = { start: "2026-11-28T00:00:00.000Z", end: "2026-12-05T00:00:00.000Z", interval: "day" as const };
 
-export function fakeReader(calls: { method: string; siteId: string; period: Period; limit?: number }[] = []): AnalyticsReader {
+export type Call = { method: string; siteId: string; period: Period; limit?: number; extra?: unknown };
+
+export function fakeReader(calls: Call[] = []): AnalyticsReader {
   return {
     async overview(siteId, period) {
       calls.push({ method: "overview", siteId, period });
-      return { period: P, current: { visitors: 150, pageviews: 400 }, previous: { visitors: 100, pageviews: 0 }, series: [{ t: P.start, visitors: 150, pageviews: 400 }] };
+      return {
+        period: P,
+        current: { visitors: 150, pageviews: 400 },
+        previous: { visitors: 100, pageviews: 0 },
+        engagement: { sessions: 200, bounces: 90, medianDurationSeconds: 75 },
+        previousEngagement: { sessions: 160, bounces: 80, medianDurationSeconds: null },
+        series: [{ t: P.start, visitors: 150, pageviews: 400 }],
+      };
+    },
+    async breakdown(siteId, period, dimension, limit) {
+      calls.push({ method: "breakdown", siteId, period, limit, extra: dimension });
+      return { period: P, rows: [{ key: "US", visitors: 30, pageviews: 40 }, { key: "", visitors: 10, pageviews: 12 }] };
+    },
+    async aiReferrals(siteId, period, limit) {
+      calls.push({ method: "aiReferrals", siteId, period, limit });
+      return { period: P, totalVisitors: 400, rows: [{ key: "chatgpt.com", visitors: 30, pageviews: 41 }, { key: "perplexity.ai", visitors: 10, pageviews: 10 }] };
+    },
+    async aiCrawlers(siteId, period, limit) {
+      calls.push({ method: "aiCrawlers", siteId, period, limit });
+      if (siteId === "s2") return null;
+      return { period: P, requests: 300, previousRequests: 200, pages: 12, providers: ["OpenAI", "Anthropic"], rows: [{ provider: "OpenAI", crawler: "GPTBot", purpose: "training", path: "/docs", requests: 120, lastSeen: "2026-12-04T10:00:00.000Z" }] };
+    },
+    async goals(siteId, period) {
+      calls.push({ method: "goals", siteId, period });
+      return {
+        period: P,
+        totalVisitors: 200,
+        goals: [
+          { id: "g1", name: "Pricing", kind: "page", match: "/pricing", visitors: 50, conversions: 70 },
+          { id: "g2", name: "Signup", kind: "event", match: "signup", visitors: 210, conversions: 230 },
+        ],
+      };
+    },
+    async funnels(siteId, period) {
+      calls.push({ method: "funnels", siteId, period });
+      return {
+        period: P,
+        funnels: [
+          { id: "f1", name: "Checkout", steps: [{ name: "Pricing", kind: "page", match: "/pricing", visitors: 200 }, { name: "Paid", kind: "event", match: "purchase", visitors: 50 }] },
+          { id: "f2", name: "Empty", steps: [{ name: "A", kind: "page", match: "/a", visitors: 0 }, { name: "B", kind: "page", match: "/b", visitors: 0 }] },
+        ],
+      };
+    },
+    async events(siteId, period, limit) {
+      calls.push({ method: "events", siteId, period, limit });
+      return { period: P, rows: [{ key: "signup", events: 12, visitors: 10 }] };
+    },
+    async eventPropertyKeys(siteId, period, event, limit) {
+      calls.push({ method: "eventPropertyKeys", siteId, period, limit, extra: event });
+      return { period: P, keys: ["plan", "source"] };
+    },
+    async eventPropertyValues(siteId, period, event, property, limit) {
+      calls.push({ method: "eventPropertyValues", siteId, period, limit, extra: [event, property] });
+      return { period: P, rows: [{ key: "pro", events: 8, visitors: 7 }, { key: "", events: 4, visitors: 3 }] };
+    },
+    async revenue(siteId, period, by, limit) {
+      calls.push({ method: "revenue", siteId, period, limit, extra: by });
+      if (siteId === "s2") {
+        const none = { currency: "", netCents: 0, grossCents: 0, refundedCents: 0, purchases: 0, refunds: 0, payingCustomers: 0 };
+        return { period: P, current: none, previous: none, visitors: 10, attribution: [] };
+      }
+      return {
+        period: P,
+        current: { currency: "USD", netCents: 123_450, grossCents: 130_000, refundedCents: 6_550, purchases: 30, refunds: 1, payingCustomers: 25 },
+        previous: { currency: "USD", netCents: 100_000, grossCents: 100_000, refundedCents: 0, purchases: 20, refunds: 0, payingCustomers: 18 },
+        visitors: 1000,
+        attribution: [{ key: "google.com", revenueCents: 80_000, purchases: 20, customers: 17 }, { key: "", revenueCents: 43_450, purchases: 10, customers: 8 }],
+      };
+    },
+    async visitors(siteId, period, limit) {
+      calls.push({ method: "visitors", siteId, period, limit });
+      return {
+        period: P,
+        visitors: [{ visitorId: "v1", firstSeen: "2026-12-04T10:00:00Z", lastSeen: "2026-12-04T10:05:00Z", pageviews: 3, events: 1, entryPath: "/", entryReferrer: "", country: "DE", device: "desktop", browser: "Firefox", os: "Linux" }],
+      };
     },
     async topPages(siteId, period, limit) {
       calls.push({ method: "topPages", siteId, period, limit });

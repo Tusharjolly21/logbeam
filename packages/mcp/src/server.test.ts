@@ -1,13 +1,13 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { describe, expect, it, vi } from "vitest";
-import { createMcpHandler, createMemoryRateLimiter, MAX_BODY_BYTES, SITE_NOT_FOUND, type AnalyticsReader, type Period } from "./index";
-import { fakeAuth, fakeReader, fakeSites, PRINCIPAL, SECRET } from "./fakes.test-helpers";
+import { createMcpHandler, createMemoryRateLimiter, MAX_BODY_BYTES, SITE_NOT_FOUND, type AnalyticsReader } from "./index";
+import { fakeAuth, fakeReader, fakeSites, PRINCIPAL, SECRET, type Call } from "./fakes.test-helpers";
 
 const URL_ = "https://app.logbeam.io/api/mcp";
 
 function setup(overrides: { reader?: AnalyticsReader; auth?: ReturnType<typeof fakeAuth>; limiter?: ReturnType<typeof createMemoryRateLimiter> } = {}) {
-  const calls: { method: string; siteId: string; period: Period; limit?: number }[] = [];
+  const calls: Call[] = [];
   const logger = { error: vi.fn() };
   const handler = createMcpHandler({ auth: overrides.auth ?? fakeAuth(), reader: overrides.reader ?? fakeReader(calls), sites: fakeSites, logger, limiter: overrides.limiter });
   return { handler, calls, logger };
@@ -79,7 +79,19 @@ describe("tools over MCP", () => {
   it("advertises only read-only tools", async () => {
     const client = await connect(setup().handler);
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["get_top_pages", "get_traffic_overview", "get_traffic_sources", "list_sites"]);
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      "get_ai_traffic",
+      "get_breakdown",
+      "get_custom_events",
+      "get_funnels",
+      "get_goals",
+      "get_recent_visitors",
+      "get_revenue",
+      "get_top_pages",
+      "get_traffic_overview",
+      "get_traffic_sources",
+      "list_sites",
+    ]);
     for (const t of tools) expect(t.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
     expect(client.getInstructions()).toContain("list_sites");
   });

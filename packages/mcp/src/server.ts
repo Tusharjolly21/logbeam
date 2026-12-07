@@ -2,13 +2,15 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createMemoryRateLimiter, type RateLimiter } from "./limiter";
 import type { AnalyticsReader, Authenticator, Logger, Principal, SiteCatalog } from "./ports";
-import { registerTools } from "./tools";
+import { registerTools } from "./tools/index";
 
 export const REQUIRED_SCOPE = "analytics:read";
 export const MAX_BODY_BYTES = 64 * 1024;
 
 const INSTRUCTIONS =
   "Read-only access to LogBeam web analytics for the sites this token was given. Start with list_sites to get site ids. " +
+  "get_traffic_overview answers most \"how is my site doing\" questions; get_breakdown splits traffic by country, device, browser, page, source or UTM tag; " +
+  "get_goals, get_funnels, get_custom_events, get_revenue, get_ai_traffic and get_recent_visitors cover the rest of the dashboard. " +
   "Days are UTC. Visitors are counted per day and summed over the window (LogBeam does not use cookies, so the same person on two days counts twice). " +
   "Nothing here can change data.";
 
