@@ -6,7 +6,7 @@ import { AI_HOSTS } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { filterParam, narrowsViews, type Filter } from "./filters";
 import { reachedPerStep } from "./funnel";
-import { fillSeries } from "./series";
+import { fillEventSeries, fillSeries } from "./series";
 import type { GoalMatcher } from "../goals/types";
 import { pathPatternToRegex } from "../goals/pattern";
 import { paymentRows } from "../revenue/sql";
@@ -15,7 +15,7 @@ import { ATTRIBUTION_LOOKBACK_DAYS, type AttributionBy, type AttributionRow, typ
 import { parseProps } from "./props";
 import { sessionEventsSql, sessionsSql } from "./sessions-sql";
 import type { Engagement } from "./sessions";
-import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorStats } from "./types";
+import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorStats } from "./types";
 
 /**
  * Queries the `events` table written by the ingestion consumer:
@@ -229,6 +229,55 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
 
   async eventProperty(siteId: string, range: DateRange, name: string, prop: string, limit: number): Promise<EventRow[]> {
     return this.eventRows(PROP_VALUE, EVENT_WHERE, params(siteId, range, { name, prop, limit }));
+  }
+
+  async eventDetail(siteId: string, range: DateRange, name: string, limit: number, recentLimit: number, now: Date = new Date()): Promise<EventDetail> {
+    const p = params(siteId, range, { name, limit, recent: recentLimit });
+    const bucket = range.interval === "hour" ? "toStartOfHour(ts)" : "toStartOfDay(ts)";
+    const [totals, series, pages, sources, devices, countries, recent] = await Promise.all([
+      this.eventRows("name", EVENT_WHERE, p),
+      this.rows<{ t: string; events: string }>(
+        `SELECT formatDateTime(${bucket}, '%Y-%m-%dT%H:%i:%SZ', 'UTC') AS t, uniqExact(event_id) AS events
+         FROM ${this.table} WHERE ${EVENT_WHERE} GROUP BY t`,
+        p,
+      ),
+      this.eventRows("path", EVENT_WHERE, p),
+      // Visits (visitor-days) with the event, grouped by the source of their first page view.
+      this.rows<{ key: string; events: string; visitors: string }>(
+        `SELECT src AS key, sum(c) AS events, count() AS visitors FROM (
+           SELECT toDate(ts) AS d, visitor_id,
+                  uniqExactIf(event_id, type = 'event') AS c,
+                  argMinIf(${SOURCE}, ts, type = 'pageview') AS src
+           FROM ${this.table}
+           WHERE ${IN_RANGE} AND (type = 'pageview' OR (type = 'event' AND name = {name:String}))
+           GROUP BY d, visitor_id
+           HAVING c > 0
+         )
+         GROUP BY key ORDER BY visitors DESC, events DESC, key ASC
+         LIMIT {limit:UInt32}`,
+        p,
+      ),
+      this.eventRows("device", EVENT_WHERE, p),
+      this.eventRows("country", EVENT_WHERE, p),
+      this.rows<{ event_id: string; t: string; visitor_id: string; path: string; props: string }>(
+        `SELECT event_id, toUnixTimestamp64Milli(ts) AS t, visitor_id, path, props
+         FROM ${this.table} WHERE ${EVENT_WHERE}
+         ORDER BY ts DESC, event_id ASC
+         LIMIT 1 BY event_id
+         LIMIT {recent:UInt32}`,
+        p,
+      ),
+    ]);
+    return {
+      events: totals[0]?.events ?? 0,
+      visitors: totals[0]?.visitors ?? 0,
+      series: fillEventSeries(range, series.map((r) => ({ t: r.t, events: Number(r.events) })), now),
+      pages,
+      sources: sources.map((r) => ({ key: r.key, events: Number(r.events), visitors: Number(r.visitors) })),
+      devices,
+      countries,
+      recent: recent.map((r) => ({ id: r.event_id, ts: new Date(Number(r.t)).toISOString(), visitorId: r.visitor_id, path: r.path, props: parseProps(r.props) })),
+    };
   }
 
   async engagement(siteId: string, range: DateRange, filters: readonly Filter[] = []): Promise<Engagement> {

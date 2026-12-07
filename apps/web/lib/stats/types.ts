@@ -59,6 +59,37 @@ export interface EventRow {
   visitors: number;
 }
 
+/** One occurrence of a custom event, for the event drawer's recent list. */
+export interface EventOccurrence {
+  id: string;
+  /** ISO timestamp, UTC. */
+  ts: string;
+  visitorId: string;
+  /** Page it was sent from. */
+  path: string;
+  props: Record<string, unknown>;
+}
+
+/** Everything the event drawer shows about one custom event over a period. */
+export interface EventDetail {
+  /** Distinct events, and unique visitors summed per day. */
+  events: number;
+  visitors: number;
+  /** Events per bucket (hours for one day, days otherwise), zero where none. */
+  series: { t: string; events: number }[];
+  /** Where it fired, by page path. */
+  pages: EventRow[];
+  /**
+   * Where the visits it happened in came from: each visit (visitor-day) with the event counts
+   * once as a visitor under the source of its first page view ("" for direct or no page view).
+   */
+  sources: EventRow[];
+  devices: EventRow[];
+  countries: EventRow[];
+  /** Newest first. A retried event appears once. */
+  recent: EventOccurrence[];
+}
+
 /** Custom events sent with `track(name, props)`. */
 export interface EventStats {
   /** Event names ranked by visitors, then events, then name. */
@@ -67,6 +98,8 @@ export interface EventStats {
   eventPropertyKeys(siteId: string, range: DateRange, name: string, limit: number): Promise<string[]>;
   /** Values of one property of one event. Strings as-is, other JSON values as JSON text. */
   eventProperty(siteId: string, range: DateRange, name: string, prop: string, limit: number): Promise<EventRow[]>;
+  /** The event drawer: totals, chart, pages, sources, audience and the `recentLimit` latest occurrences. Lists hold at most `limit` rows. */
+  eventDetail(siteId: string, range: DateRange, name: string, limit: number, recentLimit: number, now?: Date): Promise<EventDetail>;
 }
 
 export interface GoalResult {

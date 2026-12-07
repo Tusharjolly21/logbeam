@@ -1,0 +1,24 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+/**
+ * A panel over the right side of the page, opened and closed by links (the state is in the URL),
+ * so it is server-rendered, works without JavaScript and can be shared. Clicking the dimmed page
+ * or Close follows `closeHref`.
+ */
+export function Drawer({ label, closeHref, header, children }: { label: string; closeHref: string; header: ReactNode; children: ReactNode }) {
+  return (
+    <>
+      <Link href={closeHref} scroll={false} aria-label={`Close ${label.toLowerCase()}`} className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[1px]" />
+      <aside aria-label={label} className="fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col overflow-y-auto border-l border-line bg-surface-0 shadow-2xl">
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-surface-0/95 px-5 py-4 backdrop-blur">
+          <div className="min-w-0">{header}</div>
+          <Link href={closeHref} scroll={false} className="btn btn-sm">
+            Close
+          </Link>
+        </header>
+        <div className="space-y-4 p-5">{children}</div>
+      </aside>
+    </>
+  );
+}

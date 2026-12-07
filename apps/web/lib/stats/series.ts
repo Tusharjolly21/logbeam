@@ -10,3 +10,9 @@ export function fillSeries(range: DateRange, points: Point[], now: Date = new Da
     return { t, pageviews: p?.pageviews ?? 0, visitors: p?.visitors ?? 0 };
   });
 }
+
+/** Event counts per bucket, with zeros for empty buckets. Same buckets as `fillSeries`. */
+export function fillEventSeries(range: DateRange, points: readonly { t: string; events: number }[], now: Date = new Date()): { t: string; events: number }[] {
+  const byT = new Map(points.map((p) => [new Date(p.t).toISOString(), p.events]));
+  return buckets(range, now).map((b) => ({ t: b.toISOString(), events: byT.get(b.toISOString()) ?? 0 }));
+}

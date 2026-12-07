@@ -142,3 +142,7 @@ A filter picks visits (a visitor's page views on one UTC day): entry dimensions 
 ## Sessions list
 
 The Visitors page has a Sessions tab: every session of the period (a visitor's activity with no gap over 30 minutes, within one UTC day, the same rule as bounce rate and visit duration), newest first, with where it came from, the landing page, device, page views, events and duration. A row opens a drawer (`?session=<start ms>~<visitor id>`, server-rendered, so it works without JavaScript and can be shared) with the source, UTM tags, entry and exit page, and the session's steps as a timeline, plus a link to the visitor's whole journey. `StatsSource.sessions` is in both adapters and covered by the parity test.
+
+## Event drawer
+
+Clicking a custom event on the overview opens its drawer (`?event_detail=<name>`, server-rendered like the session drawer, both built on `components/drawer.tsx`): events and visitors, a bar chart over the range, the pages it fired on, the sources of the visits it happened in (each visit once, under the source of its first page view), devices, countries and the 20 latest occurrences with their properties and a link to the visitor. "Break down by property" opens the existing property breakdown in the card. `EventStats.eventDetail` is in both adapters and in the parity test.

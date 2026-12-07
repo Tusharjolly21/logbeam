@@ -4,7 +4,7 @@ import { activeTimesWindow, localWeekdayHour, toActiveTimes, type ActiveHourRow,
 import { isAiHost } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { narrowsViews, type Filter } from "./filters";
-import { fillSeries } from "./series";
+import { fillEventSeries, fillSeries } from "./series";
 import { pathPatternToRegex } from "../goals/pattern";
 import type { GoalMatcher } from "../goals/types";
 import { funnelLevel, reachedPerStep } from "./funnel";
@@ -13,7 +13,7 @@ import { SESSION_GAP_SECONDS, sessionize, summarizeSessions, type Engagement } f
 import { paymentProps } from "../revenue/props";
 import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
 import { ATTRIBUTION_LOOKBACK_DAYS, type AttributionBy, type AttributionRow, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
-import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorStats } from "./types";
+import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorStats } from "./types";
 
 /** The columns the dashboard reads. A subset of the ClickHouse events table. */
 export interface StoredEvent {
@@ -341,6 +341,43 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
 
   async eventProperty(siteId: string, range: DateRange, name: string, prop: string, limit: number): Promise<EventRow[]> {
     return rankEvents(eventRows(this.customEvents(siteId, range, name), (ev) => propValue(ev.props, prop)), limit);
+  }
+
+  async eventDetail(siteId: string, range: DateRange, name: string, limit: number, recentLimit: number, now: Date = new Date()): Promise<EventDetail> {
+    const events = this.customEvents(siteId, range, name);
+    const totals = count(events);
+    const step = range.interval === "hour" ? 3_600_000 : 86_400_000;
+    const perBucket = groupBy(events, (ev) => {
+      const t = Date.parse(ev.ts);
+      return new Date(t - (t % step)).toISOString();
+    });
+    // Visits (visitor-days) with the event, under the source of their first page view. Mirrors the ClickHouse query.
+    const views = groupBy(this.select(siteId, range), visitKey);
+    const sources = new Map<string, EventRow>();
+    for (const [key, evs] of groupBy(events, visitKey)) {
+      const visitViews = views.get(key);
+      const src = visitViews ? READ.source(pickView(visitViews, "first")) : "";
+      const row = sources.get(src) ?? { key: src, events: 0, visitors: 0 };
+      row.visitors += 1;
+      row.events += new Set(evs.map((e) => e.event_id)).size;
+      sources.set(src, row);
+    }
+    const seen = new Set<string>();
+    const recent = [...events]
+      .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts) || compare(a.event_id, b.event_id))
+      .filter((e) => !seen.has(e.event_id) && seen.add(e.event_id))
+      .slice(0, recentLimit)
+      .map((e) => ({ id: e.event_id, ts: new Date(Date.parse(e.ts)).toISOString(), visitorId: e.visitor_id, path: e.path, props: parseProps(e.props) }));
+    return {
+      events: totals.pageviews,
+      visitors: totals.visitors,
+      series: fillEventSeries(range, [...perBucket].map(([t, evs]) => ({ t, events: new Set(evs.map((e) => e.event_id)).size })), now),
+      pages: rankEvents(eventRows(events, (ev) => ev.path), limit),
+      sources: rankEvents([...sources.values()], limit),
+      devices: rankEvents(eventRows(events, (ev) => ev.device), limit),
+      countries: rankEvents(eventRows(events, (ev) => ev.country), limit),
+      recent,
+    };
   }
 }
 

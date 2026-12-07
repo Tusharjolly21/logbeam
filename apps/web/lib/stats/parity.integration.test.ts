@@ -71,6 +71,14 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     expect(await ch.breakdown(SITE, range, dimension, 50)).toEqual(await memory.breakdown(SITE, range, dimension, 50));
   });
 
+  it.each(ranges.map((r) => [r.preset, r] as const))("event detail over %s", async (_name, range) => {
+    const names = await memory.eventNames(SITE, resolveRange({ range: "30d" }, now), 10);
+    expect(names.length).toBeGreaterThan(0);
+    for (const { key } of [...names, { key: "no-such-event" }]) {
+      expect(await ch.eventDetail(SITE, range, key, 20, 25, now), key).toEqual(await memory.eventDetail(SITE, range, key, 20, 25, now));
+    }
+  }, 60_000);
+
   it.each(ranges.map((r) => [r.preset, r] as const))("sessions list over %s", async (_name, range) => {
     const all = await memory.sessions(SITE, range, 500, 0);
     expect(all.length).toBeGreaterThan(0);
