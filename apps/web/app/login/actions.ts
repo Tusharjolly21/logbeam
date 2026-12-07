@@ -2,7 +2,8 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { after } from "next/server";
+import { auth, requireUser } from "@/lib/auth";
 import { billing } from "@/lib/billing";
 import { authErrorMessage, clientIp, SESSION_COOKIE, signupEnabled } from "@/lib/auth-core";
 
@@ -41,7 +42,61 @@ export async function signup(_prev: AuthFormState, form: FormData): Promise<Auth
   if (!result.ok) return { error: authErrorMessage(result.error), email };
   await setSessionCookie(result.value.token, result.value.expiresAt);
   await startTrial(result.value.token);
+  const userId = result.value.user.id;
+  after(async () => {
+    const sent = await auth().service.sendEmailVerification(userId);
+    if (!sent.ok) console.warn(`[auth] verification email after sign-up not sent: ${sent.error}`);
+  });
   redirect("/dashboard");
+}
+
+export interface ForgotPasswordState {
+  error?: string;
+  email?: string;
+  /** True once the request is accepted. The page says the same thing whether or not the account exists. */
+  sent?: boolean;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function requestPasswordReset(_prev: ForgotPasswordState, form: FormData): Promise<ForgotPasswordState> {
+  const email = String(form.get("email") ?? "").trim();
+  if (!EMAIL_RE.test(email)) return { error: authErrorMessage("invalid_email"), email };
+  const ip = clientIp(await headers());
+  // After the response, so how long the request takes does not reveal whether the account exists.
+  after(async () => {
+    const r = await auth().service.requestPasswordReset(email, ip);
+    if (!r.ok && r.error !== "rate_limited") console.warn(`[auth] password reset email not sent: ${r.error}`);
+  });
+  return { sent: true, email };
+}
+
+export interface ResetPasswordState {
+  error?: string;
+  /** The link itself is unusable: show a way to ask for a new one instead of the form. */
+  expired?: boolean;
+}
+
+export async function resetPassword(_prev: ResetPasswordState, form: FormData): Promise<ResetPasswordState> {
+  const token = String(form.get("token") ?? "");
+  const password = String(form.get("password") ?? "");
+  if (password !== String(form.get("confirm") ?? "")) return { error: "The two passwords do not match." };
+  const result = await auth().service.resetPassword(token, password);
+  if (!result.ok) return { error: authErrorMessage(result.error), expired: result.error === "invalid_token" };
+  await setSessionCookie(result.value.token, result.value.expiresAt);
+  redirect("/dashboard");
+}
+
+export interface ResendVerificationState {
+  error?: string;
+  sent?: boolean;
+}
+
+export async function resendVerification(_prev: ResendVerificationState): Promise<ResendVerificationState> {
+  const user = await requireUser();
+  const r = await auth().service.sendEmailVerification(user.id);
+  if (!r.ok) return { error: authErrorMessage(r.error) };
+  return { sent: true };
 }
 
 /** Starts the new workspace's trial. Best effort: the dashboard starts it too if this fails. */

@@ -71,7 +71,7 @@ describe("helpers", () => {
 describe("end to end: token → /api/mcp → real query layer", () => {
   async function setup() {
     const authStore = createMemoryStore();
-    await authStore.createUserWithWorkspace({ id: "u1", email: "a@b.co", passwordHash: "x" }, { id: "ws1", name: "W" });
+    await authStore.createUserWithWorkspace({ id: "u1", email: "a@b.co", emailVerifiedAt: null, passwordHash: "x" }, { id: "ws1", name: "W" });
     const siteStore = createMemorySiteStore();
     const base = { mode: "private" as const, allowedOrigins: ["https://example.com"] };
     await siteStore.insert({ id: "s1", workspaceId: "ws1", domain: "example.com", name: "Main", publicKey: "pk1", ...base }, 10);
