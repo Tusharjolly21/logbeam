@@ -11,6 +11,7 @@ import {
   visitorDetails,
   visitorHue,
 } from "@/lib/realtime/format";
+import { FEED_KINDS, filterFeed, isFeedKind, type FeedKind } from "@/lib/realtime/filter";
 import { newIds, nextPollDelay } from "@/lib/realtime/poll";
 import type {
   LiveEvent,
@@ -20,16 +21,21 @@ import type {
 
 const SPRING = { type: "spring", stiffness: 420, damping: 36 } as const;
 
-type Status = "live" | "paused" | "error";
+type Status = "live" | "paused" | "held" | "error";
 
 /** Polls the realtime endpoint while the tab is visible, backing off on errors. */
-function useRealtime(siteId: string, initial: RealtimeSnapshot | null) {
+function useRealtime(siteId: string, initial: RealtimeSnapshot | null, held: boolean) {
   const [snap, setSnap] = useState(initial);
   const [status, setStatus] = useState<Status>(initial ? "live" : "error");
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const feedRef = useRef<LiveEvent[]>(initial?.feed ?? []);
+  const snapRef = useRef(initial);
 
   useEffect(() => {
+    if (held) {
+      setStatus("held");
+      return;
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
     let controller: AbortController | undefined;
@@ -57,6 +63,7 @@ function useRealtime(siteId: string, initial: RealtimeSnapshot | null) {
         const next = (await res.json()) as RealtimeSnapshot;
         setFresh(newIds(feedRef.current, next.feed));
         feedRef.current = next.feed;
+        snapRef.current = next;
         setSnap(next);
         setStatus("live");
         failures = 0;
@@ -80,7 +87,7 @@ function useRealtime(siteId: string, initial: RealtimeSnapshot | null) {
     };
 
     document.addEventListener("visibilitychange", onVisibility);
-    if (initial) schedule();
+    if (initial || snapRef.current) schedule();
     else void tick();
     return () => {
       stopped = true;
@@ -88,7 +95,7 @@ function useRealtime(siteId: string, initial: RealtimeSnapshot | null) {
       controller?.abort();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [siteId, initial]);
+  }, [siteId, initial, held]);
 
   return { snap, status, fresh };
 }
@@ -112,7 +119,8 @@ export function LiveView({
   domain: string;
   initial: RealtimeSnapshot | null;
 }) {
-  const { snap, status, fresh } = useRealtime(siteId, initial);
+  const [held, setHeld] = useState(false);
+  const { snap, status, fresh } = useRealtime(siteId, initial, held);
   const now = useNow();
 
   return (
@@ -120,7 +128,12 @@ export function LiveView({
       <section className="card relative overflow-hidden p-6">
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div>
-            <StatusLabel status={status} />
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusLabel status={status} />
+              <button type="button" onClick={() => setHeld((h) => !h)} aria-pressed={held} className="btn btn-sm">
+                {held ? "Resume updates" : "Pause updates"}
+              </button>
+            </div>
             <p className="mt-3 flex flex-wrap items-baseline gap-x-3">
               <span
                 className="tabular font-display text-[3.5rem] font-semibold leading-none tracking-tight"
@@ -154,6 +167,7 @@ function StatusLabel({ status }: { status: Status }) {
   const label = {
     live: "Live",
     paused: "Paused while this tab is hidden",
+    held: "Updates paused",
     error: "Reconnecting…",
   }[status];
   return (
@@ -279,7 +293,7 @@ function ActivePages({
 }
 
 function Feed({
-  feed,
+  feed: all,
   fresh,
   now,
 }: {
@@ -287,12 +301,44 @@ function Feed({
   fresh: Set<string>;
   now: Date;
 }) {
+  const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<FeedKind>("all");
+  const feed = filterFeed(all, { kind, query });
+  const filtering = query.trim() !== "" || kind !== "all";
   return (
     <section className="card p-5">
-      <h2 className="font-display text-base font-semibold tracking-tight">
-        Live feed
-      </h2>
-      {feed.length === 0 ? (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-base font-semibold tracking-tight">
+          Live feed
+        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search events"
+            aria-label="Search live events"
+            className="field h-8 w-44 py-0 text-sm"
+          />
+          <select
+            value={kind}
+            onChange={(e) => isFeedKind(e.target.value) && setKind(e.target.value)}
+            aria-label="Event type"
+            className="field h-8 py-0 text-sm"
+          >
+            {FEED_KINDS.map((k) => (
+              <option key={k.value} value={k.value}>
+                {k.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {feed.length === 0 && filtering && all.length > 0 ? (
+        <EmptyState icon={<InboxIcon />} title="No matching events">
+          Nothing in the last 30 minutes matches. Clear the search or pick another type.
+        </EmptyState>
+      ) : feed.length === 0 ? (
         <EmptyState icon={<InboxIcon />} title="Waiting for activity">
           Page views and events show up here as they happen.
         </EmptyState>
