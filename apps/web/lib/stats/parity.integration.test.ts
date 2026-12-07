@@ -5,6 +5,7 @@ import { resolveRange } from "../range";
 import { ClickHouseStats } from "./clickhouse";
 import { demoEvents } from "./demo";
 import { DIMENSIONS } from "./dimensions";
+import type { Filter } from "./filters";
 import { MemoryStats } from "./memory";
 import { ATTRIBUTION_BYS } from "../revenue/types";
 
@@ -69,6 +70,30 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     const range = resolveRange({ range: "30d" }, now);
     expect(await ch.breakdown(SITE, range, dimension, 50)).toEqual(await memory.breakdown(SITE, range, dimension, 50));
   });
+
+  it("filtered summary, engagement, series and every breakdown", async () => {
+    const range = resolveRange({ range: "30d" }, now);
+    const top = async (d: (typeof DIMENSIONS)[number], i = 0) => (await memory.breakdown(SITE, range, d, 10))[i]!.key;
+    const sets: Filter[][] = [
+      [{ dimension: "source", value: await top("source", 1) }],
+      [{ dimension: "source", value: "" }],
+      [{ dimension: "page", value: await top("page", 1) }],
+      [{ dimension: "entry_page", value: await top("entry_page") }],
+      [{ dimension: "exit_page", value: await top("exit_page") }],
+      [{ dimension: "country", value: await top("country") }, { dimension: "device", value: await top("device") }],
+      [{ dimension: "utm_source", value: await top("utm_source") }, { dimension: "page", value: await top("page") }],
+      [{ dimension: "browser", value: "No such browser" }],
+    ];
+    for (const filters of sets) {
+      const label = JSON.stringify(filters);
+      const expected = await memory.summary(SITE, range, filters);
+      if (filters[0]!.value !== "No such browser") expect(expected.pageviews, label).toBeGreaterThan(0);
+      expect(await ch.summary(SITE, range, filters), label).toEqual(expected);
+      expect(await ch.engagement(SITE, range, filters), label).toEqual(await memory.engagement(SITE, range, filters));
+      expect(await ch.series(SITE, range, now, filters), label).toEqual(await memory.series(SITE, range, now, filters));
+      for (const d of DIMENSIONS) expect(await ch.breakdown(SITE, range, d, 50, filters), `${label} ${d}`).toEqual(await memory.breakdown(SITE, range, d, 50, filters));
+    }
+   }, 120_000);
 
   it.each(ranges.map((r) => [r.preset, r] as const))("revenue over %s", async (_name, range) => {
     const summary = await memory.revenueSummary(SITE, range);

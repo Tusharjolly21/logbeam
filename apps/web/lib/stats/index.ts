@@ -3,9 +3,11 @@ import { ClickHouseStats } from "./clickhouse";
 import { demoEvents } from "./demo";
 import { MemoryStats } from "./memory";
 import type { Dimension } from "./dimensions";
+import type { Filter } from "./filters";
 import type { AnalyticsStore, EngagementStats, Overview, Row, StatsSource } from "./types";
 
 export { DIMENSIONS, isDimension, type Dimension } from "./dimensions";
+export { filterFor, filterParam, filterValueParam, parseFilters, type Filter, type FilterDimension } from "./filters";
 export type { ActivityStats, AnalyticsStore, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Overview, Point, Row, StatsSource, Summary, VisitorStats } from "./types";
 
 let source: AnalyticsStore | null = null;
@@ -19,7 +21,7 @@ export function getStatsSource(env: NodeJS.ProcessEnv = process.env): AnalyticsS
   return source;
 }
 
-/** Everything the overview page needs, fetched in parallel. `dimensions` are the breakdowns on screen. */
+/** Everything the overview page needs, fetched in parallel. `dimensions` are the breakdowns on screen; `filters` narrow all of it. */
 export async function loadOverview(
   stats: StatsSource & EngagementStats,
   siteId: string,
@@ -27,16 +29,17 @@ export async function loadOverview(
   dimensions: readonly Dimension[],
   limit = 10,
   now: Date = new Date(),
+  filters: readonly Filter[] = [],
 ): Promise<Overview> {
   const unique = [...new Set(dimensions)];
   const before = previousRange(range, now);
   const [summary, previous, engagement, previousEngagement, series, ...rows] = await Promise.all([
-    stats.summary(siteId, range),
-    stats.summary(siteId, before),
-    stats.engagement(siteId, range),
-    stats.engagement(siteId, before),
-    stats.series(siteId, range, now),
-    ...unique.map((d) => stats.breakdown(siteId, range, d, limit)),
+    stats.summary(siteId, range, filters),
+    stats.summary(siteId, before, filters),
+    stats.engagement(siteId, range, filters),
+    stats.engagement(siteId, before, filters),
+    stats.series(siteId, range, now, filters),
+    ...unique.map((d) => stats.breakdown(siteId, range, d, limit, filters)),
   ]);
   const breakdowns: Partial<Record<Dimension, Row[]>> = {};
   unique.forEach((d, i) => (breakdowns[d] = rows[i]));

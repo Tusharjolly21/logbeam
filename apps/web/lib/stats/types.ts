@@ -5,6 +5,7 @@ import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import type { RevenueStats } from "../revenue/types";
 import type { ActiveTimes } from "./active-times";
 import type { Engagement } from "./sessions";
+import type { Filter } from "./filters";
 
 export interface Summary {
   /** Distinct pageview events (retried events are counted once). */
@@ -41,11 +42,12 @@ export interface Overview {
 
 /** Read side of the analytics store. ClickHouse in production, memory in tests and demo mode. */
 export interface StatsSource {
-  summary(siteId: string, range: DateRange): Promise<Summary>;
+  /** `filters` (see filters.ts) are optional everywhere: none means all traffic. */
+  summary(siteId: string, range: DateRange, filters?: readonly Filter[]): Promise<Summary>;
   /** Buckets that have not started by `now` are left out. */
-  series(siteId: string, range: DateRange, now?: Date): Promise<Point[]>;
+  series(siteId: string, range: DateRange, now?: Date, filters?: readonly Filter[]): Promise<Point[]>;
   /** Top values of a dimension, ranked by visitors, then page views, then value. */
-  breakdown(siteId: string, range: DateRange, dimension: Dimension, limit: number): Promise<Row[]>;
+  breakdown(siteId: string, range: DateRange, dimension: Dimension, limit: number, filters?: readonly Filter[]): Promise<Row[]>;
 }
 
 export interface EventRow {
@@ -90,7 +92,7 @@ export interface FunnelStats {
 
 export interface EngagementStats {
   /** Sessions, bounces and visit duration for the range. Sessions are derived, see sessions.ts. */
-  engagement(siteId: string, range: DateRange): Promise<Engagement>;
+  engagement(siteId: string, range: DateRange, filters?: readonly Filter[]): Promise<Engagement>;
 }
 
 export interface ActivityStats {
