@@ -1,6 +1,6 @@
 import type { Pool } from "pg";
 import { describe, expect, it } from "vitest";
-import { createWorker } from "./worker";
+import { createWorker, rateLimit } from "./worker";
 
 const env = {
   DATABASE_URL: "postgres://direct/db",
@@ -76,5 +76,23 @@ describe("collector Worker", () => {
     expect(made[0]!.connectionString).toBe("postgres://direct/db");
     const broken = await createWorker(makePool).fetch(event("lb_live_x"), { DATABASE_URL: "postgres://x" }, ctx());
     expect(broken.status).toBe(500);
+  });
+});
+
+describe("rateLimit", () => {
+  it("is off without the binding", () => {
+    expect(rateLimit(undefined)).toBeUndefined();
+  });
+  it("keys the count by site and address and follows the binding's answer", async () => {
+    const keys: string[] = [];
+    const allow = rateLimit({ limit: async ({ key }) => (keys.push(key), { success: keys.length <= 2 }) })!;
+    expect(await allow("site1", "9.9.9.9")).toBe(true);
+    expect(await allow("site1", "9.9.9.9")).toBe(true);
+    expect(await allow("site1", "9.9.9.9")).toBe(false);
+    expect(keys).toEqual(["site1|9.9.9.9", "site1|9.9.9.9", "site1|9.9.9.9"]);
+  });
+  it("lets requests through when the limiter itself fails", async () => {
+    const allow = rateLimit({ limit: async () => { throw new Error("down"); } })!;
+    expect(await allow("site1", "9.9.9.9")).toBe(true);
   });
 });

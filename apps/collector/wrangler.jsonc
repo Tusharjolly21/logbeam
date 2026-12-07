@@ -16,5 +16,15 @@
       "localConnectionString": "postgres://postgres:postgres@localhost:5432/logbeam"
     }
   ],
+  // Caps POST /v1/events per site and visitor address: 600 a minute in each Cloudflare location,
+  // far above what a person browsing sends, low enough to blunt a flood. Answers 429 past it.
+  "ratelimits": [
+    {
+      "name": "EVENTS_LIMITER",
+      // Any whole number unique within the Cloudflare account.
+      "namespace_id": "1001",
+      "simple": { "limit": 600, "period": 60 }
+    }
+  ],
   "observability": { "enabled": true }
 }

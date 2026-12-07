@@ -9,8 +9,30 @@ interface Hyperdrive {
   connectionString: string;
 }
 
+/** Cloudflare's rate limiting binding (wrangler.jsonc `ratelimits`). Counts are per Cloudflare location. */
+export interface RateLimitBinding {
+  limit(opts: { key: string }): Promise<{ success: boolean }>;
+}
+
 /** Worker settings: plain-text vars and secrets (the same names as the Node server), plus bindings. */
-export type WorkerEnv = Record<string, unknown> & { HYPERDRIVE?: Hyperdrive };
+export type WorkerEnv = Record<string, unknown> & { HYPERDRIVE?: Hyperdrive; EVENTS_LIMITER?: RateLimitBinding };
+
+/**
+ * Caps events per site and visitor address with the EVENTS_LIMITER binding. The address is only a
+ * counter key inside Cloudflare and is never stored. If the limiter itself fails, the request is
+ * let through: losing real visits is worse than a few extra rows.
+ */
+export function rateLimit(binding: RateLimitBinding | undefined): CollectorDeps["allowRequest"] {
+  if (!binding) return undefined;
+  return async (siteId, ip) => {
+    try {
+      return (await binding.limit({ key: `${siteId}|${ip}` })).success;
+    } catch (err) {
+      console.error("collector rate limiter failed", err);
+      return true;
+    }
+  };
+}
 
 interface ExecutionContextLike {
   waitUntil(promise: Promise<unknown>): void;
@@ -49,7 +71,7 @@ export function createWorker(makePool: (connectionString: string) => Pool = (cs)
         if (!deps) {
           const cfg = readConfig(strings(env));
           databaseUrl = cfg.databaseUrl;
-          deps = buildDeps(cfg, db);
+          deps = { ...buildDeps(cfg, db), allowRequest: rateLimit(env.EVENTS_LIMITER) };
         }
         const pool = makePool(env.HYPERDRIVE?.connectionString ?? databaseUrl);
         try {
