@@ -29,3 +29,54 @@ describe("renderEmail", () => {
     expect(() => renderEmail({ heading: "x", paragraphs: [], action: { label: "x", url: "javascript:alert(1)" } })).toThrow();
   });
 });
+
+describe("renderEmail with numbers and lists (reports)", () => {
+  const email = renderEmail({
+    eyebrow: "Weekly report · Nov 30 – Dec 6, 2026",
+    heading: "Acme <shop>",
+    paragraphs: [],
+    stats: [
+      { label: "Visitors", value: "1,204", change: { text: "12%", direction: "up", tone: "good" } },
+      { label: "Bounce rate", value: "41%", change: { text: "3%", direction: "up", tone: "bad" } },
+      { label: "Visit duration", value: "–" },
+    ],
+    lists: [
+      { title: "Top pages", valueLabel: "Visitors", rows: [{ label: "/pricing?a=<b>", value: "300", share: 1 }, { label: "/", value: "30", share: 0.1 }], empty: "No page views" },
+      { title: "Top sources", valueLabel: "Visitors", rows: [], empty: "No visits from other sites" },
+    ],
+    action: { label: "Open the dashboard", url: "https://logbeam.io/dashboard/s1" },
+    links: [{ label: "Unsubscribe", url: "https://logbeam.io/unsubscribe?token=t&x=1" }],
+  });
+
+  it("shows every number, with its change in words in the text body", () => {
+    expect(email.html).toContain("1,204");
+    expect(email.text).toContain("Visitors: 1,204 (up 12%)");
+    expect(email.text).toContain("Bounce rate: 41% (up 3%)");
+    expect(email.text).toContain("Visit duration: –");
+  });
+
+  it("colours a change by its tone, not its direction", () => {
+    expect(email.html).toMatch(/color:#1f8a3b">&#9650; 12%/);
+    expect(email.html).toMatch(/color:#d92d20">&#9650; 3%/);
+  });
+
+  it("escapes list labels and shows the empty text for a list with no rows", () => {
+    expect(email.html).toContain("/pricing?a=&lt;b&gt;");
+    expect(email.html).toContain("No visits from other sites");
+    expect(email.text).toContain("Top sources (visitors)\n  No visits from other sites");
+  });
+
+  it("draws bars in proportion, never thinner than a sliver", () => {
+    expect(email.html).toContain("rgba(0,113,227,0.10) 100%");
+    expect(email.html).toContain("rgba(0,113,227,0.10) 10%");
+  });
+
+  it("puts the small links under the card in both bodies", () => {
+    expect(email.html).toContain('href="https://logbeam.io/unsubscribe?token=t&amp;x=1"');
+    expect(email.text).toContain("Unsubscribe: https://logbeam.io/unsubscribe?token=t&x=1");
+  });
+
+  it("refuses a non-http small link", () => {
+    expect(() => renderEmail({ heading: "x", paragraphs: [], links: [{ label: "x", url: "javascript:1" }] })).toThrow();
+  });
+});

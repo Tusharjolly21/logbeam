@@ -87,6 +87,8 @@ Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATAB
 
 ### Quota emails (Cloud)
 
+Every member can turn on a weekly and a monthly email report per website under Settings, Notifications (`/settings/notifications`, code in `lib/reports`, tables in `db/postgres/021_email_reports.sql`). Weekly reports cover Monday to Sunday and monthly ones the calendar month, in UTC days like the dashboard; each goes out at 8 AM in the website's time zone, at most once per person and period (a ledger), and not at all when the site had no page views. Schedule `POST /api/cron/email-reports` hourly with `Authorization: Bearer $CRON_SECRET` (the `logbeam-cron` Worker does). Every report has an unsubscribe link (`/unsubscribe`, a page with a button) and, on https installs, one-click List-Unsubscribe headers that post to `/api/unsubscribe`.
+
 When billing is on, owners and admins get an email at 80% and at 100% of the monthly event limit, each at most once per month (`lib/usage-alerts.ts`, ledger in `db/postgres/012_usage_alerts.sql`). Each dashboard load checks its workspace after the response; schedule `GET /api/cron/usage-alerts` hourly with `Authorization: Bearer $CRON_SECRET` to cover workspaces nobody is looking at. Every usage count is also saved in `workspace_usage` (`db/postgres/018_workspace_usage.sql`), which is what the collector checks against the plan's hard cap, so that hourly job also keeps the limit enforced.
 
 ### Password reset and email verification
