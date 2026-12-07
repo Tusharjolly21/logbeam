@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { auth, currentSession } from "@/lib/auth";
 import { Logo } from "./logo";
 import { Skeleton } from "./skeleton";
 import { ThemeToggle } from "./theme-toggle";
@@ -8,7 +9,9 @@ import { UserMenu } from "./user-menu";
  * Top bar shared by every signed-in page. It sticks to the top and blurs what scrolls under it.
  * `children` is the breadcrumb after the logo (site switcher, page name...).
  */
-export function AppHeader({ email, children }: { email: string; children?: ReactNode }) {
+export async function AppHeader({ email, children }: { email: string; children?: ReactNode }) {
+  const session = await currentSession();
+  const workspaces = session ? await auth().service.workspacesFor(session.user.id) : [];
   return (
     <header className="sticky top-0 z-30 border-b border-line/70 bg-[var(--header-bg)] backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
@@ -25,7 +28,7 @@ export function AppHeader({ email, children }: { email: string; children?: React
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <UserMenu email={email} />
+          <UserMenu email={email} workspaces={workspaces} currentWorkspaceId={session?.workspace.id} />
         </div>
       </div>
     </header>

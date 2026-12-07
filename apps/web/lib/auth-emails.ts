@@ -20,18 +20,27 @@ export interface AuthEmailDeps {
   replyTo?: string;
 }
 
-/** The emails behind password reset and email verification, sent through any Mailer. */
-export function createAuthNotifier({ mailer, baseUrl, replyTo }: AuthEmailDeps): AuthNotifier {
-  const link = (path: string, token: string) => `${typeof baseUrl === "function" ? baseUrl() : baseUrl}${path}?token=${encodeURIComponent(token)}`;
+/** A link into the app carrying an emailed token: `${base}${path}?token=...`. */
+export function tokenLink(baseUrl: AuthEmailDeps["baseUrl"], path: string, token: string): string {
+  return `${typeof baseUrl === "function" ? baseUrl() : baseUrl}${path}?token=${encodeURIComponent(token)}`;
+}
 
-  async function send(m: EmailMessage): Promise<void> {
+/** Sends one email, throwing (after logging the reason for operators) when the provider refuses it. */
+export function createSender({ mailer, replyTo }: Pick<AuthEmailDeps, "mailer" | "replyTo">) {
+  return async function send(m: EmailMessage): Promise<void> {
     const r = await mailer.send(replyTo ? { ...m, replyTo } : m);
     if (!r.ok) {
-      // The auth service turns this into a generic "could not send" for the user; operators need the reason.
+      // The services turn this into a generic "could not send" for the user; operators need the reason.
       console.error(`[mail] ${m.category} email not sent: ${r.error}: ${r.message}`);
       throw new Error(`${m.category} email not sent (${r.error}): ${r.message}`);
     }
-  }
+  };
+}
+
+/** The emails behind password reset and email verification, sent through any Mailer. */
+export function createAuthNotifier({ mailer, baseUrl, replyTo }: AuthEmailDeps): AuthNotifier {
+  const link = (path: string, token: string) => tokenLink(baseUrl, path, token);
+  const send = createSender({ mailer, replyTo });
 
   return {
     async passwordReset(user: User, token: string) {
