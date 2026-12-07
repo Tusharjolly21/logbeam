@@ -1,4 +1,4 @@
-import { createClient, type ClickHouseClient } from "@clickhouse/client";
+import { clickHouseClient, type ClickHouseClient } from "../clickhouse-client";
 import type { EventPurger } from "./types";
 
 /** Bounds the IN list of one mutation; a handful of mutations a day is fine, thousands are not. */
@@ -22,13 +22,7 @@ export class ClickHouseEventPurger implements EventPurger {
 
   static fromEnv(env: Record<string, string | undefined> = process.env): ClickHouseEventPurger {
     return new ClickHouseEventPurger(
-      createClient({
-        url: env.CLICKHOUSE_URL,
-        username: env.CLICKHOUSE_USER ?? "default",
-        password: env.CLICKHOUSE_PASSWORD ?? "",
-        database: env.CLICKHOUSE_DATABASE ?? "logbeam",
-        request_timeout: 60_000,
-      }),
+      clickHouseClient(env, { timeoutMs: 60_000, readonly: false }),
     );
   }
 

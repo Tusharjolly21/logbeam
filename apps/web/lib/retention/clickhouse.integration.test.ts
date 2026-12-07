@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { createClient, type ClickHouseClient } from "@clickhouse/client";
+import { createClient, type ClickHouseClient } from "@clickhouse/client-web";
 import { createMemorySiteStore, createSiteService } from "@logbeam/sites";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ClickHouseEventPurger } from "./clickhouse";

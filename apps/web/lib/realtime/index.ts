@@ -1,4 +1,4 @@
-import { createClient, type ClickHouseClient } from "@clickhouse/client";
+import { clickHouseClient, type ClickHouseClient } from "../clickhouse-client";
 import { ClickHouseRealtime } from "./clickhouse";
 import { demoLiveEvents } from "./demo";
 import { MemoryRealtime } from "./memory";
@@ -13,14 +13,7 @@ let source: RealtimeSource | null = null;
  * fail fast rather than pile up requests.
  */
 export function fastClickHouseClient(env: NodeJS.ProcessEnv): ClickHouseClient {
-  return createClient({
-    url: env.CLICKHOUSE_URL,
-    username: env.CLICKHOUSE_USER ?? "default",
-    password: env.CLICKHOUSE_PASSWORD ?? "",
-    database: env.CLICKHOUSE_DATABASE ?? "logbeam",
-    request_timeout: 5_000,
-    clickhouse_settings: { readonly: "1", max_execution_time: 5 },
-  });
+  return clickHouseClient(env, { timeoutMs: 5_000, readonly: true });
 }
 
 /** Same store selection as getStatsSource: ClickHouse when CLICKHOUSE_URL is set, live sample data when LOGBEAM_DEMO_DATA=1. */

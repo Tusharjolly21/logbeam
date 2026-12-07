@@ -16,6 +16,16 @@ Open http://localhost:3000/signup, create an account and add a site. With `LOGBE
 
 Set `CLICKHOUSE_URL` (plus user, password, database) to read the events the collector writes into `logbeam.events` (schema in `db/clickhouse/001_events.sql`). Dashboard queries only read; they set `readonly=1`. The one exception is deleting events (data retention and deleted sites, below), so the ClickHouse user needs the `ALTER DELETE` grant on `logbeam.events`.
 
+## Cloudflare
+
+The hosted cloud runs this app on Cloudflare Workers through [OpenNext](https://opennext.js.org/cloudflare) (`open-next.config.ts`, `wrangler.jsonc`). `next dev`, `next start` and tests stay on plain Node.
+
+- `pnpm cf:build` builds the Worker into `.open-next/`. `pnpm cf:preview` also runs it in Cloudflare's local runtime, against the `localConnectionString` Postgres and `.dev.vars` settings. `pnpm cf:deploy` builds and deploys it.
+- **Postgres** is reached through Hyperdrive, bound as `HYPERDRIVE`. A Worker may not reuse a connection opened by another request, so `lib/db.ts` gives each request its own small pool: Hyperdrive keeps the real connections warm. On Node the process shares one pool. Keep `DATABASE_URL` set as well, because it switches the app to Postgres.
+- **ClickHouse** is reached with `@clickhouse/client-web`, which uses `fetch`, through one factory in `lib/clickhouse-client.ts`.
+- **Settings** are Worker secrets (`wrangler secret put NAME`), the same names as in the tables of this README.
+- Needs the Workers Paid plan: a password check takes more than the free plan's 10 ms of CPU.
+
 ## Sites
 
 Each workspace has its own sites (`packages/sites`, table in `db/postgres/002_sites.sql`). Adding a site gives it a public project key (`lb_live_…`), default allowed origins (the domain and its www), and an install snippet on its settings page. URLs are per site: `/dashboard/<siteId>` (overview) and `/dashboard/<siteId>/settings`; `/dashboard` goes to the first site, or to `/sites/new` when there are none. New sections go in `components/site-tabs.tsx`.

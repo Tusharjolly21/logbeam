@@ -1,4 +1,4 @@
-import { createClient, type ClickHouseClient } from "@clickhouse/client";
+import { clickHouseClient, type ClickHouseClient } from "../clickhouse-client";
 import type { DateRange } from "../range";
 import { activeTimesWindow, toActiveTimes, type ActiveTimes } from "./active-times";
 import type { JourneyEvent, VisitorRow } from "../journeys/types";
@@ -119,14 +119,7 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
     return new ClickHouseStats(
-      createClient({
-        url: env.CLICKHOUSE_URL,
-        username: env.CLICKHOUSE_USER ?? "default",
-        password: env.CLICKHOUSE_PASSWORD ?? "",
-        database: env.CLICKHOUSE_DATABASE ?? "logbeam",
-        request_timeout: 15_000,
-        clickhouse_settings: { readonly: "1", max_execution_time: 15 },
-      }),
+      clickHouseClient(env, { timeoutMs: 15_000, readonly: true }),
     );
   }
 

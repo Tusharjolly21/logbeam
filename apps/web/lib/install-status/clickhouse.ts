@@ -1,4 +1,4 @@
-import type { ClickHouseClient } from "@clickhouse/client";
+import type { ClickHouseClient } from "../clickhouse-client";
 import { fromChTs } from "../realtime/clickhouse";
 import type { EventPresenceSource } from "./types";
 

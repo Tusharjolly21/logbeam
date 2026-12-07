@@ -1,4 +1,4 @@
-import type { ClickHouseClient } from "@clickhouse/client";
+import type { ClickHouseClient } from "@clickhouse/client-web";
 import { describe, expect, it } from "vitest";
 import { resolveRange } from "../range";
 import { ClickHouseStats } from "./clickhouse";

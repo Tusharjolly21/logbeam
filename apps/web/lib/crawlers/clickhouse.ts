@@ -1,4 +1,4 @@
-import { createClient, type ClickHouseClient } from "@clickhouse/client";
+import { clickHouseClient, type ClickHouseClient } from "../clickhouse-client";
 import type { DateRange } from "../range";
 import { fillCrawlerSeries } from "./series";
 import { isPurpose, ROW_LIMIT, type CrawlerFilter, type CrawlerReport, type CrawlerStats, type Purpose } from "./types";
@@ -14,14 +14,7 @@ export class ClickHouseCrawlerStats implements CrawlerStats {
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseCrawlerStats {
     return new ClickHouseCrawlerStats(
-      createClient({
-        url: env.CLICKHOUSE_URL,
-        username: env.CLICKHOUSE_USER ?? "default",
-        password: env.CLICKHOUSE_PASSWORD ?? "",
-        database: env.CLICKHOUSE_DATABASE ?? "logbeam",
-        request_timeout: 15_000,
-        clickhouse_settings: { readonly: "1", max_execution_time: 15 },
-      }),
+      clickHouseClient(env, { timeoutMs: 15_000, readonly: true }),
     );
   }
 
