@@ -32,6 +32,10 @@ Crawlers do not run JavaScript, so the tracking script never sees them. The site
 | `LOGBEAM_KEY_CACHE_MS` | How long a key lookup is cached (default 60000). A revoked key stops working within this time |
 | `PORT` | Default 8788 |
 
+## Cloudflare
+
+The hosted cloud runs this image on Cloudflare Containers, behind a small Worker in [`apps/crawlerd-worker`](../../apps/crawlerd-worker/README.md). The Worker builds this Dockerfile from the repository root and passes the settings above to the container when it starts.
+
 ## Develop
 
 ```sh

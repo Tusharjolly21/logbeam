@@ -1,0 +1,26 @@
+// The Go AI crawler service (services/crawlerd) on Cloudflare Containers, behind this small Worker.
+// `pnpm cf:deploy` builds the image with Docker and deploys both. Settings are Worker secrets
+// (`wrangler secret put NAME`), handed to the container when it starts: DATABASE_URL (direct
+// Postgres address), CLICKHOUSE_URL, CLICKHOUSE_USER, CLICKHOUSE_PASSWORD, and optionally
+// CLICKHOUSE_DATABASE and LOGBEAM_KEY_CACHE_MS. See README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "logbeam-crawlerd",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // The address sites' servers report crawler visits to (LOGBEAM_CRAWLER_URL on the website).
+  "routes": [{ "pattern": "crawl.logbeam.io", "custom_domain": true }],
+  "containers": [
+    {
+      "class_name": "Crawlerd",
+      "scheduling_policy": "durable_object",
+      "images": {
+        // Built from the repository root, like `docker build -f services/crawlerd/Dockerfile .`
+        "base": { "dockerfile": "../../services/crawlerd/Dockerfile", "build_context": "../.." }
+      }
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "CRAWLERD", "class_name": "Crawlerd" }] },
+  "exports": { "Crawlerd": { "type": "durable-object", "storage": "sqlite" } },
+  "observability": { "enabled": true }
+}
