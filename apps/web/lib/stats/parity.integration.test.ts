@@ -71,6 +71,15 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     expect(await ch.breakdown(SITE, range, dimension, 50)).toEqual(await memory.breakdown(SITE, range, dimension, 50));
   });
 
+  it.each(ranges.map((r) => [r.preset, r] as const))("sessions list over %s", async (_name, range) => {
+    const all = await memory.sessions(SITE, range, 500, 0);
+    expect(all.length).toBeGreaterThan(0);
+    expect(await ch.sessions(SITE, range, 500, 0)).toEqual(all);
+    expect(await ch.sessions(SITE, range, 20, 10)).toEqual(all.slice(10, 30));
+    const visitor = all[0]!.visitorId;
+    expect(await ch.sessions(SITE, range, 50, 0, visitor)).toEqual(await memory.sessions(SITE, range, 50, 0, visitor));
+  });
+
   it("filtered summary, engagement, series and every breakdown", async () => {
     const range = resolveRange({ range: "30d" }, now);
     const top = async (d: (typeof DIMENSIONS)[number], i = 0) => (await memory.breakdown(SITE, range, d, 10))[i]!.key;

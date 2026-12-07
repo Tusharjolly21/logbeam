@@ -13,9 +13,9 @@ import { paymentRows } from "../revenue/sql";
 import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
 import { ATTRIBUTION_LOOKBACK_DAYS, type AttributionBy, type AttributionRow, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
 import { parseProps } from "./props";
-import { sessionsSql } from "./sessions-sql";
+import { sessionEventsSql, sessionsSql } from "./sessions-sql";
 import type { Engagement } from "./sessions";
-import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary, VisitorStats } from "./types";
+import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorStats } from "./types";
 
 /**
  * Queries the `events` table written by the ingestion consumer:
@@ -105,7 +105,7 @@ function visitCondition(f: Filter): string {
   }
 }
 
-export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, RevenueStats {
+export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -292,6 +292,53 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
       browser: r.browser!,
       os: r.os!,
     }));
+  }
+
+  async sessions(siteId: string, range: DateRange, limit: number, offset: number, visitorId?: string): Promise<SessionRow[]> {
+    const where = `${IN_RANGE} AND type IN ('pageview', 'event')${visitorId === undefined ? "" : " AND visitor_id = {visitor:String}"}`;
+    const firstView = (expr: string) => `argMinIf(${expr}, ts, type = 'pageview')`;
+    const rows = await this.rows<Record<string, string>>(
+      `SELECT visitor_id,
+              toUnixTimestamp64Milli(min(ts)) AS start_ms,
+              toUnixTimestamp64Milli(max(ts)) AS end_ms,
+              uniqExactIf(event_id, type = 'pageview') AS views,
+              uniqExactIf(event_id, type = 'event') AS custom_events,
+              ${firstView("path")} AS entry_path,
+              argMaxIf(path, ts, type = 'pageview') AS exit_path,
+              ${firstView(SOURCE)} AS entry_source,
+              ${firstView("utm['utm_source']")} AS utm_s,
+              ${firstView("utm['utm_medium']")} AS utm_m,
+              ${firstView("utm['utm_campaign']")} AS utm_c,
+              argMin(country, ts) AS first_country, argMin(device, ts) AS first_device,
+              argMin(browser, ts) AS first_browser, argMin(os, ts) AS first_os
+       FROM (${sessionEventsSql(this.table, where, ["path", "host", "referrer", "utm", "country", "device", "browser", "os"])})
+       GROUP BY visitor_id, d, session_no
+       ORDER BY start_ms DESC, visitor_id ASC
+       LIMIT {limit:UInt32} OFFSET {offset:UInt32}`,
+      params(siteId, range, { limit, offset, ...(visitorId === undefined ? {} : { visitor: visitorId }) }),
+    );
+    return rows.map((r) => {
+      const start = Number(r.start_ms);
+      const end = Number(r.end_ms);
+      return {
+        visitorId: r.visitor_id!,
+        start: new Date(start).toISOString(),
+        end: new Date(end).toISOString(),
+        durationSeconds: Math.floor((end - start) / 1000),
+        pageviews: Number(r.views),
+        events: Number(r.custom_events),
+        entryPath: r.entry_path!,
+        exitPath: r.exit_path!,
+        source: r.entry_source!,
+        utmSource: r.utm_s!,
+        utmMedium: r.utm_m!,
+        utmCampaign: r.utm_c!,
+        country: r.first_country!,
+        device: r.first_device!,
+        browser: r.first_browser!,
+        os: r.first_os!,
+      };
+    });
   }
 
   async visitorEvents(siteId: string, visitorId: string, from: Date, to: Date, limit: number): Promise<JourneyEvent[]> {

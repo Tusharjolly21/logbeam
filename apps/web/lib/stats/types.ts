@@ -107,5 +107,39 @@ export interface VisitorStats {
   visitorEvents(siteId: string, visitorId: string, from: Date, to: Date, limit: number): Promise<JourneyEvent[]>;
 }
 
+/** One session (see sessions.ts): a visitor's events with no gap over 30 minutes, within one UTC day. */
+export interface SessionRow {
+  visitorId: string;
+  /** ISO timestamps of the first and last event, UTC. */
+  start: string;
+  end: string;
+  /** Seconds from the first to the last event. */
+  durationSeconds: number;
+  pageviews: number;
+  events: number;
+  /** Path of the first and last page view; "" when the session has none. */
+  entryPath: string;
+  exitPath: string;
+  /** Referrer host of the first page view; "" when direct or the site itself. */
+  source: string;
+  /** UTM tags of the first page view; "" when not set. */
+  utmSource: string;
+  utmMedium: string;
+  utmCampaign: string;
+  /** From the session's first event. */
+  country: string;
+  device: string;
+  browser: string;
+  os: string;
+}
+
+export interface SessionStats {
+  /**
+   * Sessions that have events in the range, newest first (then by visitor id). `offset` pages
+   * through them; `visitorId` keeps one visitor's sessions (the session drawer).
+   */
+  sessions(siteId: string, range: DateRange, limit: number, offset: number, visitorId?: string): Promise<SessionRow[]>;
+}
+
 /** Everything the dashboard reads. Both adapters implement all of it. */
-export type AnalyticsStore = StatsSource & EventStats & GoalStats & FunnelStats & EngagementStats & ActivityStats & VisitorStats & RevenueStats;
+export type AnalyticsStore = StatsSource & EventStats & GoalStats & FunnelStats & EngagementStats & ActivityStats & VisitorStats & SessionStats & RevenueStats;

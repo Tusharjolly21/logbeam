@@ -1,18 +1,50 @@
 import Link from "next/link";
 import { Card, ErrorPanel } from "@/components/card";
 import { RangePicker } from "@/components/range-picker";
+import { SessionDrawer } from "@/components/session-drawer";
+import { SessionsTable } from "@/components/sessions-table";
 import { VisitorsTable } from "@/components/visitors-table";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { PAGE_SIZE, parseLimit } from "@/lib/dashboard/limit";
+import { buildJourney } from "@/lib/journeys/build";
+import type { JourneyVisit, VisitorRow } from "@/lib/journeys/types";
+import { longestStay } from "@/lib/journeys/view";
 import { resolveRange } from "@/lib/range";
+import { parseSessionKey, sessionKey } from "@/lib/sessions/key";
 import { getSiteForPage } from "@/lib/sites";
-import { getStatsSource } from "@/lib/stats";
-import type { VisitorRow } from "@/lib/journeys/types";
+import { getStatsSource, type AnalyticsStore } from "@/lib/stats";
+import type { SessionRow } from "@/lib/stats/types";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Visitors · LogBeam" };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
+
+const DAY = 86_400_000;
+/** Bounds the timeline read for one very busy session. */
+const MAX_SESSION_EVENTS = 500;
+
+interface OpenSession {
+  session: SessionRow;
+  visit: JourneyVisit | null;
+  longest: number;
+}
+
+/**
+ * The session a `?session=` key names, with its steps. Sessions never cross midnight UTC, so
+ * reading from its start to the end of that day returns the whole session and nothing before it.
+ */
+async function loadSession(store: AnalyticsStore, siteId: string, value: string | undefined): Promise<OpenSession | null> {
+  const key = parseSessionKey(value);
+  if (!key) return null;
+  const dayEnd = new Date(Math.floor(key.start.getTime() / DAY) * DAY + DAY);
+  const found = await store.sessions(siteId, { preset: "custom", start: key.start, end: dayEnd, interval: "day" }, 50, 0, key.visitorId);
+  const session = found.find((s) => s.start === key.start.toISOString());
+  if (!session) return null;
+  const events = await store.visitorEvents(siteId, key.visitorId, key.start, new Date(Date.parse(session.end) + 1), MAX_SESSION_EVENTS);
+  const journey = buildJourney(events);
+  return { session, visit: journey?.visits[0] ?? null, longest: journey ? longestStay(journey) : 0 };
+}
 
 export default async function VisitorsPage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
@@ -20,41 +52,67 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
   const query = firstValues(await searchParams);
   const range = resolveRange(query);
   const limit = parseLimit(query.limit);
+  const view = query.view === "sessions" ? "sessions" : "visitors";
   const basePath = `/dashboard/${site.id}/visitors`;
-  const keep = hrefWith("", { range: query.range, from: query.from, to: query.to }, {});
+  const keepRange = { range: query.range, from: query.from, to: query.to };
+  const keep = hrefWith("", keepRange, {});
 
-  let rows: VisitorRow[] | null = null;
+  let visitors: VisitorRow[] | null = null;
+  let sessions: SessionRow[] | null = null;
+  let open: OpenSession | null = null;
   let error: string | null = null;
   try {
+    const store = getStatsSource();
     // One extra row tells us whether there is more to load.
-    rows = await getStatsSource().visitors(site.id, range, limit + 1, 0);
+    if (view === "sessions") [sessions, open] = await Promise.all([store.sessions(site.id, range, limit + 1, 0), loadSession(store, site.id, query.session)]);
+    else visitors = await store.visitors(site.id, range, limit + 1, 0);
   } catch (e) {
     console.error("visitors query failed", e);
-    error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load visitors. Check the server logs.";
+    error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : `Could not load ${view}. Check the server logs.`;
   }
+  const rows = visitors ?? sessions;
   const more = rows !== null && rows.length > limit;
+  const tabs = [
+    { label: "Visitors", href: hrefWith(basePath, query, { view: null, limit: null, session: null }), active: view === "visitors" },
+    { label: "Sessions", href: hrefWith(basePath, query, { view: "sessions", limit: null }), active: view === "sessions" },
+  ];
+  const hint =
+    view === "sessions"
+      ? `Newest first, times in ${site.timezone}. A session is a visitor's activity with no gap over 30 minutes, within one UTC day. Open one to see its steps.`
+      : `Most recently active first, times in ${site.timezone}. In Private mode a visitor is one person on one day, because ids rotate at midnight UTC; in Product mode a visitor keeps their id across days.`;
 
   return (
     <>
       <div className="mb-5">
-        <RangePicker range={range} basePath={basePath} params={{ ...query, limit: undefined }} />
+        <RangePicker range={range} basePath={basePath} params={{ ...query, limit: undefined, session: undefined }} />
       </div>
       {error || !rows ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : (
-        <Card
-          title="Visitors"
-          hint={`Most recently active first, times in ${site.timezone}. In Private mode a visitor is one person on one day, because ids rotate at midnight UTC; in Product mode a visitor keeps their id across days.`}
-        >
-          <VisitorsTable rows={rows.slice(0, limit)} basePath={basePath} query={keep} timeZone={site.timezone} />
+        <Card title={view === "sessions" ? "Sessions" : "Visitors"} tabs={tabs} hint={hint}>
+          {sessions ? (
+            <SessionsTable rows={sessions.slice(0, limit)} href={(r) => hrefWith(basePath, query, { session: sessionKey(r.start, r.visitorId) })} timeZone={site.timezone} />
+          ) : (
+            <VisitorsTable rows={visitors!.slice(0, limit)} basePath={basePath} query={keep} timeZone={site.timezone} />
+          )}
           {more && (
             <div className="mt-4 text-center">
-              <Link href={hrefWith(basePath, query, { limit: String(limit + PAGE_SIZE) })} scroll={false} className="btn btn-sm">
-                Load more visitors
+              <Link href={hrefWith(basePath, query, { limit: String(limit + PAGE_SIZE), session: null })} scroll={false} className="btn btn-sm">
+                Load more {view}
               </Link>
             </div>
           )}
         </Card>
+      )}
+      {open && (
+        <SessionDrawer
+          session={open.session}
+          visit={open.visit}
+          longest={open.longest}
+          closeHref={hrefWith(basePath, query, { session: null })}
+          journeyHref={hrefWith(`${basePath}/${encodeURIComponent(open.session.visitorId)}`, keepRange, { until: open.session.end })}
+          timeZone={site.timezone}
+        />
       )}
     </>
   );
