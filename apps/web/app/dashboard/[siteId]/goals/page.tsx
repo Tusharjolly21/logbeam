@@ -2,7 +2,7 @@ import { Card, ErrorPanel } from "@/components/card";
 import { GoalForm } from "@/components/goal-form";
 import { GoalsTable } from "@/components/goals-table";
 import { RangePicker } from "@/components/range-picker";
-import { firstValues } from "@/lib/dashboard/href";
+import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { formatCount } from "@/lib/format";
 import { getGoalStore } from "@/lib/goals";
 import { loadGoalsReport, type GoalsReport } from "@/lib/goals/report";
@@ -46,7 +46,11 @@ export default async function GoalsPage({ params, searchParams }: { params: Prom
           <ErrorPanel>{error}</ErrorPanel>
         ) : (
           <Card title="Goal conversions" hint={`Rate is converting visitors out of ${formatCount(report.totalVisitors)} visitors (daily unique) in this period.`}>
-            <GoalsTable report={report} siteId={site.id} />
+            <GoalsTable
+              report={report}
+              siteId={site.id}
+              visitorsHref={(goalId) => hrefWith(`/dashboard/${site.id}/visitors`, { range: query.range, from: query.from, to: query.to }, { goal: goalId })}
+            />
           </Card>
         )}
       </div>

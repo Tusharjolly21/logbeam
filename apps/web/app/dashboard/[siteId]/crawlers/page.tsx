@@ -4,7 +4,7 @@ import { CrawlerChart } from "@/components/crawler-chart";
 import { CrawlerTable } from "@/components/crawler-table";
 import { SparkleIcon } from "@/components/icons";
 import { Kpi } from "@/components/kpi";
-import { ProviderPicker } from "@/components/provider-picker";
+import { ParamPicker } from "@/components/param-picker";
 import { RangePicker } from "@/components/range-picker";
 import { Segmented } from "@/components/segmented";
 import { getCrawlerStats, isPurpose, PURPOSE_LABELS, PURPOSES, ROW_LIMIT, type CrawlerFilter, type CrawlerReport } from "@/lib/crawlers";
@@ -88,7 +88,15 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
                 ]}
                 value={filter.purpose ?? "all"}
               />
-              <ProviderPicker action={here} providers={withSelected(report.providerNames, filter.provider)} value={filter.provider ?? ""} keep={{ ...query, limit: undefined }} />
+              <ParamPicker
+                action={here}
+                param="provider"
+                label="Provider"
+                allLabel="All providers"
+                options={withSelected(report.providerNames, filter.provider).map((p) => ({ value: p, label: p }))}
+                value={filter.provider ?? ""}
+                keep={{ ...query, limit: undefined }}
+              />
             </div>
             <div className="mt-4">
               <CrawlerChart series={report.series} interval={range.interval} purposes={shown} />

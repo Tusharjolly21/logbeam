@@ -331,6 +331,15 @@ describe("MemoryStats visitors", () => {
     expect(rows[1]).toMatchObject({ pageviews: 0, events: 1, entryPath: "" });
   });
 
+  it("keeps only the visitors who completed a goal, with all of their activity", async () => {
+    const signedUp = await stats.visitors("s1", range, 10, 0, { kind: "event", match: "signup" });
+    expect(signedUp.map((r) => r.visitorId)).toEqual(["c"]);
+    const pricing = await stats.visitors("s1", range, 10, 0, { kind: "page", match: "/pri*" });
+    expect(pricing.map((r) => r.visitorId)).toEqual(["a"]);
+    expect(pricing[0]).toMatchObject({ pageviews: 3, events: 1, entryPath: "/blog" });
+    expect(await stats.visitors("s1", range, 10, 0, { kind: "event", match: "nobody" })).toEqual([]);
+  });
+
   it("pages with limit and offset", async () => {
     expect((await stats.visitors("s1", range, 1, 1)).map((r) => r.visitorId)).toEqual(["c"]);
     expect(await stats.visitors("s1", range, 10, 3)).toEqual([]);

@@ -198,6 +198,17 @@ describe("ClickHouseStats", () => {
     expect(calls[0]!.query_params).toMatchObject({ limit: 25, offset: 50, site: "s1" });
   });
 
+  it("filters visitors by goal with the pattern bound as a parameter", async () => {
+    const { client, calls } = fakeClient([]);
+    await new ClickHouseStats(client).visitors("s1", range, 25, 0, { kind: "page", match: "/blog/*'" });
+    expect(calls[0]!.query).toMatch(/GROUP BY visitor_id\s+HAVING countIf\(\(type = 'pageview' AND match\(path, \{g0:String\}\)\)\) > 0/);
+    expect(calls[0]!.query).not.toContain("/blog/");
+    expect(calls[0]!.query_params).toMatchObject({ g0: expect.stringContaining("^/blog/") });
+    const { client: plain, calls: plainCalls } = fakeClient([]);
+    await new ClickHouseStats(plain).visitors("s1", range, 25, 0);
+    expect(plainCalls[0]!.query).not.toContain("HAVING");
+  });
+
   it("reads one visitor's events with the id bound as a parameter", async () => {
     const { client, calls } = fakeClient([
       { event_id: "e1", ts_ms: "1796374800000", type: "event", name: "signup", host: "example.com", path: "/", referrer: "", country: "", device: "", browser: "", os: "", props: '{"plan":"pro"}' },

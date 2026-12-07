@@ -15,14 +15,21 @@ export function VisitorsTable({
   basePath,
   query,
   timeZone = "UTC",
+  goalName,
 }: {
   rows: VisitorRow[];
   basePath: string;
   query: string;
   timeZone?: string;
+  /** The goal the list is filtered by, for the empty state. */
+  goalName?: string;
 }) {
   if (rows.length === 0)
-    return (
+    return goalName ? (
+      <EmptyState icon={<PersonIcon />} title={`No one completed ${goalName} in this period`}>
+        Try a longer date range, or pick another goal.
+      </EmptyState>
+    ) : (
       <EmptyState icon={<PersonIcon />} title="No visitors in this period">
         Try a longer date range, or check that the tracking script is installed.
       </EmptyState>

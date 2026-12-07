@@ -1,11 +1,12 @@
+import Link from "next/link";
 import { deleteGoal } from "@/app/dashboard/[siteId]/goals/actions";
 import { formatCount, formatRate } from "@/lib/format";
 import type { GoalsReport } from "@/lib/goals/report";
 import { EmptyState } from "./card";
 import { FlagIcon } from "./icons";
 
-/** Goals with converting visitors, conversions and conversion rate. */
-export function GoalsTable({ report, siteId }: { report: GoalsReport; siteId: string }) {
+/** Goals with converting visitors, conversions and conversion rate. Each goal's name opens the visitors who completed it. */
+export function GoalsTable({ report, siteId, visitorsHref }: { report: GoalsReport; siteId: string; visitorsHref: (goalId: string) => string }) {
   if (report.rows.length === 0) {
     return (
       <EmptyState icon={<FlagIcon />} title="No goals yet">
@@ -36,7 +37,9 @@ export function GoalsTable({ report, siteId }: { report: GoalsReport; siteId: st
                     style={{ width: `${Math.max(2, (g.visitors / max) * 100)}%`, background: "color-mix(in srgb, var(--tone-green) var(--bar-mix), transparent)" }}
                   />
                   <div className="relative px-2.5 py-1.5">
-                    <div className="truncate font-medium">{g.name}</div>
+                    <Link href={visitorsHref(g.id)} className="block truncate font-medium hover:underline" title={`See the visitors who completed ${g.name}`}>
+                      {g.name}
+                    </Link>
                     <div className="truncate font-mono text-xs text-muted">
                       {g.kind === "page" ? "page " : "event "}
                       {g.match}
