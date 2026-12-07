@@ -1,0 +1,72 @@
+# Deploys LogBeam Cloud to Cloudflare: database migrations, then the website, then the collector
+# and the cron Worker (its service binding needs the website). Runs after CI passes on main, or by
+# hand from the Actions tab. Nothing runs until the repository variable DEPLOY_ENABLED is "true".
+#
+# Repository (or "production" environment) settings, see the launch checklist:
+#   secrets   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+#             MIGRATE_DATABASE_URL   direct Postgres address (not Hyperdrive, not a pooler)
+#             CLICKHOUSE_URL, CLICKHOUSE_ADMIN_USER, CLICKHOUSE_ADMIN_PASSWORD   may create tables
+#   variables DEPLOY_ENABLED=true, HYPERDRIVE_ID (from `wrangler hyperdrive create`)
+# The Workers' own settings are Worker secrets, set once with `wrangler secret put`.
+name: Deploy
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    # Add required reviewers to this environment in GitHub to approve each deploy by hand.
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The commit CI passed on, not whatever main is by now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Fill in the Hyperdrive id
+        env:
+          HYPERDRIVE_ID: ${{ vars.HYPERDRIVE_ID }}
+        run: |
+          if ! [[ "$HYPERDRIVE_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::Set the repository variable HYPERDRIVE_ID to the id from 'wrangler hyperdrive create'."
+            exit 1
+          fi
+          sed -i "s/REPLACE_WITH_HYPERDRIVE_ID/$HYPERDRIVE_ID/" apps/web/wrangler.jsonc apps/collector/wrangler.jsonc
+          ! grep -q REPLACE_WITH_HYPERDRIVE_ID apps/web/wrangler.jsonc apps/collector/wrangler.jsonc
+
+      # Before the code that needs them. Migrations only add, so the code still running keeps working.
+      - name: Migrate databases
+        run: pnpm db:migrate
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATE_DATABASE_URL }}
+          CLICKHOUSE_URL: ${{ secrets.CLICKHOUSE_URL }}
+          CLICKHOUSE_USER: ${{ secrets.CLICKHOUSE_ADMIN_USER }}
+          CLICKHOUSE_PASSWORD: ${{ secrets.CLICKHOUSE_ADMIN_PASSWORD }}
+
+      - name: Deploy website
+        run: pnpm --filter @logbeam/web cf:deploy
+      - name: Deploy collector
+        run: pnpm --filter @logbeam/collector cf:deploy
+      - name: Deploy cron Worker
+        run: pnpm --filter @logbeam/cron cf:deploy
