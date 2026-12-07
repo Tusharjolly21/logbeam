@@ -1,4 +1,4 @@
-import type { ClickHouseClient } from "@clickhouse/client";
+import type { ClickHouseClient } from "@clickhouse/client-web";
 import { describe, expect, it, vi } from "vitest";
 import { ClickHouseEventPresence } from "./clickhouse";
 import { handleInstallStatus } from "./handler";

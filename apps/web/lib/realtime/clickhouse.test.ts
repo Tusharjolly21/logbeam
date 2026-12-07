@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ClickHouseClient } from "@clickhouse/client";
+import type { ClickHouseClient } from "@clickhouse/client-web";
 import { ClickHouseRealtime, fromChTs } from "./clickhouse";
 
 type Call = { query: string; query_params: Record<string, unknown> };

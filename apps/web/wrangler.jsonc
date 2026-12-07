@@ -1,0 +1,29 @@
+// The website on Cloudflare Workers, built by OpenNext (`pnpm cf:build`, then `pnpm cf:deploy`).
+// Settings (DATABASE_URL, CLICKHOUSE_*, LOGBEAM_*, mail and billing keys) are not here: set them as
+// secrets with `wrangler secret put NAME` or in the Cloudflare dashboard. See README "Cloudflare".
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "logbeam-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [
+    // OpenNext calls itself through this binding; the service name must match "name" above.
+    { "binding": "WORKER_SELF_REFERENCE", "service": "logbeam-web" }
+  ],
+  "hyperdrive": [
+    {
+      // Postgres through Hyperdrive (lib/db.ts). Create it with
+      // `wrangler hyperdrive create logbeam-db --connection-string="<direct Postgres URL>"` and paste its id.
+      "binding": "HYPERDRIVE",
+      "id": "REPLACE_WITH_HYPERDRIVE_ID",
+      // Used by `wrangler dev` / `pnpm cf:preview` only.
+      "localConnectionString": "postgres://postgres:postgres@localhost:5432/logbeam"
+    }
+  ],
+  // Run near the databases rather than near each visitor: a dashboard page makes many queries.
+  "placement": { "mode": "smart" },
+  "observability": { "enabled": true },
+  "limits": { "cpu_ms": 30000 }
+}

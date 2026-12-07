@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { createClient } from "@clickhouse/client";
+import { createClient } from "@clickhouse/client-web";
 import { beforeAll, describe, expect, it } from "vitest";
 import { previousRange, resolveRange } from "../range";
 import { ClickHouseCrawlerStats } from "./clickhouse";

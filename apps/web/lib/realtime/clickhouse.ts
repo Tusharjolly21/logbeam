@@ -1,4 +1,4 @@
-import type { ClickHouseClient } from "@clickhouse/client";
+import type { ClickHouseClient } from "../clickhouse-client";
 import {
   DEFAULT_FEED_LIMIT,
   DEFAULT_PAGE_LIMIT,

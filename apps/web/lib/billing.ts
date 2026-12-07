@@ -1,6 +1,6 @@
 import "server-only";
 import { createClickHouseUsage, type UsageSource } from "@logbeam/billing";
-import { createClient } from "@clickhouse/client";
+import { clickHouseClient } from "./clickhouse-client";
 import { createBillingFromEnv, statsUsage, type BillingRuntime } from "./billing-core";
 import { poolFor } from "./db";
 import { selfHostedSiteLimit } from "./sites-core";
@@ -12,14 +12,7 @@ const sitesOf = (workspaceId: string) => siteStore().listSiteIds(workspaceId);
 
 function usageFromEnv(env: NodeJS.ProcessEnv): UsageSource {
   if (!env.CLICKHOUSE_URL) return statsUsage(getStatsSource(env), sitesOf);
-  const client = createClient({
-    url: env.CLICKHOUSE_URL,
-    username: env.CLICKHOUSE_USER ?? "default",
-    password: env.CLICKHOUSE_PASSWORD ?? "",
-    database: env.CLICKHOUSE_DATABASE ?? "logbeam",
-    request_timeout: 15_000,
-    clickhouse_settings: { readonly: "1", max_execution_time: 15 },
-  });
+  const client = clickHouseClient(env, { timeoutMs: 15_000, readonly: true });
   return createClickHouseUsage({
     sitesOf,
     query: async (query, query_params) => (await client.query({ query, query_params, format: "JSONEachRow" })).json<Record<string, unknown>>(),
