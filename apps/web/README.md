@@ -126,3 +126,9 @@ The overview chart has a Chart, Table and All metrics switch. All metrics draws 
 ## Public share link
 
 Site settings can create one public, read-only link per site (`/share/<token>`, `lb_share_` plus 192 random bits). It shows the overview (chart, pages, sources, devices, countries, events, active times) with the date range picker, and nothing else: no visitors list or journeys, goals, funnels, revenue or settings, and no way to change anything. Turning the link off or replacing it stops the old one at once. The page is `noindex` and sends no referrer. Stored in Postgres (`db/postgres/010_share_links.sql`) or in memory in demo mode; a deleted site's link stops working.
+
+## Report filters
+
+Click any row in the overview panels (a source, page, country, device...) to filter the whole overview by it; filters on different dimensions combine. They live in the URL as `f_<dimension>=<value>` (`(none)` for the empty value, such as direct traffic), so a filtered view can be bookmarked, and the chips above the KPIs remove them. AI referral rows filter by their source host.
+
+A filter picks visits (a visitor's page views on one UTC day): entry dimensions by the visit's first page view, `exit_page` by its last, and page-view dimensions (page, hostname, device, browser, OS, country) by any page view. Page-view filters also narrow the page views counted, so "Page is /pricing" counts views of /pricing, while Sources shows where those visits came from and bounce rate covers the whole visits. Rules in `lib/stats/filters.ts`; both adapters are checked against each other in the parity test. Custom events, active times and revenue are not filtered yet.

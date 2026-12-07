@@ -4,6 +4,7 @@ import { activeTimesWindow, toActiveTimes, type ActiveTimes } from "./active-tim
 import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import { AI_HOSTS } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
+import { filterParam, narrowsViews, type Filter } from "./filters";
 import { reachedPerStep } from "./funnel";
 import { fillSeries } from "./series";
 import type { GoalMatcher } from "../goals/types";
@@ -85,6 +86,25 @@ function goalConditions(goals: readonly GoalMatcher[], values: Record<string, st
   });
 }
 
+/** Binds each filter value as {f_<dimension>:String}. Only parameter names and constant column expressions go into the SQL text. */
+function filterValues(filters: readonly Filter[]): Record<string, string> {
+  return Object.fromEntries(filters.map((f) => [filterParam(f.dimension), f.value]));
+}
+
+/** Condition a visit (visitor-day) must meet for one filter, as a HAVING clause over its page views. */
+function visitCondition(f: Filter): string {
+  const expr = COLUMN[f.dimension];
+  const value = `{${filterParam(f.dimension)}:String}`;
+  switch (ATTRIBUTION[f.dimension]) {
+    case "entry":
+      return `argMin(${expr}, ts) = ${value}`;
+    case "exit":
+      return `argMax(${expr}, ts) = ${value}`;
+    default:
+      return `countIf(${expr} = ${value}) > 0`;
+  }
+}
+
 export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, RevenueStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
@@ -101,53 +121,71 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
     );
   }
 
+  /** `AND ...` that keeps rows of the visits the filters pick (see filters.ts). Empty without filters. */
+  private inVisits(filters: readonly Filter[]): string {
+    if (filters.length === 0) return "";
+    return ` AND (toDate(ts), visitor_id) IN (
+         SELECT toDate(ts) AS d, visitor_id FROM ${this.table} WHERE ${WHERE}
+         GROUP BY d, visitor_id HAVING ${filters.map(visitCondition).join(" AND ")})`;
+  }
+
+  /** `AND ...` for page views: the visits, narrowed by the event-dimension filters. */
+  private inViews(filters: readonly Filter[]): string {
+    return this.inVisits(filters) + filters.filter(narrowsViews).map((f) => ` AND ${COLUMN[f.dimension]} = {${filterParam(f.dimension)}:String}`).join("");
+  }
+
   private async rows<T>(query: string, query_params: Record<string, unknown>): Promise<T[]> {
     const rs = await this.client.query({ query, query_params, format: "JSONEachRow" });
     return rs.json<T>();
   }
 
-  async summary(siteId: string, range: DateRange): Promise<Summary> {
+  async summary(siteId: string, range: DateRange, filters: readonly Filter[] = []): Promise<Summary> {
+    const where = `${WHERE}${this.inViews(filters)}`;
     const [r] = await this.rows<{ pageviews: string; visitors: string }>(
       `SELECT
          uniqExact(event_id) AS pageviews,
          (SELECT sum(v) FROM (
             SELECT uniqExact(visitor_id) AS v FROM ${this.table}
-            WHERE ${WHERE} GROUP BY toDate(ts)
+            WHERE ${where} GROUP BY toDate(ts)
          )) AS visitors
-       FROM ${this.table} WHERE ${WHERE}`,
-      params(siteId, range),
+       FROM ${this.table} WHERE ${where}`,
+      params(siteId, range, filterValues(filters)),
     );
     return { pageviews: Number(r?.pageviews ?? 0), visitors: Number(r?.visitors ?? 0) };
   }
 
-  async series(siteId: string, range: DateRange, now: Date = new Date()): Promise<Point[]> {
+  async series(siteId: string, range: DateRange, now: Date = new Date(), filters: readonly Filter[] = []): Promise<Point[]> {
     // Hour buckets sit inside one day, so per-bucket uniq is already per day.
     const bucket = range.interval === "hour" ? "toStartOfHour(ts)" : "toStartOfDay(ts)";
     const rows = await this.rows<{ t: string; pageviews: string; visitors: string }>(
       `SELECT formatDateTime(${bucket}, '%Y-%m-%dT%H:%i:%SZ', 'UTC') AS t,
               uniqExact(event_id) AS pageviews,
               uniqExact(visitor_id) AS visitors
-       FROM ${this.table} WHERE ${WHERE}
+       FROM ${this.table} WHERE ${WHERE}${this.inViews(filters)}
        GROUP BY t ORDER BY t`,
-      params(siteId, range),
+      params(siteId, range, filterValues(filters)),
     );
     return fillSeries(range, rows.map((r) => ({ t: r.t, pageviews: Number(r.pageviews), visitors: Number(r.visitors) })), now);
   }
 
-  async breakdown(siteId: string, range: DateRange, dimension: Dimension, limit: number): Promise<Row[]> {
+  async breakdown(siteId: string, range: DateRange, dimension: Dimension, limit: number, filters: readonly Filter[] = []): Promise<Row[]> {
     const attribution = ATTRIBUTION[dimension];
     const expr = COLUMN[dimension];
-    const query = attribution === "event" ? this.eventQuery(expr) : this.visitDayQuery(expr, attribution === "entry" ? "argMin" : "argMax", dimension === "ai_source");
-    const extra = dimension === "ai_source" ? { limit, ai: [...AI_HOSTS] } : { limit };
+    // Page-view breakdowns count the narrowed page views; entry and exit breakdowns group whole visits.
+    const query =
+      attribution === "event"
+        ? this.eventQuery(expr, `${WHERE}${this.inViews(filters)}`)
+        : this.visitDayQuery(expr, attribution === "entry" ? "argMin" : "argMax", dimension === "ai_source", `${WHERE}${this.inVisits(filters)}`);
+    const extra = { limit, ...filterValues(filters), ...(dimension === "ai_source" ? { ai: [...AI_HOSTS] } : {}) };
     const rows = await this.rows<{ key: string; pageviews: string; visitors: string }>(query, params(siteId, range, extra));
     return rows.map((r) => ({ key: r.key, pageviews: Number(r.pageviews), visitors: Number(r.visitors) }));
   }
 
   /** Each page view grouped by its own value. Visitors summed per day like everywhere else. */
-  private eventQuery(expr: string): string {
+  private eventQuery(expr: string, where: string): string {
     return `SELECT key, sum(pv) AS pageviews, sum(v) AS visitors FROM (
          SELECT ${expr} AS key, toDate(ts) AS d, uniqExact(event_id) AS pv, uniqExact(visitor_id) AS v
-         FROM ${this.table} WHERE ${WHERE}
+         FROM ${this.table} WHERE ${where}
          GROUP BY key, d
        )
        GROUP BY key ORDER BY visitors DESC, pageviews DESC, key ASC
@@ -159,13 +197,13 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
    * later internal page views are not counted as "direct". With `aiOnly`, only referrers that
    * are an AI assistant host or one of its subdomains are kept.
    */
-  private visitDayQuery(expr: string, pick: "argMin" | "argMax", aiOnly: boolean): string {
+  private visitDayQuery(expr: string, pick: "argMin" | "argMax", aiOnly: boolean, where: string): string {
     const keep = aiOnly ? `WHERE arrayExists(h -> key = h OR endsWith(key, concat('.', h)), {ai:Array(String)})` : "";
     return `SELECT key, count() AS visitors, sum(pv) AS pageviews FROM (
          SELECT toDate(ts) AS d, visitor_id,
                 ${pick}(${expr}, ts) AS key,
                 uniqExact(event_id) AS pv
-         FROM ${this.table} WHERE ${WHERE}
+         FROM ${this.table} WHERE ${where}
          GROUP BY d, visitor_id
        )
        ${keep}
@@ -193,14 +231,14 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
     return this.eventRows(PROP_VALUE, EVENT_WHERE, params(siteId, range, { name, prop, limit }));
   }
 
-  async engagement(siteId: string, range: DateRange): Promise<Engagement> {
+  async engagement(siteId: string, range: DateRange, filters: readonly Filter[] = []): Promise<Engagement> {
     const [r] = await this.rows<{ sessions: string; bounces: string; timed: string; median: string }>(
       `SELECT count() AS sessions,
               countIf(views = 1 AND events = 0) AS bounces,
               countIf(views + events > 1) AS timed,
               quantileExactLowIf(0.5)(duration, views + events > 1) AS median
-       FROM (${sessionsSql(this.table, `${IN_RANGE} AND type IN ('pageview', 'event')`)})`,
-      params(siteId, range),
+       FROM (${sessionsSql(this.table, `${IN_RANGE} AND type IN ('pageview', 'event')${this.inVisits(filters)}`)})`,
+      params(siteId, range, filterValues(filters)),
     );
     return {
       sessions: Number(r?.sessions ?? 0),

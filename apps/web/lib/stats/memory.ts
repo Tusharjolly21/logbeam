@@ -3,6 +3,7 @@ import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import { activeTimesWindow, localWeekdayHour, toActiveTimes, type ActiveHourRow, type ActiveTimes } from "./active-times";
 import { isAiHost } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
+import { narrowsViews, type Filter } from "./filters";
 import { fillSeries } from "./series";
 import { pathPatternToRegex } from "../goals/pattern";
 import type { GoalMatcher } from "../goals/types";
@@ -83,17 +84,32 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
     });
   }
 
+  /**
+   * Page views of the visits the filters pick (`visits`), and those narrowed by the
+   * event-dimension filters (`views`). Mirrors inVisits / inViews in clickhouse.ts.
+   */
+  private filtered(siteId: string, range: DateRange, filters: readonly Filter[]): { visits: StoredEvent[]; views: StoredEvent[]; keep: (ev: StoredEvent) => boolean } {
+    const all = this.select(siteId, range);
+    if (filters.length === 0) return { visits: all, views: all, keep: () => true };
+    const chosen = new Set<string>();
+    for (const [key, evs] of groupBy(all, visitKey)) if (filters.every((f) => visitMatches(evs, f))) chosen.add(key);
+    const keep = (ev: StoredEvent) => chosen.has(visitKey(ev));
+    const visits = all.filter(keep);
+    const narrow = filters.filter(narrowsViews);
+    return { visits, views: visits.filter((ev) => narrow.every((f) => READ[f.dimension](ev) === f.value)), keep };
+  }
+
   private customEvents(siteId: string, range: DateRange, name: string): StoredEvent[] {
     return this.select(siteId, range, "event").filter((ev) => ev.name === name);
   }
 
-  async summary(siteId: string, range: DateRange): Promise<Summary> {
-    return count(this.select(siteId, range));
+  async summary(siteId: string, range: DateRange, filters: readonly Filter[] = []): Promise<Summary> {
+    return count(this.filtered(siteId, range, filters).views);
   }
 
-  async series(siteId: string, range: DateRange, now: Date = new Date()): Promise<Point[]> {
+  async series(siteId: string, range: DateRange, now: Date = new Date(), filters: readonly Filter[] = []): Promise<Point[]> {
     const step = range.interval === "hour" ? 3_600_000 : 86_400_000;
-    const groups = groupBy(this.select(siteId, range), (ev) => {
+    const groups = groupBy(this.filtered(siteId, range, filters).views, (ev) => {
       const t = Date.parse(ev.ts);
       return new Date(t - (t % step)).toISOString();
     });
@@ -101,17 +117,18 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
     return fillSeries(range, points, now);
   }
 
-  async breakdown(siteId: string, range: DateRange, dimension: Dimension, limit: number): Promise<Row[]> {
+  async breakdown(siteId: string, range: DateRange, dimension: Dimension, limit: number, filters: readonly Filter[] = []): Promise<Row[]> {
     const read = READ[dimension];
-    const events = this.select(siteId, range);
+    const { visits, views } = this.filtered(siteId, range, filters);
     const attribution = ATTRIBUTION[dimension];
-    if (attribution === "event") return rank(byEvent(events, read), limit);
-    const rows = byVisitDay(events, read, attribution === "entry" ? "first" : "last");
+    if (attribution === "event") return rank(byEvent(views, read), limit);
+    const rows = byVisitDay(visits, read, attribution === "entry" ? "first" : "last");
     return rank(dimension === "ai_source" ? rows.filter((r) => isAiHost(r.key)) : rows, limit);
   }
 
-  async engagement(siteId: string, range: DateRange): Promise<Engagement> {
-    const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
+  async engagement(siteId: string, range: DateRange, filters: readonly Filter[] = []): Promise<Engagement> {
+    const { keep } = this.filtered(siteId, range, filters);
+    const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")].filter(keep);
     const sessions = [...groupBy(events, (ev) => `${ev.ts.slice(0, 10)}|${ev.visitor_id}`).values()].flatMap((day) =>
       sessionize(day.map((ev) => ({ id: ev.event_id, t: Date.parse(ev.ts), kind: ev.type === "event" ? "event" : "pageview" }))),
     );
@@ -320,6 +337,27 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
   }
 }
 
+/** A visit: one visitor's events on one UTC day. */
+const visitKey = (ev: StoredEvent) => `${ev.ts.slice(0, 10)}|${ev.visitor_id}`;
+
+/** Earliest or latest page view of a visit; on equal times the first one in the list wins. */
+function pickView(evs: StoredEvent[], which: "first" | "last"): StoredEvent {
+  return evs.reduce((a, b) => (which === "first" ? Date.parse(b.ts) < Date.parse(a.ts) : Date.parse(b.ts) > Date.parse(a.ts)) ? b : a);
+}
+
+/** Mirrors visitCondition in clickhouse.ts. */
+function visitMatches(evs: StoredEvent[], f: Filter): boolean {
+  const read = READ[f.dimension];
+  switch (ATTRIBUTION[f.dimension]) {
+    case "entry":
+      return read(pickView(evs, "first")) === f.value;
+    case "exit":
+      return read(pickView(evs, "last")) === f.value;
+    default:
+      return evs.some((ev) => read(ev) === f.value);
+  }
+}
+
 /** Each page view grouped by its own value. */
 function byEvent(events: StoredEvent[], read: (ev: StoredEvent) => string): Row[] {
   return [...groupBy(events, read)].map(([key, evs]) => ({ key, ...count(evs) }));
@@ -328,9 +366,8 @@ function byEvent(events: StoredEvent[], read: (ev: StoredEvent) => string): Row[
 /** Each visitor-day grouped by the value on its first or last page view. */
 function byVisitDay(events: StoredEvent[], read: (ev: StoredEvent) => string, which: "first" | "last"): Row[] {
   const totals = new Map<string, Row>();
-  for (const evs of groupBy(events, (ev) => `${ev.ts.slice(0, 10)}|${ev.visitor_id}`).values()) {
-    const pick = evs.reduce((a, b) => (which === "first" ? Date.parse(b.ts) < Date.parse(a.ts) : Date.parse(b.ts) > Date.parse(a.ts)) ? b : a);
-    const key = read(pick);
+  for (const evs of groupBy(events, visitKey).values()) {
+    const key = read(pickView(evs, which));
     const row = totals.get(key) ?? { key, pageviews: 0, visitors: 0 };
     row.visitors += 1;
     row.pageviews += new Set(evs.map((e) => e.event_id)).size;

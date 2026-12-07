@@ -1,4 +1,5 @@
 import type { Dimension } from "../stats/dimensions";
+import type { Filter, FilterDimension } from "../stats/filters";
 
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 
@@ -34,4 +35,25 @@ export function dimensionLabel(dimension: Dimension, value: string): string | nu
     default:
       return value;
   }
+}
+
+const FILTER_NAMES: Record<FilterDimension, string> = {
+  page: "Page",
+  entry_page: "Entry page",
+  exit_page: "Exit page",
+  hostname: "Hostname",
+  source: "Source",
+  utm_source: "UTM source",
+  utm_medium: "UTM medium",
+  utm_campaign: "UTM campaign",
+  device: "Device",
+  browser: "Browser",
+  os: "OS",
+  country: "Country",
+};
+
+/** "Source is Direct / none", "Country is 🇮🇳 India": how an active filter reads in the filter bar. */
+export function filterText(f: Filter): { name: string; value: string } {
+  const empty = f.dimension === "source" ? "Direct / none" : f.dimension.startsWith("utm_") ? "(none)" : "(unknown)";
+  return { name: FILTER_NAMES[f.dimension], value: dimensionLabel(f.dimension, f.value) ?? empty };
 }

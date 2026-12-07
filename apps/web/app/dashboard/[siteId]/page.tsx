@@ -3,6 +3,7 @@ import { ErrorPanel, Notice } from "@/components/card";
 import { ActiveTimesCard } from "@/components/active-times-card";
 import { BreakdownCard } from "@/components/breakdown-card";
 import { EventsCard } from "@/components/events-card";
+import { FilterBar } from "@/components/filter-bar";
 import { OverviewChart } from "@/components/overview-chart";
 import { RangePicker } from "@/components/range-picker";
 import { RefreshButton } from "@/components/refresh-button";
@@ -15,7 +16,7 @@ import { resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { getNoteStore } from "@/lib/notes";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { getStatsSource, loadOverview, type AnalyticsStore } from "@/lib/stats";
+import { getStatsSource, loadOverview, parseFilters, type AnalyticsStore } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard · LogBeam" };
@@ -28,6 +29,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   const query = firstValues(await searchParams);
   const range = resolveRange(query);
   const panels = selectTabs(query);
+  const filters = parseFilters(query);
   const basePath = `/dashboard/${site.id}`;
 
   let overview: Awaited<ReturnType<typeof loadOverview>> | null = null;
@@ -46,12 +48,16 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         site.id,
         range,
         panels.map((p) => p.tab.dimension),
+        10,
+        now,
+        filters,
       ),
       loadEventsReport(store, site.id, range, { event: query.event, prop: query.prop }),
       store.activeTimes(site.id, now, site.timezone),
       loadRevenueComparison(store, site.id, range, now),
     ]);
-    revenue = revenueKpis(revenueSummaries.current, revenueSummaries.previous, overview.summary.visitors, overview.previous.visitors);
+    // Revenue is not filtered yet, so its tiles would not add up against filtered visitors: hide them while filtering.
+    revenue = filters.length > 0 ? null : revenueKpis(revenueSummaries.current, revenueSummaries.previous, overview.summary.visitors, overview.previous.visitors);
   } catch (e) {
     console.error("dashboard query failed", e);
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load analytics data. Check the server logs.";
@@ -64,7 +70,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
     console.error("notes query failed", e);
   }
   const canEditNotes = (await getCurrentWorkspace()).role !== "viewer";
-  const empty = overview && overview.summary.pageviews === 0 && overview.previous.pageviews === 0;
+  const empty = filters.length === 0 && overview && overview.summary.pageviews === 0 && overview.previous.pageviews === 0;
 
   return (
     <>
@@ -72,6 +78,8 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         <RangePicker range={range} basePath={basePath} params={query} />
         <RefreshButton />
       </div>
+
+      <FilterBar filters={filters} basePath={basePath} params={query} note="Custom events, active times and revenue are not filtered yet." />
 
       {empty && (
         <div className="mb-5">
@@ -103,7 +111,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
           />
           <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
             {panels.map(({ panel, tab }) => (
-              <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} />
+              <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} filterable />
             ))}
             <EventsCard report={events} params={query} basePath={basePath} />
           </div>
