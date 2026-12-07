@@ -102,14 +102,13 @@ export function EventDrawer({
         <p className="mt-1 text-xs text-muted">Where the visits with this event came from: each visit counts once, under the source of its first page view.</p>
         <BarList rows={toBars(detail.sources)} keyLabel="Source" emptyLabel="Direct / none" countLabel="Events" tone="red" mark={(k) => dimensionMark("source", k, { remote })} />
       </Section>
-      <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
-        <Section title="Devices">
-          <BarList rows={toBars(detail.devices)} keyLabel="Device" emptyLabel="(unknown)" countLabel="Events" tone="purple" label={(k) => dimensionLabel("device", k)} mark={(k) => dimensionMark("device", k, { remote })} />
-        </Section>
-        <Section title="Countries">
-          <BarList rows={toBars(detail.countries)} keyLabel="Country" emptyLabel="(unknown)" countLabel="Events" tone="teal" label={(k) => dimensionLabel("country", k)} />
-        </Section>
-      </div>
+      {/* Full width, like the lists above: side by side, two number columns leave no room for the names. */}
+      <Section title="Devices">
+        <BarList rows={toBars(detail.devices)} keyLabel="Device" emptyLabel="(unknown)" countLabel="Events" tone="purple" label={(k) => dimensionLabel("device", k)} mark={(k) => dimensionMark("device", k, { remote })} />
+      </Section>
+      <Section title="Countries">
+        <BarList rows={toBars(detail.countries)} keyLabel="Country" emptyLabel="(unknown)" countLabel="Events" tone="teal" label={(k) => dimensionLabel("country", k)} />
+      </Section>
       <Section title="Recent">
         {detail.recent.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted">None in this period</p>
