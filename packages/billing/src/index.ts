@@ -9,3 +9,5 @@ export * from "./postgres-store";
 export * from "./clickhouse-usage";
 export * from "./dodo/signature";
 export * from "./dodo/provider";
+export * from "./usage-alerts";
+export * from "./postgres-usage-alerts";

@@ -106,6 +106,15 @@ export function createPostgresStore(db: Queryable): AuthStore {
       );
     },
 
+    async listWorkspaceAdmins(workspaceId) {
+      const { rows } = await db.query(
+        `SELECT u.id, u.email, u.email_verified_at FROM memberships m JOIN users u ON u.id = m.user_id
+         WHERE m.workspace_id = $1 AND m.role IN ('owner', 'admin') ORDER BY u.created_at, u.id`,
+        [workspaceId],
+      );
+      return rows.map((r) => ({ id: r.id, email: r.email, emailVerifiedAt: verifiedAt(r.email_verified_at) }));
+    },
+
     async markEmailVerified(userId, at) {
       await db.query("UPDATE users SET email_verified_at = $2 WHERE id = $1 AND email_verified_at IS NULL", [userId, at]);
     },

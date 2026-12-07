@@ -118,4 +118,15 @@ describe.skipIf(!url)("postgres store", () => {
     t += 25 * 3600_000;
     expect(await service.verifyEmail(tokens[0]!)).toEqual({ ok: false, error: "invalid_token" });
   });
+
+  it("lists owners and admins of a workspace, not viewers", async () => {
+    const service = createAuthService({ store: createPostgresStore(pool) });
+    const a = await service.signUp("a@b.co", PW);
+    const v = await service.signUp("v@b.co", PW);
+    if (!a.ok || !v.ok) throw new Error("signup");
+    const store = createPostgresStore(pool);
+    const ws = (await store.firstWorkspaceFor(a.value.user.id))!;
+    await pool.query("INSERT INTO memberships (workspace_id, user_id, role) VALUES ($1, $2, 'viewer')", [ws.id, v.value.user.id]);
+    expect((await store.listWorkspaceAdmins(ws.id)).map((u) => u.email)).toEqual(["a@b.co"]);
+  });
 });

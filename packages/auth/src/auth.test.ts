@@ -87,3 +87,14 @@ describe("guards", () => {
     await expect(anon.requireUser()).rejects.toThrow("REDIRECT /login");
   });
 });
+
+describe("workspace admins", () => {
+  it("lists the people who manage a workspace", async () => {
+    const { service, store } = setup();
+    const up = await service.signUp("ana@example.com", PW);
+    if (!up.ok) throw new Error(up.error);
+    const ws = await store.firstWorkspaceFor(up.value.user.id);
+    expect(await store.listWorkspaceAdmins(ws!.id)).toEqual([{ id: up.value.user.id, email: "ana@example.com", emailVerifiedAt: null }]);
+    expect(await store.listWorkspaceAdmins("nope")).toEqual([]);
+  });
+});

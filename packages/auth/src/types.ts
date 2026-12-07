@@ -36,6 +36,8 @@ export interface AuthStore {
   deleteAuthTokens(userId: string, purpose: AuthTokenPurpose): Promise<void>;
   /** Replaces the password hash and deletes every session of the user, together. */
   setPasswordAndRevokeSessions(userId: string, passwordHash: string): Promise<void>;
+  /** Owners and admins of a workspace: who gets account emails such as usage alerts. */
+  listWorkspaceAdmins(workspaceId: string): Promise<User[]>;
   /** Sets email_verified_at unless it is already set. */
   markEmailVerified(userId: string, at: Date): Promise<void>;
 }
