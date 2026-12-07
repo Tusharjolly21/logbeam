@@ -42,6 +42,33 @@ export function createPostgresStore(db: Queryable): AuthStore {
       return rows[0]?.created === 1;
     },
 
+    async createUser(user) {
+      const { rows } = await db.query(
+        `INSERT INTO users (id, email, password_hash, email_verified_at) VALUES ($1, $2, $3, $4)
+         ON CONFLICT DO NOTHING RETURNING id`,
+        [user.id, user.email, user.passwordHash, user.emailVerifiedAt],
+      );
+      return rows.length === 1;
+    },
+
+    // One statement, so the workspace never exists without its owner.
+    async createWorkspaceFor(userId, workspace) {
+      await db.query(
+        `WITH w AS (INSERT INTO workspaces (id, name) VALUES ($1, $2) RETURNING id)
+         INSERT INTO memberships (workspace_id, user_id, role) SELECT w.id, $3, 'owner' FROM w`,
+        [workspace.id, workspace.name, userId],
+      );
+    },
+
+    async listWorkspacesFor(userId) {
+      const { rows } = await db.query(
+        `SELECT w.id, w.name, m.role FROM memberships m JOIN workspaces w ON w.id = m.workspace_id
+         WHERE m.user_id = $1 ORDER BY w.created_at, w.id`,
+        [userId],
+      );
+      return rows.map(toWorkspace);
+    },
+
     async findWorkspace(workspaceId, userId) {
       const { rows } = await db.query(
         `SELECT w.id, w.name, m.role FROM workspaces w JOIN memberships m ON m.workspace_id = w.id
@@ -74,6 +101,10 @@ export function createPostgresStore(db: Queryable): AuthStore {
 
     async deleteSession(tokenHash) {
       await db.query("DELETE FROM sessions WHERE token_hash = $1", [tokenHash]);
+    },
+
+    async moveSession(tokenHash, workspaceId) {
+      await db.query("UPDATE sessions SET workspace_id = $2 WHERE token_hash = $1", [tokenHash, workspaceId]);
     },
   
     async saveAuthToken(t) {

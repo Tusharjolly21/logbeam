@@ -2,6 +2,9 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { hashPassword, verifyPassword } from "./password";
 import type { AuthNotifier, AuthStore, AuthTokenPurpose, User, Workspace } from "./types";
 
+/** Name of the workspace someone gets at sign-up: "ada's workspace". */
+export const personalWorkspaceName = (email: string) => `${email.trim().split("@")[0]}'s workspace`;
+
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
 export const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -86,6 +89,17 @@ export function createAuthService(opts: AuthOptions) {
     return { token, expiresAt };
   }
 
+  /**
+   * The user's first workspace. Someone who left or was removed from every workspace they were in
+   * gets a new one of their own, so they can still sign in and start over.
+   */
+  async function workspaceOrNew(u: User): Promise<Workspace> {
+    const ws = await store.firstWorkspaceFor(u.id);
+    if (ws) return ws;
+    await store.createWorkspaceFor(u.id, { id: randomUUID(), name: personalWorkspaceName(u.email) });
+    return (await store.firstWorkspaceFor(u.id))!;
+  }
+
   return {
     /** `limitKey` (the client IP) caps how many accounts one client can create; leave it out only in tests and scripts. */
     async signUp(email: string, password: string, limitKey?: string): Promise<Result<{ user: User; token: string; expiresAt: Date }>> {
@@ -94,11 +108,46 @@ export function createAuthService(opts: AuthOptions) {
       if (password.length < 10 || password.length > 200) return { ok: false, error: "weak_password" };
       if (limitKey !== undefined && !(await take(signupLimiter, `signup|${limitKey}`))) return { ok: false, error: "rate_limited" };
       const user = { id: randomUUID(), email: e, emailVerifiedAt: null, passwordHash: await hashPassword(password) };
-      const created = await store.createUserWithWorkspace(user, { id: randomUUID(), name: `${e.split("@")[0]}'s workspace` });
+      const created = await store.createUserWithWorkspace(user, { id: randomUUID(), name: personalWorkspaceName(e) });
       if (!created) return { ok: false, error: "email_taken" };
       const ws = await store.firstWorkspaceFor(user.id);
       const s = await startSession(user.id, ws!.id);
       return { ok: true, value: { user: { id: user.id, email: user.email, emailVerifiedAt: null }, ...s } };
+    },
+
+    /**
+     * Creates an account that belongs to no workspace yet, for someone joining through an
+     * invitation: the caller adds the membership, then starts a session with startSession.
+     * `verified` marks the address as proven (the invitation link was opened from that inbox).
+     */
+    async createAccount(email: string, password: string, opts: { verified: boolean; limitKey?: string }): Promise<Result<User>> {
+      const e = email.trim();
+      if (!EMAIL_RE.test(e) || e.length > 254) return { ok: false, error: "invalid_email" };
+      if (password.length < 10 || password.length > 200) return { ok: false, error: "weak_password" };
+      if (opts.limitKey !== undefined && !(await take(signupLimiter, `signup|${opts.limitKey}`))) return { ok: false, error: "rate_limited" };
+      const user = { id: randomUUID(), email: e, emailVerifiedAt: opts.verified ? now() : null, passwordHash: await hashPassword(password) };
+      if (!(await store.createUser(user))) return { ok: false, error: "email_taken" };
+      return { ok: true, value: { id: user.id, email: user.email, emailVerifiedAt: user.emailVerifiedAt } };
+    },
+
+    /** Starts a session in a workspace the user belongs to (after joining one). */
+    async startSession(userId: string, workspaceId: string): Promise<Result<{ token: string; expiresAt: Date }>> {
+      if (!(await store.findWorkspace(workspaceId, userId))) return { ok: false, error: "invalid_credentials" };
+      return { ok: true, value: await startSession(userId, workspaceId) };
+    },
+
+    /** Every workspace the user belongs to, oldest first, for the workspace switcher. */
+    workspacesFor(userId: string): Promise<Workspace[]> {
+      return store.listWorkspacesFor(userId);
+    },
+
+    /** Moves the session to another workspace of the same user. False if they are not a member of it. */
+    async switchWorkspace(token: string, workspaceId: string): Promise<boolean> {
+      const rec = token ? await store.findSession(sha256(token)) : null;
+      if (!rec || rec.expiresAt.getTime() <= now().getTime()) return false;
+      if (!(await store.findWorkspace(workspaceId, rec.userId))) return false;
+      await store.moveSession(rec.tokenHash, workspaceId);
+      return true;
     },
 
     /** `limitKey` should combine email and client IP so one attacker cannot lock out a victim from everywhere. */
@@ -110,8 +159,7 @@ export function createAuthService(opts: AuthOptions) {
       const ok = await verifyPassword(password, u?.passwordHash ?? DUMMY_HASH);
       if (!u || !ok) { await limiter.fail(key); return { ok: false, error: "invalid_credentials" }; }
       await limiter.reset(key);
-      const ws = await store.firstWorkspaceFor(u.id);
-      if (!ws) return { ok: false, error: "invalid_credentials" };
+      const ws = await workspaceOrNew(u);
       const s = await startSession(u.id, ws.id);
       return { ok: true, value: { user: { id: u.id, email: u.email, emailVerifiedAt: u.emailVerifiedAt }, ...s } };
     },
@@ -150,8 +198,9 @@ export function createAuthService(opts: AuthOptions) {
       await store.setPasswordAndRevokeSessions(hit.userId, await hashPassword(newPassword));
       await store.deleteAuthTokens(hit.userId, "password_reset");
       await store.markEmailVerified(hit.userId, now());
-      const [user, ws] = await Promise.all([store.findUserById(hit.userId), store.firstWorkspaceFor(hit.userId)]);
-      if (!user || !ws) return { ok: false, error: "invalid_token" };
+      const user = await store.findUserById(hit.userId);
+      if (!user) return { ok: false, error: "invalid_token" };
+      const ws = await workspaceOrNew(user);
       const s = await startSession(user.id, ws.id);
       return { ok: true, value: { user, ...s } };
     },
@@ -192,7 +241,13 @@ export function createAuthService(opts: AuthOptions) {
       if (!rec) return null;
       if (rec.expiresAt.getTime() <= now().getTime()) { await store.deleteSession(rec.tokenHash); return null; }
       const [user, workspace] = await Promise.all([store.findUserById(rec.userId), store.findWorkspace(rec.workspaceId, rec.userId)]);
-      return user && workspace ? { user, workspace } : null;
+      if (!user) return null;
+      if (workspace) return { user, workspace };
+      // Removed from (or left) the session's workspace: carry on in another one, if they have one.
+      const other = await store.firstWorkspaceFor(user.id);
+      if (!other) return null;
+      await store.moveSession(rec.tokenHash, other.id);
+      return { user, workspace: other };
     },
   };
 }
