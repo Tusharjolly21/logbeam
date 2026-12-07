@@ -7,6 +7,8 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  // The address in every install snippet (the zone must be in the same Cloudflare account).
+  "routes": [{ "pattern": "collect.logbeam.io", "custom_domain": true }],
   "hyperdrive": [
     {
       // The same Hyperdrive config as the website (logbeam-db), created with caching disabled: cached

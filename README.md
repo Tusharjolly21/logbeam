@@ -29,11 +29,15 @@ pnpm test
 
 ## Database changes
 
-Schema changes are numbered SQL files in `db/postgres` and `db/clickhouse`. `pnpm db:migrate` runs, in order, the files a database has not run yet, and records each one (`schema_migrations` in Postgres, `logbeam.schema_migrations` in ClickHouse). Set `DATABASE_URL` (the direct Postgres address, not Hyperdrive or a pooler) and/or `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` (a user allowed to create tables). `--dry-run` lists what would run.
+Schema changes are numbered SQL files in `db/postgres` and `db/clickhouse`. `pnpm db:migrate` runs, in order, the files a database has not run yet, and records each one (`schema_migrations` in Postgres, `logbeam.schema_migrations` in ClickHouse). Set `DATABASE_URL` (the direct Postgres address, not Hyperdrive or a pooler) and/or `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` (a user allowed to create tables). `--dry-run` lists what would run. It runs the TypeScript directly, so it needs Node 22.18 or later.
 
 - Never edit a file that has run anywhere: the runner refuses to continue when a recorded file's contents changed. Add a new file instead.
 - In Postgres each file runs in one transaction with its record, under a lock, so two runs at once are safe. ClickHouse has neither, so write its files with `IF NOT EXISTS` and run one migration at a time.
 - Run migrations before deploying code that needs them, and write them so the code still running keeps working (add columns and tables first, remove old ones in a later release).
+
+## Deploy (LogBeam Cloud)
+
+`.github/workflows/deploy.yml` deploys to Cloudflare after CI passes on `main`, or by hand from the Actions tab: database migrations first, then the website, then the collector and the cron Worker (whose service binding needs the website). It does nothing until the repository variable `DEPLOY_ENABLED` is `true`. It needs the secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `MIGRATE_DATABASE_URL` (direct Postgres address), `CLICKHOUSE_URL`, `CLICKHOUSE_ADMIN_USER` and `CLICKHOUSE_ADMIN_PASSWORD`, and the variable `HYPERDRIVE_ID`, which it writes into both `wrangler.jsonc` files. Deploys run one at a time in the `production` environment; add required reviewers there to approve each one. The Workers' own settings are Worker secrets, set once with `wrangler secret put`.
 
 ## Install on a site
 

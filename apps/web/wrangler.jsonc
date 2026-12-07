@@ -7,6 +7,10 @@
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Served on logbeam.io only (the zone must be in the same Cloudflare account). No *.workers.dev
+  // copy, so sign-in cookies and the app live on one origin.
+  "routes": [{ "pattern": "logbeam.io", "custom_domain": true }],
+  "workers_dev": false,
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [
     // OpenNext calls itself through this binding; the service name must match "name" above.
