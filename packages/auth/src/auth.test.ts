@@ -117,7 +117,7 @@ describe("workspace admins", () => {
     const up = await service.signUp("ana@example.com", PW);
     if (!up.ok) throw new Error(up.error);
     const ws = await store.firstWorkspaceFor(up.value.user.id);
-    expect(await store.listWorkspaceAdmins(ws!.id)).toEqual([{ id: up.value.user.id, email: "ana@example.com", emailVerifiedAt: null }]);
+    expect(await store.listWorkspaceAdmins(ws!.id)).toEqual([{ id: up.value.user.id, email: "ana@example.com", name: null, emailVerifiedAt: null }]);
     expect(await store.listWorkspaceAdmins("nope")).toEqual([]);
   });
 });

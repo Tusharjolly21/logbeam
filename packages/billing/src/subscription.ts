@@ -78,3 +78,12 @@ export function retentionMonthsFor(sub: Subscription | null, catalog: PlanCatalo
   if (entitlement.source !== "none") return entitlement.retentionMonths;
   return (sub && findPlan(catalog, sub.planId)?.retentionMonths) ?? null;
 }
+
+/**
+ * Whether the payment provider may still charge for this subscription: paid and not cancelled or
+ * expired. A trial has no card, and a cancelled plan does not renew. Deleting a workspace in this
+ * state would leave a subscription billing for nothing, so it must be cancelled first.
+ */
+export function stillBilling(sub: Subscription | null): boolean {
+  return !!sub && sub.provider !== null && (sub.status === "active" || sub.status === "past_due" || sub.status === "on_hold");
+}

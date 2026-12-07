@@ -19,11 +19,11 @@ export function createPostgresTeamStore(db: Queryable): TeamStore {
   return {
     async listMembers(workspaceId) {
       const { rows } = await db.query(
-        `SELECT u.id, u.email, m.role, m.created_at FROM memberships m JOIN users u ON u.id = m.user_id
+        `SELECT u.id, u.email, u.name, m.role, m.created_at FROM memberships m JOIN users u ON u.id = m.user_id
          WHERE m.workspace_id = $1 ORDER BY (m.role = 'owner') DESC, m.created_at, u.id`,
         [workspaceId],
       );
-      return rows.map((r) => ({ userId: r.id, email: r.email, role: r.role as Role, joinedAt: new Date(r.created_at) }));
+      return rows.map((r) => ({ userId: r.id, email: r.email, name: r.name ?? null, role: r.role as Role, joinedAt: new Date(r.created_at) }));
     },
 
     async listInvites(workspaceId) {

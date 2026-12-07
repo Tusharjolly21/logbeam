@@ -70,6 +70,8 @@ const MESSAGES: Record<AuthError, string> = {
   invalid_token: "This link has expired or was already used. Ask for a new one.",
   already_verified: "Your email is already verified.",
   email_unavailable: "We could not send the email. Try again in a few minutes.",
+  invalid_name: "Use a name of up to 80 characters.",
+  owns_shared_workspace: "You own a workspace that has other members. Make someone else its owner first.",
 };
 
 export function authErrorMessage(error: AuthError): string {

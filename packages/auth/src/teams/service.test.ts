@@ -290,7 +290,7 @@ beforeAll(async () => {
   await setup.query(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}`);
   await setup.end();
   pool = new Pool({ connectionString: url, options: `-c search_path=${SCHEMA}` });
-  for (const f of ["001_auth.sql", "011_email_auth.sql", "017_auth_rate_limits.sql", "019_teams.sql"]) await pool.query(sql(f));
+  for (const f of ["001_auth.sql", "011_email_auth.sql", "017_auth_rate_limits.sql", "019_teams.sql", "020_account.sql"]) await pool.query(sql(f));
 });
 afterAll(async () => { await pool?.end(); });
 

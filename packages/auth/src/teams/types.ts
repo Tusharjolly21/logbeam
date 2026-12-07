@@ -7,6 +7,7 @@ export const INVITE_ROLES: readonly InviteRole[] = ["admin", "viewer"];
 export interface Member {
   userId: string;
   email: string;
+  name: string | null;
   role: Role;
   joinedAt: Date;
 }
