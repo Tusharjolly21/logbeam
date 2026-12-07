@@ -53,4 +53,18 @@ await stripe.checkout.sessions.create({
   success_url: "https://…",
 });`,
   },
+  polar: {
+    name: "Polar",
+    events: ["order.paid", "refund.created", "refund.updated"],
+    secretFrom: "Polar (Settings, then Webhooks)",
+    visitorNote:
+      "When your server creates the Polar checkout, put the visitor id from the browser in its metadata. Polar copies it onto the order and the subscription, so renewals keep it. Payments without it still count, without their visits.",
+    checkout: `${browser}
+// On your server, when creating the checkout:
+await polar.checkouts.create({
+  products: ["<product id>"],
+  metadata: { logbeam_visitor_id: visitorId },
+  successUrl: "https://…",
+});`,
+  },
 };

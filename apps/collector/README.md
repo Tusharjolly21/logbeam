@@ -33,7 +33,7 @@ Revenue keys go through the same kind of cache (`revenueKeyLookupSource`). Reven
 
 ## Payment provider webhooks
 
-`POST /v1/webhooks/<dodo|stripe>/<lb_wh_…>` takes payment provider deliveries for the site that owns the id (created in site settings, `db/postgres/014_revenue_webhooks.sql` and `015_stripe_webhooks.sql`). Each delivery must carry a valid signature made with the endpoint's signing secret and a timestamp within 5 minutes: Standard Webhooks headers for Dodo, `Stripe-Signature` for Stripe. The secret is stored sealed (AES-256-GCM, `packages/sites/src/secret-box.ts`) and opened per delivery, without a cache, so disconnecting stops deliveries at once.
+`POST /v1/webhooks/<dodo|stripe|polar>/<lb_wh_…>` takes payment provider deliveries for the site that owns the id (created in site settings, `db/postgres/014_revenue_webhooks.sql` to `016_polar_webhooks.sql`). Each delivery must carry a valid signature made with the endpoint's signing secret and a timestamp within 5 minutes: Standard Webhooks headers for Dodo and Polar (older Polar secrets are keyed with their UTF-8 bytes; both keys are tried), `Stripe-Signature` for Stripe. The secret is stored sealed (AES-256-GCM, `packages/sites/src/secret-box.ts`) and opened per delivery, without a cache, so disconnecting stops deliveries at once.
 
 The visitor comes from `logbeam_visitor_id` in metadata, which the site sets on the checkout. Rows are built exactly like `/v1/revenue` (`revenueRow`), so a redelivery gets the same event id and counts once. Event types LogBeam does not use, and payments older than the 90-day backfill window, answer `200` with `ignored`, so the provider stops resending them; a bad signature answers `401`, a site outside Product mode `409`, and storage problems `503` so the provider retries.
 
@@ -41,6 +41,7 @@ The visitor comes from `logbeam_visitor_id` in metadata, which the site sets on 
 | --- | --- | --- |
 | Dodo (`src/providers/dodo.ts`) | `payment.succeeded`: order id = payment id, amount = `total_amount`, customer = Dodo customer id. Card-update charges are skipped. | `refund.succeeded` |
 | Stripe (`src/providers/stripe.ts`) | One-off: `checkout.session.completed` once paid, or `checkout.session.async_payment_succeeded`; order id = payment intent, so both count once. Subscriptions: `invoice.paid` (first payment and renewals), order id = invoice, visitor from the subscription's metadata (`subscription_data.metadata` at checkout); Checkout in subscription mode is skipped. A Payment Link's `client_reference_id` is used as the visitor when it is a LogBeam id. | `refund.created` / `refund.updated` (and `charge.refund.updated` before API version 2024-10-28) once `succeeded`, keyed by refund id |
+| Polar (`src/providers/polar.ts`) | `order.paid` (one-off sales, first subscription payment and renewals): order id = Polar order id, amount = `total_amount`. The visitor comes from the order's metadata, or for renewals the subscription's (Polar copies checkout metadata onto both). Free orders are skipped. | `refund.created` / `refund.updated` once `succeeded` |
 
 Stripe sends payloads in the endpoint's API version, so the Stripe mapper reads only fields that are stable across versions. Add a provider by writing a `WebhookProvider` (signature check and mapper) in `src/providers/` and listing it in `src/webhooks.ts`.
 
