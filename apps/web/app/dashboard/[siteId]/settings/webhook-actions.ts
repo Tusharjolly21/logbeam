@@ -15,7 +15,7 @@ export interface WebhookState {
 const MESSAGES: Record<RevenueWebhookError, string> = {
   not_found: "Site not found.",
   not_created: "Create the webhook URL first.",
-  invalid_secret: "That is not a signing secret. It starts with whsec_ and is shown on the webhook's page in Dodo.",
+  invalid_secret: "That is not a signing secret. It starts with whsec_ and is shown on the webhook endpoint's page at your payment provider.",
   needs_product_mode: "Switch the site to Product mode first, so payments can be tied to visitors.",
 };
 

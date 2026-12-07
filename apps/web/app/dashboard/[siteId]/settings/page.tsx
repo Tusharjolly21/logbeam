@@ -1,4 +1,4 @@
-import { installSnippet } from "@logbeam/sites";
+import { installSnippet, REVENUE_PROVIDERS } from "@logbeam/sites";
 import Link from "next/link";
 import { Notice } from "@/components/card";
 import { CodeBlock } from "@/components/code-block";
@@ -11,7 +11,8 @@ import { getSiteForPage } from "@/lib/sites";
 import { revenueKeys } from "@/lib/revenue-keys";
 import { shareLinks } from "@/lib/share-links";
 import { RevenueKeyForm } from "./revenue-key-form";
-import { DodoWebhookForm, type WebhookEndpoint } from "./dodo-webhook-form";
+import { PROVIDER_GUIDES } from "./payment-providers";
+import { ProviderWebhookForm, type WebhookEndpoint } from "./provider-webhook-form";
 import { revenueWebhooks } from "@/lib/revenue-webhooks";
 import { CrawlerKeyForm } from "./crawler-key-form";
 import { crawlerKeys } from "@/lib/crawler-keys";
@@ -42,8 +43,10 @@ export default async function SiteSettingsPage({
   const collectorUrl = process.env.LOGBEAM_COLLECTOR_URL || "https://collect.logbeam.io";
   const webhookService = revenueWebhooks();
   const connections = webhookService ? await webhookService.list(workspace.id, site.id) : null;
-  const dodo = connections?.ok ? connections.value.find((c) => c.provider === "dodo") : undefined;
-  const dodoEndpoint: WebhookEndpoint | null = dodo ? { url: `${collectorUrl}/v1/webhooks/dodo/${dodo.webhookId}`, hasSecret: dodo.hasSecret } : null;
+  const endpointFor = (provider: (typeof REVENUE_PROVIDERS)[number]): WebhookEndpoint | null => {
+    const hit = connections?.ok ? connections.value.find((c) => c.provider === provider) : undefined;
+    return hit ? { url: `${collectorUrl}/v1/webhooks/${provider}/${hit.webhookId}`, hasSecret: hit.hasSecret } : null;
+  };
   const share = await shareLinks().status(workspace.id, site.id);
   const shareToken = share.ok && share.value ? share.value.token : null;
   const installStatus = await readInstallStatus(site.id);
@@ -122,9 +125,9 @@ export default async function SiteSettingsPage({
       </section>
 
       <section id="payments" className={`${section} scroll-mt-24`}>
-        <h2 className={heading}>Payment provider</h2>
+        <h2 className={heading}>Payment providers</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted">
-          Let Dodo Payments send purchases and refunds to LogBeam directly, instead of calling the revenue API from your server. Each delivery is checked with the endpoint&apos;s signing secret, which LogBeam stores encrypted.
+          Let Dodo Payments or Stripe send purchases and refunds to LogBeam directly, instead of calling the revenue API from your server. Each delivery is checked with the endpoint&apos;s signing secret, which LogBeam stores encrypted.
         </p>
         {site.mode !== "product" ? (
           <div className="mt-4">
@@ -136,28 +139,34 @@ export default async function SiteSettingsPage({
               Set <code>LOGBEAM_SECRETS_KEY</code> (32 random bytes in base64, the same value on the web app and the collector) to connect a payment provider.
             </Notice>
           </div>
-        ) : canEdit ? (
-          <DodoWebhookForm siteId={site.id} endpoint={dodoEndpoint} />
-        ) : (
-          <p className="mt-2 text-sm text-muted">Viewers cannot connect a payment provider.</p>
-        )}
-        <p className="mt-5 text-sm font-medium">Tie each payment to its visitor</p>
-        <p className="mt-1 text-xs leading-relaxed text-muted">
-          When your server creates the Dodo checkout, put the visitor id from the browser in its metadata. Dodo copies it onto the payment, and LogBeam reads it from there. Payments without it still count, without their visits.
-        </p>
-        <div className="mt-2">
-          <CodeBlock
-            label="Checkout"
-            text={`// In the browser: send this with the "Buy" request to your server.
-const visitorId = logbeam("visitorId");
-
-// On your server, when creating the checkout session:
-await dodo.checkoutSessions.create({
-  product_cart: [{ product_id: "pdt_…", quantity: 1 }],
-  metadata: { logbeam_visitor_id: visitorId },
-});`}
-          />
-        </div>
+        ) : null}
+        {REVENUE_PROVIDERS.map((provider) => {
+          const guide = PROVIDER_GUIDES[provider];
+          return (
+            <div key={provider} id={`payments-${provider}`} className="mt-6 scroll-mt-24 border-t border-line pt-5">
+              <h3 className="text-sm font-semibold">{guide.name}</h3>
+              {site.mode === "product" && webhookService ? (
+                canEdit ? (
+                  <ProviderWebhookForm
+                    siteId={site.id}
+                    provider={provider}
+                    name={guide.name}
+                    events={guide.events}
+                    secretFrom={guide.secretFrom}
+                    endpoint={endpointFor(provider)}
+                  />
+                ) : (
+                  <p className="mt-2 text-sm text-muted">Viewers cannot connect a payment provider.</p>
+                )
+              ) : null}
+              <p className="mt-5 text-sm font-medium">Tie each payment to its visitor</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">{guide.visitorNote}</p>
+              <div className="mt-2">
+                <CodeBlock label="Checkout" text={guide.checkout} />
+              </div>
+            </div>
+          );
+        })}
       </section>
 
       <section id="crawlers" className={`${section} scroll-mt-24`}>

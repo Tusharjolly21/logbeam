@@ -127,9 +127,9 @@ The overview chart has a Chart, Table and All metrics switch. All metrics draws 
 
 Site settings can create one public, read-only link per site (`/share/<token>`, `lb_share_` plus 192 random bits). It shows the overview (chart, pages, sources, devices, countries, events, active times) with the date range picker, and nothing else: no visitors list or journeys, goals, funnels, revenue or settings, and no way to change anything. Turning the link off or replacing it stops the old one at once. The page is `noindex` and sends no referrer. Stored in Postgres (`db/postgres/010_share_links.sql`) or in memory in demo mode; a deleted site's link stops working.
 
-## Payment provider (Dodo Payments)
+## Payment providers (Dodo Payments, Stripe)
 
-Site settings (`#payments`) connect Dodo Payments so purchases and refunds arrive without calling `/v1/revenue`. It takes two steps, because Dodo shows a signing secret only once our URL is added there: "Connect Dodo Payments" makes the site's webhook URL (`<collector>/v1/webhooks/dodo/lb_wh_…`), then the owner pastes the endpoint's `whsec_` secret, which is stored sealed with `LOGBEAM_SECRETS_KEY` (32 bytes, base64, the same on the collector). Without that key and with Postgres, the section explains what to set. Needs Product mode. The checkout should carry `metadata: { logbeam_visitor_id: logbeam("visitorId") }` so each payment is tied to its visits. See apps/collector/README.md for what is stored.
+Site settings (`#payments`) connect Dodo Payments and Stripe so purchases and refunds arrive without calling `/v1/revenue`. Each takes two steps, because a provider shows a signing secret only once our URL is added there: "Connect …" makes the site's webhook URL (`<collector>/v1/webhooks/<provider>/lb_wh_…`), then the owner pastes the endpoint's `whsec_` secret, which is stored sealed with `LOGBEAM_SECRETS_KEY` (32 bytes, base64, the same on the collector). Without that key and with Postgres, the section explains what to set. Needs Product mode. The checkout should carry `metadata: { logbeam_visitor_id: logbeam("visitorId") }` (for Stripe subscriptions, `subscription_data.metadata`) so each payment is tied to its visits; the events to send and the checkout code per provider are in `app/dashboard/[siteId]/settings/payment-providers.ts`. See apps/collector/README.md for what is stored.
 
 ## AI crawlers
 

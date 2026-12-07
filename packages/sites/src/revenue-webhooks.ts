@@ -8,14 +8,14 @@ import type { Site, SiteStore } from "./types";
  * (`lb_wh_<22 base64url chars>`) and the provider's signing secret, kept encrypted: unlike our own
  * keys it has to be read back to check each delivery's signature.
  */
-export const REVENUE_PROVIDERS = ["dodo"] as const;
+export const REVENUE_PROVIDERS = ["dodo", "stripe"] as const;
 export type RevenueProvider = (typeof REVENUE_PROVIDERS)[number];
 
-export const REVENUE_PROVIDER_NAMES: Record<RevenueProvider, string> = { dodo: "Dodo Payments" };
+export const REVENUE_PROVIDER_NAMES: Record<RevenueProvider, string> = { dodo: "Dodo Payments", stripe: "Stripe" };
 
 export const WEBHOOK_ID_PREFIX = "lb_wh_";
 const WEBHOOK_ID_RE = /^lb_wh_[A-Za-z0-9_-]{22}$/;
-/** Standard Webhooks secrets, as Dodo shows them: "whsec_" and base64. */
+/** Signing secrets as both providers show them: "whsec_" and base64 (Dodo) or letters and digits (Stripe). */
 const SIGNING_SECRET_RE = /^whsec_[A-Za-z0-9+/]{16,}={0,2}$/;
 
 export const newWebhookId = (): string => WEBHOOK_ID_PREFIX + randomBytes(16).toString("base64url");
