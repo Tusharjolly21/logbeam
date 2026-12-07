@@ -6,6 +6,7 @@ import type { SessionRow } from "@/lib/stats/types";
 import { EmptyState } from "./card";
 import { ClockIcon } from "./icons";
 import { SourceMark } from "./source-mark";
+import { TechMarks } from "./tech-marks";
 import { VisitorAvatar } from "./visitor-avatar";
 
 /** Sessions of the period, newest first. A row opens that session's timeline in the drawer. */
@@ -56,9 +57,11 @@ export function SessionsTable({ rows, href, timeZone = "UTC" }: { rows: SessionR
                     </span>
                   </span>
                 </td>
-                <td className="text-muted">
-                  {[r.browser, r.os, r.device].filter(Boolean).join(" · ") || "–"}
-                  {r.country && <span title={countryName(r.country)}> {flag || r.country}</span>}
+                <td className="whitespace-nowrap">
+                  <span className="inline-flex items-center gap-2 align-middle">
+                    <TechMarks browser={r.browser} os={r.os} device={r.device} />
+                    {r.country && <span title={countryName(r.country)}>{flag || r.country}</span>}
+                  </span>
                 </td>
                 <td className="tabular text-right">{formatCount(r.pageviews)}</td>
                 <td className="tabular text-right text-muted">{formatCount(r.events)}</td>

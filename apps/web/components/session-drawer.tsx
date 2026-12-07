@@ -1,17 +1,19 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { countryFlag, countryName, dimensionLabel } from "@/lib/dashboard/labels";
+import { countryFlag, countryName } from "@/lib/dashboard/labels";
 import { formatSpan } from "@/lib/format";
 import { visitorLabel } from "@/lib/journeys/label";
 import type { JourneyVisit } from "@/lib/journeys/types";
 import type { SessionRow } from "@/lib/stats/types";
 import { Drawer } from "./drawer";
 import { Visit } from "./journey-view";
+import { SourceMark } from "./source-mark";
+import { TechMarks } from "./tech-marks";
 import { VisitorAvatar } from "./visitor-avatar";
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+function Fact({ label, wide = false, children }: { label: string; wide?: boolean; children: ReactNode }) {
   return (
-    <div className="min-w-0">
+    <div className={wide ? "col-span-2 min-w-0" : "min-w-0"}>
       <dt className="text-xs text-muted">{label}</dt>
       <dd className="truncate text-sm font-medium">{children}</dd>
     </div>
@@ -54,13 +56,20 @@ export function SessionDrawer({
       }
     >
       <dl className="card grid grid-cols-2 gap-x-4 gap-y-3 p-4">
-        <Fact label="Source">{session.source || "Direct"}</Fact>
+        <Fact label="Source">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <SourceMark referrer={session.source} />
+            <span className="truncate">{session.source || "Direct"}</span>
+          </span>
+        </Fact>
         <Fact label="Landed on">{session.entryPath || "–"}</Fact>
         <Fact label="UTM source">{session.utmSource || "–"}</Fact>
         <Fact label="Medium">{session.utmMedium || "–"}</Fact>
         <Fact label="Campaign">{session.utmCampaign || "–"}</Fact>
         <Fact label="Left from">{session.exitPath || "–"}</Fact>
-        <Fact label="Device">{[dimensionLabel("device", session.device), session.browser, session.os].filter(Boolean).join(" · ") || "–"}</Fact>
+        <Fact label="Using" wide>
+          <TechMarks browser={session.browser} os={session.os} device={session.device} labels />
+        </Fact>
         <Fact label="Country">{session.country ? `${flag} ${countryName(session.country)}` : "–"}</Fact>
       </dl>
       {visit ? <Visit visit={visit} longest={longest} timeZone={timeZone} /> : <p className="text-sm text-muted">The steps of this session could not be found.</p>}

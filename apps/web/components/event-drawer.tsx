@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { dimensionLabel } from "@/lib/dashboard/labels";
+import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import { bucketLabel, bucketTitle, formatCount, formatDateTime } from "@/lib/format";
 import { visitorLabel } from "@/lib/journeys/label";
 import type { Interval } from "@/lib/range";
 import type { EventDetail, EventRow } from "@/lib/stats/types";
 import { BarList } from "./bar-list";
+import { dimensionMark } from "./dimension-mark";
 import { Drawer } from "./drawer";
 import { VisitorAvatar } from "./visitor-avatar";
 
@@ -76,6 +78,7 @@ export function EventDrawer({
   visitorHref: (visitorId: string) => string;
   timeZone: string;
 }) {
+  const remote = remoteIconsEnabled();
   return (
     <Drawer
       label="Event"
@@ -97,11 +100,11 @@ export function EventDrawer({
       </Section>
       <Section title="Sources">
         <p className="mt-1 text-xs text-muted">Where the visits with this event came from: each visit counts once, under the source of its first page view.</p>
-        <BarList rows={toBars(detail.sources)} keyLabel="Source" emptyLabel="Direct / none" countLabel="Events" tone="red" />
+        <BarList rows={toBars(detail.sources)} keyLabel="Source" emptyLabel="Direct / none" countLabel="Events" tone="red" mark={(k) => dimensionMark("source", k, { remote })} />
       </Section>
       <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
         <Section title="Devices">
-          <BarList rows={toBars(detail.devices)} keyLabel="Device" emptyLabel="(unknown)" countLabel="Events" tone="purple" label={(k) => dimensionLabel("device", k)} />
+          <BarList rows={toBars(detail.devices)} keyLabel="Device" emptyLabel="(unknown)" countLabel="Events" tone="purple" label={(k) => dimensionLabel("device", k)} mark={(k) => dimensionMark("device", k, { remote })} />
         </Section>
         <Section title="Countries">
           <BarList rows={toBars(detail.countries)} keyLabel="Country" emptyLabel="(unknown)" countLabel="Events" tone="teal" label={(k) => dimensionLabel("country", k)} />

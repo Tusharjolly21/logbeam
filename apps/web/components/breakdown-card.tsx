@@ -3,12 +3,11 @@ import { dimensionLabel } from "@/lib/dashboard/labels";
 import type { Panel, PanelTab } from "@/lib/dashboard/panels";
 import type { Row } from "@/lib/stats";
 import { filterFor, filterParam, filterValueParam } from "@/lib/stats/filters";
-import { rowMark, type Tone } from "@/lib/dashboard/marks";
+import type { Tone } from "@/lib/dashboard/marks";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
-import { rowIcon } from "@/lib/icons/resolve";
 import { BarList } from "./bar-list";
 import { Card } from "./card";
-import { MarkTile } from "./mark-tile";
+import { dimensionMark } from "./dimension-mark";
 
 const PANEL_TONE: Record<Panel["id"], Tone> = {
   pages: "blue",
@@ -60,11 +59,7 @@ export function BreakdownCard({
         label={(key) => dimensionLabel(tab.dimension, key)}
         tone={PANEL_TONE[panel.id]}
         href={filterable ? filterHref : undefined}
-        mark={(key) => {
-          const letter = rowMark(tab.dimension, key);
-          const icon = rowIcon(tab.dimension, key, { remote: icons });
-          return letter || icon ? <MarkTile mark={letter} icon={icon} /> : null;
-        }}
+        mark={(key) => dimensionMark(tab.dimension, key, { remote: icons })}
       />
     </Card>
   );
