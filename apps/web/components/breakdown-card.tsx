@@ -4,7 +4,7 @@ import type { Panel, PanelTab } from "@/lib/dashboard/panels";
 import type { Row } from "@/lib/stats";
 import { rowMark, type Tone } from "@/lib/dashboard/marks";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
-import { iconTarget, iconUrl } from "@/lib/icons/resolve";
+import { rowIcon } from "@/lib/icons/resolve";
 import { BarList } from "./bar-list";
 import { Card } from "./card";
 import { MarkTile } from "./mark-tile";
@@ -53,13 +53,8 @@ export function BreakdownCard({
         tone={PANEL_TONE[panel.id]}
         mark={(key) => {
           const letter = rowMark(tab.dimension, key);
-          const target = icons ? iconTarget(tab.dimension, key) : null;
-          return letter || target ? (
-            <MarkTile
-              mark={letter}
-              src={target ? iconUrl(target) : undefined}
-            />
-          ) : null;
+          const icon = rowIcon(tab.dimension, key, { remote: icons });
+          return letter || icon ? <MarkTile mark={letter} icon={icon} /> : null;
         }}
       />
     </Card>

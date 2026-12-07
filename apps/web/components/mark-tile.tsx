@@ -2,18 +2,34 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RowMark } from "@/lib/dashboard/marks";
+import { faviconUrl, type RowIcon } from "@/lib/icons/resolve";
+import { BrandGlyph, DeviceGlyph } from "./row-glyph";
 
 /**
- * Small tile before a row label. Shows `src` (a same-origin icon) when there is one and it loads;
- * otherwise a letter in the tone of the mark, so a missing or blocked icon never leaves a gap.
+ * Small tile before a row label. A bundled brand or device icon is drawn straight away. A site's
+ * favicon comes from this server and, if it is missing or blocked, gives way to a letter in the tone
+ * of the mark, so a row never has a gap.
  */
 export function MarkTile({
   mark,
-  src,
+  icon,
 }: {
   mark: RowMark | null;
-  src?: string;
+  icon?: RowIcon | null;
 }) {
+  if (icon?.kind === "brand") return <BrandGlyph id={icon.id} />;
+  if (icon?.kind === "device") return <DeviceGlyph id={icon.id} />;
+  return <FaviconOrLetter mark={mark} domain={icon?.name} />;
+}
+
+function FaviconOrLetter({
+  mark,
+  domain,
+}: {
+  mark: RowMark | null;
+  domain?: string;
+}) {
+  const src = domain ? faviconUrl(domain) : undefined;
   const [broken, setBroken] = useState(false);
   const img = useRef<HTMLImageElement>(null);
   // The server-rendered <img> can fail before React attaches onError, so look at it once more after hydration.
