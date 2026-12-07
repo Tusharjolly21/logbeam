@@ -38,7 +38,14 @@ func (c *ClickHouse) Insert(ctx context.Context, rows []ingest.Row) error {
 	if db == "" {
 		db = "logbeam"
 	}
-	q := url.Values{"query": {"INSERT INTO " + db + ".crawler_requests FORMAT JSONEachRow"}}
+	// Each call carries a small batch, and every plain INSERT makes a new part, so at real traffic ClickHouse
+	// would fall behind merging. Async inserts let it buffer and write in batches; waiting for the flush keeps a
+	// 2xx meaning "stored". Retried rows keep their event_id, and the report counts each id once.
+	q := url.Values{
+		"query":                 {"INSERT INTO " + db + ".crawler_requests FORMAT JSONEachRow"},
+		"async_insert":          {"1"},
+		"wait_for_async_insert": {"1"},
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL+"/?"+q.Encode(), &buf)
 	if err != nil {
 		return err
