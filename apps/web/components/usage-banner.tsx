@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { workspaceBilling } from "@/lib/billing";
 import { billingNotice, type Tone } from "@/lib/billing-view";
+import { usageAlerts } from "@/lib/usage-alerts";
 
 const TONE: Record<Tone, string> = {
   info: "border-accent/25 bg-accent/5",
@@ -17,6 +19,11 @@ export async function UsageBanner({ workspaceId }: { workspaceId: string }) {
     // A billing outage must not take the analytics dashboard down with it.
     console.error("[billing] status failed", e);
     return null;
+  }
+  if (status) {
+    const known = status;
+    // Sends the 80% or 100% email if one is due. After the response, so the page never waits on email.
+    after(() => usageAlerts()?.checkWorkspace(workspaceId, known));
   }
   const notice = status && billingNotice(status, new Date());
   if (!notice) return null;

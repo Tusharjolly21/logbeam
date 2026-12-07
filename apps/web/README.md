@@ -72,7 +72,20 @@ Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATAB
 
 `/signup` only exists when `LOGBEAM_ALLOW_SIGNUP=1`. Pages call `requireUser()` and `getCurrentWorkspace()` from `lib/auth.ts`.
 
-Not yet: password reset, email verification, Google sign-in, invitations.
+### Quota emails (Cloud)
+
+When billing is on, owners and admins get an email at 80% and at 100% of the monthly event limit, each at most once per month (`lib/usage-alerts.ts`, ledger in `db/postgres/012_usage_alerts.sql`). Each dashboard load checks its workspace after the response; schedule `GET /api/cron/usage-alerts` hourly with `Authorization: Bearer $CRON_SECRET` to cover workspaces nobody is looking at.
+
+### Password reset and email verification
+
+Apply `db/postgres/011_email_auth.sql`. Emails go through `@logbeam/mailer` (`lib/mail.ts`): Resend with `RESEND_API_KEY`, SMTP with `SMTP_URL`, otherwise printed to the server log. Links point at `LOGBEAM_APP_URL` (required in production; `http://localhost:3000` in development).
+
+- **Reset** (`/forgot-password`, `/reset-password`): the request page answers the same way whether or not the account exists, and sends after the response so timing does not tell either. Links are single use, expire after 1 hour, and are checked only on submit, so a mail scanner opening the page does not use them up. A reset signs out every session, voids the user's other reset links, marks the email verified and signs in afresh. At most 3 reset emails per address per hour.
+- **Verification** (`/verify-email`): a link is sent after sign-up; it expires after 24 hours. Unverified users see a banner with "Resend link" (3 per hour) on site pages, but nothing is blocked. The banner is hidden on production instances without a mail provider.
+
+Tokens are 32 random bytes; only their SHA-256 hash is stored (`auth_tokens`).
+
+Not yet: Google sign-in, magic links, invitations.
 
 ## Overview metrics
 
