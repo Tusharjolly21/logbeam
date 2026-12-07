@@ -1,14 +1,18 @@
 import Link from "next/link";
-import { AttributionTable } from "@/components/attribution-table";
+import { AttributionDrawer } from "@/components/attribution-drawer";
+import { AttributionTable, UNKNOWN_LABEL } from "@/components/attribution-table";
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
+import { dimensionMark } from "@/components/dimension-mark";
 import { CardIcon } from "@/components/icons";
 import { PurchasingJourneysTable } from "@/components/purchasing-journeys-table";
 import { RangePicker } from "@/components/range-picker";
 import { RevenueSummaryCard } from "@/components/revenue-summary";
 import { Segmented } from "@/components/segmented";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
+import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import { PAGE_SIZE, parseLimit } from "@/lib/dashboard/limit";
 import { resolveRange } from "@/lib/range";
+import { decodeRow, encodeRow, ROW_PARAM } from "@/lib/revenue/drilldown";
 import { loadRevenue, type RevenueReport } from "@/lib/revenue/load";
 import { isAttributionBy, type AttributionBy } from "@/lib/revenue/types";
 import { getSiteForPage } from "@/lib/sites";
@@ -29,13 +33,15 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
   const limit = parseLimit(query.limit);
   const by: AttributionBy = isAttributionBy(query.by) ? query.by : "source";
   const tab = query.tab === "attribution" ? "attribution" : "journeys";
+  // The drill-down belongs to the attribution tab, so a stale `row` on the journeys tab is ignored.
+  const row = tab === "attribution" ? decodeRow(query[ROW_PARAM]) : null;
   const basePath = `/dashboard/${site.id}`;
   const here = `${basePath}/revenue`;
 
   let report: RevenueReport | null = null;
   let error: string | null = null;
   try {
-    report = await loadRevenue(getStatsSource(), site.id, range, { by, limit });
+    report = await loadRevenue(getStatsSource(), site.id, range, { by, limit, row });
   } catch (e) {
     console.error("revenue query failed", e);
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load revenue. Check the server logs.";
@@ -70,8 +76,8 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
           <Card
             title={tab === "journeys" ? "Purchasing journeys" : "Attribution"}
             tabs={[
-              { label: "Purchasing journeys", href: hrefWith(here, query, { tab: null, limit: null }), active: tab === "journeys" },
-              { label: "Attribution", href: hrefWith(here, query, { tab: "attribution", limit: null }), active: tab === "attribution" },
+              { label: "Purchasing journeys", href: hrefWith(here, query, { tab: null, limit: null, [ROW_PARAM]: null }), active: tab === "journeys" },
+              { label: "Attribution", href: hrefWith(here, query, { tab: "attribution", limit: null, [ROW_PARAM]: null }), active: tab === "attribution" },
             ]}
           >
             {tab === "journeys" ? (
@@ -90,18 +96,35 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
                 <div className="mt-4">
                   <Segmented
                     label="Attribute revenue to"
-                    items={(Object.keys(BY_LABEL) as AttributionBy[]).map((b) => ({ key: b, label: BY_LABEL[b], href: hrefWith(here, query, { tab: "attribution", by: b === "source" ? null : b }) }))}
+                    items={(Object.keys(BY_LABEL) as AttributionBy[]).map((b) => ({ key: b, label: BY_LABEL[b], href: hrefWith(here, query, { tab: "attribution", by: b === "source" ? null : b, [ROW_PARAM]: null }) }))}
                     value={by}
                   />
                 </div>
-                <AttributionTable rows={report.attribution} by={by} currency={report.summary.currency} />
+                <AttributionTable
+                  rows={report.attribution}
+                  keyLabel={BY_LABEL[by]}
+                  unknownLabel={UNKNOWN_LABEL[by]}
+                  currency={report.summary.currency}
+                  mark={by === "source" ? (k) => dimensionMark("source", k, { remote: remoteIconsEnabled() }) : undefined}
+                  href={(k) => hrefWith(here, query, { [ROW_PARAM]: encodeRow(k) })}
+                />
                 <p className="mt-4 text-xs leading-relaxed text-muted">
-                  Net revenue goes to the buyer&apos;s first page view in the 30 days before they paid. Refunds count against the same row.
+                  Net revenue goes to the buyer&apos;s first page view in the 30 days before they paid. Refunds count against the same row. Click a row to see who its buyers were.
                 </p>
               </>
             )}
           </Card>
         </div>
+      )}
+      {report?.detail && row !== null && (
+        <AttributionDrawer
+          title={row || UNKNOWN_LABEL[by]}
+          byLabel={BY_LABEL[by]}
+          by={by}
+          detail={report.detail}
+          currency={report.summary.currency}
+          closeHref={hrefWith(here, query, { [ROW_PARAM]: null })}
+        />
       )}
     </>
   );

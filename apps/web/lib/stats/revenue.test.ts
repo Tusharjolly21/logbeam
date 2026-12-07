@@ -31,12 +31,12 @@ const pay = (type: "purchase" | "refund", ts: string, visitor: string, cents: nu
 describe("MemoryStats revenue", () => {
   const retried = pay("purchase", "2026-12-03T10:30:00Z", "a", 1900);
   const events = [
-    ev("2026-12-02T09:00:00Z", "a", { path: "/blog", referrer: "news.ycombinator.com", utm: { utm_campaign: "launch" } }),
+    ev("2026-12-02T09:00:00Z", "a", { path: "/blog", referrer: "news.ycombinator.com", utm: { utm_campaign: "launch" }, country: "DE", browser: "Firefox" }),
     ev("2026-12-03T10:00:00Z", "a", { path: "/pricing", referrer: "www.google.com" }),
     retried,
     { ...retried }, // the same delivery again
     pay("refund", "2026-12-03T12:00:00Z", "a", 500),
-    ev("2026-12-03T11:00:00Z", "b", { path: "/pricing", referrer: "www.google.com" }),
+    ev("2026-12-03T11:00:00Z", "b", { path: "/pricing", referrer: "www.google.com", country: "US", device: "mobile" }),
     pay("purchase", "2026-12-03T11:10:00Z", "b", 4900, { user_id: "u-b" }),
     pay("purchase", "2026-12-03T11:20:00Z", "c", 1000), // never seen before: unattributed
     pay("purchase", "2026-12-03T11:30:00Z", "b", 0), // free: not a paying customer
@@ -81,6 +81,34 @@ describe("MemoryStats revenue", () => {
     expect(campaign.find((r) => r.key === "launch")).toEqual({ key: "launch", revenueCents: 1400, purchases: 1, customers: 1 });
   });
 
+  it("drills into one row by the buyers' first page view", async () => {
+    const google = await stats.attributionDetail("s1", range, "source", "www.google.com", "USD", 10);
+    // Only b's payments: a's first touch is news.ycombinator.com.
+    expect(google.total).toEqual({ key: "www.google.com", revenueCents: 4900, purchases: 2, customers: 1 });
+    expect(google.breakdowns.landing).toEqual([{ key: "/pricing", revenueCents: 4900, purchases: 2, customers: 1 }]);
+    expect(google.breakdowns.country).toEqual([{ key: "US", revenueCents: 4900, purchases: 2, customers: 1 }]);
+    expect(google.breakdowns.device.map((r) => r.key)).toEqual(["mobile"]);
+
+    const hn = await stats.attributionDetail("s1", range, "source", "news.ycombinator.com", "USD", 10);
+    expect(hn.total.revenueCents).toBe(1900 - 500);
+    expect(hn.breakdowns.landing).toEqual([{ key: "/blog", revenueCents: 1400, purchases: 1, customers: 1 }]);
+    expect(hn.breakdowns.browser).toEqual([{ key: "Firefox", revenueCents: 1400, purchases: 1, customers: 1 }]);
+
+    // The unattributed row: c was never seen, f's only visit came after paying.
+    const none = await stats.attributionDetail("s1", range, "source", "", "USD", 10);
+    expect(none.total).toEqual({ key: "", revenueCents: 1300, purchases: 2, customers: 2 });
+    expect(none.breakdowns.source).toEqual([{ key: "", revenueCents: 1300, purchases: 2, customers: 2 }]);
+  });
+
+  it("drills by landing page and keeps each dimension to the limit", async () => {
+    const pricing = await stats.attributionDetail("s1", range, "landing", "/pricing", "USD", 1);
+    expect(pricing.total.purchases).toBe(2);
+    expect(pricing.breakdowns.source).toEqual([{ key: "www.google.com", revenueCents: 4900, purchases: 2, customers: 1 }]);
+    const missing = await stats.attributionDetail("s1", range, "campaign", "nope", "USD", 10);
+    expect(missing.total).toEqual({ key: "nope", revenueCents: 0, purchases: 0, customers: 0 });
+    expect(missing.breakdowns.country).toEqual([]);
+  });
+
   it("returns the events of the named visitors only", async () => {
     const out = await stats.eventsOfVisitors("s1", ["a", "b"], new Date("2026-12-01T00:00:00Z"), new Date("2026-12-05T00:00:00Z"), 100);
     expect(new Set(out.map((e) => e.visitorId))).toEqual(new Set(["a", "b"]));
@@ -120,6 +148,22 @@ describe("ClickHouseStats revenue", () => {
     expect(rows).toEqual([{ key: "x.com", revenueCents: 1900, purchases: 1, customers: 1 }]);
     expect(calls[0]!.query).not.toContain("EUR'--");
     expect(calls[0]!.query_params).toMatchObject({ currency: "EUR'--", limit: 5, lookback: "2026-10-29 00:00:00.000" });
+  });
+
+  it("drills into a row in one query, binding the row and never inlining it", async () => {
+    const { client, calls } = fake([
+      { dim: "total", value: "x.com", revenue: "1900", purchases: "2", customers: "1" },
+      { dim: "country", value: "DE", revenue: "1900", purchases: "2", customers: "1" },
+      { dim: "bogus", value: "?", revenue: "1", purchases: "1", customers: "1" },
+    ]);
+    const detail = await new ClickHouseStats(client).attributionDetail("s1", range, "source", "x.com'--", "USD", 8);
+    expect(detail.total).toEqual({ key: "x.com'--", revenueCents: 1900, purchases: 2, customers: 1 });
+    expect(detail.breakdowns.country).toEqual([{ key: "DE", revenueCents: 1900, purchases: 2, customers: 1 }]);
+    expect(detail.breakdowns.os).toEqual([]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.query).not.toContain("x.com");
+    expect(calls[0]!.query).toContain("LIMIT {limit:UInt32} BY dim");
+    expect(calls[0]!.query_params).toMatchObject({ touch: "x.com'--", currency: "USD", limit: 8, lookback: "2026-10-29 00:00:00.000" });
   });
 
   it("skips the query for no visitors", async () => {

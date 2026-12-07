@@ -129,7 +129,15 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     expect(await ch.purchases(SITE, range, 25, 0)).toEqual(await memory.purchases(SITE, range, 25, 0));
     expect(await ch.purchases(SITE, range, 10, 5)).toEqual(await memory.purchases(SITE, range, 10, 5));
     for (const by of ATTRIBUTION_BYS) {
-      expect(await ch.attribution(SITE, range, by, summary.currency, 50)).toEqual(await memory.attribution(SITE, range, by, summary.currency, 50));
+      const rows = await memory.attribution(SITE, range, by, summary.currency, 50);
+      expect(await ch.attribution(SITE, range, by, summary.currency, 50)).toEqual(rows);
+      for (const key of new Set(["", "no such row", ...rows.slice(0, 5).map((r) => r.key)])) {
+        const detail = await memory.attributionDetail(SITE, range, by, key, summary.currency, 5);
+        expect(await ch.attributionDetail(SITE, range, by, key, summary.currency, 5), `${by} ${key}`).toEqual(detail);
+        // The drill-down's total is the row it was opened from.
+        const row = rows.find((r) => r.key === key);
+        if (row) expect(detail.total, `${by} ${key}`).toEqual(row);
+      }
     }
   });
 

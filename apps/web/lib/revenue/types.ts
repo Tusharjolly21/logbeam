@@ -65,6 +65,21 @@ export interface AttributionRow {
   customers: number;
 }
 
+/**
+ * What the buyers behind one attribution row are broken down by in its drill-down. Each is read
+ * from the same first page view the row was attributed to, since purchases come from the
+ * server and carry no browser, country or page of their own.
+ */
+export type BuyerDimension = "source" | "landing" | "country" | "device" | "browser" | "os";
+export const BUYER_DIMENSIONS: readonly BuyerDimension[] = ["source", "landing", "country", "device", "browser", "os"];
+
+/** The drill-down of one attribution row: its totals and each breakdown, best first. */
+export interface AttributionDetail {
+  /** All of the row's payments together; `key` is the row's key. */
+  total: AttributionRow;
+  breakdowns: Record<BuyerDimension, AttributionRow[]>;
+}
+
 /** A page of the events of several visitors, oldest first within each visitor. */
 export interface VisitorEvent extends JourneyEvent {
   visitorId: string;
@@ -77,6 +92,11 @@ export interface RevenueStats {
   purchases(siteId: string, range: DateRange, limit: number, offset: number): Promise<PurchaseRow[]>;
   /** Net revenue of one currency by first touch. Refunds count against the touch of the same visitor. */
   attribution(siteId: string, range: DateRange, by: AttributionBy, currency: string, limit: number): Promise<AttributionRow[]>;
+  /**
+   * The payments attributed to `key` (as `attribution` with the same `by` groups them), broken
+   * down by each buyer dimension, at most `limit` rows per dimension.
+   */
+  attributionDetail(siteId: string, range: DateRange, by: AttributionBy, key: string, currency: string, limit: number): Promise<AttributionDetail>;
   /** Page views and custom events of several visitors in [from, to), for "before payment" lookups. Bounded by `limit`. */
   eventsOfVisitors(siteId: string, visitorIds: readonly string[], from: Date, to: Date, limit: number): Promise<VisitorEvent[]>;
 }
