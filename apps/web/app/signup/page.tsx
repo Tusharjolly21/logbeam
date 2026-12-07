@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { signupEnabled } from "@/lib/auth-core";
+import { turnstileConfig } from "@/lib/turnstile";
 import { AuthCard } from "../auth-card";
 import { AuthForm } from "../login/login-form";
 
@@ -13,7 +14,7 @@ export default async function SignupPage() {
   if (await currentUser()) redirect("/dashboard");
   return (
     <AuthCard title="Create your account" subtitle="Start measuring in a couple of minutes.">
-      <AuthForm mode="signup" />
+      <AuthForm mode="signup" turnstileSiteKey={turnstileConfig()?.siteKey} />
       <p className="mt-8 text-center text-sm text-muted">
         Already have an account?{" "}
         <Link href="/login" className="font-medium text-accent hover:underline">

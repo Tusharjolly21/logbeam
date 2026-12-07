@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createAuthService, createGuards, createPostgresStore, type AuthNotifier } from "./index";
+import { createAuthService, createGuards, createPostgresLimiter, createPostgresStore, type AuthNotifier } from "./index";
 
 // Runs against a real Postgres when TEST_DATABASE_URL is set (CI does); skipped otherwise.
 const url = process.env.TEST_DATABASE_URL;
@@ -15,12 +15,12 @@ describe.skipIf(!url)("postgres store", () => {
     await setup.query("DROP SCHEMA IF EXISTS auth_test CASCADE; CREATE SCHEMA auth_test");
     await setup.end();
     pool = new Pool({ connectionString: url, options: "-c search_path=auth_test" });
-    for (const f of ["001_auth.sql", "011_email_auth.sql"]) {
+    for (const f of ["001_auth.sql", "011_email_auth.sql", "017_auth_rate_limits.sql"]) {
       await pool.query(readFileSync(new URL(`../../../db/postgres/${f}`, import.meta.url), "utf8"));
     }
   });
   beforeEach(async () => {
-    await pool.query("TRUNCATE auth_tokens, sessions, memberships, workspaces, users CASCADE");
+    await pool.query("TRUNCATE auth_rate_limits, auth_tokens, sessions, memberships, workspaces, users CASCADE");
   });
   afterAll(async () => { await pool?.end(); });
 
@@ -37,6 +37,30 @@ describe.skipIf(!url)("postgres store", () => {
     expect(inn.ok).toBe(true);
     await service.signOut(up.value.token);
     expect(await service.resolveSession(up.value.token)).toBeNull();
+  });
+
+  it("shares failed sign-in counts between service instances and stores no raw key", async () => {
+    let t = new Date("2026-12-07T10:00:00Z").getTime();
+    const now = () => new Date(t);
+    // Two services stand in for two server processes; only the table is shared.
+    const make = () => createAuthService({ store: createPostgresStore(pool), now, limiter: createPostgresLimiter(pool, { name: "signin", max: 5, windowMs: 15 * 60_000, now }) });
+    const [a, b] = [make(), make()];
+    await a.signUp("ada@example.com", PW);
+    for (let i = 0; i < 5; i++) await (i % 2 ? a : b).signIn("ada@example.com", "wrongpassword!", "203.0.113.9");
+    expect(await a.signIn("ada@example.com", PW, "203.0.113.9")).toEqual({ ok: false, error: "rate_limited" });
+    expect(await b.signIn("ada@example.com", PW, "203.0.113.9")).toEqual({ ok: false, error: "rate_limited" });
+    const stored = await pool.query("SELECT key_hash FROM auth_rate_limits");
+    expect(stored.rows.every((r) => /^[0-9a-f]{64}$/.test(r.key_hash))).toBe(true);
+    t += 16 * 60_000;
+    expect((await b.signIn("ada@example.com", PW, "203.0.113.9")).ok).toBe(true);
+    // A success clears the key; the clean-up removes rows older than a day.
+    expect((await pool.query("SELECT count(*)::int c FROM auth_rate_limits")).rows[0].c).toBe(0);
+    const l = createPostgresLimiter(pool, { name: "x", max: 1, windowMs: 60_000, now });
+    await l.fail("k1");
+    t += 25 * 60 * 60_000;
+    await l.fail("k2");
+    expect((await pool.query("SELECT count(*)::int c FROM auth_rate_limits")).rows[0].c).toBe(1);
+    expect(() => createPostgresLimiter(pool, { name: "y", max: 1, windowMs: 2 * 86_400_000 })).toThrow();
   });
 
   it("rejects a duplicate email case-insensitively and creates nothing extra", async () => {

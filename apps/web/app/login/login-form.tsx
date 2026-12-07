@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { login, signup, type AuthFormState } from "./actions";
+import { TurnstileWidget } from "./turnstile-widget";
 
-export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+/** `turnstileSiteKey` turns on the bot check (sign-up only). */
+export function AuthForm({ mode, turnstileSiteKey }: { mode: "login" | "signup"; turnstileSiteKey?: string }) {
   const [state, action, pending] = useActionState<AuthFormState, FormData>(mode === "login" ? login : signup, {});
   const input = "field mt-1.5";
   return (
@@ -32,6 +34,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         />
         {mode === "signup" && <span className="mt-1.5 block text-xs text-muted">At least 10 characters.</span>}
       </label>
+      {turnstileSiteKey && <TurnstileWidget siteKey={turnstileSiteKey} resetKey={state} />}
       {state.error && (
         <p role="alert" className="text-sm text-critical">
           {state.error}
