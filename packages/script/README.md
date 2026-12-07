@@ -30,6 +30,10 @@ track("signup_completed", { plan: "pro" });
 - `init` does nothing on the server, so it is safe in server-rendered apps. Calling it again returns the first instance, so React Strict Mode and hot reloads do not count twice.
 - `track`, `identify` and the other calls can be made from anywhere. Calls made before `init` in the browser are kept (up to 100) and sent once it runs. Calls made on the server are dropped.
 
+## Framework guides
+
+Step-by-step setup for [React](https://github.com/Tusharjolly21/logbeam/blob/main/docs/install/react.md), [Next.js](https://github.com/Tusharjolly21/logbeam/blob/main/docs/install/nextjs.md), [Vue](https://github.com/Tusharjolly21/logbeam/blob/main/docs/install/vue.md), [Nuxt](https://github.com/Tusharjolly21/logbeam/blob/main/docs/install/nuxt.md), [Svelte](https://github.com/Tusharjolly21/logbeam/blob/main/docs/install/svelte.md), [SvelteKit](https://github.com/Tusharjolly21/logbeam/blob/main/docs/install/sveltekit.md) and [Astro](https://github.com/Tusharjolly21/logbeam/blob/main/docs/install/astro.md).
+
 ## Options
 
 | Option | Default | |
@@ -65,7 +69,7 @@ The package ships the script-tag build at `@logbeam/script/script.js`, so you ca
 <script defer src="/js/script.js" data-key="lb_live_..." data-endpoint="https://example.com/lb/events"></script>
 ```
 
-`data-endpoint` (or the `endpoint` option) sends events to a proxy on your domain. See the self-hosting guide in the repository docs for proxy setups.
+`data-endpoint` (or the `endpoint` option) sends events to a proxy on your domain or to your own collector. See [Serve the script from your own domain](https://github.com/Tusharjolly21/logbeam/blob/main/docs/install/self-hosting-the-script.md) for Next.js, Nuxt, SvelteKit and nginx setups.
 
 ## License
 

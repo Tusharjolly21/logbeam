@@ -26,11 +26,13 @@ pnpm test
 
 ## Install on a site
 
+Guides for the script tag, React, Next.js, Vue, Nuxt, Svelte, SvelteKit and Astro, and for serving the script from your own domain, are in [docs/install](docs/install/README.md).
+
 ```html
 <script defer src="https://cdn.logbeam.io/script.js" data-key="lb_live_..."></script>
 ```
 
-Options: `data-mode="product"` (stable anonymous id and 30-minute sessions in localStorage, enables `identify`), `data-consent="required"` (nothing is sent or stored until consent), `data-endpoint` (first-party proxy), `data-dnt="false"` (ignore Do Not Track). Page views are counted on load and on every `history.pushState`, `replaceState` and back/forward navigation; `#hash` changes are ignored.
+Options: `data-mode="product"` (stable anonymous id and 30-minute sessions in localStorage, enables `identify`), `data-consent="required"` (nothing is sent or stored until consent), `data-endpoint` (first-party proxy or your own collector, see [docs/install/self-hosting-the-script.md](docs/install/self-hosting-the-script.md)), `data-dnt="false"` (ignore Do Not Track). Page views are counted on load and on every `history.pushState`, `replaceState` and back/forward navigation; `#hash` changes are ignored.
 
 ```js
 logbeam("track", "signup_completed", { plan: "pro" }); // call after the outcome succeeds
