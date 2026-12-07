@@ -48,6 +48,12 @@ Rules live in `lib/realtime/clickhouse.ts`, mirrored by `lib/realtime/memory.ts`
 
 In demo mode the feed is generated per minute from a fixed seed, so visitors keep their pages between polls and new ones keep arriving.
 
+## Install check and On hold
+
+A site is **On hold** until LogBeam has received its first page view or custom event (`identify` does not count), and **live** after that. The header shows an On hold chip linking to the install section of site settings, where a live check under the snippet polls `GET /api/sites/<siteId>/install-status` every 3 seconds while waiting (backing off to 60 seconds on errors, pausing when hidden), then once a minute to keep "last event" fresh. When the first event lands, the page refreshes so the chip goes away.
+
+The check reads the newest event of the site (`ORDER BY ts DESC LIMIT 1` inside one `site_id`, so ClickHouse reads in key order), in `lib/install-status/clickhouse.ts`, mirrored by `lib/install-status/memory.ts`. If storage cannot be reached, pages render without the chip and the check keeps retrying.
+
 ## Accounts
 
 Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATABASE_URL` and apply `db/postgres/001_auth.sql`. Each sign-up gets its own workspace as owner. Sessions are opaque 30-day tokens in the `lb_session` cookie (httpOnly, sameSite lax, secure in production); only their hash is stored, and logging out deletes the session row. Failed logins are limited per IP and email (5 per 15 minutes, per server process for now).
