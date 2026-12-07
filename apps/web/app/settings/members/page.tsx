@@ -1,35 +1,34 @@
-import { canGrant, canLeave, canManage, canManageMembers, INVITE_ROLES, type Role } from "@logbeam/auth";
-import Link from "next/link";
+import { canGrant, canLeave, canManage, canManageMembers, INVITE_ROLES, INVITE_TTL_MS, type Role } from "@logbeam/auth";
 import { redirect } from "next/navigation";
-import { AppHeader, PageContainer, PageTitle } from "@/components/app-header";
-import { Notice } from "@/components/card";
+import { AppHeader, PageContainer } from "@/components/app-header";
+import { CheckIcon } from "@/components/icons";
+import { Kpi } from "@/components/kpi";
+import { SettingsTabs } from "@/components/settings-tabs";
+import { WorkspaceTile } from "@/components/team/avatars";
 import { currentSession } from "@/lib/auth";
 import { teams } from "@/lib/teams";
 import { ROLE_HELP, ROLE_LABEL } from "@/lib/teams-core";
-import { changeRole, inviteMember, leaveWorkspace, removeMember, resendInvite, revokeInvite, transferOwnership } from "./actions";
-import { ActionButton, InviteForm, RoleSelect } from "./member-forms";
+import { TeamView, type InviteRowData, type MemberRowData } from "./team-view";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Members · LogBeam" };
 
 const DAY = 86_400_000;
+const date = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 function expiry(expiresAt: Date, now: Date): string {
   const days = Math.ceil((expiresAt.getTime() - now.getTime()) / DAY);
   if (days <= 0) return "Expired";
-  return days === 1 ? "Expires in 1 day" : `Expires in ${days} days`;
+  return days === 1 ? "Expires tomorrow" : `Expires in ${days} days`;
 }
 
-function Avatar({ email, pending }: { email: string; pending?: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ring-1 ${pending ? "bg-surface-0 text-muted ring-line" : "bg-accent/10 text-accent ring-accent/20"}`}
-    >
-      {(email[0] ?? "?").toUpperCase()}
-    </span>
-  );
-}
+/** What each role may do, shown under the list so nobody has to guess. */
+const ABILITIES: { label: string; roles: Role[] }[] = [
+  { label: "See every site and report", roles: ["owner", "admin", "viewer"] },
+  { label: "Add sites, goals and funnels", roles: ["owner", "admin"] },
+  { label: "Invite people and manage the plan", roles: ["owner", "admin"] },
+  { label: "Hand the workspace to someone else", roles: ["owner"] },
+];
 
 export default async function MembersPage() {
   const session = await currentSession();
@@ -38,123 +37,112 @@ export default async function MembersPage() {
   const me = { userId: user.id, workspaceId: workspace.id };
   const [roster, seats] = await Promise.all([teams().roster(me), teams().seatUsage(workspace.id)]);
   if (!roster.ok) redirect("/dashboard");
-  const { members, invites } = roster.value;
   const now = new Date();
-  const manager = canManageMembers(workspace.role);
-  const full = seats.limit !== null && seats.used >= seats.limit;
-  const grantable = INVITE_ROLES.filter((r) => canGrant(workspace.role, r)).map((r) => ({ value: r, label: ROLE_LABEL[r], help: ROLE_HELP[r] }));
-  const roleChoices = (target: Role) => INVITE_ROLES.filter((r) => canGrant(workspace.role, r) || r === target).map((r) => ({ value: r, label: ROLE_LABEL[r] }));
+  const actor = workspace.role;
+  const option = (r: Exclude<Role, "owner">) => ({ value: r, label: ROLE_LABEL[r], help: ROLE_HELP[r] });
+
+  const members: MemberRowData[] = roster.value.members.map((m) => {
+    const self = m.userId === user.id;
+    const editable = !self && canManage(actor, m.role);
+    return {
+      userId: m.userId,
+      name: m.name,
+      email: m.email,
+      role: m.role,
+      roleLabel: ROLE_LABEL[m.role],
+      joined: date.format(m.joinedAt),
+      self,
+      roleOptions: editable ? INVITE_ROLES.filter((r) => canGrant(actor, r) || r === m.role).map(option) : [],
+      canRemove: editable,
+      canMakeOwner: !self && actor === "owner",
+      canLeave: self && canLeave(m.role),
+    };
+  });
+  const invites: InviteRowData[] = roster.value.invites.map((i) => ({
+    id: i.id,
+    email: i.email,
+    role: i.role,
+    roleLabel: ROLE_LABEL[i.role],
+    expiry: expiry(i.expiresAt, now),
+    left: Math.max(0, Math.min(1, (i.expiresAt.getTime() - now.getTime()) / INVITE_TTL_MS)),
+    canManage: canManageMembers(actor) && canGrant(actor, i.role),
+  }));
+  const inviteRoles = canManageMembers(actor) ? INVITE_ROLES.filter((r) => canGrant(actor, r)).map(option) : [];
+
+  const pendingInvites = invites.filter((i) => i.left > 0).length;
+  const editors = members.filter((m) => m.role !== "viewer").length;
 
   return (
     <>
       <AppHeader email={user.email}>
-        <span className="text-sm font-medium">Members</span>
+        <WorkspaceTile name={workspace.name} id={workspace.id} size={22} />
+        <span className="truncate text-sm font-medium">{workspace.name}</span>
       </AppHeader>
-      <PageContainer width="max-w-3xl">
-        <PageTitle title="Members">
-          Everyone in {workspace.name} sees all of its sites. Owners and admins can change settings and invite people; viewers can only look.
-        </PageTitle>
+      <PageContainer>
+        <SettingsTabs />
 
-        <div className="space-y-5">
-          {manager && (
-            <section className="card p-5 sm:p-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-display text-base font-semibold tracking-tight">Invite someone</h2>
-                <p className="text-sm text-muted">
-                  {seats.limit === null ? `${seats.used} ${seats.used === 1 ? "person" : "people"}` : `${seats.used} of ${seats.limit} seats used`}
-                </p>
-              </div>
-              {full ? (
-                <div className="mt-4">
-                  <Notice tone="warning" title="Every seat is taken.">
-                    {seats.limit === 0 ? "Choose a plan to invite people. " : `Your plan includes ${seats.limit} seat${seats.limit === 1 ? "" : "s"}. `}
-                    <Link href="/billing" className="font-medium text-accent hover:underline">
-                      See plans with more seats
-                    </Link>
-                    {seats.used > 1 ? ", or remove someone below." : "."}
-                  </Notice>
-                </div>
-              ) : (
-                <InviteForm action={inviteMember} roles={grantable} />
-              )}
-            </section>
-          )}
-
-          <section className="card p-5 sm:p-6">
-            <h2 className="font-display text-base font-semibold tracking-tight">People</h2>
-            <ul className="mt-3 divide-y divide-line">
-              {members.map((m) => {
-                const self = m.userId === user.id;
-                const editable = !self && canManage(workspace.role, m.role);
-                return (
-                  <li key={m.userId} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Avatar email={m.name ?? m.email} />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">
-                          {m.name ?? m.email}
-                          {self && <span className="font-normal text-muted"> (you)</span>}
-                        </p>
-                        <p className="truncate text-xs text-muted">
-                          {m.name ? `${m.email} · ` : ""}
-                          {ROLE_LABEL[m.role]} · joined {m.joinedAt.toISOString().slice(0, 10)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      {editable && <RoleSelect action={changeRole} userId={m.userId} role={m.role} roles={roleChoices(m.role)} />}
-                      {editable && (
-                        <ActionButton action={removeMember} fields={{ userId: m.userId }} label="Remove" confirm={`Remove ${m.email}?`} tone="danger" />
-                      )}
-                      {!self && workspace.role === "owner" && (
-                        <ActionButton
-                          action={transferOwnership}
-                          fields={{ userId: m.userId }}
-                          label="Make owner"
-                          confirm="You will become an admin."
-                        />
-                      )}
-                      {self && canLeave(m.role) && (
-                        <ActionButton action={leaveWorkspace} fields={{}} label="Leave" confirm={`Leave ${workspace.name}?`} tone="danger" />
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-
-          {invites.length > 0 && (
-            <section className="card p-5 sm:p-6">
-              <h2 className="font-display text-base font-semibold tracking-tight">Invitations</h2>
-              <ul className="mt-3 divide-y divide-line">
-                {invites.map((i) => {
-                  const live = i.expiresAt.getTime() > now.getTime();
-                  return (
-                    <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Avatar email={i.email} pending />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">{i.email}</p>
-                          <p className={`text-xs ${live ? "text-muted" : "text-warning"}`}>
-                            {ROLE_LABEL[i.role]} · {expiry(i.expiresAt, now)}
-                          </p>
-                        </div>
-                      </div>
-                      {manager && canGrant(workspace.role, i.role) && (
-                        <div className="flex flex-wrap items-center justify-end gap-2">
-                          <ActionButton action={resendInvite} fields={{ email: i.email, role: i.role }} label="Resend" />
-                          <ActionButton action={revokeInvite} fields={{ inviteId: i.id }} label="Withdraw" confirm="Withdraw this invitation?" tone="danger" />
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
+        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 lg:grid-cols-4">
+          <Kpi label="Members" value={members.length} change={null} />
+          <Kpi label="Can make changes" value={editors} change={null} hint="The owner and admins" />
+          <Kpi label="Open invitations" value={pendingInvites} change={null} />
+          <Kpi
+            label="Seats used"
+            value={seats.limit === null ? `${members.length + pendingInvites}` : `${members.length + pendingInvites} of ${seats.limit}`}
+            change={null}
+            hint="Members plus open invitations"
+          />
         </div>
+        <p className="mb-5 mt-2 text-xs text-muted">Everyone in {workspace.name} sees every site and report. Roles decide who can change things.</p>
+
+        <TeamView workspaceName={workspace.name} members={members} invites={invites} inviteRoles={inviteRoles} seats={{ limit: seats.limit }} roles={<RolesCard actor={actor} />} />
       </PageContainer>
     </>
+  );
+}
+
+/** What each role may do, so nobody has to guess. The viewer's own role is highlighted. */
+function RolesCard({ actor }: { actor: Role }) {
+  const roles = ["owner", "admin", "viewer"] as const;
+  return (
+    <section className="card p-5" aria-labelledby="roles-title">
+      <h2 id="roles-title" className="font-display text-base font-semibold tracking-tight">
+        Roles
+      </h2>
+      <p className="mt-1 text-xs leading-relaxed text-muted">
+        Yours is <span className="font-medium text-accent">{ROLE_LABEL[actor]}</span>. A workspace has one owner, changed only by handing it over.
+      </p>
+      <div className="tray mt-4 overflow-x-auto">
+        <table className="dtable min-w-[480px]">
+          <thead>
+            <tr>
+              <th className="text-left">What they can do</th>
+              {roles.map((r) => (
+                <th key={r} className={`w-24 text-center ${r === actor ? "!text-accent" : ""}`}>
+                  {ROLE_LABEL[r]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {ABILITIES.map((a) => (
+              <tr key={a.label}>
+                <td>{a.label}</td>
+                {roles.map((r) => (
+                  <td key={r} className="text-center">
+                    {a.roles.includes(r) ? (
+                      <CheckIcon className="inline text-accent" aria-hidden={false} aria-label="Yes" strokeWidth={1.8} />
+                    ) : (
+                      <span className="text-line-strong" aria-label="No">
+                        –
+                      </span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

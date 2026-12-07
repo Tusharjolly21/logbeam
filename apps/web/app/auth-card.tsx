@@ -26,8 +26,8 @@ function BeamArt() {
   );
 }
 
-/** Split layout for login and signup: the form on one side, a short statement of what LogBeam is on the other (large screens only). */
-export function AuthCard({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+/** `hero` sits above the title (the invitation card). Split layout for login and signup: the form on one side, a short statement of what LogBeam is on the other (large screens only). */
+export function AuthCard({ title, subtitle, children, hero }: { title: string; subtitle: string; children: React.ReactNode; hero?: React.ReactNode }) {
   return (
     <main className="grid min-h-screen lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-line bg-surface-1/60 p-12 lg:flex">
@@ -56,6 +56,7 @@ export function AuthCard({ title, subtitle, children }: { title: string; subtitl
           <ThemeToggle />
         </div>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
+          {hero && <div className="mb-8">{hero}</div>}
           <h1 className="font-display text-[1.9rem] font-semibold leading-tight tracking-tight">{title}</h1>
           <p className="mt-1.5 text-sm text-muted">{subtitle}</p>
           <div className="mt-8">{children}</div>

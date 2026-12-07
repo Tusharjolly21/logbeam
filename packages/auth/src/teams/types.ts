@@ -42,7 +42,7 @@ export interface TeamStore {
   /** Deletes an invitation of this workspace. Returns whether one was deleted. */
   deleteInvite(workspaceId: string, inviteId: string): Promise<boolean>;
   /** The invitation behind a link, with the name of its workspace (the invitee is not a member yet). */
-  findInviteByTokenHash(tokenHash: string): Promise<(StoredInvite & { workspaceName: string; invitedByEmail: string | null }) | null>;
+  findInviteByTokenHash(tokenHash: string): Promise<(StoredInvite & { workspaceName: string; invitedByEmail: string | null; invitedByName: string | null }) | null>;
   /**
    * Deletes the invitation and adds the user to its workspace with its role, together. Null when
    * the token is unknown or expired at `now`. A user who is already a member keeps their role.

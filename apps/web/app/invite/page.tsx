@@ -4,7 +4,8 @@ import { logout } from "../login/actions";
 import { AuthCard } from "../auth-card";
 import { auth, currentSession } from "@/lib/auth";
 import { teams } from "@/lib/teams";
-import { ROLE_LABEL } from "@/lib/teams-core";
+import { ROLE_HELP, ROLE_LABEL } from "@/lib/teams-core";
+import { InviteHero } from "./invite-hero";
 import { AcceptForm, NewAccountForm } from "./invite-forms";
 
 export const dynamic = "force-dynamic";
@@ -32,13 +33,16 @@ export default async function InvitePage({ searchParams }: { searchParams: Promi
   }
 
   const here = `/invite?token=${encodeURIComponent(token)}`;
-  const subtitle = `You were invited to ${invite.workspaceName} as ${ROLE_LABEL[invite.role].toLowerCase()}.`;
+  const subtitle = `${ROLE_HELP[invite.role]} The invitation is for ${invite.email}.`;
+  const hero = (
+    <InviteHero inviter={invite.invitedById && invite.invitedByEmail ? { id: invite.invitedById, email: invite.invitedByEmail, name: invite.invitedByName } : null} invitee={invite.email} workspaceName={invite.workspaceName} workspaceId={invite.workspaceId} role={ROLE_LABEL[invite.role]} />
+  );
   const session = await currentSession();
 
   if (session) {
     if (session.user.email.toLowerCase() !== invite.email.toLowerCase()) {
       return (
-        <AuthCard title={`Join ${invite.workspaceName}`} subtitle={subtitle}>
+        <AuthCard hero={hero} title={`Join ${invite.workspaceName}`} subtitle={subtitle}>
           <p className="text-sm text-muted">
             This invitation is for <span className="font-medium text-ink">{invite.email}</span>, but you are logged in as{" "}
             <span className="font-medium text-ink">{session.user.email}</span>. Log out, then log in or sign up as {invite.email}.
@@ -53,7 +57,7 @@ export default async function InvitePage({ searchParams }: { searchParams: Promi
       );
     }
     return (
-      <AuthCard title={`Join ${invite.workspaceName}`} subtitle={subtitle}>
+      <AuthCard hero={hero} title={`Join ${invite.workspaceName}`} subtitle={subtitle}>
         <AcceptForm token={token} workspaceName={invite.workspaceName} />
       </AuthCard>
     );
@@ -63,7 +67,7 @@ export default async function InvitePage({ searchParams }: { searchParams: Promi
   const hasAccount = !!(await auth().store.findUserByEmail(invite.email));
   if (hasAccount) {
     return (
-      <AuthCard title={`Join ${invite.workspaceName}`} subtitle={subtitle}>
+      <AuthCard hero={hero} title={`Join ${invite.workspaceName}`} subtitle={subtitle}>
         <p className="text-sm text-muted">
           Log in as <span className="font-medium text-ink">{invite.email}</span> to accept.
         </p>
@@ -74,7 +78,7 @@ export default async function InvitePage({ searchParams }: { searchParams: Promi
     );
   }
   return (
-    <AuthCard title={`Join ${invite.workspaceName}`} subtitle={`${subtitle} Create your account to accept.`}>
+    <AuthCard hero={hero} title={`Join ${invite.workspaceName}`} subtitle={`${ROLE_HELP[invite.role]} Choose a password to create your account.`}>
       <NewAccountForm token={token} email={invite.email} />
       <p className="mt-8 text-center text-sm text-muted">
         Already have an account?{" "}

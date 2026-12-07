@@ -3,7 +3,10 @@ import Link from "next/link";
 import { logout, switchWorkspace } from "@/app/login/actions";
 import { CardIcon, CheckIcon, KeyIcon, LogoutIcon, PeopleIcon, PersonIcon } from "./icons";
 import { Menu } from "./menu";
+import { PersonAvatar, WorkspaceTile } from "./team/avatars";
+import { ROLE_LABEL } from "@/lib/teams-core";
 
+const row = "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors";
 const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-surface-0";
 
 export interface MenuWorkspace {
@@ -13,43 +16,58 @@ export interface MenuWorkspace {
 }
 
 /**
- * Account menu: avatar with the first letter of the email, the workspaces to switch between
+ * Account menu: your avatar, the workspaces to switch between
  * (when there is more than one), then account, members, billing, AI access and log out.
  */
-export function UserMenu({ email, workspaces = [], currentWorkspaceId }: { email: string; workspaces?: MenuWorkspace[]; currentWorkspaceId?: string }) {
+export function UserMenu({ email, userId, name, workspaces = [], currentWorkspaceId }: { email: string; /** Picks their avatar; the email does when absent. */ userId?: string; name?: string | null; workspaces?: MenuWorkspace[]; currentWorkspaceId?: string }) {
+  const who = name || email;
   return (
     <Menu
       label="Account menu"
-      summaryClassName="flex size-9 items-center justify-center rounded-full bg-accent text-sm font-semibold text-white shadow-sm ring-2 ring-surface-1 transition hover:brightness-110"
-      summary={<span aria-hidden>{(email[0] ?? "?").toUpperCase()}</span>}
-      panelClassName="right-0 mt-2 w-64 card p-1.5 !shadow-[var(--shadow-pop)]"
+      summaryClassName="flex rounded-full transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+      summary={<PersonAvatar label={who} seed={userId ?? email} size={36} ring="ring-2 ring-surface-1" />}
+      panelClassName="right-0 mt-2 w-72 card p-1.5 !shadow-[var(--shadow-pop)]"
     >
-      <div className="border-b border-line px-3 pb-2.5 pt-2">
-        <p className="text-xs text-muted">Signed in as</p>
-        <p className="truncate text-sm font-medium" title={email}>
-          {email}
-        </p>
+      <div className="flex items-center gap-3 px-3 pb-3 pt-2.5">
+        <PersonAvatar label={who} seed={userId ?? email} size={40} />
+        <div className="min-w-0">
+          {name && <p className="truncate text-sm font-semibold">{name}</p>}
+          <p className={`truncate ${name ? "text-xs text-muted" : "text-sm font-medium"}`} title={email}>
+            {email}
+          </p>
+        </div>
       </div>
       {workspaces.length > 1 && (
-        <div className="border-b border-line py-1.5">
-          <p className="px-3 pb-1 pt-1 text-xs text-muted">Workspaces</p>
-          {workspaces.map((w) =>
-            w.id === currentWorkspaceId ? (
-              <p key={w.id} className={`${item} font-medium hover:bg-transparent`} aria-current="true">
-                <CheckIcon className="text-accent" /> <span className="truncate">{w.name}</span>
-              </p>
+        <div className="border-t border-line py-1.5">
+          <p className="px-3 pb-1 pt-1.5 text-[0.6875rem] font-medium uppercase tracking-[0.06em] text-muted">Workspaces</p>
+          {workspaces.map((w) => {
+            const current = w.id === currentWorkspaceId;
+            const body = (
+              <>
+                <WorkspaceTile name={w.name} id={w.id} size={28} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{w.name}</span>
+                  <span className="block text-xs text-muted">{ROLE_LABEL[w.role]}</span>
+                </span>
+                {current && <CheckIcon className="text-accent" />}
+              </>
+            );
+            return current ? (
+              <div key={w.id} className={`${row} bg-surface-0`} aria-current="true">
+                {body}
+              </div>
             ) : (
               <form key={w.id} action={switchWorkspace}>
                 <input type="hidden" name="workspaceId" value={w.id} />
-                <button type="submit" className={item}>
-                  <span className="size-4" aria-hidden /> <span className="truncate">{w.name}</span>
+                <button type="submit" className={`${row} hover:bg-surface-0`} aria-label={`Switch to ${w.name}`}>
+                  {body}
                 </button>
               </form>
-            ),
-          )}
+            );
+          })}
         </div>
       )}
-      <div className="pt-1.5">
+      <div className="border-t border-line pt-1.5">
         <Link href="/settings/account" className={item}>
           <PersonIcon className="text-muted" /> Account
         </Link>

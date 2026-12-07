@@ -54,13 +54,13 @@ export function createPostgresTeamStore(db: Queryable): TeamStore {
     async findInviteByTokenHash(tokenHash) {
       const { rows } = await db.query(
         `SELECT i.id, i.workspace_id, i.email, i.role, i.invited_by, i.created_at, i.expires_at, i.token_hash, w.name AS workspace_name,
-                u.email AS invited_by_email
+                u.email AS invited_by_email, u.name AS invited_by_name
          FROM workspace_invites i JOIN workspaces w ON w.id = i.workspace_id LEFT JOIN users u ON u.id = i.invited_by
          WHERE i.token_hash = $1`,
         [tokenHash],
       );
       const r = rows[0];
-      return r ? { ...toInvite(r), tokenHash: r.token_hash, workspaceName: r.workspace_name, invitedByEmail: r.invited_by_email ?? null } : null;
+      return r ? { ...toInvite(r), tokenHash: r.token_hash, workspaceName: r.workspace_name, invitedByEmail: r.invited_by_email ?? null, invitedByName: r.invited_by_name ?? null } : null;
     },
 
     // One statement: of two racing requests only one deletes the row, and only that one adds the
