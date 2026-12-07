@@ -1,4 +1,4 @@
-import type { CollectionMode, Site, SiteStore } from "./types";
+import type { CollectionMode, Site, SiteDirectory, SiteStore } from "./types";
 
 /** The slice of pg.Pool the adapter needs. */
 export interface Queryable {
@@ -22,7 +22,7 @@ const toSite = (r: Record<string, any>): Site => ({
 });
 
 /** Postgres adapter for db/postgres/002_sites.sql. */
-export function createPostgresSiteStore(db: Pool): SiteStore {
+export function createPostgresSiteStore(db: Pool): SiteStore & SiteDirectory {
   return {
     // One transaction holding the workspace row lock, so concurrent creates cannot both pass the
     // count check. (A single statement would not work: its subqueries keep the pre-lock snapshot.)
@@ -85,6 +85,11 @@ export function createPostgresSiteStore(db: Pool): SiteStore {
     async listSiteIds(ws) {
       const { rows } = await db.query("SELECT id FROM sites WHERE workspace_id = $1 ORDER BY created_at, id", [ws]);
       return rows.map((r) => r.id as string);
+    },
+
+    async listAllSites() {
+      const { rows } = await db.query("SELECT id, workspace_id FROM sites ORDER BY workspace_id, id");
+      return rows.map((r) => ({ id: r.id as string, workspaceId: r.workspace_id as string }));
     },
 
     async updateSettings(ws, id, p) {

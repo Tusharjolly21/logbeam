@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CatalogError, DEFAULT_CATALOG, createCatalog, findPlan, type Plan } from "./plans";
-import { resolveEntitlement, type Subscription } from "./subscription";
+import { resolveEntitlement, retentionMonthsFor, type Subscription } from "./subscription";
 import { evaluateUsage, usagePeriod } from "./usage";
 
 const plan = (id: string, monthlyEvents: number): Plan => ({
@@ -92,5 +92,36 @@ describe("usagePeriod", () => {
     expect(usagePeriod(new Date("2026-12-31T23:59:59Z"))).toEqual({
       start: new Date("2026-12-01T00:00:00Z"), end: new Date("2027-01-01T00:00:00Z"),
     });
+  });
+});
+
+describe("retentionMonthsFor", () => {
+  const withFree = createCatalog({
+    plans: [{ ...plan("1m", 1_000_000), retentionMonths: 24 }],
+    trial: { days: 7, planId: "1m" },
+    free: { ...plan("free", 10_000), retentionMonths: 6 },
+  });
+
+  it("follows the plan the workspace is entitled to", () => {
+    expect(retentionMonthsFor(sub({ planId: "300k" }), DEFAULT_CATALOG, NOW)).toBe(12);
+    expect(retentionMonthsFor(sub({ planId: "2m" }), DEFAULT_CATALOG, NOW)).toBe(24);
+    expect(retentionMonthsFor(sub({ planId: "20m" }), DEFAULT_CATALOG, NOW)).toBe(48);
+  });
+
+  it("keeps the last plan's retention when access lapses, so paying late loses no history", () => {
+    expect(retentionMonthsFor(sub({ planId: "10m", status: "on_hold" }), DEFAULT_CATALOG, NOW)).toBe(48);
+    expect(retentionMonthsFor(sub({ planId: "2m", status: "expired" }), DEFAULT_CATALOG, NOW)).toBe(24);
+    const lapsedTrial = sub({ status: "trialing", planId: "300k", trialEndsAt: new Date(NOW.getTime() - DAY) });
+    expect(retentionMonthsFor(lapsedTrial, DEFAULT_CATALOG, NOW)).toBe(12);
+  });
+
+  it("uses the free plan once a paid plan has ended, when there is one", () => {
+    expect(retentionMonthsFor(sub({ status: "expired" }), withFree, NOW)).toBe(6);
+    expect(retentionMonthsFor(null, withFree, NOW)).toBe(6);
+  });
+
+  it("keeps everything with no subscription and no free plan, or a plan missing from the catalog", () => {
+    expect(retentionMonthsFor(null, DEFAULT_CATALOG, NOW)).toBeNull();
+    expect(retentionMonthsFor(sub({ planId: "retired", status: "expired" }), DEFAULT_CATALOG, NOW)).toBeNull();
   });
 });

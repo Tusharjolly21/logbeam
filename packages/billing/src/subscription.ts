@@ -64,3 +64,17 @@ export function resolveEntitlement(sub: Subscription | null, catalog: PlanCatalo
       return fallback;
   }
 }
+
+/**
+ * How many months of events a workspace keeps, or null to keep everything.
+ *
+ * Follows the entitlement while there is one. When access has lapsed (trial ended without paying, plan
+ * on hold or expired) the data is not deleted at once: it keeps the retention of the plan it last had,
+ * so a customer who pays a few days late finds their history. A workspace that never had a
+ * subscription, or whose plan is no longer in the catalog, keeps everything.
+ */
+export function retentionMonthsFor(sub: Subscription | null, catalog: PlanCatalog, now: Date): number | null {
+  const entitlement = resolveEntitlement(sub, catalog, now);
+  if (entitlement.source !== "none") return entitlement.retentionMonths;
+  return (sub && findPlan(catalog, sub.planId)?.retentionMonths) ?? null;
+}
