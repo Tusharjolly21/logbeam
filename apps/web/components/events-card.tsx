@@ -7,7 +7,7 @@ import { Card } from "./card";
 
 const toBars = (rows: EventRow[]) => rows.map((r) => ({ key: r.key, visitors: r.visitors, count: r.events }));
 
-/** Custom events by name; clicking a name drills into its property breakdown. */
+/** Custom events by name; clicking a name opens its drawer, which links to the property breakdown. */
 export function EventsCard({ report, params, basePath }: { report: EventsReport; params: SearchParams; basePath: string }) {
   if (report.kind === "names") {
     return (
@@ -18,7 +18,7 @@ export function EventsCard({ report, params, basePath }: { report: EventsReport;
           emptyLabel="(unnamed)"
           countLabel="Events"
           tone="green"
-          href={(key) => hrefWith(basePath, params, { event: key, prop: null })}
+          href={(key) => hrefWith(basePath, params, { event_detail: key })}
         />
       </Card>
     );

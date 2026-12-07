@@ -2,13 +2,14 @@ import Link from "next/link";
 import { ErrorPanel, Notice } from "@/components/card";
 import { ActiveTimesCard } from "@/components/active-times-card";
 import { BreakdownCard } from "@/components/breakdown-card";
+import { EventDrawer } from "@/components/event-drawer";
 import { EventsCard } from "@/components/events-card";
 import { FilterBar } from "@/components/filter-bar";
 import { OverviewChart } from "@/components/overview-chart";
 import { RangePicker } from "@/components/range-picker";
 import { RefreshButton } from "@/components/refresh-button";
 import { loadEventsReport } from "@/lib/dashboard/events";
-import { firstValues } from "@/lib/dashboard/href";
+import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { selectTabs } from "@/lib/dashboard/panels";
 import { revenueKpis } from "@/lib/revenue/kpis";
 import { loadRevenueComparison } from "@/lib/revenue/load";
@@ -17,6 +18,7 @@ import { getSiteForPage } from "@/lib/sites";
 import { getNoteStore } from "@/lib/notes";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { getStatsSource, loadOverview, parseFilters, type AnalyticsStore } from "@/lib/stats";
+import type { EventDetail } from "@/lib/stats/types";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard · LogBeam" };
@@ -30,6 +32,8 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   const range = resolveRange(query);
   const panels = selectTabs(query);
   const filters = parseFilters(query);
+  // ?event_detail=<name> opens the event drawer. Longer names than the collector accepts cannot match.
+  const eventName = query.event_detail && query.event_detail.length <= 100 ? query.event_detail : null;
   const basePath = `/dashboard/${site.id}`;
 
   let overview: Awaited<ReturnType<typeof loadOverview>> | null = null;
@@ -37,12 +41,13 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   let activeTimes: Awaited<ReturnType<AnalyticsStore["activeTimes"]>> | null = null;
   let notes: Awaited<ReturnType<ReturnType<typeof getNoteStore>["list"]>> = [];
   let revenue: ReturnType<typeof revenueKpis> = null;
+  let eventDetail: EventDetail | null = null;
   let error: string | null = null;
   try {
     const store = getStatsSource();
     const now = new Date();
     let revenueSummaries;
-    [overview, events, activeTimes, revenueSummaries] = await Promise.all([
+    [overview, events, activeTimes, revenueSummaries, eventDetail] = await Promise.all([
       loadOverview(
         store,
         site.id,
@@ -55,6 +60,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
       loadEventsReport(store, site.id, range, { event: query.event, prop: query.prop }),
       store.activeTimes(site.id, now, site.timezone),
       loadRevenueComparison(store, site.id, range, now),
+      eventName ? store.eventDetail(site.id, range, eventName, 10, 20, now) : null,
     ]);
     // Revenue is not filtered yet, so its tiles would not add up against filtered visitors: hide them while filtering.
     revenue = filters.length > 0 ? null : revenueKpis(revenueSummaries.current, revenueSummaries.previous, overview.summary.visitors, overview.previous.visitors);
@@ -117,6 +123,17 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
           </div>
           <ActiveTimesCard data={activeTimes} />
         </div>
+      )}
+      {eventName && eventDetail && (
+        <EventDrawer
+          name={eventName}
+          detail={eventDetail}
+          interval={range.interval}
+          closeHref={hrefWith(basePath, query, { event_detail: null })}
+          propertiesHref={hrefWith(basePath, query, { event_detail: null, event: eventName, prop: null })}
+          visitorHref={(id) => hrefWith(`${basePath}/visitors/${encodeURIComponent(id)}`, { range: query.range, from: query.from, to: query.to }, {})}
+          timeZone={site.timezone}
+        />
       )}
     </>
   );

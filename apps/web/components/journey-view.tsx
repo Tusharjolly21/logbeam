@@ -4,6 +4,8 @@ import { formatCount, formatDateTime, formatGap, formatSpan, formatTime } from "
 import type { Journey, JourneyStep, JourneyVisit } from "@/lib/journeys/types";
 import { gapBetween, longestStay, stayRatio } from "@/lib/journeys/view";
 import { CalendarIcon, ClockIcon, CodeIcon, CursorIcon, EnterIcon, FlagIcon, GlobeIcon, MonitorIcon } from "./icons";
+import { SourceMark } from "./source-mark";
+import { TechMarks } from "./tech-marks";
 
 /** Three numbers, each in its own small white tile. */
 function Totals({ journey }: { journey: Journey }) {
@@ -40,11 +42,14 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
 function Facts({ journey, timeZone }: { journey: Journey; timeZone: string }) {
   const c = journey.conversion;
   const flag = countryFlag(journey.country);
-  const system = journey.browser && journey.os ? `${journey.browser} on ${journey.os}` : journey.browser || journey.os;
+  const system = journey.browser || journey.os;
   return (
     <dl className="card divide-y divide-line">
       <Fact icon={<GlobeIcon />} label="Came from">
-        {journey.cameFrom || "Direct"}
+        <span className="flex min-w-0 items-center gap-1.5">
+          {journey.cameFrom && <SourceMark referrer={journey.cameFrom} />}
+          <span className="min-w-0 break-words">{journey.cameFrom || "Direct"}</span>
+        </span>
       </Fact>
       <Fact icon={<EnterIcon />} label="Landed on">
         {journey.landedOn || "No page view"}
@@ -56,8 +61,7 @@ function Facts({ journey, timeZone }: { journey: Journey; timeZone: string }) {
         </Fact>
       )}
       <Fact icon={<MonitorIcon />} label="Using">
-        {system || "Unknown browser"}
-        {journey.device && <span className="font-normal text-muted"> ({journey.device})</span>}
+        {system || journey.device ? <TechMarks browser={journey.browser} os={journey.os} device={journey.device} labels /> : "Unknown browser"}
         {journey.country && (
           <span className="mt-0.5 block font-normal">
             {flag} {countryName(journey.country)}

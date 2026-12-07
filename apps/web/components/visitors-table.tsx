@@ -6,6 +6,7 @@ import type { VisitorRow } from "@/lib/journeys/types";
 import { EmptyState } from "./card";
 import { PersonIcon } from "./icons";
 import { SourceMark } from "./source-mark";
+import { TechMarks } from "./tech-marks";
 import { VisitorAvatar } from "./visitor-avatar";
 
 /** Visitors of the period, most recently active first. Each row opens that visitor's journey. */
@@ -68,15 +69,15 @@ export function VisitorsTable({
                     </span>
                   </span>
                 </td>
-                <td className="text-muted">
-                  {[r.browser, r.os, r.device].filter(Boolean).join(" · ") ||
-                    "–"}
-                  {r.country && (
-                    <span title={countryName(r.country)}>
-                      {" "}
-                      {flag || r.country}
-                    </span>
-                  )}
+                <td className="whitespace-nowrap">
+                  <span className="inline-flex items-center gap-2 align-middle">
+                    <TechMarks browser={r.browser} os={r.os} device={r.device} />
+                    {r.country && (
+                      <span title={countryName(r.country)}>
+                        {flag || r.country}
+                      </span>
+                    )}
+                  </span>
                 </td>
                 <td className="tabular text-right">
                   {formatCount(r.pageviews)}
