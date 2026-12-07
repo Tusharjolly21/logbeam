@@ -1,13 +1,19 @@
 import { validateRevenueEvent, verifyWebhookSignature } from "@logbeam/shared";
 import type { CollectorDeps } from "./collect";
-import { mapDodoEvent, type ProviderEvent } from "./providers/dodo";
+import type { WebhookProvider } from "./providers/common";
+import { mapDodoEvent } from "./providers/dodo";
+import { mapStripeEvent } from "./providers/stripe";
+import { verifyStripeSignature } from "./providers/stripe-signature";
 import { revenueRow } from "./revenue";
 
 const MAX_BODY_BYTES = 256 * 1024;
 const PATH_RE = /^\/v1\/webhooks\/([a-z]+)\/([^/]+)$/;
 
-/** Maps a verified delivery per provider. Stripe and Polar plug in here. */
-const MAPPERS: Record<string, (body: unknown) => ProviderEvent> = { dodo: mapDodoEvent };
+/** How each provider signs and shapes its deliveries. Polar plugs in here. */
+const PROVIDERS: Record<string, WebhookProvider> = {
+  dodo: { verify: verifyWebhookSignature, map: mapDodoEvent },
+  stripe: { verify: verifyStripeSignature, map: mapStripeEvent },
+};
 
 function json(status: number, body: unknown, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...extra } });
@@ -18,8 +24,8 @@ export const isWebhookPath = (pathname: string): boolean => PATH_RE.test(pathnam
 /**
  * POST /v1/webhooks/<provider>/<webhook id>
  * A payment provider posts its events here. The id names the site's connection (set up in site
- * settings); the delivery must carry a valid Standard Webhooks signature made with the provider's
- * signing secret, which also stops replays older than 5 minutes. Purchases and refunds are stored
+ * settings); the delivery must carry a valid signature made with the provider's signing secret
+ * (Standard Webhooks for Dodo, Stripe-Signature for Stripe), which also stops replays older than 5 minutes. Purchases and refunds are stored
  * like POST /v1/revenue, with the same event ids, so a redelivery is counted once.
  *
  * Status codes follow what the provider does with them: 2xx for anything it should not resend,
@@ -28,8 +34,8 @@ export const isWebhookPath = (pathname: string): boolean => PATH_RE.test(pathnam
 export async function handleWebhook(request: Request, deps: CollectorDeps): Promise<Response> {
   const match = PATH_RE.exec(new URL(request.url).pathname);
   const [, provider, webhookId] = match ?? [];
-  const map = provider ? MAPPERS[provider] : undefined;
-  if (!deps.getRevenueWebhook || !map || !webhookId) return json(404, { error: "not_found" });
+  const handler = provider && Object.hasOwn(PROVIDERS, provider) ? PROVIDERS[provider] : undefined;
+  if (!deps.getRevenueWebhook || !handler || !webhookId) return json(404, { error: "not_found" });
   if (request.method !== "POST") return json(405, { error: "method_not_allowed" }, { allow: "POST" });
 
   let target: Awaited<ReturnType<NonNullable<CollectorDeps["getRevenueWebhook"]>>> = null;
@@ -43,7 +49,7 @@ export async function handleWebhook(request: Request, deps: CollectorDeps): Prom
   const text = await request.text();
   if (text.length > MAX_BODY_BYTES) return json(413, { error: "payload_too_large" });
   const now = (deps.now ?? (() => new Date()))();
-  const signature = await verifyWebhookSignature(target.signingSecret, request.headers, text, now);
+  const signature = await handler.verify(target.signingSecret, request.headers, text, now);
   if (!signature.ok) return json(401, { error: "invalid_signature", detail: signature.reason });
   // Checked only once the delivery is proven to come from the provider, so this answer reveals nothing to others.
   if (target.site.mode !== "product") return json(409, { error: "revenue_needs_product_mode" });
@@ -54,7 +60,7 @@ export async function handleWebhook(request: Request, deps: CollectorDeps): Prom
   } catch {
     return json(400, { error: "invalid_json" });
   }
-  const mapped = map(body);
+  const mapped = handler.map(body);
   if (!mapped.ok) return json(200, { ignored: mapped.ignored });
   const event = validateRevenueEvent(mapped.event, now);
   // Resending will not fix a payment LogBeam cannot store (say, one older than the backfill window).
