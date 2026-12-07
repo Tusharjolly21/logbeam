@@ -184,7 +184,8 @@ function Step({ step, longest, timeZone, first }: { step: JourneyStep; longest: 
   );
 }
 
-function Visit({ visit, longest, timeZone }: { visit: JourneyVisit; longest: number; timeZone: string }) {
+/** One visit as a timeline of its steps. Also the body of the session drawer. */
+export function Visit({ visit, longest, timeZone }: { visit: JourneyVisit; longest: number; timeZone: string }) {
   return (
     <section className="card overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-3">

@@ -1,0 +1,73 @@
+import Link from "next/link";
+import { countryFlag, countryName } from "@/lib/dashboard/labels";
+import { formatCount, formatDateTime, formatSpan } from "@/lib/format";
+import { visitorLabel } from "@/lib/journeys/label";
+import type { SessionRow } from "@/lib/stats/types";
+import { EmptyState } from "./card";
+import { ClockIcon } from "./icons";
+import { SourceMark } from "./source-mark";
+import { VisitorAvatar } from "./visitor-avatar";
+
+/** Sessions of the period, newest first. A row opens that session's timeline in the drawer. */
+export function SessionsTable({ rows, href, timeZone = "UTC" }: { rows: SessionRow[]; href: (row: SessionRow) => string; timeZone?: string }) {
+  if (rows.length === 0)
+    return (
+      <EmptyState icon={<ClockIcon />} title="No sessions in this period">
+        Try a longer date range, or check that the tracking script is installed.
+      </EmptyState>
+    );
+  return (
+    <div className="tray mt-4 overflow-x-auto">
+      <table className="dtable min-w-[760px]">
+        <thead>
+          <tr>
+            <th className="text-left">Started</th>
+            <th className="text-left">Visitor</th>
+            <th className="text-left">Came from · landed on</th>
+            <th className="text-left">Using</th>
+            <th className="w-16 text-right">Views</th>
+            <th className="w-16 text-right">Events</th>
+            <th className="w-24 text-right">Duration</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const label = visitorLabel(r.visitorId);
+            const flag = countryFlag(r.country);
+            const campaign = [r.utmSource, r.utmMedium, r.utmCampaign].filter(Boolean).join(" / ");
+            return (
+              <tr key={`${r.visitorId}|${r.start}`}>
+                <td className="whitespace-nowrap">
+                  <Link href={href(r)} scroll={false} className="font-medium hover:underline">
+                    {formatDateTime(r.start, timeZone)}
+                  </Link>
+                </td>
+                <td>
+                  <span className="flex items-center gap-2">
+                    <VisitorAvatar label={label} />
+                    <span className="truncate">{label}</span>
+                  </span>
+                </td>
+                <td className="max-w-64 truncate" title={`${r.source || "Direct"} · ${r.entryPath || "(no page view)"}${campaign ? ` · ${campaign}` : ""}`}>
+                  <span className="inline-flex max-w-full items-center gap-2 align-middle">
+                    <SourceMark referrer={r.source} />
+                    <span className="truncate">
+                      <span className="text-muted">{r.source || "Direct"}</span> · {r.entryPath || "–"}
+                    </span>
+                  </span>
+                </td>
+                <td className="text-muted">
+                  {[r.browser, r.os, r.device].filter(Boolean).join(" · ") || "–"}
+                  {r.country && <span title={countryName(r.country)}> {flag || r.country}</span>}
+                </td>
+                <td className="tabular text-right">{formatCount(r.pageviews)}</td>
+                <td className="tabular text-right text-muted">{formatCount(r.events)}</td>
+                <td className="tabular text-right text-muted">{formatSpan(r.durationSeconds)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

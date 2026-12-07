@@ -9,11 +9,11 @@ import { pathPatternToRegex } from "../goals/pattern";
 import type { GoalMatcher } from "../goals/types";
 import { funnelLevel, reachedPerStep } from "./funnel";
 import { parseProps } from "./props";
-import { sessionize, summarizeSessions, type Engagement } from "./sessions";
+import { SESSION_GAP_SECONDS, sessionize, summarizeSessions, type Engagement } from "./sessions";
 import { paymentProps } from "../revenue/props";
 import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
 import { ATTRIBUTION_LOOKBACK_DAYS, type AttributionBy, type AttributionRow, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
-import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, StatsSource, Summary, VisitorStats } from "./types";
+import type { ActivityStats, EngagementStats, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorStats } from "./types";
 
 /** The columns the dashboard reads. A subset of the ClickHouse events table. */
 export interface StoredEvent {
@@ -72,7 +72,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per UTC day summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, RevenueStats {
+export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats {
   constructor(private readonly events: StoredEvent[]) {}
 
   private select(siteId: string, range: DateRange, type = "pageview"): StoredEvent[] {
@@ -179,6 +179,13 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
       };
     });
     rows.sort((a, b) => Date.parse(b.lastSeen) - Date.parse(a.lastSeen) || compare(a.visitorId, b.visitorId));
+    return rows.slice(offset, offset + limit);
+  }
+
+  async sessions(siteId: string, range: DateRange, limit: number, offset: number, visitorId?: string): Promise<SessionRow[]> {
+    const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")].filter((e) => visitorId === undefined || e.visitor_id === visitorId);
+    const rows = [...groupBy(events, visitKey).values()].flatMap((visit) => splitSessions(visit).map(sessionRow));
+    rows.sort((a, b) => compare(b.start, a.start) || compare(a.visitorId, b.visitorId));
     return rows.slice(offset, offset + limit);
   }
 
@@ -356,6 +363,48 @@ function visitMatches(evs: StoredEvent[], f: Filter): boolean {
     default:
       return evs.some((ev) => read(ev) === f.value);
   }
+}
+
+/** One visit's events split into sessions, like `sessionize`: retries dropped, time order, new session after a 30 minute gap. */
+function splitSessions(visit: StoredEvent[]): StoredEvent[][] {
+  const seen = new Set<string>();
+  const sorted = visit.filter((e) => !seen.has(e.event_id) && seen.add(e.event_id)).sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts) || compare(a.event_id, b.event_id));
+  const out: StoredEvent[][] = [];
+  let last = -Infinity;
+  for (const e of sorted) {
+    const t = Date.parse(e.ts);
+    if (out.length === 0 || (t - last) / 1000 > SESSION_GAP_SECONDS) out.push([]);
+    out.at(-1)!.push(e);
+    last = t;
+  }
+  return out;
+}
+
+/** Mirrors ClickHouseStats.sessions. */
+function sessionRow(evs: StoredEvent[]): SessionRow {
+  const views = evs.filter((e) => e.type === "pageview");
+  const first = evs[0]!;
+  const entry = views[0];
+  const start = Date.parse(first.ts);
+  const end = Date.parse(evs.at(-1)!.ts);
+  return {
+    visitorId: first.visitor_id,
+    start: new Date(start).toISOString(),
+    end: new Date(end).toISOString(),
+    durationSeconds: Math.floor((end - start) / 1000),
+    pageviews: views.length,
+    events: evs.length - views.length,
+    entryPath: entry?.path ?? "",
+    exitPath: views.at(-1)?.path ?? "",
+    source: entry ? READ.source(entry) : "",
+    utmSource: entry?.utm.utm_source ?? "",
+    utmMedium: entry?.utm.utm_medium ?? "",
+    utmCampaign: entry?.utm.utm_campaign ?? "",
+    country: first.country,
+    device: first.device,
+    browser: first.browser,
+    os: first.os,
+  };
 }
 
 /** Each page view grouped by its own value. */
