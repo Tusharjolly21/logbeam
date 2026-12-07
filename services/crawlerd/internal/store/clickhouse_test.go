@@ -37,6 +37,20 @@ func TestClickHouseInsertSendsJSONEachRow(t *testing.T) {
 	}
 }
 
+func TestClickHouseInsertAsksForBatchedWrites(t *testing.T) {
+	var async, wait string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		async, wait = r.URL.Query().Get("async_insert"), r.URL.Query().Get("wait_for_async_insert")
+	}))
+	defer srv.Close()
+	if err := (&ClickHouse{URL: srv.URL}).Insert(context.Background(), []ingest.Row{{EventID: "e"}}); err != nil {
+		t.Fatal(err)
+	}
+	if async != "1" || wait != "1" {
+		t.Fatalf("async_insert %q wait_for_async_insert %q", async, wait)
+	}
+}
+
 func TestClickHouseInsertReportsFailures(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Code: 60. Table does not exist", http.StatusNotFound)
