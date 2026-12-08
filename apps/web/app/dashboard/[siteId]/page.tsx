@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ErrorPanel, Notice } from "@/components/card";
 import { ActiveTimesCard } from "@/components/active-times-card";
 import { BreakdownCard } from "@/components/breakdown-card";
+import { BreakdownDetails } from "@/components/breakdown-details";
+import { CARD_LIMIT, DETAILS_LIMIT, parseDetails } from "@/lib/dashboard/details";
 import { EventDrawer } from "@/components/event-drawer";
 import { EventsCard } from "@/components/events-card";
 import { FilterBar } from "@/components/filter-bar";
@@ -21,7 +23,7 @@ import { localDayKey } from "@/lib/timezone";
 import { getNoteStore } from "@/lib/notes";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { getStatsSource, loadOverview, parseFilters, type AnalyticsStore } from "@/lib/stats";
-import type { EventDetail } from "@/lib/stats/types";
+import type { EventDetail, Row } from "@/lib/stats/types";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard · LogBeam" };
@@ -36,6 +38,8 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   const panels = selectTabs(query);
   const filters = parseFilters(query);
   // ?event_detail=<name> opens the event drawer. Longer names than the collector accepts cannot match.
+  // ?details=<dimension> opens the full list of one report card.
+  const details = parseDetails(query);
   const eventName = query.event_detail && query.event_detail.length <= 100 ? query.event_detail : null;
   const basePath = `/dashboard/${site.id}`;
 
@@ -45,18 +49,20 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   let notes: Awaited<ReturnType<ReturnType<typeof getNoteStore>["list"]>> = [];
   let revenue: ReturnType<typeof revenueKpis> = null;
   let eventDetail: EventDetail | null = null;
+  let detailRows: Row[] | null = null;
   let error: string | null = null;
   try {
     const store = getStatsSource();
     const now = new Date();
     let revenueSummaries;
-    [overview, events, activeTimes, revenueSummaries, eventDetail] = await Promise.all([
+    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows] = await Promise.all([
       loadOverview(
         store,
         site.id,
         range,
         panels.map((p) => p.tab.dimension),
-        10,
+        // One extra row tells each card whether "View all" has more to show.
+        CARD_LIMIT + 1,
         now,
         filters,
       ),
@@ -64,6 +70,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
       store.activeTimes(site.id, now, site.timezone),
       loadRevenueComparison(store, site.id, range, now),
       eventName ? store.eventDetail(site.id, range, eventName, 10, 20, now) : null,
+      details ? store.breakdown(site.id, range, details.tab.dimension, DETAILS_LIMIT, filters) : null,
     ]);
     // Revenue is not filtered yet, so its tiles would not add up against filtered visitors: hide them while filtering.
     revenue = filters.length > 0 ? null : revenueKpis(revenueSummaries.current, revenueSummaries.previous, overview.summary.visitors, overview.previous.visitors);
@@ -128,12 +135,15 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
           />
           <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
             {panels.map(({ panel, tab }) => (
-              <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} filterable />
+              <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} filterable viewAll />
             ))}
             <EventsCard report={events} params={query} basePath={basePath} />
           </div>
           <ActiveTimesCard data={activeTimes} />
         </div>
+      )}
+      {details && detailRows && overview && (
+        <BreakdownDetails panel={details.panel} tab={details.tab} rows={detailRows} totalVisitors={overview.summary.visitors} params={query} basePath={basePath} />
       )}
       {eventName && eventDetail && (
         <EventDrawer
