@@ -14,7 +14,7 @@ const match = z
 const name = z.string().min(1).max(80);
 
 const goalOut = (g: GoalSummary) => ({ goal_id: g.id, name: g.name, kind: g.kind, match: g.match });
-const funnelOut = (f: FunnelSummary) => ({ funnel_id: f.id, name: f.name, steps: f.steps });
+const funnelOut = (f: FunnelSummary) => ({ funnel_id: f.id, name: f.name, window_days: f.windowDays, steps: f.steps });
 
 /** create_goal and create_funnel. Both only add: existing goals and funnels cannot be changed or deleted here. */
 export function registerSetupTools(server: McpServer, deps: ToolDeps): void {
@@ -43,7 +43,8 @@ export function registerSetupTools(server: McpServer, deps: ToolDeps): void {
     {
       title: "Create funnel",
       description:
-        `Adds a funnel: 2 to ${MAX_FUNNEL_STEPS} steps in order, each a page pattern or custom event, counted per visitor and day. ` +
+        `Adds a funnel: 2 to ${MAX_FUNNEL_STEPS} steps in order, each a page pattern or custom event. A visitor counts for a step when they ` +
+        "reach it within window_days of the first step (default 1: the same UTC day; up to 30, which only helps sites in Product mode). " +
         "Steps do not need to be saved goals. Check get_funnels first so you do not add one that exists, and ask the user before adding " +
         "unless they asked for it. Funnels cannot be edited or deleted through this connection.",
       inputSchema: {
@@ -54,12 +55,14 @@ export function registerSetupTools(server: McpServer, deps: ToolDeps): void {
           .min(2)
           .max(MAX_FUNNEL_STEPS)
           .describe("Steps in the order visitors take them."),
+        window_days: z.number().int().min(1).max(30).optional().describe("Days from the first step to the last. Default 1 (same UTC day)."),
       },
       annotations: ADDS,
     },
     write(
       "create_funnel",
-      (site, args: { site_id: string; name: string; steps: GoalInput[] }) => deps.writer.createFunnel(site, { name: args.name, steps: args.steps }),
+      (site, args: { site_id: string; name: string; steps: GoalInput[]; window_days?: number }) =>
+        deps.writer.createFunnel(site, { name: args.name, steps: args.steps, ...(args.window_days === undefined ? {} : { windowDays: args.window_days }) }),
       (f) => ({ funnel: funnelOut(f) }),
     ),
   );

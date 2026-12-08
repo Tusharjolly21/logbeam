@@ -129,20 +129,32 @@ describe("ClickHouseStats", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("runs windowFunnel per visitor-day and turns levels into visitors per step", async () => {
+  it("folds each visitor-day into a funnel level and turns levels into visitors per step", async () => {
     const { client, calls } = fakeClient([
-      { level: "1", visitors: "6" },
-      { level: "3", visitors: "2" },
+      { level: "1", visitors: "6", done_ms: "0", done_n: "0" },
+      { level: "3", visitors: "2", done_ms: "300000", done_n: "2" },
     ]);
     const steps = [
       { kind: "page" as const, match: "/pricing" },
       { kind: "page" as const, match: "/signup" },
       { kind: "event" as const, match: "signup" },
     ];
-    expect(await new ClickHouseStats(client).funnel("s1", range, steps)).toEqual([8, 2, 2]);
-    expect(calls[0]!.query).toContain("windowFunnel(86400)(toDateTime(ts), (type = 'pageview' AND match(path, {g0:String}))");
-    expect(calls[0]!.query).toContain("GROUP BY visitor_id, d");
-    expect(calls[0]!.query_params).toMatchObject({ g0: "^/pricing$", g1: "^/signup$", g2: "signup" });
+    expect(await new ClickHouseStats(client).funnel("s1", range, steps)).toEqual({ reached: [8, 2, 2], avgCompletionMs: 150_000 });
+    expect(calls[0]!.query).toContain("arrayFold(");
+    expect(calls[0]!.query).toContain("toUInt8((type = 'pageview' AND match(path, {g0:String})))");
+    expect(calls[0]!.query).toContain("GROUP BY visitor_id, toDate(ts)");
+    expect(calls[0]!.query_params).toMatchObject({ g0: "^/pricing$", g1: "^/signup$", g2: "signup", window_ms: 86_400_000 });
+  });
+
+  it("follows a visitor across days when the window is longer than one", async () => {
+    const { client, calls } = fakeClient([]);
+    const steps = [
+      { kind: "page" as const, match: "/a" },
+      { kind: "page" as const, match: "/b" },
+    ];
+    expect(await new ClickHouseStats(client).funnel("s1", range, steps, 7)).toEqual({ reached: [0, 0], avgCompletionMs: null });
+    expect(calls[0]!.query).toMatch(/GROUP BY visitor_id\s*\)/);
+    expect(calls[0]!.query_params).toMatchObject({ window_ms: 7 * 86_400_000 });
   });
 
   it("derives sessions in one query and reads bounces and the lower median", async () => {

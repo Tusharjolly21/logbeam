@@ -64,8 +64,8 @@ export function fakeReader(calls: Call[] = []): AnalyticsReader {
       return {
         period: P,
         funnels: [
-          { id: "f1", name: "Checkout", steps: [{ name: "Pricing", kind: "page", match: "/pricing", visitors: 200 }, { name: "Paid", kind: "event", match: "purchase", visitors: 50 }] },
-          { id: "f2", name: "Empty", steps: [{ name: "A", kind: "page", match: "/a", visitors: 0 }, { name: "B", kind: "page", match: "/b", visitors: 0 }] },
+          { id: "f1", name: "Checkout", windowDays: 7, avgCompletionMs: 5_400_000, steps: [{ name: "Pricing", kind: "page", match: "/pricing", visitors: 200 }, { name: "Paid", kind: "event", match: "purchase", visitors: 50 }] },
+          { id: "f2", name: "Empty", windowDays: 1, avgCompletionMs: null, steps: [{ name: "A", kind: "page", match: "/a", visitors: 0 }, { name: "B", kind: "page", match: "/b", visitors: 0 }] },
         ],
       };
     },
@@ -129,7 +129,7 @@ export function fakeWriter(writes: Write[] = []): AnalyticsWriter {
     },
     async createFunnel(siteId, input) {
       writes.push({ method: "createFunnel", siteId, input });
-      return { ok: true, value: { id: "f9", name: input.name, steps: input.steps.map((s) => ({ kind: s.kind, match: s.match, name: s.name ?? s.match })) } };
+      return { ok: true, value: { id: "f9", name: input.name, windowDays: input.windowDays ?? 1, steps: input.steps.map((s) => ({ kind: s.kind, match: s.match, name: s.name ?? s.match })) } };
     },
     async addNote(siteId, input) {
       writes.push({ method: "addNote", siteId, input });

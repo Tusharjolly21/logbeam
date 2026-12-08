@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
-import { FilterIcon, FunnelIcon, PlusIcon } from "@/components/icons";
+import { CalendarIcon, ClockIcon, FilterIcon, FunnelIcon, PlusIcon } from "@/components/icons";
 import { FunnelChart } from "@/components/funnel-chart";
 import { FunnelForm } from "@/components/funnel-form";
 import { RangePicker } from "@/components/range-picker";
 import { Segmented } from "@/components/segmented";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
-import { formatRate } from "@/lib/format";
+import { formatRate, formatSpan } from "@/lib/format";
 import { getFunnelStore, MAX_STEPS, MIN_STEPS } from "@/lib/funnels";
 import { loadFunnelReport, type FunnelReport } from "@/lib/funnels/report";
+import { windowLabel } from "@/lib/funnels/types";
 import { getGoalStore } from "@/lib/goals";
 import { resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
@@ -60,11 +61,31 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
           ) : error || !report ? (
             <ErrorPanel>{error}</ErrorPanel>
           ) : (
-            <Card title={selected.name} icon={<FunnelIcon />} tone="blue" hint="Steps count in order, on the same day, per visitor.">
+            <Card
+              title={selected.name}
+              icon={<FunnelIcon />}
+              tone="blue"
+              hint={selected.windowDays <= 1 ? "Steps count in order, on the same day, per visitor." : `Steps count in order, per visitor, within ${selected.windowDays} days of step 1.`}
+            >
               <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <div className="text-[0.8125rem] font-medium text-muted">Overall conversion</div>
-                  <div className="tabular font-display text-[2rem] font-semibold leading-none tracking-tight">{formatRate(report.conversion)}</div>
+                <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+                  <div>
+                    <div className="text-[0.8125rem] font-medium text-muted">Overall conversion</div>
+                    <div className="tabular font-display text-[2rem] font-semibold leading-none tracking-tight">{formatRate(report.conversion)}</div>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-muted">
+                      <ClockIcon className="size-3.5" aria-hidden />
+                      Average time to finish
+                    </div>
+                    <div className="tabular font-display text-[2rem] font-semibold leading-none tracking-tight">
+                      {report.avgCompletionMs === null ? "–" : formatSpan(report.avgCompletionMs / 1000)}
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-0 px-2.5 py-1 text-xs font-medium text-muted ring-1 ring-line">
+                    <CalendarIcon className="size-3.5" aria-hidden />
+                    {windowLabel(selected.windowDays)}
+                  </span>
                 </div>
                 <form action={deleteFunnel}>
                   <input type="hidden" name="siteId" value={site.id} />

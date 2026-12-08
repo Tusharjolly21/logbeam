@@ -7,13 +7,13 @@ import { narrowsViews, type Filter } from "./filters";
 import { fillEventSeries, fillSeries } from "./series";
 import { pathPatternToRegex } from "../goals/pattern";
 import type { GoalMatcher } from "../goals/types";
-import { funnelLevel, reachedPerStep } from "./funnel";
+import { averageCompletion, funnelProgress, reachedPerStep } from "./funnel";
 import { parseProps } from "./props";
 import { SESSION_GAP_SECONDS, sessionize, summarizeSessions, type Engagement } from "./sessions";
 import { paymentProps } from "../revenue/props";
 import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
 import { ATTRIBUTION_LOOKBACK_DAYS, BUYER_DIMENSIONS, type AttributionBy, type AttributionDetail, type AttributionRow, type BuyerDimension, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
-import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
+import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
 import { DEFAULT_VISITOR_SORT, type VisitorSort } from "./visitor-sort";
 
 /** The columns the dashboard reads. A subset of the ClickHouse events table. */
@@ -331,17 +331,22 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
     });
   }
 
-  async funnel(siteId: string, range: DateRange, steps: readonly GoalMatcher[]): Promise<number[]> {
-    if (steps.length === 0) return [];
+  async funnel(siteId: string, range: DateRange, steps: readonly GoalMatcher[], windowDays = 1): Promise<FunnelCounts> {
+    if (steps.length === 0) return { reached: [], avgCompletionMs: null };
     const matches = steps.map(goalPredicate);
     const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
     const levels = new Map<number, number>();
-    for (const day of groupBy(events, (ev) => `${ev.ts.slice(0, 10)}|${ev.visitor_id}`).values()) {
-      const timeline = day.map((ev) => ({ ev, t: Date.parse(ev.ts) })).sort((a, b) => a.t - b.t);
-      const level = funnelLevel(timeline, (x) => x.t, matches.map((m) => (x: { ev: StoredEvent }) => m(x.ev)), 86_400_000);
-      if (level > 0) levels.set(level, (levels.get(level) ?? 0) + 1);
+    const times: number[] = [];
+    // One day keeps the old per-visitor-day rule; longer windows follow a visitor across days.
+    const key = windowDays <= 1 ? (ev: StoredEvent) => `${ev.ts.slice(0, 10)}|${ev.visitor_id}` : (ev: StoredEvent) => ev.visitor_id;
+    for (const group of groupBy(events, key).values()) {
+      // Same order as the SQL: time, then event id, so ties break the same way in both adapters.
+      const timeline = group.map((ev) => ({ ev, t: Date.parse(ev.ts) })).sort((a, b) => a.t - b.t || compare(a.ev.event_id, b.ev.event_id));
+      const p = funnelProgress(timeline, (x) => x.t, matches.map((m) => (x: { ev: StoredEvent }) => m(x.ev)), Math.max(1, Math.round(windowDays)) * 86_400_000);
+      if (p.level > 0) levels.set(p.level, (levels.get(p.level) ?? 0) + 1);
+      if (p.completionMs !== null) times.push(p.completionMs);
     }
-    return reachedPerStep(steps.length, levels);
+    return { reached: reachedPerStep(steps.length, levels), avgCompletionMs: averageCompletion(times) };
   }
 
   async eventNames(siteId: string, range: DateRange, limit: number): Promise<EventRow[]> {

@@ -94,6 +94,7 @@ describe("analytics reader, wider tools", () => {
       { name: "Home", kind: "page" as const, match: "/" },
       { name: "Signup", kind: "event" as const, match: "signup" },
     ],
+    windowDays: 1,
     createdAt: now,
   };
   const crawlers = new MemoryCrawlerStats([
@@ -131,7 +132,9 @@ describe("analytics reader, wider tools", () => {
   it("computes goals and funnels with the dashboard's rules", async () => {
     expect((await reader.goals("s1", week)).goals).toEqual([{ id: "g1", name: "Signed up", kind: "event", match: "signup", visitors: 2, conversions: 2 }]);
     expect((await reader.goals("s2", week)).goals).toEqual([]);
-    expect((await reader.funnels("s1", week)).funnels[0]!.steps.map((s) => s.visitors)).toEqual([3, 2]);
+    const [f] = (await reader.funnels("s1", week)).funnels;
+    expect(f!.steps.map((s) => s.visitors)).toEqual([3, 2]);
+    expect(f).toMatchObject({ windowDays: 1, avgCompletionMs: expect.any(Number) });
   });
 
   it("drills into custom events", async () => {

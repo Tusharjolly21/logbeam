@@ -15,7 +15,7 @@ import { ATTRIBUTION_LOOKBACK_DAYS, BUYER_DIMENSIONS, type AttributionBy, type A
 import { parseProps } from "./props";
 import { sessionEventsSql, sessionsSql } from "./sessions-sql";
 import type { Engagement } from "./sessions";
-import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
+import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
 import { DEFAULT_VISITOR_SORT, type VisitorSort } from "./visitor-sort";
 
 /**
@@ -579,25 +579,40 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
   }
 
   /**
-   * windowFunnel per visitor-day gives the deepest step reached in order. The window is a full
-   * day; grouping by day already bounds it. Retried duplicates do not matter: a repeated
-   * step event cannot advance the level twice.
+   * Runs the funnelProgress automaton (funnel.ts) per visitor, or per visitor-day for a 1 day
+   * window, with arrayFold over that visitor's step events sorted by time then event id. The
+   * accumulator is (start of the latest chain at each step, first completion time), -1 for none;
+   * the arrayMap reads the previous event's starts, which is what walking steps backwards does in
+   * TypeScript. Retried duplicates cannot advance a chain twice either way.
    */
-  async funnel(siteId: string, range: DateRange, steps: readonly GoalMatcher[]): Promise<number[]> {
-    if (steps.length === 0) return [];
+  async funnel(siteId: string, range: DateRange, steps: readonly GoalMatcher[], windowDays = 1): Promise<FunnelCounts> {
+    if (steps.length === 0) return { reached: [], avgCompletionMs: null };
     const values: Record<string, string> = {};
     const conds = goalConditions(steps, values);
-    const rows = await this.rows<{ level: string; visitors: string }>(
-      `SELECT level, count() AS visitors FROM (
-         SELECT visitor_id, toDate(ts) AS d, windowFunnel(86400)(toDateTime(ts), ${conds.join(", ")}) AS level
-         FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
-         GROUP BY visitor_id, d
+    const n = steps.length;
+    const starts = `arrayMap(i -> if(e.3[i] = 1, if(i = 1, e.1, if(acc.1[i - 1] != -1 AND e.1 - acc.1[i - 1] <= {window_ms:Int64}, acc.1[i - 1], acc.1[i])), acc.1[i]), range(1, ${n + 1}))`;
+    const group = windowDays <= 1 ? "visitor_id, toDate(ts)" : "visitor_id";
+    const rows = await this.rows<{ level: string; visitors: string; done_ms: string; done_n: string }>(
+      `SELECT level, count() AS visitors, sumIf(done, done >= 0) AS done_ms, countIf(done >= 0) AS done_n FROM (
+         SELECT r.2 AS done, arrayMax(arrayMap(i -> if(r.1[i] != -1, i, 0), range(1, ${n + 1}))) AS level
+         FROM (
+           SELECT arrayFold(
+                    (acc, e) -> (${starts}, if(acc.2 = -1 AND ${starts}[${n}] != -1, e.1 - ${starts}[${n}], acc.2)),
+                    arraySort(x -> (x.1, x.2), groupArrayIf((toUnixTimestamp64Milli(ts), event_id, [${conds.map((c) => `toUInt8(${c})`).join(", ")}]), ${conds.join(" OR ")})),
+                    (arrayWithConstant(${n}, toInt64(-1)), toInt64(-1))
+                  ) AS r
+           FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
+           GROUP BY ${group}
+         )
        )
        WHERE level > 0
        GROUP BY level`,
-      params(siteId, range, values),
+      { ...params(siteId, range, values), window_ms: Math.max(1, Math.round(windowDays)) * 86_400_000 },
     );
-    return reachedPerStep(steps.length, rows.map((r) => [Number(r.level), Number(r.visitors)]));
+    const reached = reachedPerStep(n, rows.map((r) => [Number(r.level), Number(r.visitors)]));
+    const doneMs = rows.reduce((sum, r) => sum + Number(r.done_ms), 0);
+    const doneN = rows.reduce((sum, r) => sum + Number(r.done_n), 0);
+    return { reached, avgCompletionMs: doneN === 0 ? null : Math.round(doneMs / doneN) };
   }
 
   /** Events and daily-unique visitors per value of `expr`. */

@@ -6,7 +6,7 @@ import { ClickHouseStats } from "./clickhouse";
 import { demoEvents } from "./demo";
 import { DIMENSIONS } from "./dimensions";
 import type { Filter } from "./filters";
-import { MemoryStats } from "./memory";
+import { MemoryStats, type StoredEvent } from "./memory";
 import { VISITOR_SORTS } from "./visitor-sort";
 import { ATTRIBUTION_BYS } from "../revenue/types";
 
@@ -21,9 +21,35 @@ import { ATTRIBUTION_BYS } from "../revenue/types";
 const url = process.env.CLICKHOUSE_PARITY_URL;
 const now = new Date("2026-12-04T15:30:00Z");
 const SITE = "demo";
+const FUNNEL_SITE = "funnels";
+
+/**
+ * Visitors who keep one id for days (Product mode), wander between a few pages, sometimes come back
+ * days later and sometimes fire two events in the same millisecond, so windows and ties both matter.
+ */
+function funnelEvents(): StoredEvent[] {
+  let seed = 7;
+  const rand = () => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
+  const paths = ["/", "/pricing", "/signup", "/docs"];
+  const out: StoredEvent[] = [];
+  const base = { site_id: FUNNEL_SITE, host: "example.com", referrer: "", utm: {}, country: "", device: "", browser: "", os: "", props: "{}" };
+  let n = 0;
+  for (let v = 0; v < 400; v++) {
+    let t = Date.parse("2026-11-24T00:00:00Z") + Math.floor(rand() * 9 * 86_400_000);
+    for (let i = 0, count = 1 + Math.floor(rand() * 8); i < count; i++) {
+      t += Math.floor(rand() < 0.25 ? rand() * 4 * 86_400_000 : rand() * 900_000);
+      if (t >= now.getTime()) break;
+      const ts = new Date(t).toISOString();
+      const event = rand() < 0.2;
+      out.push({ ...base, event_id: `f${String(++n).padStart(6, "0")}`, ts, visitor_id: `p${v}`, type: event ? "event" : "pageview", name: event ? "signup" : "page_view", path: event ? "/signup" : paths[Math.floor(rand() * paths.length)]! });
+      if (rand() < 0.1) out.push({ ...base, event_id: `f${String(++n).padStart(6, "0")}`, ts, visitor_id: `p${v}`, type: "pageview", name: "page_view", path: paths[Math.floor(rand() * paths.length)]! });
+    }
+  }
+  return out;
+}
 
 describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
-  const events = demoEvents(SITE, now);
+  const events = [...demoEvents(SITE, now), ...funnelEvents()];
   const memory = new MemoryStats(events);
   let ch: ClickHouseStats;
 
@@ -139,6 +165,47 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
         if (row) expect(detail.total, `${by} ${key}`).toEqual(row);
       }
     }
+  });
+
+  it.each([1, 2, 3, 7, 30])("funnels with a %i day window", async (windowDays) => {
+    const sets = [
+      [
+        { kind: "page" as const, match: "/" },
+        { kind: "page" as const, match: "/pricing" },
+        { kind: "event" as const, match: "signup" },
+      ],
+      [
+        { kind: "page" as const, match: "/pricing" },
+        { kind: "page" as const, match: "/signup" },
+      ],
+      [
+        { kind: "page" as const, match: "/docs" },
+        { kind: "page" as const, match: "/" },
+        { kind: "page" as const, match: "/docs" },
+        { kind: "event" as const, match: "signup" },
+      ],
+    ];
+    for (const site of [SITE, FUNNEL_SITE]) {
+      for (const range of [resolveRange({ range: "7d" }, now), resolveRange({ range: "30d" }, now)]) {
+        for (const steps of sets) {
+          const mem = await memory.funnel(site, range, steps, windowDays);
+          if (site === FUNNEL_SITE) expect(mem.reached[0]).toBeGreaterThan(0);
+          expect(await ch.funnel(site, range, steps, windowDays)).toEqual(mem);
+        }
+      }
+    }
+  });
+
+  it("has funnel data where the window changes the answer", async () => {
+    const range = resolveRange({ range: "30d" }, now);
+    const steps = [
+      { kind: "page" as const, match: "/pricing" },
+      { kind: "event" as const, match: "signup" },
+    ];
+    const day = await memory.funnel(FUNNEL_SITE, range, steps, 1);
+    const week = await memory.funnel(FUNNEL_SITE, range, steps, 7);
+    expect(week.reached[1]).toBeGreaterThan(day.reached[1]!);
+    expect(week.avgCompletionMs).toBeGreaterThan(day.avgCompletionMs!);
   });
 
   it("has revenue to compare, with a refund and a second currency", async () => {

@@ -16,7 +16,7 @@ export async function createFunnel(_prev: FunnelFormState, form: FormData): Prom
   const access = await editableSite(form.get("siteId"));
   if (!access.ok) return { error: access.error };
   const goals = await getGoalStore().list(access.siteId);
-  const input = parseFunnelInput({ name: form.get("name"), goalIds: form.getAll("step") }, goals);
+  const input = parseFunnelInput({ name: form.get("name"), goalIds: form.getAll("step"), windowDays: form.get("window") }, goals);
   if (!input.ok) return { error: input.error };
   const result = await getFunnelStore().create(access.siteId, input.value);
   if (!result.ok) return { error: FUNNEL_CREATE_ERRORS[result.error] };

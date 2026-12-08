@@ -82,6 +82,8 @@ describe("wider analytics tools", () => {
         funnel_id: "f1",
         name: "Checkout",
         conversion_percent: 25,
+        window_days: 7,
+        average_seconds_to_complete: 5400,
         steps: [
           { step: 1, name: "Pricing", type: "page", match: "/pricing", visitors: 200, of_first_step_percent: 100, dropped_from_previous: 0 },
           { step: 2, name: "Paid", type: "event", match: "purchase", visitors: 50, of_first_step_percent: 25, dropped_from_previous: 150 },
@@ -89,7 +91,7 @@ describe("wider analytics tools", () => {
       },
     ]);
     const all = await call("get_funnels", { site_id: "s1" });
-    expect(all.data.funnels[1]).toMatchObject({ funnel_id: "f2", conversion_percent: null });
+    expect(all.data.funnels[1]).toMatchObject({ funnel_id: "f2", conversion_percent: null, window_days: 1, average_seconds_to_complete: null });
     expect((await call("get_funnels", { site_id: "s1", funnel_id: "nope" })).r.isError).toBe(true);
   });
 

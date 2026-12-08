@@ -1,19 +1,20 @@
 import { randomUUID } from "node:crypto";
 import type { SqlClient } from "../sql";
-import { MAX_FUNNELS_PER_SITE, type CreateFunnelResult, type Funnel, type FunnelStep, type FunnelStore, type NewFunnel } from "./types";
+import { DEFAULT_WINDOW_DAYS, MAX_FUNNELS_PER_SITE, type CreateFunnelResult, type Funnel, type FunnelStep, type FunnelStore, type NewFunnel } from "./types";
 
 interface FunnelRow {
   id: string;
   site_id: string;
   name: string;
   steps: FunnelStep[];
+  window_days: number;
   created_at: Date;
 }
 
-const COLUMNS = "id, site_id, name, steps, created_at";
-const toFunnel = (r: FunnelRow): Funnel => ({ id: r.id, siteId: r.site_id, name: r.name, steps: r.steps, createdAt: r.created_at });
+const COLUMNS = "id, site_id, name, steps, window_days, created_at";
+const toFunnel = (r: FunnelRow): Funnel => ({ id: r.id, siteId: r.site_id, name: r.name, steps: r.steps, windowDays: Number(r.window_days), createdAt: r.created_at });
 
-/** Funnels table from db/postgres/003_funnels.sql. Steps are a jsonb array. */
+/** Funnels table from db/postgres/006_funnels.sql (window_days from 026). Steps are a jsonb array. */
 export class PostgresFunnelStore implements FunnelStore {
   constructor(
     private readonly db: SqlClient,
@@ -29,12 +30,12 @@ export class PostgresFunnelStore implements FunnelStore {
   async create(siteId: string, input: NewFunnel): Promise<CreateFunnelResult> {
     const steps = input.steps.map(({ kind, match, name }) => ({ kind, match, name }));
     const { rows } = await this.db.query<FunnelRow>(
-      `INSERT INTO funnels (id, site_id, name, steps)
-       SELECT $1, $2, $3, $4::jsonb
+      `INSERT INTO funnels (id, site_id, name, steps, window_days)
+       SELECT $1, $2, $3, $4::jsonb, $6::smallint
        WHERE (SELECT count(*) FROM funnels WHERE site_id = $2) < $5
        ON CONFLICT (site_id, name) DO NOTHING
        RETURNING ${COLUMNS}`,
-      [this.newId(), siteId, input.name, JSON.stringify(steps), MAX_FUNNELS_PER_SITE],
+      [this.newId(), siteId, input.name, JSON.stringify(steps), MAX_FUNNELS_PER_SITE, input.windowDays ?? DEFAULT_WINDOW_DAYS],
     );
     if (rows[0]) return { ok: true, funnel: toFunnel(rows[0]) };
     const { rows: existing } = await this.db.query("SELECT 1 FROM funnels WHERE site_id = $1 AND name = $2", [siteId, input.name]);

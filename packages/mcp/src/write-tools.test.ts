@@ -99,7 +99,17 @@ describe("create_funnel", () => {
     const steps = [{ kind: "page", match: "/pricing" }, { kind: "event", match: "signup", name: "Signed up" }];
     const { data } = await call("create_funnel", { site_id: "s2", name: "Signup", steps });
     expect(writes[0]).toEqual({ method: "createFunnel", siteId: "s2", input: { name: "Signup", steps } });
-    expect(data.funnel).toEqual({ funnel_id: "f9", name: "Signup", steps: [{ kind: "page", match: "/pricing", name: "/pricing" }, { kind: "event", match: "signup", name: "Signed up" }] });
+    expect(data.funnel).toEqual({ funnel_id: "f9", name: "Signup", window_days: 1, steps: [{ kind: "page", match: "/pricing", name: "/pricing" }, { kind: "event", match: "signup", name: "Signed up" }] });
+  });
+
+  it("passes a completion window through and refuses one past 30 days", async () => {
+    const { call, writes } = await setup([READ, WRITE]);
+    const steps = [{ kind: "page", match: "/pricing" }, { kind: "event", match: "signup" }];
+    const { data } = await call("create_funnel", { site_id: "s2", name: "Week", steps, window_days: 7 });
+    expect(writes[0]).toMatchObject({ input: { windowDays: 7 } });
+    expect(data.funnel).toMatchObject({ window_days: 7 });
+    expect((await call("create_funnel", { site_id: "s2", name: "Long", steps, window_days: 31 })).r.isError).toBe(true);
+    expect(writes).toHaveLength(1);
   });
 
   it("needs 2 to 8 steps", async () => {
