@@ -24,6 +24,10 @@ describe("readConfig", () => {
   it("fails fast on missing or weak settings", () => {
     expect(() => readConfig({})).toThrow(/DATABASE_URL, CLICKHOUSE_URL, LOGBEAM_HASH_SECRET/);
     expect(() => readConfig({ ...base, LOGBEAM_HASH_SECRET: "short" })).toThrow(/32/);
+    // On Cloudflare, Hyperdrive and the events queue stand in for DATABASE_URL and the ClickHouse settings.
+    expect(() => readConfig({ LOGBEAM_HASH_SECRET: "x".repeat(32) }, { database: true })).toThrow(/missing CLICKHOUSE_URL$/);
+    expect(() => readConfig({ LOGBEAM_HASH_SECRET: "x".repeat(32) }, { eventsQueue: true })).toThrow(/missing DATABASE_URL$/);
+    expect(readConfig({ LOGBEAM_HASH_SECRET: "x".repeat(32) }, { database: true, eventsQueue: true })).toMatchObject({ databaseUrl: "", clickhouse: { url: "" } });
   });
   it("defaults to no plan limits and a 60s site cache", () => {
     expect(readConfig(base)).toMatchObject({ port: 8787, billing: false, siteCacheMs: 60_000, clickhouse: { user: "default", database: "logbeam" } });

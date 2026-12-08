@@ -1,0 +1,13 @@
+// cdn.logbeam.io: the tracking script (script.js) and its add-ons (vitals.js, scroll.js) as static files on
+// Cloudflare. No Worker code runs: Cloudflare serves public/ straight from its cache. `pnpm cf:deploy` builds
+// packages/script, copies the files into public/ (scripts/build.mjs) and deploys.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "logbeam-cdn",
+  "compatibility_date": "2026-12-01",
+  // The address in every install snippet (DEFAULT_SCRIPT_URL in packages/sites).
+  "routes": [{ "pattern": "cdn.logbeam.io", "custom_domain": true }],
+  "workers_dev": false,
+  "assets": { "directory": "./public", "not_found_handling": "none" },
+  "observability": { "enabled": true }
+}

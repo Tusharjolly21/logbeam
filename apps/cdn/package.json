@@ -1,0 +1,20 @@
+{
+  "name": "@logbeam/cdn",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p .",
+    "cf:deploy": "pnpm --filter @logbeam/script build && node scripts/build.mjs && wrangler deploy"
+  },
+  "dependencies": {
+    "@logbeam/script": "workspace:*"
+  },
+  "devDependencies": {
+    "@logbeam/sites": "workspace:*",
+    "@types/node": "^22.20.7",
+    "wrangler": "^4.171.1"
+  }
+}
