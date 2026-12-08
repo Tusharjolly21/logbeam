@@ -4,6 +4,7 @@ import { accessTokens } from "../mcp";
 import { createAuthenticator } from "../mcp-core";
 import { demoEvents } from "../stats/demo";
 import { createPersonsApi } from "./api";
+import { withDemoIdentities } from "./demo";
 import { ClickHousePersons } from "./clickhouse";
 import { MemoryPersons } from "./memory";
 import type { PersonStore } from "./types";
@@ -20,6 +21,7 @@ function demoPersons(inner: PersonStore): PersonStore {
     get: (_s, p) => inner.get("demo", p),
     events: (_s, p, l, o) => inner.events("demo", p, l, o),
     personOf: (_s, v) => inner.personOf("demo", v),
+    traitsOf: (_s, ids, keys) => inner.traitsOf("demo", ids, keys),
   };
 }
 
@@ -27,7 +29,7 @@ function demoPersons(inner: PersonStore): PersonStore {
 export function personStore(env: NodeJS.ProcessEnv = process.env): PersonStore {
   if (!g.__logbeamPersons) {
     if (env.CLICKHOUSE_URL) g.__logbeamPersons = ClickHousePersons.fromEnv(env);
-    else if (env.LOGBEAM_DEMO_DATA === "1") g.__logbeamPersons = demoPersons(new MemoryPersons(demoEvents("demo")));
+    else if (env.LOGBEAM_DEMO_DATA === "1") g.__logbeamPersons = demoPersons(new MemoryPersons(withDemoIdentities(demoEvents("demo"))));
     else throw new Error("No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data");
   }
   return g.__logbeamPersons;

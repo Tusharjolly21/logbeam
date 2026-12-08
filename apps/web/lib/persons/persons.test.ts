@@ -128,7 +128,7 @@ describe("/api/v1/persons", () => {
   it("answers 500 without details when the store fails", async () => {
     const broken = createPersonsApi({
       auth: { verify: async (s) => TOKENS[s] ?? null },
-      store: { ...store, list: async () => { throw new Error("boom"); }, get: store.get.bind(store), events: store.events.bind(store), personOf: store.personOf.bind(store) },
+      store: { ...store, list: async () => { throw new Error("boom"); }, get: store.get.bind(store), events: store.events.bind(store), personOf: store.personOf.bind(store), traitsOf: store.traitsOf.bind(store) },
       limiter: createMemoryRateLimiter(100),
       logger,
     });

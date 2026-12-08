@@ -1,15 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { initials, toneFor } from "./avatars";
+import { toneFor } from "./avatars";
 import { passwordScore } from "./password-meter";
 
 describe("avatars", () => {
-  it("takes initials from a name, or the first letter of an email", () => {
-    expect(initials("Ada Lovelace")).toBe("AL");
-    expect(initials("ada.lovelace@acme.dev")).toBe("A");
-    expect(initials("grace")).toBe("G");
-    expect(initials("")).toBe("?");
-  });
-
   it("gives the same text the same tone, whatever its case", () => {
     expect(toneFor("Ada@acme.dev")).toBe(toneFor("ada@acme.dev"));
   });

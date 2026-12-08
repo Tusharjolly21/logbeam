@@ -64,6 +64,19 @@ export class ClickHousePersons implements PersonStore {
     return rows.map((r) => ({ personId: r.person_id, firstSeen: iso(r.first_ms), lastSeen: iso(r.last_ms), deviceCount: Number(r.devices) }));
   }
 
+  async traitsOf(siteId: string, personIds: readonly string[], keys: readonly string[]): Promise<Record<string, Record<string, unknown>>> {
+    if (personIds.length === 0 || keys.length === 0) return {};
+    const rows = await this.rows<{ person_id: string; key: string; current: string }>(
+      `SELECT person_id, key, argMax(value, ts) AS current FROM ${this.t.properties}
+       WHERE site_id = {site:String} AND person_id IN {ids:Array(String)} AND key IN {keys:Array(String)}
+       GROUP BY person_id, key`,
+      { site: siteId, ids: [...personIds], keys: [...keys] },
+    );
+    const out: Record<string, Record<string, unknown>> = {};
+    for (const r of rows) (out[r.person_id] ??= {})[r.key] = parseTrait(r.current);
+    return out;
+  }
+
   async get(siteId: string, personId: string): Promise<Person | null> {
     const p = { site: siteId, person: personId };
     const [devices, traits, [activity]] = await Promise.all([

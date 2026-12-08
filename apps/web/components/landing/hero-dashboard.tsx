@@ -7,7 +7,7 @@ import { formatCount, formatRate, percentChange } from "@/lib/format";
 import { HERO_RANGES, heroData, type HeroRange, type HeroRow } from "@/lib/marketing/demo";
 import { BarList } from "../bar-list";
 import { CountUp } from "../count-up";
-import { BounceIcon, ChevronDownIcon, CoinIcon, EyeIcon, FileIcon, GlobeIcon, LinkIcon, PeopleIcon } from "../icons";
+import { BounceIcon, ChevronDownIcon, CoinIcon, EyeIcon, FileIcon, GlobeIcon, LayersIcon, LinkIcon, PeopleIcon } from "../icons";
 import { IconTile } from "../icon-tile";
 import { Kpi } from "../kpi";
 import { LineChart, type ChartMetric } from "../line-chart";
@@ -55,8 +55,8 @@ export function HeroDashboard() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex min-w-0 items-center gap-1.5 text-sm">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[color-mix(in_srgb,var(--tone-teal)_20%,var(--surface-1))] text-[11px] font-semibold text-[var(--tone-teal)]" aria-hidden>
-                A
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[color-mix(in_srgb,var(--tone-teal)_20%,var(--surface-1))] text-[var(--tone-teal)]" aria-hidden>
+                <GlobeIcon width={13} height={13} />
               </span>
               <span className="truncate font-semibold">acme.dev</span>
               <span aria-hidden className="hidden text-muted sm:inline">/</span>
@@ -161,7 +161,9 @@ function Sidebar() {
   return (
     <aside aria-hidden className="hidden w-48 shrink-0 flex-col gap-4 border-r border-line bg-surface-1 p-3 lg:flex">
       <div className="flex items-center gap-2 rounded-xl border border-line px-2.5 py-2 text-[0.8125rem] font-medium">
-        <span className="flex size-5 items-center justify-center rounded-md bg-ink text-[10px] font-semibold text-surface-0">A</span>
+        <span className="flex size-5 items-center justify-center rounded-md bg-ink text-surface-0">
+          <LayersIcon width={11} height={11} />
+        </span>
         <span className="flex-1 truncate">Acme Inc.</span>
         <ChevronDownIcon width={13} height={13} className="text-muted" />
       </div>

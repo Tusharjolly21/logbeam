@@ -73,4 +73,12 @@ describe.skipIf(!url)("people on ClickHouse", () => {
     }
     for (const visitor of ["a1", "a2", "a3", "user:u3", "b1", "z1"]) expect(await ch.personOf("s1", visitor), visitor).toBe(await mem.personOf("s1", visitor));
   });
+
+  it("reads a few traits of several people at once", async () => {
+    for (const keys of [["plan"], ["plan", "seats", "company"], ["nope"], []]) {
+      expect(await ch.traitsOf("s1", ["u1", "u2", "u3", "nobody"], keys), keys.join()).toEqual(await mem.traitsOf("s1", ["u1", "u2", "u3", "nobody"], keys));
+    }
+    expect(await ch.traitsOf("s1", [], ["plan"])).toEqual({});
+    expect((await ch.traitsOf("s1", ["u1"], ["plan", "seats"])).u1).toEqual({ plan: "pro", seats: 1 });
+  });
 });

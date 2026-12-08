@@ -152,6 +152,20 @@ export class MemoryPersons implements PersonStore {
       }));
   }
 
+  async traitsOf(siteId: string, personIds: readonly string[], keys: readonly string[]): Promise<Record<string, Record<string, unknown>>> {
+    const out: Record<string, Record<string, unknown>> = {};
+    const all = this.traits(siteId);
+    for (const id of personIds) {
+      const had = all.get(id);
+      if (!had) continue;
+      for (const k of keys) {
+        const v = had.get(k);
+        if (v) (out[id] ??= {})[k] = parseTrait(v.value);
+      }
+    }
+    return out;
+  }
+
   async personOf(siteId: string, visitorId: string): Promise<string | null> {
     return this.aliases(siteId).find((a) => a.visitorId === visitorId)?.personId ?? null;
   }
