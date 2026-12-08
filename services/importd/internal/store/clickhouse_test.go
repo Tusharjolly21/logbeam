@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tusharjolly21/logbeam/services/importd/internal/daily"
 	"github.com/Tusharjolly21/logbeam/services/importd/internal/importer"
 )
 
@@ -62,5 +63,41 @@ func TestCutoff(t *testing.T) {
 	}
 	if _, err := fakeCH(t, "garbage", 200, &seen).Cutoff(context.Background(), "s1"); err == nil {
 		t.Fatal("accepted garbage")
+	}
+}
+
+func TestInsertDailySendsJSONEachRow(t *testing.T) {
+	var seen []string
+	ch := fakeCH(t, "", 200, &seen)
+	err := ch.InsertDaily(context.Background(), []daily.Row{{SiteID: "s1", ImportID: "imp_1", Date: "2024-01-01", Dimension: "total", Visitors: 3}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(seen[0], "importer:pw INSERT INTO logbeam.imported_daily FORMAT JSONEachRow") || !strings.Contains(seen[0], `"date":"2024-01-01","dimension":"total","key":"","visitors":3`) {
+		t.Fatalf("request %q", seen[0])
+	}
+	if err := ch.InsertDaily(context.Background(), nil); err != nil || len(seen) != 1 {
+		t.Fatal("empty insert should not call ClickHouse")
+	}
+}
+
+func TestCoveredDays(t *testing.T) {
+	var params []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		params = append(params, q.Get("param_site"), q.Get("param_tz"), q.Get("param_first"), q.Get("param_last"), q.Get("readonly"))
+		if !strings.Contains(q.Get("query"), "logbeam.events") || !strings.Contains(q.Get("query"), "logbeam.imported_daily") || !strings.Contains(q.Get("query"), "toDate(ts, {tz:String})") {
+			t.Errorf("query %q", q.Get("query"))
+		}
+		_, _ = w.Write([]byte("2024-01-02\n2024-01-05\n"))
+	}))
+	defer srv.Close()
+	ch := &ClickHouse{URL: srv.URL}
+	got, err := ch.CoveredDays(context.Background(), "s1", "Asia/Kolkata", "2024-01-01", "2024-01-31")
+	if err != nil || len(got) != 2 || !got["2024-01-02"] || !got["2024-01-05"] {
+		t.Fatalf("got %v %v", got, err)
+	}
+	if strings.Join(params, "|") != "s1|Asia/Kolkata|2024-01-01|2024-01-31|1" {
+		t.Fatalf("params %v", params)
 	}
 }

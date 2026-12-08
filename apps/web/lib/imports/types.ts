@@ -1,6 +1,13 @@
-/** Tools whose raw event exports LogBeam can import (services/importd reads them). */
-export const IMPORT_SOURCES = ["umami", "posthog"] as const;
+/** Tools whose exports LogBeam can import (services/importd reads them). */
+export const IMPORT_SOURCES = ["umami", "posthog", "plausible"] as const;
 export type ImportSource = (typeof IMPORT_SOURCES)[number];
+
+/**
+ * Sources that export daily totals rather than raw events. Their imports land in ClickHouse imported_daily,
+ * and their counters count days: rowsImported is days stored, rowsOverlap days LogBeam already had.
+ */
+const DAILY_SOURCES: readonly ImportSource[] = ["plausible"];
+export const importsDays = (source: ImportSource) => DAILY_SOURCES.includes(source);
 
 export const isImportSource = (v: unknown): v is ImportSource => typeof v === "string" && (IMPORT_SOURCES as readonly string[]).includes(v);
 
@@ -57,7 +64,10 @@ export interface ImportStore {
   finishUndo(siteId: string, id: string): Promise<void>;
 }
 
-/** Deletes the events an import stored (events.import_id, db/clickhouse/003_events_import_id.sql). */
+/**
+ * Deletes what an import stored: events tagged with its id (events.import_id, db/clickhouse/003_events_import_id.sql)
+ * and daily totals (imported_daily, db/clickhouse/004_imported_daily.sql).
+ */
 export interface ImportedEventRemover {
   removeImport(siteId: string, importId: string): Promise<void>;
 }

@@ -23,8 +23,8 @@ describe.skipIf(!url)("retention on ClickHouse", () => {
   const store = createMemorySiteStore();
   const ids: Record<"small" | "big", string> = { small: "", big: "" };
 
-  const count = async (where = "1") => {
-    const rs = await admin.query({ query: `SELECT count() AS n FROM ${DB}.events WHERE ${where}`, format: "JSONEachRow" });
+  const count = async (where = "1", table = "events") => {
+    const rs = await admin.query({ query: `SELECT count() AS n FROM ${DB}.${table} WHERE ${where}`, format: "JSONEachRow" });
     return Number((await rs.json<{ n: string }>())[0]!.n);
   };
   /** Mutations are applied in the background on a real server. */
@@ -35,8 +35,10 @@ describe.skipIf(!url)("retention on ClickHouse", () => {
   beforeAll(async () => {
     admin = createClient({ url, database: "default" });
     await admin.command({ query: `DROP DATABASE IF EXISTS ${DB}` });
-    const ddl = readFileSync(new URL("../../../../db/clickhouse/001_events.sql", import.meta.url), "utf8").replaceAll("logbeam.", `${DB}.`).replace("DATABASE IF NOT EXISTS logbeam", `DATABASE IF NOT EXISTS ${DB}`);
-    for (const stmt of ddl.split(";").map((s) => s.trim()).filter(Boolean)) await admin.command({ query: stmt });
+    for (const file of ["001_events.sql", "004_imported_daily.sql"]) {
+      const ddl = readFileSync(new URL(`../../../../db/clickhouse/${file}`, import.meta.url), "utf8").replaceAll("logbeam.", `${DB}.`).replace("DATABASE IF NOT EXISTS logbeam", `DATABASE IF NOT EXISTS ${DB}`);
+      for (const stmt of ddl.split(";").map((s) => s.trim()).filter((s) => s.replace(/^--.*$/gm, "").trim())) await admin.command({ query: stmt });
+    }
 
     const svc = createSiteService(store);
     for (const [key, ws] of [["small", "w-small"], ["big", "w-big"]] as const) {
@@ -61,6 +63,12 @@ describe.skipIf(!url)("retention on ClickHouse", () => {
         row("deleted-site", "2026-12-01 00:00:00.000", 6),
       ],
     });
+    const day = (site_id: string, date: string) => ({ site_id, import_id: "imp", date, dimension: "total", key: "", visitors: 1, pageviews: 1, visits: 1, bounces: 0, visit_duration: 0, events: 0 });
+    await admin.insert({
+      table: `${DB}.imported_daily`,
+      format: "JSONEachRow",
+      values: [day(ids.small, "2025-12-06"), day(ids.small, "2025-12-07"), day(ids.big, "2022-12-06"), day(ids.big, "2022-12-07")],
+    });
     purger = ClickHouseEventPurger.fromEnv({ CLICKHOUSE_URL: url, CLICKHOUSE_DATABASE: DB });
   }, 60_000);
 
@@ -80,8 +88,8 @@ describe.skipIf(!url)("retention on ClickHouse", () => {
     expect(report).toEqual({
       status: "done",
       retention: [
-        { months: 12, cutoff: "2025-12-07T00:00:00.000Z", sites: 1, rows: 2 },
-        { months: 48, cutoff: "2022-12-07T00:00:00.000Z", sites: 1, rows: 1 },
+        { months: 12, cutoff: "2025-12-07T00:00:00.000Z", sites: 1, rows: 3 },
+        { months: 48, cutoff: "2022-12-07T00:00:00.000Z", sites: 1, rows: 2 },
       ],
       orphans: { sites: 1 },
       failedWorkspaces: [],
@@ -90,6 +98,9 @@ describe.skipIf(!url)("retention on ClickHouse", () => {
     expect(await count()).toBe(2);
     expect(await count(`site_id = '${ids.small}' AND ts = '2025-12-07 00:00:00.000'`)).toBe(1);
     expect(await count(`site_id = '${ids.big}' AND ts = '2024-01-01 00:00:00.000'`)).toBe(1);
+    // Imported days are kept from the cutoff's own day on.
+    expect(await count("1", "imported_daily")).toBe(2);
+    expect(await count(`date IN ('2025-12-07', '2022-12-07')`, "imported_daily")).toBe(2);
 
     const again = await runRetention({ sites: store, purger, policy, now: NOW });
     expect(again).toMatchObject({ status: "done", orphans: { sites: 0 } });
@@ -100,6 +111,7 @@ describe.skipIf(!url)("retention on ClickHouse", () => {
     await purger.deleteSites([ids.big]);
     await settled();
     expect(await count(`site_id = '${ids.big}'`)).toBe(0);
+    expect(await count(`site_id = '${ids.big}'`, "imported_daily")).toBe(0);
     expect(await count()).toBe(1);
   });
 });

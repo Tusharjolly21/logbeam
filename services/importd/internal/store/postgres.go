@@ -28,6 +28,8 @@ var (
 type Claimed struct {
 	Source   string
 	SiteHost string
+	// TimeZone is the site's reporting time zone (sites.timezone), an IANA name.
+	TimeZone string
 }
 
 // Claim moves a waiting import to running. Only one upload can claim it, and only one import per site runs.
@@ -37,7 +39,7 @@ func (p *Postgres) Claim(ctx context.Context, importID, siteID, fileName string)
 		UPDATE site_imports i SET status = 'running', started_at = now(), file_name = $3
 		FROM sites s
 		WHERE i.id = $1 AND i.site_id = $2 AND i.status = 'awaiting_upload' AND s.id = i.site_id
-		RETURNING i.source, s.domain`, importID, siteID, fileName).Scan(&c.Source, &c.SiteHost)
+		RETURNING i.source, s.domain, s.timezone`, importID, siteID, fileName).Scan(&c.Source, &c.SiteHost, &c.TimeZone)
 	var pgErr *pgconn.PgError
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):

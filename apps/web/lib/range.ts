@@ -140,3 +140,17 @@ export function endOfLocalDay(instant: Date, timeZone: string): Date {
 export function rangeDays(range: DateRange): { first: string; last: string } {
   return { first: formatLocalDate(localDate(range.start, range.timeZone)), last: formatLocalDate(localDate(new Date(range.end.getTime() - 1), range.timeZone)) };
 }
+
+/**
+ * The local days lying wholly inside the range ("YYYY-MM-DD", both inclusive), or null when there is none.
+ * Imported daily totals have no time of day, so they only count toward days a range covers from start to end.
+ */
+export function wholeDays(range: DateRange): { first: string; last: string } | null {
+  const tz = range.timeZone;
+  let first = localDate(range.start, tz);
+  if (startOfLocalDay(first, tz).getTime() < range.start.getTime()) first = addDays(first, 1);
+  let last = localDate(new Date(range.end.getTime() - 1), tz);
+  if (startOfLocalDay(addDays(last, 1), tz).getTime() > range.end.getTime()) last = addDays(last, -1);
+  const span = { first: formatLocalDate(first), last: formatLocalDate(last) };
+  return span.first <= span.last ? span : null;
+}

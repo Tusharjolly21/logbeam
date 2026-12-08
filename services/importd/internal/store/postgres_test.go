@@ -41,7 +41,7 @@ func TestPostgresJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	for _, f := range []string{"001_auth.sql", "002_sites.sql", "024_site_imports.sql"} {
+	for _, f := range []string{"001_auth.sql", "002_sites.sql", "009_site_timezone.sql", "024_site_imports.sql", "027_plausible_imports.sql"} {
 		sql, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "db", "postgres", f))
 		if err != nil {
 			t.Fatal(err)
@@ -58,14 +58,14 @@ func TestPostgresJobs(t *testing.T) {
 	}
 	exec(`INSERT INTO workspaces (id, name) VALUES ('w1', 'W')`)
 	exec(`INSERT INTO sites (id, workspace_id, domain, name, public_key, allowed_origins) VALUES ('s1', 'w1', 'example.com', 'Example', 'lb_live_x', ARRAY['https://example.com'])`)
-	exec(`INSERT INTO site_imports (id, site_id, source) VALUES ('imp_1', 's1', 'umami'), ('imp_2', 's1', 'posthog')`)
+	exec(`INSERT INTO site_imports (id, site_id, source) VALUES ('imp_1', 's1', 'umami'), ('imp_2', 's1', 'posthog'), ('imp_3', 's1', 'plausible')`)
 
 	p := &Postgres{Pool: pool}
 	if _, err := p.Claim(ctx, "imp_1", "other-site", "f.csv"); !errors.Is(err, ErrNotWaiting) {
 		t.Fatalf("claim for another site: %v", err)
 	}
 	got, err := p.Claim(ctx, "imp_1", "s1", "f.csv")
-	if err != nil || got != (Claimed{Source: "umami", SiteHost: "example.com"}) {
+	if err != nil || got != (Claimed{Source: "umami", SiteHost: "example.com", TimeZone: "UTC"}) {
 		t.Fatalf("claim: %+v %v", got, err)
 	}
 	if _, err := p.Claim(ctx, "imp_1", "s1", "f.csv"); !errors.Is(err, ErrNotWaiting) {

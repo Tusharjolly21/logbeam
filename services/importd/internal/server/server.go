@@ -12,11 +12,13 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/Tusharjolly21/logbeam/services/importd/internal/daily"
 	"github.com/Tusharjolly21/logbeam/services/importd/internal/importer"
 	"github.com/Tusharjolly21/logbeam/services/importd/internal/sources"
 	"github.com/Tusharjolly21/logbeam/services/importd/internal/store"
@@ -46,6 +48,8 @@ type Handler struct {
 	Secret []byte
 	Jobs   Jobs
 	Events Events
+	// Daily stores daily totals from aggregate exports (Plausible). Nil turns those imports off.
+	Daily daily.Sink
 	// Origins may call from a browser (the dashboard's address, e.g. https://logbeam.io).
 	Origins []string
 	// MaxBytes caps the upload as sent (compressed or not). Default DefaultMaxBytes.
@@ -149,6 +153,24 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, status, res)
 	}
 
+	maxBytes := h.MaxBytes
+	if maxBytes <= 0 {
+		maxBytes = DefaultMaxBytes
+	}
+	upload := http.MaxBytesReader(w, r.Body, maxBytes)
+	if job.Source == "plausible" {
+		counts, err := h.importDaily(ctx, claims, job, upload)
+		if err != nil {
+			if !sources.IsFormat(err) && !errors.Is(err, importer.ErrTooLarge) && !isTooBig(err) {
+				log.Printf("importd: import %s: %v", claims.ImportID, err)
+			}
+			finish(statusFor(err), counts, userMessage(err))
+			return
+		}
+		finish(http.StatusOK, counts, "")
+		return
+	}
+
 	cutoff, err := h.Events.Cutoff(ctx, claims.SiteID)
 	if err != nil {
 		log.Printf("importd: cutoff %s: %v", claims.SiteID, err)
@@ -159,11 +181,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		log.Printf("importd: set cutoff %s: %v", claims.ImportID, err)
 	}
 
-	maxBytes := h.MaxBytes
-	if maxBytes <= 0 {
-		maxBytes = DefaultMaxBytes
-	}
-	body, err := maybeGunzip(http.MaxBytesReader(w, r.Body, maxBytes))
+	body, err := maybeGunzip(upload)
 	if err != nil {
 		finish(http.StatusUnprocessableEntity, importer.Counts{}, "The file looks compressed but could not be opened. Upload the .csv, .jsonl or .gz file as exported.")
 		return
@@ -182,6 +200,34 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	finish(http.StatusOK, counts, "")
+}
+
+// importDaily reads an aggregate export. A ZIP needs random access, so the upload is first written to a
+// temporary file (at most MaxBytes), which is removed when the import ends.
+func (h *Handler) importDaily(ctx context.Context, claims token.Claims, job store.Claimed, body io.Reader) (importer.Counts, error) {
+	if h.Daily == nil {
+		return importer.Counts{}, &sources.ErrFormat{Msg: "this server does not take Plausible imports yet"}
+	}
+	f, err := os.CreateTemp("", "importd-*.zip")
+	if err != nil {
+		return importer.Counts{}, err
+	}
+	defer os.Remove(f.Name())
+	defer f.Close()
+	size, err := io.Copy(f, body)
+	if err != nil {
+		return importer.Counts{}, err
+	}
+	reader, err := sources.NewPlausible(f, size, job.SiteHost)
+	if err != nil {
+		return importer.Counts{}, err
+	}
+	return daily.Run(ctx, daily.Job{ImportID: claims.ImportID, SiteID: claims.SiteID, TimeZone: job.TimeZone}, reader, h.Daily, h.Jobs, h.Options)
+}
+
+func isTooBig(err error) bool {
+	var tooBig *http.MaxBytesError
+	return errors.As(err, &tooBig)
 }
 
 func readerFor(job store.Claimed, body io.Reader) (sources.Reader, error) {

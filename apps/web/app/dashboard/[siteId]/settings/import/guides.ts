@@ -42,4 +42,14 @@ export const SOURCE_GUIDES: Record<ImportSource, SourceGuide> = {
     ],
     note: "$pageview events and your own custom events are imported. PostHog's automatic events, such as autocapture clicks and $pageleave, are skipped.",
   },
+  plausible: {
+    name: "Plausible",
+    accept: ".zip,application/zip,application/x-zip-compressed",
+    steps: [
+      "In Plausible, open your site's settings, then Imports & Exports, and choose Export to CSV.",
+      "Plausible emails you a link to a ZIP file when the export is ready. Download it.",
+      "Upload the ZIP below as it is, without unpacking it.",
+    ],
+    note: "Plausible exports daily totals, not single visits, so imported days show in reports without filters: visitors, page views, pages, sources, campaigns, countries, devices, bounce rate and custom events. Filtered reports, goals, funnels and visitor lists use what LogBeam collects. Days are read in this site's time zone, and days LogBeam already has are left out.",
+  },
 };
