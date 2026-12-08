@@ -13,10 +13,14 @@ function chunks<T>(items: readonly T[], size: number): T[][] {
 }
 
 /**
- * Deletes from the `events` table, and from `imported_daily` (daily totals imported from other tools),
+ * Deletes from the `events` table, from `imported_daily` (daily totals imported from other tools), and from
+ * the people tables `person_aliases` and `person_properties` (identify links and traits, 005_persons.sql),
  * with `ALTER TABLE ... DELETE`, which ClickHouse applies in the background as a mutation, so calls return
- * before the rows are gone. The ClickHouse user needs the ALTER DELETE grant on logbeam.events and
- * logbeam.imported_daily (the dashboard's queries are read-only; this client is not).
+ * before the rows are gone. The ClickHouse user needs the ALTER DELETE grant on those four tables (the
+ * dashboard's queries are read-only; this client is not).
+ *
+ * People age out like events: a device link goes once its last signed-in event is older than the retention
+ * period, and a trait once the identify that last set it is.
  */
 export class ClickHouseEventPurger implements EventPurger {
   constructor(private readonly client: ClickHouseClient) {}
@@ -34,7 +38,7 @@ export class ClickHouseEventPurger implements EventPurger {
 
   async isBusy(): Promise<boolean> {
     const [row] = await this.rows<{ n: string | number }>(
-      "SELECT count() AS n FROM system.mutations WHERE database = currentDatabase() AND table IN ('events', 'imported_daily') AND is_done = 0",
+      "SELECT count() AS n FROM system.mutations WHERE database = currentDatabase() AND table IN ('events', 'imported_daily', 'person_aliases', 'person_properties') AND is_done = 0",
       {},
     );
     return Number(row?.n ?? 0) > 0;
@@ -48,6 +52,8 @@ export class ClickHouseEventPurger implements EventPurger {
       for (const [table, where] of [
         ["events", "site_id IN {ids:Array(String)} AND ts < {before:DateTime64(3, 'UTC')}"],
         ["imported_daily", "site_id IN {ids:Array(String)} AND date < toDate({before:DateTime64(3, 'UTC')})"],
+        ["person_aliases", "site_id IN {ids:Array(String)} AND last_seen < {before:DateTime64(3, 'UTC')}"],
+        ["person_properties", "site_id IN {ids:Array(String)} AND ts < {before:DateTime64(3, 'UTC')}"],
       ] as const) {
         // Counting first is cheap on the sorting key and avoids queueing a mutation that would change nothing.
         const [row] = await this.rows<{ n: string | number }>(`SELECT count() AS n FROM ${table} WHERE ${where}`, params);
@@ -62,7 +68,7 @@ export class ClickHouseEventPurger implements EventPurger {
 
   async deleteSites(siteIds: readonly string[]): Promise<void> {
     for (const ids of chunks(siteIds, BATCH)) {
-      for (const table of ["events", "imported_daily"]) {
+      for (const table of ["events", "imported_daily", "person_aliases", "person_properties"]) {
         await this.client.command({ query: `ALTER TABLE ${table} DELETE WHERE site_id IN {ids:Array(String)}`, query_params: { ids } });
       }
     }

@@ -138,10 +138,13 @@ export function createLogBeam(opts: LogBeamOptions) {
       if (!NAME_RE.test(name) || name === "identify" || name === "page_view") return undefined;
       return push({ event_id: env.uuid(), type: "event", name, url: withoutHash(env.location.href), props });
     },
-    /** Product mode only: links this browser to your own user id (no emails or names). */
-    identify(userId: string): string | undefined {
+    /**
+     * Product mode only: links this browser to your own user id (no emails or names). `props` are
+     * facts about that user, such as their plan; a later identify overwrites the keys it sends.
+     */
+    identify(userId: string, props?: Record<string, unknown>): string | undefined {
       if (!product || !userId || userId.length > 128) return undefined;
-      const id = push({ event_id: env.uuid(), type: "identify", url: withoutHash(env.location.href), user_id: userId });
+      const id = push({ event_id: env.uuid(), type: "identify", url: withoutHash(env.location.href), user_id: userId, props });
       if (id) store()?.set(K_USER, userId);
       return id;
     },

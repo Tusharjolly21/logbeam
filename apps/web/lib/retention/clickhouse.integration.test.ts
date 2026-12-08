@@ -35,7 +35,7 @@ describe.skipIf(!url)("retention on ClickHouse", () => {
   beforeAll(async () => {
     admin = createClient({ url, database: "default" });
     await admin.command({ query: `DROP DATABASE IF EXISTS ${DB}` });
-    for (const file of ["001_events.sql", "004_imported_daily.sql"]) {
+    for (const file of ["001_events.sql", "004_imported_daily.sql", "005_persons.sql"]) {
       const ddl = readFileSync(new URL(`../../../../db/clickhouse/${file}`, import.meta.url), "utf8").replaceAll("logbeam.", `${DB}.`).replace("DATABASE IF NOT EXISTS logbeam", `DATABASE IF NOT EXISTS ${DB}`);
       for (const stmt of ddl.split(";").map((s) => s.trim()).filter((s) => s.replace(/^--.*$/gm, "").trim())) await admin.command({ query: stmt });
     }
@@ -69,6 +69,11 @@ describe.skipIf(!url)("retention on ClickHouse", () => {
       format: "JSONEachRow",
       values: [day(ids.small, "2025-12-06"), day(ids.small, "2025-12-07"), day(ids.big, "2022-12-06"), day(ids.big, "2022-12-07")],
     });
+    // People of the small site: one device link and one trait from before its cutoff, one link after it.
+    const alias = (site: string, visitor: string, at: string) =>
+      `SELECT '${site}', '${visitor}', argMinState('u1', toDateTime64('${at}', 3, 'UTC')), toDateTime64('${at}', 3, 'UTC'), toDateTime64('${at}', 3, 'UTC')`;
+    await admin.command({ query: `INSERT INTO ${DB}.person_aliases ${alias(ids.small, "old", "2025-01-01 00:00:00")} UNION ALL ${alias(ids.small, "new", "2026-01-01 00:00:00")}` });
+    await admin.command({ query: `INSERT INTO ${DB}.person_properties VALUES ('${ids.small}', 'u1', 'plan', '"pro"', '2025-01-01 00:00:00.000')` });
     purger = ClickHouseEventPurger.fromEnv({ CLICKHOUSE_URL: url, CLICKHOUSE_DATABASE: DB });
   }, 60_000);
 
@@ -88,7 +93,7 @@ describe.skipIf(!url)("retention on ClickHouse", () => {
     expect(report).toEqual({
       status: "done",
       retention: [
-        { months: 12, cutoff: "2025-12-07T00:00:00.000Z", sites: 1, rows: 3 },
+        { months: 12, cutoff: "2025-12-07T00:00:00.000Z", sites: 1, rows: 5 },
         { months: 48, cutoff: "2022-12-07T00:00:00.000Z", sites: 1, rows: 2 },
       ],
       orphans: { sites: 1 },
@@ -101,6 +106,10 @@ describe.skipIf(!url)("retention on ClickHouse", () => {
     // Imported days are kept from the cutoff's own day on.
     expect(await count("1", "imported_daily")).toBe(2);
     expect(await count(`date IN ('2025-12-07', '2022-12-07')`, "imported_daily")).toBe(2);
+    // People age out with their last signed-in event, traits with the identify that set them.
+    expect(await count("1", "person_aliases")).toBe(1);
+    expect(await count("visitor_id = 'new'", "person_aliases")).toBe(1);
+    expect(await count("1", "person_properties")).toBe(0);
 
     const again = await runRetention({ sites: store, purger, policy, now: NOW });
     expect(again).toMatchObject({ status: "done", orphans: { sites: 0 } });
@@ -113,5 +122,8 @@ describe.skipIf(!url)("retention on ClickHouse", () => {
     expect(await count(`site_id = '${ids.big}'`)).toBe(0);
     expect(await count(`site_id = '${ids.big}'`, "imported_daily")).toBe(0);
     expect(await count()).toBe(1);
+    await purger.deleteSites([ids.small]);
+    await settled();
+    expect(await count("1", "person_aliases")).toBe(0);
   });
 });
