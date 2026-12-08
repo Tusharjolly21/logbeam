@@ -9,17 +9,19 @@ import type { ReactNode } from "react";
 import { BarList } from "./bar-list";
 import { Card } from "./card";
 import { dimensionMark } from "./dimension-mark";
-import { EyeIcon, FileIcon, GlobeIcon, LinkIcon, MonitorIcon } from "./icons";
+import { ArrowRightIcon, EyeIcon, FileIcon, GlobeIcon, LinkIcon, MonitorIcon } from "./icons";
+import { CARD_LIMIT, DETAILS_PARAM } from "@/lib/dashboard/details";
+import Link from "next/link";
 import { WorldMap } from "./world-map";
 
-const PANEL_TONE: Record<Panel["id"], Tone> = {
+export const PANEL_TONE: Record<Panel["id"], Tone> = {
   pages: "blue",
   sources: "red",
   devices: "purple",
   countries: "teal",
 };
 
-const PANEL_ICON: Record<Panel["id"], ReactNode> = {
+export const PANEL_ICON: Record<Panel["id"], ReactNode> = {
   pages: <FileIcon />,
   sources: <LinkIcon />,
   devices: <MonitorIcon />,
@@ -30,10 +32,11 @@ const PANEL_ICON: Record<Panel["id"], ReactNode> = {
 export function BreakdownCard({
   panel,
   tab,
-  rows,
+  rows: allRows,
   params,
   basePath,
   filterable = false,
+  viewAll = false,
 }: {
   panel: Panel;
   tab: PanelTab;
@@ -42,7 +45,14 @@ export function BreakdownCard({
   basePath: string;
   /** Each row links to the same page filtered by it. */
   filterable?: boolean;
+  /**
+   * Offer "View all" (the `?details=` drawer). The card shows CARD_LIMIT rows; pass one more than
+   * that, and the link appears only when that extra row shows there is more to see.
+   */
+  viewAll?: boolean;
 }) {
+  const more = viewAll && allRows.length > CARD_LIMIT;
+  const rows = viewAll ? allRows.slice(0, CARD_LIMIT) : allRows;
   const tabs = panel.tabs.map((t) => ({
     label: t.label,
     // The first tab is the default, so it gets the shorter URL.
@@ -82,6 +92,14 @@ export function BreakdownCard({
         href={filterable ? filterHref : undefined}
         mark={(key) => dimensionMark(tab.dimension, key, { remote: icons })}
       />
+      {more && (
+        <div className="mt-3 flex justify-end">
+          <Link href={hrefWith(basePath, params, { [DETAILS_PARAM]: tab.dimension })} scroll={false} className="btn btn-sm gap-1.5 text-muted">
+            View all
+            <ArrowRightIcon />
+          </Link>
+        </div>
+      )}
     </Card>
   );
 }

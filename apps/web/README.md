@@ -168,6 +168,10 @@ Click any row in the overview panels (a source, page, country, device...) to fil
 
 A filter picks visits (a visitor's page views on one day in the site's time zone): entry dimensions by the visit's first page view, `exit_page` by its last, and page-view dimensions (page, hostname, device, browser, OS, country) by any page view. Page-view filters also narrow the page views counted, so "Page is /pricing" counts views of /pricing, while Sources shows where those visits came from and bounce rate covers the whole visits. Rules in `lib/stats/filters.ts`; both adapters are checked against each other in the parity test. Custom events, active times and revenue are not filtered yet.
 
+## View all
+
+A report card on the overview shows its top 10 rows; when there are more, "View all" opens the whole list of the selected tab in a drawer (`?details=<dimension>`, such as `?details=utm_campaign`, server-rendered so the link can be shared). It loads up to 500 rows ranked by visitors and shows each row's visitors, page views and share of all the period's visitors (pages can add up to more than 100%, as one visitor can see many pages). A search box narrows the list as you type, matching the shown name or the stored value (so "germany" and "DE" both find Germany). Clicking a row filters the report by it and closes the drawer. Active filters apply to the list too. Logic in `lib/dashboard/details.ts`.
+
 ## Sessions list
 
 The Visitors page has a Sessions tab: every session of the period (a visitor's activity with no gap over 30 minutes, within one day, the same rule as bounce rate and visit duration), newest first, with where it came from, the landing page, device, page views, events and duration. A row opens a drawer (`?session=<start ms>~<visitor id>`, server-rendered, so it works without JavaScript and can be shared) with the source, UTM tags, entry and exit page, and the session's steps as a timeline, plus a link to the visitor's whole journey. `StatsSource.sessions` is in both adapters and covered by the parity test.
