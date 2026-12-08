@@ -10,7 +10,7 @@ import { ClickHouseImported, MemoryImported, type ImportedDailyRow } from "./imp
  *
  *   CLICKHOUSE_PARITY_URL=http://localhost:8123 pnpm --filter @logbeam/web test
  *
- * Skipped when the variable is not set, so CI does not need ClickHouse.
+ * CI sets it (a ClickHouse service in .github/workflows/ci.yml); skipped locally when it is not set.
  */
 const url = process.env.CLICKHOUSE_PARITY_URL;
 const DB = "logbeam_imported_test";
