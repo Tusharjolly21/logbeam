@@ -23,5 +23,11 @@ export function createMemoryAlertStore(max = MAX_ALERTS_PER_SITE, now: () => Dat
       a.lastFiredAt = at;
       return true;
     },
+    async remove(siteId, id) {
+      const i = alerts.findIndex((a) => a.id === id && a.siteId === siteId);
+      if (i < 0) return false;
+      alerts.splice(i, 1);
+      return true;
+    },
   };
 }

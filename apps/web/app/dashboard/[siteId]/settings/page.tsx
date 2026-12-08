@@ -19,7 +19,7 @@ import { crawlerKeys } from "@/lib/crawler-keys";
 import { ShareForm } from "./share-form";
 import { DeleteSiteForm, SiteSettingsForm } from "./settings-forms";
 import { BrandMark } from "@/components/brand-chip";
-import { BotIcon, CardIcon, CodeIcon, CoinIcon, InboxIcon, SettingsIcon, ShareIcon, ShieldIcon, SparkleIcon, TrashIcon } from "@/components/icons";
+import { BellIcon, BotIcon, CardIcon, CodeIcon, CoinIcon, InboxIcon, SettingsIcon, ShareIcon, ShieldIcon, SparkleIcon, TrashIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
 
 export const dynamic = "force-dynamic";
@@ -216,6 +216,16 @@ export default async function SiteSettingsPage({
         </div>
         <Link href={`/dashboard/${site.id}/settings/exclusions`} className="btn btn-sm">
           Manage rules
+        </Link>
+      </section>
+
+      <section id="alerts" className={`${section} flex scroll-mt-24 flex-wrap items-center justify-between gap-4`}>
+        <div className="max-w-xl">
+          <SectionTitle icon={<BellIcon />} tone="orange">Traffic alerts</SectionTitle>
+          <p className="mt-1 text-sm leading-relaxed text-muted">Get an email, a Slack message or a webhook when traffic spikes or suddenly drops.</p>
+        </div>
+        <Link href={`/dashboard/${site.id}/settings/alerts`} className="btn btn-sm">
+          Manage alerts
         </Link>
       </section>
 

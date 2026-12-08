@@ -6,12 +6,14 @@ import { createSecretBox } from "@logbeam/sites";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAlertsApi } from "./api";
+import { createAlert } from "./create";
 import { createAlertDelivery, signature, type DeliveryDeps } from "./deliver";
 import { createAlertEngine, type AlertEvent } from "./engine";
 import { createMemoryAlertStore } from "./memory-store";
 import { createPostgresAlertStore } from "./postgres-store";
 import { DROP_COOLDOWN_MS, SPIKE_COOLDOWN_MS, type AlertStore, type NewAlert, type TrafficAlert } from "./types";
 import { parseAlertInput, safeUrl } from "./validate";
+import { alertFormError, alertRule, toAlertRow } from "./view";
 
 const box = createSecretBox(randomBytes(32));
 const now = new Date("2026-12-08T12:00:00Z");
@@ -292,7 +294,60 @@ describe.skipIf(!url)("postgres alert store", () => {
     expect((await store.listAll()).find((x) => x.id === id)!.lastFiredAt).toEqual(now);
     expect(await store.markFired(id, null, now)).toBe(true);
     await expect(pool.query("INSERT INTO site_alerts (id, site_id, kind, threshold, channel) VALUES ('x', 's1', 'spike', 1, 'slack')")).rejects.toThrow();
+    expect(await store.remove("other-site", id)).toBe(false);
+    expect(await store.remove("s1", id)).toBe(true);
+    expect(await store.remove("s1", id)).toBe(false);
+    expect((await store.list("s1")).map((x) => x.kind)).toEqual(["drop"]);
     await pool.query("DELETE FROM sites WHERE id = 's1'");
     expect(await store.listAll()).toEqual([]);
+  });
+});
+
+describe("memory alert store remove", () => {
+  it("removes only an alert of the given site", async () => {
+    const store = createMemoryAlertStore();
+    const added = await store.add("s1", { kind: "spike", threshold: 5, channel: "email", targetSealed: null, targetHint: "", secretSealed: null });
+    if (!added.ok) throw new Error("add failed");
+    expect(await store.remove("s2", added.alert.id)).toBe(false);
+    expect(await store.remove("s1", added.alert.id)).toBe(true);
+    expect(await store.list("s1")).toEqual([]);
+  });
+});
+
+describe("createAlert", () => {
+  const input = { kind: "drop" as const, threshold: 10, channel: "webhook" as const, target: "https://hooks.example.com/logbeam" };
+  it("seals the URL, keeps its host and makes a signing secret for webhooks", async () => {
+    const box = createSecretBox(randomBytes(32));
+    const store = createMemoryAlertStore();
+    const r = await createAlert(store, box, "s1", input);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.signingSecret).toMatch(/^whsec_/);
+    expect(r.alert.targetHint).toBe("hooks.example.com");
+    expect(box.open(r.alert.targetSealed!)).toBe(input.target);
+    expect(box.open(r.alert.secretSealed!)).toBe(r.signingSecret);
+  });
+  it("refuses URL channels without a secrets key, and says when the site is full", async () => {
+    expect(await createAlert(createMemoryAlertStore(), null, "s1", input)).toMatchObject({ ok: false, reason: "no_secrets_key" });
+    const full = createMemoryAlertStore(0);
+    expect(await createAlert(full, null, "s1", { ...input, channel: "email", target: "" })).toMatchObject({ ok: false, reason: "limit" });
+  });
+});
+
+describe("alert settings view", () => {
+  it("describes rules and destinations without the URL", () => {
+    expect(alertRule("spike", 1500)).toBe("1,500 or more visitors within 30 minutes");
+    expect(alertRule("drop", 20)).toMatch(/^Fewer than 20 visitors in 24 hours/);
+    const row = toAlertRow({ id: "a", siteId: "s1", kind: "spike", threshold: 5, channel: "slack", targetSealed: "sealed", targetHint: "hooks.slack.com", secretSealed: null, createdAt: now, lastFiredAt: now });
+    expect(row).toEqual({ id: "a", kind: "spike", channel: "slack", rule: "5 or more visitors within 30 minutes", destination: "Slack · hooks.slack.com", lastFiredAt: now.toISOString() });
+    expect(JSON.stringify(row)).not.toContain("sealed");
+  });
+  it("turns API messages into form messages", () => {
+    const err = (body: Record<string, unknown>) => {
+      const r = parseAlertInput(body);
+      return r.ok ? "" : alertFormError(r.error);
+    };
+    expect(err({ kind: "spike", threshold: 0, channel: "email" })).toBe("Enter a whole number of visitors, 1 or more.");
+    expect(err({ kind: "spike", threshold: 5, channel: "slack", target: "https://example.com/x" })).toMatch(/^Paste a Slack incoming webhook URL/);
+    expect(err({ kind: "spike", threshold: 5, channel: "webhook", target: "http://example.com/x" })).toBe("Paste a public https:// address.");
   });
 });
