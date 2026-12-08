@@ -172,7 +172,10 @@ describe("ClickHouseStats", () => {
     const q = calls[0]!.query;
     expect(q).toContain("type IN ('pageview', 'event')");
     expect(q).toContain("quantileExactLowIf(0.5)");
-    expect(q).toContain("PARTITION BY visitor_id, toDate(ts, {tz:String})");
+    expect(q).toContain("toDate(ts, {tz:String}) AS d");
+    expect(q).toContain("PARTITION BY visitor_id, d ORDER BY ts, event_id");
+    // ClickHouse leaves query parameters inside a window definition unset, so none may appear there.
+    expect(q).not.toMatch(/OVER \([^)]*\{/);
     expect(q).toContain("> 1800000");
     expect(q).not.toMatch(/\bFINAL\b/);
     expect(calls[0]!.query_params).toMatchObject({ site: "s1" });
@@ -249,5 +252,26 @@ describe("ClickHouseStats", () => {
     expect(e).toMatchObject({ id: "e1", ts: "2026-12-04T09:00:00.000Z", type: "event", name: "signup", props: { plan: "pro" } });
     expect(calls[0]!.query).not.toContain("v'1");
     expect(calls[0]!.query_params).toMatchObject({ visitor: "v'1", limit: 100, start: "2026-12-01 00:00:00.000", end: "2026-12-05 00:00:00.000" });
+  });
+
+  it("binds filter values and property names as parameters, never in the SQL text", async () => {
+    const { client, calls } = fakeClient([{ pageviews: "1", visitors: "1" }]);
+    const evil = "x' OR 1=1 --";
+    await new ClickHouseStats(client).summary("s1", range, [
+      { dimension: "country", op: "is_not", value: evil },
+      { dimension: "prop", property: "plan", op: "is_not", value: evil },
+      { dimension: "prop", property: "seats", op: "contains", value: "3" },
+    ]);
+    const { query, query_params } = calls[0]!;
+    expect(query).not.toContain(evil);
+    expect(query).not.toContain("plan");
+    expect(query_params).toMatchObject({ fv0: evil, fv1: evil, fp1: "plan", fv2: "3", fp2: "seats" });
+    // Dimension filters pick visits by their page views; property filters by all their events.
+    expect(query).toContain("country != {fv0:String}");
+    expect(query).toContain("type IN ('pageview', 'event')");
+    // "is not" on a property keeps visits with no matching event.
+    expect(query).toContain("JSONExtractRaw(props, {fp1:String})) = {fv1:String}) = 0");
+    expect(query).toContain("positionCaseInsensitiveUTF8(if(JSONType(props, {fp2:String})");
+    expect(query).toContain("{fv2:String}) > 0) > 0");
   });
 });

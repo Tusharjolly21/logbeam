@@ -35,6 +35,27 @@ The hosted cloud runs the collector as a Cloudflare Worker: `src/worker.ts`, `wr
 - **Events queue:** accepted rows go on the Cloudflare Queue `logbeam-events` (binding `EVENTS_QUEUE`, `src/queue.ts`), packed into messages under Cloudflare's 128 KB cap, and the request is answered `202` once the queue has them. If the queue refuses, the answer is `503` with `retry-after`. [`apps/ingestd-worker`](../ingestd-worker/README.md) drains the queue into ClickHouse through the Go ingestion service, with retries and a dead-letter queue, so a slow, sleeping or down ClickHouse no longer loses visits. Without the binding, rows go straight to ClickHouse.
 - **Rate limit:** `POST /v1/events` is capped per site and visitor address by the `EVENTS_LIMITER` rate limiting binding (600 a minute in each Cloudflare location), answering `429` past it. The address is only a counter key inside Cloudflare. If the limiter fails, requests go through.
 
+## Traffic filter
+
+Before anything is stored, `src/shield/shield.ts` drops traffic that is not a person, with a quiet `202` so the sender does not retry:
+
+- **Bots by user agent** (`isBot` in `packages/shared`): crawlers, headless and automated browsers (Selenium, Puppeteer, Playwright, PhantomJS), link previews, uptime and speed checkers, and HTTP libraries.
+- **Data-center networks**: the network number (ASN) Cloudflare attaches to each request (`request.cf.asn`) is checked against about 950 hosting and data-center networks (`src/shield/datacenter-asns.ts`, from X4BNet's MIT-licensed list). Real people rarely browse from a data center; scrapers and fake-traffic tools nearly always do. Privacy relays are kept: iCloud Private Relay (Akamai, Fastly) and Cloudflare WARP are never treated as data centers. The visitor's address is not read for this. The Node server has no network number, so this check only runs on the Worker.
+- **Referrer spam**: events whose referrer is one of about 2,350 known spam domains or their subdomains (`src/shield/referrer-spam.ts`, Matomo's public-domain list) are skipped; the rest of the request is kept.
+
+Refresh both lists with `pnpm --filter @logbeam/collector shield:update` and review the diff before committing: a wrong entry drops real visits.
+
+## Site exclusion rules
+
+Each site can also drop traffic its owner does not want counted (`packages/sites/src/exclusions.ts`, table `db/postgres/029_site_exclusions.sql`), up to 100 rules:
+
+- `ip`: one address or a CIDR range, IPv4 or IPv6 (`203.0.113.7`, `2001:db8::/48`), for the owner's own visits. The address is compared in memory and never stored; IPv4-mapped IPv6 counts as IPv4.
+- `country`: a two-letter code.
+- `path`: a page pattern, `*` for one segment and `**` for any number (`/admin/**` also matches `/admin`).
+- `hostname`: an exact host, or `*.example.com` for every subdomain (staging and preview deploys).
+
+Address and country rules are checked once per request, before the rate and plan limits, and answer the same quiet `202` as the traffic filter, so excluded visits cost no quota. Path and hostname rules skip single events. The rules load with the site and share its cache, so a new rule applies within 60 seconds; past data is not changed. Rules are managed with `GET`/`POST /api/v1/exclusions` in the web app.
+
 ## Site lookup
 
 The project key in each request is resolved through a cache (`createSiteLookup` in `packages/sites`), so events cost no database query:

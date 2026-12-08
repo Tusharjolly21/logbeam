@@ -3,7 +3,7 @@ import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import { activeTimesWindow, localWeekdayHour, toActiveTimes, type ActiveHourRow, type ActiveTimes } from "./active-times";
 import { isAiHost } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
-import { matchesFilter, narrowsViews, type Filter } from "./filters";
+import { isNegated, matchesFilter, narrowsViews, PROP, type Filter } from "./filters";
 import { fillEventSeries, fillSeries } from "./series";
 import { pathPatternToRegex } from "../goals/pattern";
 import type { GoalMatcher } from "../goals/types";
@@ -95,11 +95,18 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
     if (filters.length === 0) return { visits: all, views: all, keep: () => true };
     const chosen = new Set<string>();
     const visit = visitKey(range.timeZone);
-    for (const [key, evs] of groupBy(all, visit)) if (filters.every((f) => visitMatches(evs, f))) chosen.add(key);
+    const dims = filters.filter((f) => f.dimension !== PROP);
+    const props = filters.filter((f) => f.dimension === PROP);
+    for (const [key, evs] of groupBy(all, visit)) if (dims.every((f) => visitMatches(evs, f))) chosen.add(key);
+    if (props.length) {
+      // Property filters look at every event of the visit, custom events included. Mirrors propVisitCondition in clickhouse.ts.
+      const withEvents = groupBy([...all, ...this.select(siteId, range, "event")], visit);
+      for (const key of [...chosen]) if (!props.every((f) => propVisitMatches(withEvents.get(key) ?? [], f))) chosen.delete(key);
+    }
     const keep = (ev: StoredEvent) => chosen.has(visit(ev));
     const visits = all.filter(keep);
-    const narrow = filters.filter(narrowsViews);
-    return { visits, views: visits.filter((ev) => narrow.every((f) => matchesFilter(READ[f.dimension](ev), f))), keep };
+    const narrow = dims.filter(narrowsViews);
+    return { visits, views: visits.filter((ev) => narrow.every((f) => matchesFilter(READ[f.dimension as Dimension](ev), f))), keep };
   }
 
   private customEvents(siteId: string, range: DateRange, name: string): StoredEvent[] {
@@ -409,7 +416,15 @@ function pickView(evs: StoredEvent[], which: "first" | "last"): StoredEvent {
 }
 
 /** Mirrors visitCondition in clickhouse.ts. */
+/** A visit meets a property filter when one of its events has the value; the negated operators when none has it. */
+function propVisitMatches(evs: StoredEvent[], f: Filter): boolean {
+  const positive: Filter = { ...f, op: f.op === "is_not" ? "is" : f.op === "not_contains" ? "contains" : (f.op ?? "is") };
+  const any = evs.some((ev) => matchesFilter(propValue(ev.props, f.property ?? ""), positive));
+  return isNegated(f.op) ? !any : any;
+}
+
 function visitMatches(evs: StoredEvent[], f: Filter): boolean {
+  if (f.dimension === PROP) return propVisitMatches(evs, f);
   const read = READ[f.dimension];
   switch (ATTRIBUTION[f.dimension]) {
     case "entry":

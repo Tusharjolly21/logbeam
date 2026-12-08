@@ -26,13 +26,15 @@ GROUP BY visitor_id, d, session_no`;
  * `columns` are constant column names, never user input.
  */
 export function sessionEventsSql(table: string, where: string, columns: readonly string[] = []): string {
-  const w = `PARTITION BY visitor_id, toDate(ts, {tz:String}) ORDER BY ts, event_id`;
+  // ClickHouse does not substitute query parameters inside a window's PARTITION BY ("Query parameter `tz`
+  // was not set"), so the local day is computed in the innermost query and the windows use the column.
+  const w = `PARTITION BY visitor_id, d ORDER BY ts, event_id`;
   const extra = columns.map((c) => `, ${c}`).join("");
   return `SELECT visitor_id, d, ts, type, event_id${extra},
-         sum(is_new) OVER (PARTITION BY visitor_id, d ORDER BY ts, event_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS session_no
+         sum(is_new) OVER (${w} ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS session_no
   FROM (
-    SELECT visitor_id, toDate(ts, {tz:String}) AS d, ts, type, event_id${extra},
+    SELECT visitor_id, d, ts, type, event_id${extra},
            if(toUnixTimestamp64Milli(ts) - toUnixTimestamp64Milli(lagInFrame(ts, 1, ts) OVER (${w} ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)) > ${SESSION_GAP_SECONDS * 1000}, 1, 0) AS is_new
-    FROM ${table} WHERE ${where}
+    FROM (SELECT visitor_id, toDate(ts, {tz:String}) AS d, ts, type, event_id${extra} FROM ${table} WHERE ${where})
   )`;
 }
