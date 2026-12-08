@@ -1,15 +1,17 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Tone } from "@/lib/dashboard/marks";
-import { formatCount } from "@/lib/format";
+import { formatCount, formatRate } from "@/lib/format";
 import { EmptyState } from "./card";
 import { InboxIcon, PersonIcon } from "./icons";
 
 export interface BarRow {
   key: string;
   visitors: number;
-  /** Page views or events, shown in the last column. */
+  /** Page views or events, shown in the count column. */
   count: number;
+  /** Conversion rate 0..1 (null when unknown), shown in a last column when the list has `rateLabel`. */
+  rate?: number | null;
 }
 
 /** Column title with an optional 13px icon. */
@@ -31,6 +33,7 @@ export function BarList({
   mark,
   keyIcon,
   countIcon,
+  rateLabel,
 }: {
   rows: BarRow[];
   keyLabel: string;
@@ -45,6 +48,8 @@ export function BarList({
   /** Line icons in the column headers, before the key and count titles. */
   keyIcon?: ReactNode;
   countIcon?: ReactNode;
+  /** Adds a rate column with this title (e.g. "Conv. rate"), filled from each row's `rate`. */
+  rateLabel?: string;
 }) {
   if (rows.length === 0) return <EmptyState icon={<InboxIcon />} title="No data for this period">Try a longer date range.</EmptyState>;
   const max = Math.max(1, ...rows.map((r) => r.visitors));
@@ -70,6 +75,7 @@ export function BarList({
               {countLabel}
             </span>
           </th>
+          {rateLabel && <th className="w-20 pb-2 text-right font-medium">{rateLabel}</th>}
         </tr>
       </thead>
       <tbody>
@@ -99,6 +105,11 @@ export function BarList({
               </td>
               <td className="tabular text-right font-medium">{formatCount(r.visitors)}</td>
               <td className="tabular text-right text-muted">{formatCount(r.count)}</td>
+              {rateLabel && (
+                <td className="text-right">
+                  <span className="tabular inline-block rounded-full bg-good/10 px-2 py-0.5 text-xs font-semibold text-good">{formatRate(r.rate ?? null)}</span>
+                </td>
+              )}
             </tr>
           );
         })}

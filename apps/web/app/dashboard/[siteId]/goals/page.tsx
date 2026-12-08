@@ -50,7 +50,7 @@ export default async function GoalsPage({ params, searchParams }: { params: Prom
             <GoalsTable
               report={report}
               siteId={site.id}
-              visitorsHref={(goalId) => hrefWith(`/dashboard/${site.id}/visitors`, { range: query.range, from: query.from, to: query.to }, { goal: goalId })}
+              detailHref={(goalId) => hrefWith(`/dashboard/${site.id}/goals/${goalId}`, { range: query.range, from: query.from, to: query.to }, {})}
             />
           </Card>
         )}

@@ -16,3 +16,16 @@ export function fillEventSeries(range: DateRange, points: readonly { t: string; 
   const byT = new Map(points.map((p) => [new Date(p.t).toISOString(), p.events]));
   return buckets(range, now).map((b) => ({ t: b.toISOString(), events: byT.get(b.toISOString()) ?? 0 }));
 }
+
+/** Goal visitors and conversions per bucket, with zeros for empty buckets. Same buckets as `fillSeries`. */
+export function fillGoalSeries(
+  range: DateRange,
+  points: readonly { t: string; visitors: number; conversions: number }[],
+  now: Date = new Date(),
+): { t: string; visitors: number; conversions: number }[] {
+  const byT = new Map(points.map((p) => [new Date(p.t).toISOString(), p]));
+  return buckets(range, now).map((b) => {
+    const p = byT.get(b.toISOString());
+    return { t: b.toISOString(), visitors: p?.visitors ?? 0, conversions: p?.conversions ?? 0 };
+  });
+}

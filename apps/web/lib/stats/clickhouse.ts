@@ -6,7 +6,7 @@ import { AI_HOSTS } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isNegated, narrowsViews, PROP, type Filter } from "./filters";
 import { reachedPerStep } from "./funnel";
-import { fillEventSeries, fillSeries } from "./series";
+import { fillEventSeries, fillGoalSeries, fillSeries } from "./series";
 import type { GoalMatcher } from "../goals/types";
 import { pathPatternToRegex } from "../goals/pattern";
 import { paymentRows } from "../revenue/sql";
@@ -15,7 +15,7 @@ import { ATTRIBUTION_LOOKBACK_DAYS, BUYER_DIMENSIONS, type AttributionBy, type A
 import { parseProps } from "./props";
 import { sessionEventsSql, sessionsSql } from "./sessions-sql";
 import type { Engagement } from "./sessions";
-import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
+import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalDetail, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
 import { DEFAULT_VISITOR_SORT, type VisitorSort } from "./visitor-sort";
 
 /**
@@ -621,6 +621,54 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
       params(siteId, range, values),
     );
     return goals.map((_, i) => ({ visitors: Number(r?.[`v${i}`] ?? 0), conversions: Number(r?.[`c${i}`] ?? 0) }));
+  }
+
+  async goalDetail(siteId: string, range: DateRange, goal: GoalMatcher, limit: number, now: Date = new Date()): Promise<GoalDetail> {
+    const values: Record<string, string> = {};
+    const [cond] = goalConditions([goal], values);
+    const p = params(siteId, range, { ...values, limit });
+    const where = `${IN_RANGE} AND type IN ('pageview', 'event') AND ${cond}`;
+    const bucket = range.interval === "hour" ? "toStartOfHour(ts, {tz:String})" : "toStartOfDay(ts, {tz:String})";
+    const [[totals], series, pages, sources, devices, countries] = await Promise.all([
+      this.goalConversions(siteId, range, [goal]),
+      // Per bucket and local day, so visitors follow the daily rule inside a bucket too.
+      this.rows<{ t: string; visitors: string; conversions: string }>(
+        `SELECT t, sum(v) AS visitors, sum(c) AS conversions FROM (
+           SELECT formatDateTime(${bucket}, '%Y-%m-%dT%H:%i:%SZ', 'UTC') AS t, toDate(ts, {tz:String}) AS d,
+                  uniqExact(visitor_id) AS v, uniqExact(event_id) AS c
+           FROM ${this.table} WHERE ${where}
+           GROUP BY t, d
+         )
+         GROUP BY t`,
+        p,
+      ),
+      this.eventRows("path", where, p),
+      // Visits (visitor-days) that converted, grouped by the source of their first page view.
+      this.rows<{ key: string; events: string; visitors: string }>(
+        `SELECT src AS key, sum(c) AS events, count() AS visitors FROM (
+           SELECT toDate(ts, {tz:String}) AS d, visitor_id,
+                  uniqExactIf(event_id, ${cond}) AS c,
+                  argMinIf(${SOURCE}, ts, type = 'pageview') AS src
+           FROM ${this.table}
+           WHERE ${IN_RANGE} AND (type = 'pageview' OR ${cond})
+           GROUP BY d, visitor_id
+           HAVING c > 0
+         )
+         GROUP BY key ORDER BY visitors DESC, events DESC, key ASC
+         LIMIT {limit:UInt32}`,
+        p,
+      ),
+      this.eventRows("device", where, p),
+      this.eventRows("country", where, p),
+    ]);
+    return {
+      ...totals!,
+      series: fillGoalSeries(range, series.map((r) => ({ t: r.t, visitors: Number(r.visitors), conversions: Number(r.conversions) })), now),
+      pages,
+      sources: sources.map((r) => ({ key: r.key, events: Number(r.events), visitors: Number(r.visitors) })),
+      devices,
+      countries,
+    };
   }
 
   /**

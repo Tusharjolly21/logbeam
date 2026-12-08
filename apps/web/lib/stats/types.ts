@@ -110,9 +110,26 @@ export interface GoalResult {
   conversions: number;
 }
 
+/** Everything the goal page shows about one goal over a period. Rows are ranked like EventRow lists; `events` there are conversions. */
+export interface GoalDetail extends GoalResult {
+  /** Converting visitors and conversions per bucket (hours for one day, days otherwise), zero where none. */
+  series: { t: string; visitors: number; conversions: number }[];
+  /** Where it happened: the matching page (page goals) or the page the event was sent from (event goals). */
+  pages: EventRow[];
+  /**
+   * Visits (visitor-days) that converted, under the source of their first page view ("" for direct or no
+   * page view). `visitors` here counts visits, the same unit as the Sources breakdown.
+   */
+  sources: EventRow[];
+  devices: EventRow[];
+  countries: EventRow[];
+}
+
 export interface GoalStats {
   /** One result per goal, in the same order. Computed in one pass over the range. */
   goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]>;
+  /** The goal page: totals, chart, and where conversions happened and came from. Lists hold at most `limit` rows. */
+  goalDetail(siteId: string, range: DateRange, goal: GoalMatcher, limit: number, now?: Date): Promise<GoalDetail>;
 }
 
 export interface FunnelCounts {
