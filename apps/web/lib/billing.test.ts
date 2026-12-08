@@ -25,7 +25,8 @@ function status(over: { sub?: Partial<Subscription> | null; used?: number; sourc
       ? null
       : {
           workspaceId: "w1", planId: plan.id, interval: "month", status: "active", provider: "dodo", providerSubscriptionId: "sub_1",
-          providerCustomerId: "cus_1", trialEndsAt: null, currentPeriodEnd: new Date("2027-01-04T00:00:00Z"), lastEventAt: NOW, ...over.sub,
+          providerCustomerId: "cus_1", trialEndsAt: null, currentPeriodEnd: new Date("2027-01-04T00:00:00Z"), cancelAtPeriodEnd: false,
+          scheduledChange: null, lastEventAt: NOW, ...over.sub,
         };
   return {
     subscription,

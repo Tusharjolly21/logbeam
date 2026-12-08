@@ -5,7 +5,7 @@ import { accountErrorMessage, deletionView } from "./account-core";
 const ws = (id: string, role: "owner" | "admin" | "viewer" = "owner") => ({ id, name: id, role });
 const sub = (status: Subscription["status"], provider: string | null = "dodo"): Subscription => ({
   workspaceId: "x", planId: "1m", interval: "month", status, provider, providerSubscriptionId: provider ? "s" : null,
-  providerCustomerId: null, trialEndsAt: null, currentPeriodEnd: null, lastEventAt: new Date(),
+  providerCustomerId: null, trialEndsAt: null, currentPeriodEnd: null, cancelAtPeriodEnd: false, scheduledChange: null, lastEventAt: new Date(),
 });
 
 describe("deletionView", () => {

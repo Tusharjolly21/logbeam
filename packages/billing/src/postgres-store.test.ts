@@ -13,7 +13,7 @@ const T0 = new Date("2026-12-04T10:00:00Z");
 const sub = (over: Partial<Subscription> = {}): Subscription => ({
   workspaceId: "w1", planId: "1m", interval: "month", status: "active", provider: "dodo",
   providerSubscriptionId: "sub_1", providerCustomerId: "cus_1", trialEndsAt: null,
-  currentPeriodEnd: new Date("2027-01-04T10:00:00Z"), lastEventAt: T0, ...over,
+  currentPeriodEnd: new Date("2027-01-04T10:00:00Z"), cancelAtPeriodEnd: false, scheduledChange: null, lastEventAt: T0, ...over,
 });
 
 describe.skipIf(!url)("postgres billing store", () => {
@@ -27,6 +27,7 @@ describe.skipIf(!url)("postgres billing store", () => {
     pool = new Pool({ connectionString: url, options: `-c search_path=${SCHEMA}` });
     await pool.query(sql("001_auth.sql"));
     await pool.query(sql("003_billing.sql"));
+    await pool.query(sql("023_subscription_changes.sql"));
   });
   beforeEach(async () => {
     await pool.query("TRUNCATE billing_events, subscriptions, workspaces CASCADE");
@@ -41,6 +42,18 @@ describe.skipIf(!url)("postgres billing store", () => {
     expect(await store.insertIfAbsent(sub())).toBe(false);
     expect(await store.getSubscription("w1")).toEqual(trial);
     expect(await store.getSubscription("w2")).toBeNull();
+  });
+
+  it("round-trips a pending cancellation and a scheduled change, and clears them", async () => {
+    const store = createPostgresBillingStore(pool);
+    const scheduled = sub({ cancelAtPeriodEnd: true, scheduledChange: { planId: "300k", interval: "year", effectiveAt: new Date("2027-01-04T10:00:00Z") } });
+    await store.saveIfNewer(scheduled);
+    expect(await store.getSubscription("w1")).toEqual(scheduled);
+    const cleared = sub({ lastEventAt: new Date(T0.getTime() + 1000) });
+    await store.saveIfNewer(cleared);
+    expect(await store.getSubscription("w1")).toEqual(cleared);
+    // Half a scheduled change is refused by the schema.
+    await expect(pool.query("UPDATE subscriptions SET scheduled_plan_id = '1m' WHERE workspace_id = 'w1'")).rejects.toThrow();
   });
 
   it("only overwrites with newer events, atomically", async () => {

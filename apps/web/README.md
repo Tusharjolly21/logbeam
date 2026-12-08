@@ -168,6 +168,12 @@ The Visitors page has a Sessions tab: every session of the period (a visitor's a
 
 Clicking a custom event on the overview opens its drawer (`?event_detail=<name>`, server-rendered like the session drawer, both built on `components/drawer.tsx`): events and visitors, a bar chart over the range, the pages it fired on, the sources of the visits it happened in (each visit once, under the source of its first page view), devices, countries and the 20 latest occurrences with their properties and a link to the visitor. "Break down by property" opens the existing property breakdown in the card. `EventStats.eventDetail` is in both adapters and in the parity test.
 
+## Importing data from Umami and PostHog
+
+Site settings has an **Import data** page (`/dashboard/<site>/settings/import`). It creates an import (`site_imports`, `db/postgres/024_site_imports.sql`) and a one-hour upload token, and the browser sends the export file straight to the Go import service (`services/importd`), which stores the events tagged with the import's id. The list refreshes while an import runs and shows what was imported, what was left out because LogBeam already had those days, and what was skipped. **Remove** deletes an import's events from ClickHouse (needs the same `ALTER DELETE` grant as the retention job). Viewers see the list but cannot import or remove.
+
+Settings: `LOGBEAM_IMPORT_SECRET` (at least 32 characters, the same value as importd's) turns the page on; `LOGBEAM_IMPORT_URL` is importd's address (default `https://import.logbeam.io`). In demo mode the page works against an in-memory list, but uploads need a running importd. Imported events follow the plan's data retention like any others: history older than the plan keeps is removed by the daily retention job.
+
 ## Connect Claude by signing in (MCP OAuth)
 
 Claude.ai, Claude Desktop, Claude Code, Cursor and other MCP clients can connect to `/api/mcp` without a pasted token: add `https://<your LogBeam>/api/mcp` as a custom connector, sign in to LogBeam, pick the websites and read or read-and-add access, and press Allow. The engine is `packages/oauth` (OAuth 2.1 with PKCE, dynamic client registration RFC 7591, metadata RFC 8414 and RFC 9728, resource indicators RFC 8707); this app adds the endpoints:

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createDodoProvider, parseDodoProducts } from "./provider";
+import { ProviderConflictError } from "../ports";
+import { createDodoProvider, DodoApiError, parseDodoProducts } from "./provider";
 import { verifyWebhookSignature } from "./signature";
 import { NOW, PRODUCTS, SECRET, signedHeaders, subscriptionEvent } from "./test-fixtures";
 
@@ -42,7 +43,7 @@ describe("Dodo provider: webhooks", () => {
       event: {
         kind: "subscription", eventId: "msg_1", occurredAt: NOW, workspaceId: "w1", providerSubscriptionId: "sub_1",
         providerCustomerId: "cus_1", planId: "1m", interval: "month", status: "active",
-        currentPeriodEnd: new Date("2027-01-04T10:00:00Z"),
+        currentPeriodEnd: new Date("2027-01-04T10:00:00Z"), cancelAtPeriodEnd: false, scheduledChange: null,
       },
     });
   });
@@ -74,6 +75,26 @@ describe("Dodo provider: webhooks", () => {
     expect(await provider().parseWebhook(await signedHeaders(weird), weird)).toEqual({ ok: false, error: "invalid_payload" });
     const unknown = subscriptionEvent({ product_id: "pdt_other" });
     expect(await provider().parseWebhook(await signedHeaders(unknown), unknown)).toEqual({ ok: false, error: "unknown_product" });
+  });
+
+  it("reads a pending cancellation and a scheduled plan change", async () => {
+    const body = subscriptionEvent({
+      cancel_at_next_billing_date: true,
+      scheduled_change: { id: "sc_1", product_id: "pdt_1m_year", quantity: 1, effective_at: "2027-01-04T10:00:00Z", created_at: NOW.toISOString(), addons: [] },
+    }, "subscription.updated");
+    const r = await provider().parseWebhook(await signedHeaders(body), body);
+    expect(r.ok && r.event.kind === "subscription" && r.event).toMatchObject({
+      cancelAtPeriodEnd: true,
+      scheduledChange: { planId: "1m", interval: "year", effectiveAt: new Date("2027-01-04T10:00:00Z") },
+    });
+  });
+
+  it("drops a scheduled change to a product LogBeam does not sell, or without a date", async () => {
+    for (const scheduled_change of [{ product_id: "pdt_other", effective_at: NOW.toISOString() }, { product_id: "pdt_1m_year" }, "soon"]) {
+      const body = subscriptionEvent({ scheduled_change });
+      const r = await provider().parseWebhook(await signedHeaders(body), body);
+      expect(r.ok && r.event.kind === "subscription" && r.event.scheduledChange).toBeNull();
+    }
   });
 
   it("allows a missing workspace id in metadata (the service matches by subscription id)", async () => {
@@ -108,6 +129,74 @@ describe("Dodo provider: checkout", () => {
     await expect(provider(status(401)).createCheckout(req)).rejects.toThrow(/401/);
     await expect(provider(status(200)).createCheckout(req)).rejects.toThrow(/checkout_url/);
     await expect(provider(status(200)).createCheckout({ ...req, planId: "20m" })).rejects.toThrow(/no Dodo product/);
+  });
+});
+
+describe("Dodo provider: managing a subscription", () => {
+  type Call = { url: string; method: string; body: unknown };
+  const recorder = (status = 200, body: unknown = {}) => {
+    const calls: Call[] = [];
+    const fake = (async (url: string, init: RequestInit) => {
+      calls.push({ url, method: init.method ?? "GET", body: init.body === undefined ? undefined : JSON.parse(init.body as string) });
+      return new Response(status === 204 ? null : JSON.stringify(body), { status });
+    }) as unknown as typeof fetch;
+    return { calls, p: provider(fake) };
+  };
+
+  it("upgrades now with a prorated charge and keeps the plan if the card is declined", async () => {
+    const { calls, p } = recorder();
+    await p.changePlan({ providerSubscriptionId: "sub/1", planId: "1m", interval: "year", timing: "now" });
+    expect(calls).toEqual([{
+      url: "https://test.dodopayments.com/subscriptions/sub%2F1/change-plan",
+      method: "POST",
+      body: {
+        product_id: "pdt_1m_year", quantity: 1, proration_billing_mode: "prorated_immediately", effective_at: "immediately",
+        on_payment_failure: "prevent_change", cancel_scheduled_change_plan: true,
+      },
+    }]);
+  });
+
+  it("schedules a downgrade for the renewal", async () => {
+    const { calls, p } = recorder();
+    await p.changePlan({ providerSubscriptionId: "sub_1", planId: "1m", interval: "month", timing: "period_end" });
+    expect(calls[0]!.body).toMatchObject({ product_id: "pdt_1m_month", proration_billing_mode: "full_immediately", effective_at: "next_billing_date" });
+  });
+
+  it("reports 409 and 422 as conflicts and other failures as API errors", async () => {
+    const req = { providerSubscriptionId: "sub_1", planId: "1m", interval: "month" as const, timing: "now" as const };
+    await expect(recorder(409).p.changePlan(req)).rejects.toBeInstanceOf(ProviderConflictError);
+    await expect(recorder(422).p.setCancelAtPeriodEnd("sub_1", true)).rejects.toBeInstanceOf(ProviderConflictError);
+    await expect(recorder(500).p.changePlan(req)).rejects.toBeInstanceOf(DodoApiError);
+    await expect(recorder().p.changePlan({ ...req, planId: "20m" })).rejects.toThrow(/no Dodo product/);
+  });
+
+  it("cancels a scheduled change, treating 'nothing scheduled' as done", async () => {
+    const ok = recorder(204);
+    await ok.p.cancelScheduledChange("sub_1");
+    expect(ok.calls).toEqual([{ url: "https://test.dodopayments.com/subscriptions/sub_1/change-plan/scheduled", method: "DELETE", body: undefined }]);
+    await expect(recorder(404).p.cancelScheduledChange("sub_1")).resolves.toBeUndefined();
+    await expect(recorder(500).p.cancelScheduledChange("sub_1")).rejects.toBeInstanceOf(DodoApiError);
+  });
+
+  it("cancels at period end and resumes", async () => {
+    const { calls, p } = recorder();
+    await p.setCancelAtPeriodEnd("sub_1", true);
+    await p.setCancelAtPeriodEnd("sub_1", false);
+    expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([
+      ["PATCH", "https://test.dodopayments.com/subscriptions/sub_1", { cancel_at_next_billing_date: true }],
+      ["PATCH", "https://test.dodopayments.com/subscriptions/sub_1", { cancel_at_next_billing_date: false }],
+    ]);
+  });
+
+  it("opens a customer portal session that returns to LogBeam", async () => {
+    const { calls, p } = recorder(200, { link: "https://portal.dodopayments.com/s_1" });
+    expect(await p.createPortalSession({ providerCustomerId: "cus_1", returnUrl: "https://logbeam.io/billing" })).toEqual({ url: "https://portal.dodopayments.com/s_1" });
+    expect(calls[0]).toEqual({
+      url: "https://test.dodopayments.com/customers/cus_1/customer-portal/session?return_url=https%3A%2F%2Flogbeam.io%2Fbilling",
+      method: "POST",
+      body: undefined,
+    });
+    await expect(recorder(200, {}).p.createPortalSession({ providerCustomerId: "cus_1", returnUrl: "https://x" })).rejects.toThrow(/no link/);
   });
 });
 

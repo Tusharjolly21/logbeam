@@ -3,7 +3,7 @@ import { createDodoProvider } from "./dodo/provider";
 import { NOW, PRODUCTS, SECRET, signedHeaders, subscriptionEvent } from "./dodo/test-fixtures";
 import { createFixedUsage, createMemoryBillingStore } from "./memory-store";
 import { DEFAULT_CATALOG } from "./plans";
-import type { PaymentProvider } from "./ports";
+import { ProviderConflictError, type ChangePlanRequest, type PaymentProvider } from "./ports";
 import { createBillingService } from "./service";
 
 const DAY = 86_400_000;
@@ -157,5 +157,129 @@ describe("handleWebhook", () => {
 
   it("is disabled without a provider", async () => {
     expect(await setup({ provider: null }).billing.handleWebhook(new Headers(), "{}")).toEqual({ ok: false, error: "billing_disabled" });
+  });
+});
+
+describe("changing a running subscription", () => {
+  /** A provider double that records requests; webhooks still go through the real Dodo parser. */
+  function managed(opts: { conflict?: boolean } = {}) {
+    let t = NOW.getTime();
+    const store = createMemoryBillingStore();
+    const products = [...PRODUCTS, { productId: "pdt_2m_month", planId: "2m", interval: "month" as const }, { productId: "pdt_300k_month", planId: "300k", interval: "month" as const }];
+    const dodo = createDodoProvider({ apiKey: "k", webhookSecret: SECRET, mode: "test", products, now: () => new Date(t) });
+    const requests: { op: string; arg: unknown }[] = [];
+    const record = async (op: string, arg: unknown) => {
+      if (opts.conflict) throw new ProviderConflictError("busy");
+      requests.push({ op, arg });
+    };
+    const provider: PaymentProvider = {
+      name: "dodo",
+      createCheckout: dodo.createCheckout,
+      parseWebhook: dodo.parseWebhook,
+      changePlan: (r: ChangePlanRequest) => record("changePlan", r),
+      cancelScheduledChange: (id) => record("cancelScheduledChange", id),
+      setCancelAtPeriodEnd: (id, cancel) => record("setCancelAtPeriodEnd", { id, cancel }),
+      async createPortalSession(r) {
+        await record("portal", r);
+        return { url: "https://portal.example/s_1" };
+      },
+    };
+    const billing = createBillingService({ store, catalog: DEFAULT_CATALOG, usage: createFixedUsage(), provider, now: () => new Date(t) });
+    let n = 0;
+    const deliver = async (over: Record<string, unknown> = {}, type = "subscription.active") => {
+      const body = subscriptionEvent(over, type, new Date(t).toISOString());
+      return billing.handleWebhook(await signedHeaders(body, { id: `msg_${++n}`, at: new Date(t) }), body);
+    };
+    return { billing, store, requests, deliver, advance: (ms: number) => void (t += ms) };
+  }
+  const renews = new Date("2027-01-04T10:00:00Z");
+
+  it("upgrades now and leaves stored state to the webhook that follows", async () => {
+    const { billing, store, requests, deliver, advance } = managed();
+    await deliver();
+    const r = await billing.changePlan({ workspaceId: "w1", planId: "2m", interval: "month" });
+    expect(r).toEqual({ ok: true, value: { timing: "now", effectiveAt: NOW } });
+    expect(requests).toEqual([{ op: "changePlan", arg: { providerSubscriptionId: "sub_1", planId: "2m", interval: "month", timing: "now" } }]);
+    expect((await store.getSubscription("w1"))?.planId).toBe("1m");
+    advance(5000);
+    await deliver({ product_id: "pdt_2m_month" }, "subscription.plan_changed");
+    expect(await billing.getEntitlement("w1")).toMatchObject({ source: "paid", monthlyEvents: 2_000_000 });
+  });
+
+  it("schedules a downgrade for the renewal and shows it until it applies", async () => {
+    const { billing, store, requests, deliver, advance } = managed();
+    await deliver();
+    expect(await billing.changePlan({ workspaceId: "w1", planId: "300k", interval: "month" })).toEqual({ ok: true, value: { timing: "period_end", effectiveAt: renews } });
+    expect(requests[0]!.arg).toMatchObject({ planId: "300k", timing: "period_end" });
+    advance(1000);
+    await deliver({ scheduled_change: { product_id: "pdt_300k_month", effective_at: renews.toISOString() } }, "subscription.updated");
+    expect(await store.getSubscription("w1")).toMatchObject({ planId: "1m", scheduledChange: { planId: "300k", interval: "month", effectiveAt: renews } });
+    // Limits stay on the plan already paid for.
+    expect((await billing.getEntitlement("w1")).monthlyEvents).toBe(1_000_000);
+  });
+
+  it("choosing the current plan while a downgrade waits keeps the current plan", async () => {
+    const { billing, requests, deliver } = managed();
+    await deliver({ scheduled_change: { product_id: "pdt_300k_month", effective_at: renews.toISOString() } });
+    expect((await billing.changePlan({ workspaceId: "w1", planId: "1m", interval: "month" })).ok).toBe(true);
+    expect(requests).toEqual([{ op: "cancelScheduledChange", arg: "sub_1" }]);
+    expect(await billing.cancelScheduledChange("w1")).toEqual({ ok: true, value: null });
+  });
+
+  it("refuses changes that cannot apply", async () => {
+    const { billing, deliver, advance } = managed();
+    const change = (planId = "2m") => billing.changePlan({ workspaceId: "w1", planId, interval: "month" });
+    expect(await change()).toEqual({ ok: false, error: "not_subscribed" });
+    await billing.startTrial("w1");
+    expect(await change()).toEqual({ ok: false, error: "not_subscribed" });
+    await deliver();
+    expect(await change("free")).toEqual({ ok: false, error: "unknown_plan" });
+    expect(await change("1m")).toEqual({ ok: false, error: "same_plan" });
+    expect(await billing.cancelScheduledChange("w1")).toEqual({ ok: false, error: "nothing_scheduled" });
+    advance(1000);
+    await deliver({ cancel_at_next_billing_date: true }, "subscription.updated");
+    expect(await change()).toEqual({ ok: false, error: "cancelling" });
+    advance(1000);
+    await deliver({ status: "past_due" }, "subscription.past_due");
+    expect(await change()).toEqual({ ok: false, error: "payment_issue" });
+    advance(1000);
+    await deliver({ status: "expired" }, "subscription.expired");
+    expect(await change()).toEqual({ ok: false, error: "not_subscribed" });
+  });
+
+  it("turns a provider conflict into a typed error", async () => {
+    const { billing, deliver } = managed({ conflict: true });
+    await deliver();
+    expect(await billing.changePlan({ workspaceId: "w1", planId: "2m", interval: "month" })).toEqual({ ok: false, error: "provider_conflict" });
+    expect(await billing.setCancelAtPeriodEnd("w1", true)).toEqual({ ok: false, error: "provider_conflict" });
+  });
+
+  it("cancels at period end and resumes, skipping calls that would change nothing", async () => {
+    const { billing, requests, deliver, advance } = managed();
+    await deliver();
+    expect(await billing.setCancelAtPeriodEnd("w1", true)).toEqual({ ok: true, value: { endsAt: renews } });
+    advance(1000);
+    await deliver({ cancel_at_next_billing_date: true }, "subscription.updated");
+    expect(await billing.setCancelAtPeriodEnd("w1", true)).toEqual({ ok: true, value: { endsAt: renews } });
+    expect(await billing.setCancelAtPeriodEnd("w1", false)).toEqual({ ok: true, value: { endsAt: null } });
+    expect(requests).toEqual([
+      { op: "setCancelAtPeriodEnd", arg: { id: "sub_1", cancel: true } },
+      { op: "setCancelAtPeriodEnd", arg: { id: "sub_1", cancel: false } },
+    ]);
+    // A pending cancellation keeps the paid plan until the period ends.
+    expect((await billing.getEntitlement("w1")).source).toBe("paid");
+  });
+
+  it("opens the portal for any customer the provider knows, including one whose card failed", async () => {
+    const { billing, deliver } = managed();
+    expect(await billing.openPortal("w1", "https://logbeam.io/billing")).toEqual({ ok: false, error: "no_customer" });
+    await deliver({ status: "on_hold" }, "subscription.on_hold");
+    expect(await billing.openPortal("w1", "https://logbeam.io/billing")).toEqual({ ok: true, value: { url: "https://portal.example/s_1" } });
+  });
+
+  it("is disabled without a provider", async () => {
+    const { billing } = setup({ provider: null });
+    expect(await billing.changePlan({ workspaceId: "w1", planId: "2m", interval: "month" })).toEqual({ ok: false, error: "billing_disabled" });
+    expect(await billing.openPortal("w1", "https://x")).toEqual({ ok: false, error: "billing_disabled" });
   });
 });

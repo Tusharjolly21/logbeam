@@ -11,6 +11,13 @@ import { findPlan, type BillingInterval, type Plan, type PlanCatalog } from "./p
  */
 export type SubscriptionStatus = "trialing" | "active" | "past_due" | "on_hold" | "cancelled" | "expired";
 
+/** A plan change the provider has accepted but applies later, at effectiveAt. */
+export interface ScheduledChange {
+  planId: string;
+  interval: BillingInterval;
+  effectiveAt: Date;
+}
+
 export interface Subscription {
   workspaceId: string;
   planId: string;
@@ -22,6 +29,10 @@ export interface Subscription {
   providerCustomerId: string | null;
   trialEndsAt: Date | null;
   currentPeriodEnd: Date | null;
+  /** The customer cancelled; access continues until currentPeriodEnd, then the provider ends the subscription. */
+  cancelAtPeriodEnd: boolean;
+  /** Set while a downgrade waits for the next renewal. */
+  scheduledChange: ScheduledChange | null;
   /** When the provider event that produced this state happened. Older events never overwrite newer state. */
   lastEventAt: Date;
 }

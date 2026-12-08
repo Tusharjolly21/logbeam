@@ -1,0 +1,67 @@
+import { DurableObject } from "cloudflare:workers";
+import { containerEnv, forContainer, INSTANCE, PORT, waitUntilReady } from "./proxy";
+
+/** The slice of the Durable Object container API this Worker uses (ctx.container). */
+interface ContainerHandle {
+  readonly running: boolean;
+  readonly images: { base: unknown };
+  start(opts: { image: unknown; enableInternet: boolean; env: Record<string, string> }): void;
+  setInactivityTimeout(ms: number): Promise<void>;
+  getTcpPort(port: number): { fetch(request: Request): Promise<Response> };
+}
+
+interface DurableObjectNamespaceLike {
+  getByName(name: string): { fetch(request: Request): Promise<Response> };
+}
+
+export type Env = Record<string, unknown> & { IMPORTD: DurableObjectNamespaceLike };
+
+/** A container sleeps after this long without requests, and starts again on the next one. */
+const IDLE_MS = 10 * 60 * 1000;
+
+/** The importd container. Starts it on the first request, waits for /healthz, then forwards. */
+export class Importd extends DurableObject<Env> {
+  private starting: Promise<void> | undefined;
+
+  override async fetch(request: Request): Promise<Response> {
+    this.starting ??= this.ensureStarted().finally(() => {
+      this.starting = undefined;
+    });
+    await this.starting;
+    return this.port().fetch(forContainer(request));
+  }
+
+  private container(): ContainerHandle {
+    const c = (this.ctx as unknown as { container?: ContainerHandle }).container;
+    if (!c) throw new Error("importd: this Durable Object has no container (check wrangler.jsonc)");
+    return c;
+  }
+
+  private port() {
+    return this.container().getTcpPort(PORT);
+  }
+
+  private async ensureStarted(): Promise<void> {
+    const c = this.container();
+    if (!c.running) {
+      // It needs the internet: Postgres and ClickHouse Cloud are outside Cloudflare.
+      c.start({ image: c.images.base, enableInternet: true, env: containerEnv(this.env) });
+    }
+    await c.setInactivityTimeout(IDLE_MS);
+    await waitUntilReady(
+      async () => (await this.port().fetch(new Request("http://container/healthz"))).ok,
+      { timeoutMs: 30_000, intervalMs: 250 },
+    );
+  }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    try {
+      return await env.IMPORTD.getByName(INSTANCE).fetch(request);
+    } catch (err) {
+      console.error("importd proxy error", err);
+      return new Response('{"error":"unavailable"}', { status: 503, headers: { "content-type": "application/json", "retry-after": "5" } });
+    }
+  },
+};
