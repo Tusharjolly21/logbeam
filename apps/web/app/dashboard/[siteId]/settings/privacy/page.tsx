@@ -27,7 +27,7 @@ export default async function PrivacyPage({ params, searchParams }: { params: Pr
       <section className="card p-5 sm:p-6">
         <SectionTitle icon={<LockIcon />} tone="purple">Privacy requests</SectionTitle>
         <p className="mt-1 text-sm leading-relaxed text-muted">
-          When someone asks what {site.domain} keeps about them, or asks you to erase it (GDPR, CCPA), find them by your own user id or by their anonymous id, then hand them a copy or delete it. Without identify(), LogBeam stores no names or emails, only the ids your site sends.
+          When someone asks what {site.domain} keeps about them, or asks you to erase it (GDPR, CCPA), find them by your own user id or by their anonymous id, then hand them a copy or delete it. LogBeam stores no names or emails unless your site sends them as traits with identify.
         </p>
         {canHandle ? (
           <PrivacyRequestForm siteId={site.id} initialKind={prefill?.kind ?? "user"} initialId={prefill?.id ?? ""} />

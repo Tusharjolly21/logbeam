@@ -15,12 +15,12 @@ const KINDS: Record<Kind, { label: string; placeholder: string; hint: string }> 
   user: {
     label: "Signed-in user",
     placeholder: "Your own user id, e.g. usr_8f2a91",
-    hint: "The id your app passes to logbeam.identify(). Covers every device linked to it and its server events.",
+    hint: 'The id your app passes to logbeam("identify", id). Covers every device linked to it and its server events.',
   },
   visitor: {
     label: "Anonymous visitor",
     placeholder: "Anonymous id, e.g. 3f1c9b0e6a2d4c7f",
-    hint: "Ask the person to run logbeam.visitorId() in their browser's console, or copy it from the Visitors page. Covers that one device.",
+    hint: "Ask the person to run logbeam(\"visitorId\") in their browser's console on your site, or copy it from the Visitors page. Covers that one device.",
   },
 };
 
