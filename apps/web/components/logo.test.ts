@@ -20,10 +20,10 @@ describe("LogoMark", () => {
 });
 
 describe("MARK_EM (the mark next to live text)", () => {
-  it("matches the lockup: caps 38 of the mark's 60, gap 32, bar 1 on the baseline", () => {
+  it("matches the lockup: caps 42 of the mark's 48, gap 20, the sun's foot on the baseline", () => {
     const cap = 0.7275; // Inter's cap height in em
-    expect(MARK_EM.height).toBeCloseTo((cap * 60) / 38, 4);
-    expect(MARK_EM.gap).toBeCloseTo((cap * 32) / 38, 4);
-    expect(MARK_EM.baselineShift).toBeCloseTo(-(MARK_EM.height * 12) / 60, 4);
+    expect(MARK_EM.height).toBeCloseTo((cap * 48) / 42, 4);
+    expect(MARK_EM.gap).toBeCloseTo((cap * 20) / 42, 4);
+    expect(MARK_EM.baselineShift).toBeCloseTo(0, 4);
   });
 });
