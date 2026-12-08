@@ -56,5 +56,9 @@ export function createPostgresWarehouseStore(db: Pick<Db, "query">): WarehouseSt
     async markFailed(siteId, error, at) {
       await db.query("UPDATE site_warehouse_exports SET last_run_at = $2, last_error = $3 WHERE site_id = $1", [siteId, at, error]);
     },
+    async remove(siteId) {
+      const { rows } = await db.query("DELETE FROM site_warehouse_exports WHERE site_id = $1 RETURNING site_id", [siteId]);
+      return rows.length === 1;
+    },
   };
 }

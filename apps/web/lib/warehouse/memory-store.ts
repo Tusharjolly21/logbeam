@@ -26,5 +26,8 @@ export function createMemoryWarehouseStore(): WarehouseStore & { rows: Map<strin
       const r = rows.get(siteId);
       if (r) Object.assign(r, { lastRunAt: at, lastError: error });
     },
+    async remove(siteId) {
+      return rows.delete(siteId);
+    },
   };
 }

@@ -38,6 +38,8 @@ export interface WarehouseStore {
   save(siteId: string, destination: Destination, secretSealed: string): Promise<WarehouseExport>;
   markExported(siteId: string, day: string, at: Date): Promise<void>;
   markFailed(siteId: string, error: string, at: Date): Promise<void>;
+  /** Stops the site's export (from the dashboard; tokens never delete). Files already written stay in the bucket. */
+  remove(siteId: string): Promise<boolean>;
 }
 
 /** Days a new or stalled export catches up on at most; older days are left out. */
