@@ -91,11 +91,11 @@ describe("BrandMark", () => {
     expect(render(createElement(BrandMark, { id: "stripe" }))).toContain('data-brand="stripe"');
   });
 
-  it("draws a monogram for a name with no bundled logo", () => {
+  it("draws an icon, never a letter, for a name with no bundled logo", () => {
     const html = render(createElement(BrandMark, { id: "dodo", size: 16 }));
     expect(html).toContain('data-brand="dodo"');
-    expect(html).toContain(">D</span>");
-    expect(html).not.toContain("<svg");
+    expect(html).toContain("<svg");
+    expect(html).not.toContain(">D</span>");
   });
 });
 

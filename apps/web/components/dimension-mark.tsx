@@ -10,12 +10,12 @@ const SOURCES: ReadonlySet<Dimension> = new Set<Dimension>(["source", "ai_source
 
 /**
  * The small tile before a row label: the brand, browser, OS or device icon when there is one,
- * else a letter tile, a globe for direct traffic, else nothing (pages, countries). Shared by every list of dimension values,
+ * else a tinted globe tile, a plain globe for direct traffic, else nothing (pages, countries). Shared by every list of dimension values,
  * so the overview panels and the drawers look the same.
  */
 export function dimensionMark(dimension: Dimension, key: string, { remote }: { remote: boolean }): ReactNode {
   if (key === "" && SOURCES.has(dimension)) return <GlobeIcon width={16} height={16} className="shrink-0 text-muted" />;
-  const letter = rowMark(dimension, key);
+  const mark = rowMark(dimension, key);
   const icon = rowIcon(dimension, key, { remote });
-  return letter || icon ? <MarkTile mark={letter} icon={icon} /> : null;
+  return mark || icon ? <MarkTile mark={mark} icon={icon} /> : null;
 }

@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { RowMark } from "@/lib/dashboard/marks";
 import { faviconUrl, type RowIcon } from "@/lib/icons/resolve";
+import { GlobeIcon } from "./icons";
 import { BrandGlyph, DeviceGlyph } from "./row-glyph";
 
 /**
  * Small tile before a row label. A bundled brand or device icon is drawn straight away. A site's
- * favicon comes from this server and, if it is missing or blocked, gives way to a letter in the tone
- * of the mark, so a row never has a gap.
+ * favicon comes from this server and, if it is missing or blocked, gives way to a globe tinted in the
+ * tone of the mark, so a row never has a gap and never shows a bare letter.
  */
 export function MarkTile({
   mark,
@@ -62,7 +63,7 @@ function FaviconOrLetter({
         color: `var(--tone-${mark.tone})`,
       }}
     >
-      {mark.letter}
+      <GlobeIcon width={12} height={12} strokeWidth={1.6} />
     </span>
   );
 }

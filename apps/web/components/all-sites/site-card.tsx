@@ -1,22 +1,15 @@
 import Link from "next/link";
 import type { CardView } from "@/lib/all-sites/view";
-import { rowMark } from "@/lib/dashboard/marks";
 import { formatCount } from "@/lib/format";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
-import { rowIcon } from "@/lib/icons/resolve";
 import { Delta } from "../kpi";
-import { MarkTile } from "../mark-tile";
+import { SiteIcon } from "../site-icon";
 import { Sparkline } from "./sparkline";
-
-/** A site's favicon (or a bundled logo, or a letter tile), the same way a referring site is shown. */
-function SiteMark({ domain }: { domain: string }) {
-  return <MarkTile mark={rowMark("source", domain)} icon={rowIcon("source", domain, { remote: remoteIconsEnabled() })} />;
-}
 
 function Title({ name, domain }: { name: string; domain: string }) {
   return (
-    <span className="flex min-w-0 items-center gap-2.5">
-      <SiteMark domain={domain} />
+    <span className="flex min-w-0 items-center gap-3">
+      <SiteIcon domain={domain} remote={remoteIconsEnabled()} />
       <span className="min-w-0">
         <span className="block truncate font-medium">{name}</span>
         {name !== domain && <span className="block truncate text-xs text-muted">{domain}</span>}
