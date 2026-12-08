@@ -8,10 +8,10 @@ import { Segmented } from "@/components/segmented";
 import type { BillingStatus } from "@logbeam/billing";
 import { getCurrentWorkspace, requireUser } from "@/lib/auth";
 import { billing, workspaceBilling } from "@/lib/billing";
-import { canManageBilling, checkoutErrorMessage } from "@/lib/billing-actions-core";
-import { billingNotice, daysLeft, formatDate, parseInterval, planCards, usagePercent } from "@/lib/billing-view";
+import { canManageBilling, changeOutcomeMessage, checkoutErrorMessage } from "@/lib/billing-actions-core";
+import { billingNotice, canChangeInPlace, daysLeft, formatDate, parseInterval, planCards, upcomingChange, usagePercent } from "@/lib/billing-view";
 import { formatCount } from "@/lib/format";
-import { checkout } from "./actions";
+import { cancelPlan, changePlan, checkout, keepCurrentPlan, openPortal, resumePlan } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Billing · LogBeam" };
@@ -26,7 +26,7 @@ function planSummary(s: BillingStatus, now: Date): string {
     case "trial":
       return `Free trial (${name}), ${daysLeft(sub!.trialEndsAt!, now)} days left`;
     case "paid":
-      if (sub?.status === "cancelled" && sub.currentPeriodEnd) return `${name}, active until ${formatDate(sub.currentPeriodEnd)}`;
+      if ((sub?.status === "cancelled" || sub?.cancelAtPeriodEnd) && sub.currentPeriodEnd) return `${name}, active until ${formatDate(sub.currentPeriodEnd)}`;
       return `${name}, billed ${sub?.interval === "year" ? "yearly" : "monthly"}${sub?.currentPeriodEnd ? `, renews ${formatDate(sub.currentPeriodEnd)}` : ""}`;
     case "free":
       return `Free plan (${name})`;
@@ -40,6 +40,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
   const sp = await searchParams;
   const interval = parseInterval(one(sp.interval));
   const error = checkoutErrorMessage(one(sp.error));
+  const changed = changeOutcomeMessage(one(sp.changed));
   const now = new Date();
   const status = await workspaceBilling(workspace.id);
 
@@ -60,12 +61,17 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
                 Your payment is being confirmed. Your plan updates here within a minute.
               </Notice>
             )}
+            {changed && (
+              <Notice tone="good" title={`${changed.title}.`}>
+                {changed.body}
+              </Notice>
+            )}
             {error && (
               <Notice tone="critical" role="alert">
                 {error}
               </Notice>
             )}
-            <CurrentPlan status={status} now={now} />
+            <CurrentPlan status={status} now={now} canManage={canManageBilling(workspace.role)} />
             <Plans status={status} interval={interval} canBuy={canManageBilling(workspace.role)} />
           </div>
         )}
@@ -74,8 +80,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
   );
 }
 
-function CurrentPlan({ status, now }: { status: BillingStatus; now: Date }) {
+function CurrentPlan({ status, now, canManage }: { status: BillingStatus; now: Date; canManage: boolean }) {
   const { usage } = status;
+  const upcoming = upcomingChange(status, billing().catalog);
   const pct = usagePercent(usage.used, usage.limit);
   const notice = billingNotice(status, now);
   const barColor = usage.level === "blocked" ? "var(--critical)" : usage.level === "over" ? "var(--warning)" : "var(--accent)";
@@ -83,6 +90,7 @@ function CurrentPlan({ status, now }: { status: BillingStatus; now: Date }) {
     <section className="card p-5 sm:p-6">
       <SectionTitle icon={<CardIcon />} tone="accent">Current plan</SectionTitle>
       <p className="mt-1 text-sm text-muted">{planSummary(status, now)}</p>
+      {upcoming && <p className="mt-1 text-sm">{upcoming}</p>}
       <div className="mt-6 flex items-baseline justify-between gap-3">
         <span className="text-sm font-medium">Events this month</span>
         <span className="tabular text-sm text-muted">
@@ -109,13 +117,52 @@ function CurrentPlan({ status, now }: { status: BillingStatus; now: Date }) {
           <span className="font-medium">{notice.title}.</span> <span className="text-muted">{notice.body}</span>
         </p>
       )}
+      {canManage && <ManagePlan status={status} />}
     </section>
+  );
+}
+
+/** Card and invoices, a waiting downgrade, and cancel or resume. Only for people who may spend the workspace's money. */
+function ManagePlan({ status }: { status: BillingStatus }) {
+  const sub = status.subscription;
+  if (!sub?.providerCustomerId && !canChangeInPlace(status)) return null;
+  const running = sub?.status === "active";
+  return (
+    <div className="mt-6 flex flex-wrap items-start gap-2 border-t border-line pt-5">
+      {sub?.providerCustomerId && (
+        <form action={openPortal}>
+          <button type="submit" className="btn btn-sm">Payment method and invoices</button>
+        </form>
+      )}
+      {running && sub.scheduledChange && !sub.cancelAtPeriodEnd && (
+        <form action={keepCurrentPlan}>
+          <button type="submit" className="btn btn-sm">Keep current plan</button>
+        </form>
+      )}
+      {running && sub.cancelAtPeriodEnd && (
+        <form action={resumePlan}>
+          <button type="submit" className="btn btn-sm btn-primary">Resume plan</button>
+        </form>
+      )}
+      {running && !sub.cancelAtPeriodEnd && (
+        // A disclosure rather than a dialog: the second click is the confirmation, and it works without JavaScript.
+        <details className="ml-auto flex flex-col items-end">
+          <summary className="btn btn-sm cursor-pointer list-none text-muted">Cancel plan</summary>
+          <form action={cancelPlan} className="mt-3 max-w-sm rounded-xl border border-line p-3 text-sm">
+            <p className="text-muted">
+              Your plan stays active until {sub.currentPeriodEnd ? formatDate(sub.currentPeriodEnd) : "the end of the paid period"} and then won&apos;t renew.
+              You can resume it any time before then.
+            </p>
+            <button type="submit" className="btn btn-sm btn-danger mt-3">Cancel at period end</button>
+          </form>
+        </details>
+      )}
+    </div>
   );
 }
 
 function Plans({ status, interval, canBuy }: { status: BillingStatus; interval: "month" | "year"; canBuy: boolean }) {
   const cards = planCards(billing().catalog, interval, status);
-  const payingNow = status.entitlement.source === "paid" && status.subscription?.status !== "cancelled";
   return (
     <section>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
@@ -151,18 +198,20 @@ function Plans({ status, interval, canBuy }: { status: BillingStatus; interval: 
                 </li>
               ))}
             </ul>
-            {!c.current && (
-              <form action={checkout} className="mt-6">
+            {c.action && (
+              <form action={c.action === "checkout" ? checkout : changePlan} className="mt-6">
                 <input type="hidden" name="planId" value={c.plan.id} />
                 <input type="hidden" name="interval" value={interval} />
                 <button
                   type="submit"
-                  disabled={!canBuy || payingNow}
-                  title={!canBuy ? "Only owners and admins can change the plan" : payingNow ? "Plan changes are coming soon" : undefined}
-                  className="btn btn-primary w-full"
+                  disabled={!canBuy || c.scheduled}
+                  title={!canBuy ? "Only owners and admins can change the plan" : undefined}
+                  className={`btn w-full ${c.action === "downgrade" ? "" : "btn-primary"}`}
                 >
-                  Choose {c.plan.name}
+                  {c.cta}
                 </button>
+                {c.action === "upgrade" && <p className="mt-2 text-center text-xs text-muted">Starts now. You pay the prorated difference.</p>}
+                {c.action === "downgrade" && !c.scheduled && <p className="mt-2 text-center text-xs text-muted">Starts at renewal. Nothing to pay now.</p>}
               </form>
             )}
           </div>
