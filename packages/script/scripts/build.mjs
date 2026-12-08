@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url);
 rmSync(dist, { recursive: true, force: true });
 
 const common = { bundle: true, target: "es2017", absWorkingDir: root.pathname, logLevel: "warning" };
-await build({ ...common, entryPoints: ["src/embed.ts"], format: "iife", minify: true, outfile: "dist/script.js" });
+await build({ ...common, entryPoints: ["src/embed.ts"], format: "iife", minify: true, target: "es2020", outfile: "dist/script.js" });
 await build({ ...common, entryPoints: ["src/index.ts"], format: "esm", outfile: "dist/esm/index.js" });
 await build({ ...common, entryPoints: ["src/index.ts"], format: "cjs", outfile: "dist/cjs/index.js" });
 

@@ -1,10 +1,15 @@
-import { autoTrack, createLogBeam, type Consent, type LogBeam, type LogBeamOptions, type WindowLike } from "./core.js";
+import { autoTrack, createLogBeam, trackLinks, type Consent, type DocumentLike, type LogBeam, type LogBeamOptions, type WindowLike } from "./core.js";
 
 export interface InitOptions extends LogBeamOptions {
   /** Record page views automatically: the first one, then one per single-page-app navigation. Default true. */
   autoTrack?: boolean;
+  /** Record clicks on links to other sites (`outbound_click`) and on file links (`file_download`), each with its `url`. Default true. */
+  trackLinks?: boolean;
   /** Injected for tests; defaults to the browser window. */
   window?: WindowLike;
+  /** Injected for tests, with `location`; defaults to the browser document. */
+  document?: DocumentLike;
+  location?: { host: string };
 }
 
 type Call = (lb: LogBeam) => unknown;
@@ -34,6 +39,10 @@ export function init(options: InitOptions): LogBeam | undefined {
   instance = lb;
   autoPages = options.autoTrack ?? true;
   if (autoPages) autoTrack(lb, options.window);
+  if (options.trackLinks ?? true) {
+    const doc = options.document ?? (inBrowser() ? (document as unknown as DocumentLike) : null);
+    if (doc) trackLinks(lb, doc, options.location ?? window.location);
+  }
   const queued = pending;
   pending = [];
   for (const run of queued) run(lb);
