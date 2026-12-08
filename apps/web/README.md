@@ -167,3 +167,7 @@ The Visitors page has a Sessions tab: every session of the period (a visitor's a
 ## Event drawer
 
 Clicking a custom event on the overview opens its drawer (`?event_detail=<name>`, server-rendered like the session drawer, both built on `components/drawer.tsx`): events and visitors, a bar chart over the range, the pages it fired on, the sources of the visits it happened in (each visit once, under the source of its first page view), devices, countries and the 20 latest occurrences with their properties and a link to the visitor. "Break down by property" opens the existing property breakdown in the card. `EventStats.eventDetail` is in both adapters and in the parity test.
+
+## Export to CSV
+
+**Export** next to the range picker on the overview downloads a ZIP of CSV files for the selected range and filters (`GET /api/sites/<siteId>/export`, any member of the workspace, viewers included): `summary.csv` (visitors, pageviews, visits, bounce rate, visit duration), `visitors.csv` (per day, or per hour for short ranges, in UTC), one file per breakdown (pages, entry and exit pages, hostnames, sources, AI sources, UTM tags, devices, browsers, operating systems, countries; up to 1,000 rows each) and `custom_events.csv`. Custom events cannot be filtered yet, so a filtered export leaves that file out. Text cells that a spreadsheet would run as a formula get a leading apostrophe. The ZIP is written in `lib/export/zip.ts` (stored, no compression), so it needs no extra dependency on Workers.

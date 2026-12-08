@@ -8,6 +8,8 @@ import { FilterBar } from "@/components/filter-bar";
 import { OverviewChart } from "@/components/overview-chart";
 import { RangePicker } from "@/components/range-picker";
 import { RefreshButton } from "@/components/refresh-button";
+import { DownloadIcon } from "@/components/icons";
+import { exportHref } from "@/lib/export/link";
 import { loadEventsReport } from "@/lib/dashboard/events";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { selectTabs } from "@/lib/dashboard/panels";
@@ -82,7 +84,14 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
     <>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
         <RangePicker range={range} basePath={basePath} params={query} />
-        <RefreshButton />
+        <div className="flex gap-2">
+          {/* A plain link: the browser downloads the ZIP the export route sends, for this range and these filters. */}
+          <a href={exportHref(site.id, query)} download className="btn h-9 gap-1.5 text-muted" title="Download these reports as CSV files">
+            <DownloadIcon />
+            <span>Export</span>
+          </a>
+          <RefreshButton />
+        </div>
       </div>
 
       <FilterBar filters={filters} basePath={basePath} params={query} note="Custom events, active times and revenue are not filtered yet." />
