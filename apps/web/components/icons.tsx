@@ -252,6 +252,25 @@ export const GridIcon = icon(
   </>,
 );
 export const ListIcon = icon(<path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" />);
+export const BanIcon = icon(
+  <>
+    <circle cx="8" cy="8" r="5.5" />
+    <path d="m4.1 4.1 7.8 7.8" />
+  </>,
+);
+export const MoreIcon = icon(
+  <>
+    <circle cx="3.5" cy="8" r=".6" fill="currentColor" />
+    <circle cx="8" cy="8" r=".6" fill="currentColor" />
+    <circle cx="12.5" cy="8" r=".6" fill="currentColor" />
+  </>,
+);
+export const CopyIcon = icon(
+  <>
+    <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+    <path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" />
+  </>,
+);
 export const RocketIcon = icon(
   <>
     <path d="M9.6 2.6c1.7-.9 3.3-.9 3.9-.5.4.6.4 2.2-.5 3.9L9.4 9.6 6.4 6.6l3.2-4Z" />

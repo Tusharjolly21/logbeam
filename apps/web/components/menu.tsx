@@ -35,7 +35,7 @@ export function Menu({ summary, summaryClassName, panelClassName, label, childre
       <summary aria-label={label} className={`list-none [&::-webkit-details-marker]:hidden cursor-pointer ${summaryClassName ?? ""}`}>
         {summary}
       </summary>
-      <div className={`anim-pop absolute z-40 ${panelClassName ?? ""}`} onClick={(e) => (e.target as HTMLElement).closest("a") && ref.current?.removeAttribute("open")}>
+      <div className={`anim-pop absolute z-40 ${panelClassName ?? ""}`} onClick={(e) => (e.target as HTMLElement).closest("a, button[data-close]") && ref.current?.removeAttribute("open")}>
         {children}
       </div>
     </details>
