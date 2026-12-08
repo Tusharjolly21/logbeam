@@ -4,8 +4,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ComponentType, SVGProps } from "react";
-import { BoltIcon, BotIcon, ChartIcon, CoinIcon, FunnelIcon, PeopleIcon, PersonIcon, PulseIcon, RouteIcon, SettingsIcon, TargetIcon } from "./icons";
-import { RocketIcon } from "./icons";
+import { BoltIcon, BotIcon, ChartIcon, CoinIcon, FunnelIcon, PeopleIcon, PersonIcon, PulseIcon, RocketIcon, RouteIcon, SettingsIcon, SparkleIcon, TargetIcon } from "./icons";
 
 /** Tabs under a site. Add a tab here for a new section at /dashboard/<siteId>/<path>. */
 export const TABS: { path: string; label: string; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
@@ -15,6 +14,7 @@ export const TABS: { path: string; label: string; icon: ComponentType<SVGProps<S
   { path: "visitors", label: "Visitors", icon: PeopleIcon },
   { path: "people", label: "People", icon: PersonIcon },
   { path: "revenue", label: "Revenue", icon: CoinIcon },
+  { path: "ai-search", label: "AI search", icon: SparkleIcon },
   { path: "crawlers", label: "AI crawlers", icon: BotIcon },
   { path: "journeys", label: "Journeys", icon: RouteIcon },
   { path: "vitals", label: "Web vitals", icon: BoltIcon },

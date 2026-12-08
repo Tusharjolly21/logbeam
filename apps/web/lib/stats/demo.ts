@@ -114,7 +114,63 @@ export function demoEvents(siteId: string, now: Date = new Date(), days = 90): S
       }
     }
   }
-  return [...out, ...demoRevenue(out, end), ...demoVitals(out, end), ...demoScroll(out, end)];
+  // The launch comes after the everyday traffic, so the generators below draw the same numbers for the views above.
+  const views = [...out, ...demoLaunch(siteId, end)];
+  return [...views, ...demoRevenue(views, end), ...demoVitals(views, end), ...demoScroll(views, end)];
+}
+
+/** Where launch visitors go after the post: most leave, some look at pricing and sign up. */
+const LAUNCH_NEXT = ["/pricing", "/", "/docs", "/signup"];
+const LAUNCH_NEXT_WEIGHTS = [5, 3, 2, 2];
+
+/**
+ * A Hacker News launch two days ago: a front-page post on the blog sends a burst of visitors that peaks within
+ * the first hours and fades over the day, so the explainer, alerts and launch mode have something to show.
+ * Uses its own generator, so the everyday traffic stays the same.
+ */
+export function demoLaunch(siteId: string, end: number, daysAgo = 2): StoredEvent[] {
+  const rand = rng(1337);
+  const dayMs = 86_400_000;
+  const start = (Math.floor(end / dayMs) - daysAgo) * dayMs + 14 * 3_600_000;
+  if (start >= end) return [];
+  const out: StoredEvent[] = [];
+  let n = 0;
+  const visitors = 760;
+  for (let v = 0; v < visitors; v++) {
+    // Arrivals fall off exponentially, half within about three hours.
+    let t = start + Math.floor(-Math.log(1 - rand()) * 4.5 * 3_600_000);
+    if (t >= end) continue;
+    const country = pick(COUNTRIES, [40, 9, 10, 8, 5, 7, 4, 2, 4, 3, 3, 1], rand());
+    const [device, browser, os] = pick(CLIENTS, [26, 20, 14, 8, 3, 7, 12, 6, 1, 3], rand());
+    const views = 1 + Math.floor(rand() * rand() * 4);
+    for (let p = 0; p < views && t < end; p++) {
+      const path = p === 0 ? "/blog/cookieless-analytics" : pick(LAUNCH_NEXT, LAUNCH_NEXT_WEIGHTS, rand());
+      const view: StoredEvent = {
+        event_id: `00000000-0000-4000-c000-${(++n).toString(16).padStart(12, "0")}`,
+        site_id: siteId,
+        ts: new Date(t).toISOString(),
+        type: "pageview",
+        name: "page_view",
+        host: "example.com",
+        path,
+        referrer: p === 0 ? "news.ycombinator.com" : "example.com",
+        utm: {},
+        country,
+        device,
+        browser,
+        os,
+        visitor_id: `hn-${v}`,
+        props: "{}",
+      };
+      out.push(view);
+      if (path === "/signup" && rand() < 0.5 && t + 40_000 < end) {
+        const plan = pick(["free", "pro", "team"], [12, 6, 1], rand());
+        out.push({ ...view, event_id: `00000000-0000-4000-c000-${(++n).toString(16).padStart(12, "0")}`, ts: new Date(t + 40_000).toISOString(), type: "event", name: "signup", referrer: "", props: JSON.stringify({ plan, method: "email" }) });
+      }
+      t += 20_000 + Math.floor(rand() * 150_000);
+    }
+  }
+  return out;
 }
 
 const PLAN_CENTS: Record<string, number> = { pro: 1900, team: 4900 };
