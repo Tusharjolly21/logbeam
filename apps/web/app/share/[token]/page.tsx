@@ -13,6 +13,7 @@ import { selectTabs } from "@/lib/dashboard/panels";
 import { resolveRange } from "@/lib/range";
 import { shareLinks } from "@/lib/share-links";
 import { getStatsSource, loadOverview } from "@/lib/stats";
+import { EyeIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 // The link is a secret: keep it out of search results and out of Referer headers sent to other sites.
@@ -52,7 +53,10 @@ export default async function SharedOverviewPage({ params, searchParams }: { par
               /
             </span>
             <h1 className="truncate text-sm font-medium">{site.name}</h1>
-            <span className="chip shrink-0">Shared, read-only</span>
+            <span className="chip shrink-0">
+              <EyeIcon width={13} height={13} />
+              Shared, read-only
+            </span>
           </div>
           <ThemeToggle />
         </div>

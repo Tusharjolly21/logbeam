@@ -120,3 +120,118 @@ export const TabletIcon = icon(
     <path d="M7 12.5h2" />
   </>,
 );
+
+/* Navigation, features and section icons, in the same 16px line style. */
+export const ChartIcon = icon(<path d="M2.5 13.5h11M4.5 11V8M8 11V4.5M11.5 11V6.5" />);
+export const PulseIcon = icon(<path d="M1.5 8.5h2.8l1.6-4.5 3 8.5 1.8-5.5 1 1.5h2.8" />);
+export const CoinIcon = icon(
+  <>
+    <circle cx="8" cy="8" r="6" />
+    <path d="M9.9 6c-.35-.6-1-.95-1.9-.95-1.05 0-1.85.55-1.85 1.35 0 1.85 3.85 1 3.85 2.9 0 .85-.85 1.45-2 1.45-.95 0-1.7-.4-2.05-1.05M8 3.9v1.15M8 10.95v1.15" />
+  </>,
+);
+export const TargetIcon = icon(
+  <>
+    <circle cx="8" cy="8" r="6" />
+    <circle cx="8" cy="8" r="3.4" />
+    <circle cx="8" cy="8" r="0.6" fill="currentColor" />
+  </>,
+);
+export const FunnelIcon = icon(<path d="M2 3.5h12M4 7h8M6 10.5h4M7.3 13.5h1.4" />);
+export const BotIcon = icon(
+  <>
+    <rect x="2.8" y="5" width="10.4" height="8" rx="2.2" />
+    <path d="M8 2.2V5M6 8.6v.8M10 8.6v.8M1.2 8.5v2M14.8 8.5v2" />
+  </>,
+);
+export const ShieldIcon = icon(
+  <>
+    <path d="M8 1.8 13 3.7v3.9c0 3.1-2.1 5.4-5 6.6-2.9-1.2-5-3.5-5-6.6V3.7Z" />
+    <path d="m5.9 8 1.5 1.5 2.8-3" />
+  </>,
+);
+export const BoltIcon = icon(<path d="M8.9 1.6 3.6 9h4l-.7 5.4L12.4 7h-4Z" />);
+export const LinkIcon = icon(<path d="M6.8 9.2a2.6 2.6 0 0 0 3.7 0l2.2-2.2a2.6 2.6 0 0 0-3.7-3.7l-.8.8M9.2 6.8a2.6 2.6 0 0 0-3.7 0L3.3 9A2.6 2.6 0 0 0 7 12.7l.8-.8" />);
+export const ShareIcon = icon(<path d="M8 10V2.5M5 5.3l3-3 3 3M3.5 8.5v4a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-4" />);
+export const NoteIcon = icon(
+  <>
+    <rect x="3" y="2" width="10" height="12" rx="1.6" />
+    <path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h2.8" />
+  </>,
+);
+export const RouteIcon = icon(
+  <>
+    <circle cx="4" cy="4" r="1.6" />
+    <circle cx="12" cy="12" r="1.6" />
+    <path d="M5.6 4H10a2 2 0 0 1 0 4H6a2 2 0 0 0 0 4h4.4" />
+  </>,
+);
+export const LayersIcon = icon(<path d="M8 2 14 5 8 8 2 5Z M2 8l6 3 6-3M2 11l6 3 6-3" />);
+export const SearchIcon = icon(
+  <>
+    <circle cx="7" cy="7" r="4.4" />
+    <path d="m10.3 10.3 3.2 3.2" />
+  </>,
+);
+export const BellIcon = icon(<path d="M4 11V7.3a4 4 0 0 1 8 0V11l1.2 1.4H2.8Z M6.6 14.2h2.8" />);
+export const FileIcon = icon(<path d="M4 1.8h5.2L12.5 5v9.2H4Z M9 1.8V5h3.5" />);
+export const HelpIcon = icon(
+  <>
+    <circle cx="8" cy="8" r="6" />
+    <path d="M6.3 6.3a1.8 1.8 0 0 1 3.5.5c0 1.25-1.8 1.4-1.8 2.6M8 11.2v.3" />
+  </>,
+);
+export const ExternalIcon = icon(<path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3" />);
+export const EyeIcon = icon(
+  <>
+    <path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8Z" />
+    <circle cx="8" cy="8" r="2" />
+  </>,
+);
+export const BounceIcon = icon(<path d="M1.8 13c1.6-5.5 3.6-8.5 6.2-8.5s4.6 3 6.2 8.5M11.5 3.2l2.7.3-.3 2.7" />);
+export const LockIcon = icon(
+  <>
+    <rect x="3" y="7" width="10" height="7" rx="1.6" />
+    <path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" />
+  </>,
+);
+export const BranchIcon = icon(
+  <>
+    <circle cx="4.5" cy="3.5" r="1.6" />
+    <circle cx="4.5" cy="12.5" r="1.6" />
+    <circle cx="11.5" cy="4.5" r="1.6" />
+    <path d="M4.5 5.1v5.8M11.5 6.1c0 2.6-3.2 2.4-5.6 4.2" />
+  </>,
+);
+export const ArrowRightIcon = icon(<path d="M2.5 8h11M9.5 4l4 4-4 4" />);
+export const TerminalIcon = icon(
+  <>
+    <rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.8" />
+    <path d="m4.5 6.2 2 1.8-2 1.8M8.5 10h3" />
+  </>,
+);
+export const SidebarIcon = icon(
+  <>
+    <rect x="2" y="2.5" width="12" height="11" rx="1.8" />
+    <path d="M6 2.5v11" />
+  </>,
+);
+export const TagIcon = icon(
+  <>
+    <path d="M2.5 2.5h5.2l5.8 5.8-5.2 5.2-5.8-5.8Z" />
+    <circle cx="5.3" cy="5.3" r="0.9" />
+  </>,
+);
+export const TrashIcon = icon(
+  <>
+    <path d="M2.5 4.5h11M6.5 4.5V3a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1.5" />
+    <path d="M4 4.5l.6 8.1a1.5 1.5 0 0 0 1.5 1.4h3.8a1.5 1.5 0 0 0 1.5-1.4l.6-8.1M6.8 7v4M9.2 7v4" />
+  </>,
+);
+export const ServerIcon = icon(
+  <>
+    <rect x="2.2" y="2.5" width="11.6" height="4.6" rx="1.3" />
+    <rect x="2.2" y="8.9" width="11.6" height="4.6" rx="1.3" />
+    <path d="M4.8 4.8h.01M4.8 11.2h.01" />
+  </>,
+);

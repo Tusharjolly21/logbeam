@@ -3,7 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppHeader, PageContainer } from "@/components/app-header";
 import { EmptyState, Notice } from "@/components/card";
-import { KeyIcon } from "@/components/icons";
+import { ClockIcon, HelpIcon, KeyIcon, NoteIcon, PlusIcon, PulseIcon, SparkleIcon } from "@/components/icons";
+import { SectionTitle } from "@/components/section-title";
 import { Kpi } from "@/components/kpi";
 import { SettingsTabs } from "@/components/settings-tabs";
 import { WorkspaceTile } from "@/components/team/avatars";
@@ -56,17 +57,18 @@ export default async function AiAccessPage() {
 
         {!canManage ? (
           <section className="card p-5">
-            <h2 className="font-display text-base font-semibold tracking-tight">AI access</h2>
+            <SectionTitle icon={<SparkleIcon />} tone="purple">AI access</SectionTitle>
             <p className="mt-1 text-sm text-muted">Ask an owner or admin of {workspace.name} for an access token. Tokens let Claude, Cursor or Codex answer questions about your websites.</p>
           </section>
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 lg:grid-cols-4">
-              <Kpi label="Active tokens" value={active.length} change={null} hint="Not revoked or expired" />
-              <Kpi label="Can add things" value={active.filter((t) => canAdd(t.scopes)).length} change={null} hint="Read and add, or notes only" />
-              <Kpi label="Used this week" value={active.filter((t) => t.lastUsedAt && now.getTime() - t.lastUsedAt.getTime() < 7 * DAY).length} change={null} hint="Active tokens used in the last 7 days" />
+              <Kpi label="Active tokens" icon={<KeyIcon />} value={active.length} change={null} hint="Not revoked or expired" />
+              <Kpi label="Can add things" icon={<NoteIcon />} value={active.filter((t) => canAdd(t.scopes)).length} change={null} hint="Read and add, or notes only" />
+              <Kpi label="Used this week" icon={<PulseIcon />} value={active.filter((t) => t.lastUsedAt && now.getTime() - t.lastUsedAt.getTime() < 7 * DAY).length} change={null} hint="Active tokens used in the last 7 days" />
               <Kpi
                 label="Expire within 30 days"
+                icon={<ClockIcon />}
                 value={active.filter((t) => t.expiresAt && t.expiresAt.getTime() - now.getTime() < 30 * DAY).length}
                 change={null}
                 hint="Make a new one before they stop working"
@@ -77,9 +79,9 @@ export default async function AiAccessPage() {
             <div className="grid items-start gap-5 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1fr)_360px]">
               <div className="space-y-5 [&>*]:min-w-0">
                 <section className="card p-5" aria-labelledby="tokens-title">
-                  <h2 id="tokens-title" className="font-display text-base font-semibold tracking-tight">
+                  <SectionTitle id="tokens-title" icon={<KeyIcon />} tone="purple">
                     Tokens
-                  </h2>
+                  </SectionTitle>
                   <p className="mt-1 text-xs leading-relaxed text-muted">Newest first. Revoking is immediate: the next request with the token fails.</p>
                   {tokens.length === 0 ? (
                     <EmptyState icon={<KeyIcon />} title="No tokens yet">
@@ -146,9 +148,9 @@ export default async function AiAccessPage() {
 
               <div className="space-y-5 [&>*]:min-w-0">
                 <section className="card p-5" aria-labelledby="new-title">
-                  <h2 id="new-title" className="font-display text-base font-semibold tracking-tight">
+                  <SectionTitle id="new-title" icon={<PlusIcon />}>
                     New token
-                  </h2>
+                  </SectionTitle>
                   {allSites.length === 0 ? (
                     <div className="mt-4">
                       <Notice title="No websites yet">
@@ -164,9 +166,9 @@ export default async function AiAccessPage() {
                 </section>
 
                 <section className="card p-5" aria-labelledby="rules-title">
-                  <h2 id="rules-title" className="font-display text-base font-semibold tracking-tight">
+                  <SectionTitle id="rules-title" icon={<HelpIcon />}>
                     Good to know
-                  </h2>
+                  </SectionTitle>
                   <ul className="mt-3 space-y-2 text-xs leading-relaxed text-muted">
                     {RULES.map((r) => (
                       <li key={r} className="flex gap-2">

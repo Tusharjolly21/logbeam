@@ -1,3 +1,4 @@
+import { CardIcon, CoinIcon, PersonIcon, RefreshIcon } from "@/components/icons";
 import { Kpi } from "@/components/kpi";
 import { formatCount, formatMoney, percentChange } from "@/lib/format";
 import type { RevenueSummary } from "@/lib/revenue/types";
@@ -11,16 +12,18 @@ export function RevenueSummaryCard({ summary, previous }: { summary: RevenueSumm
   return (
     <section>
       <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 lg:grid-cols-4">
-          <Kpi label="Net revenue" hint="Purchases minus refunds, in the currency with the most sales." value={money(summary.netCents)} change={change(summary.netCents, previous.netCents)} />
+          <Kpi label="Net revenue" icon={<CoinIcon />} hint="Purchases minus refunds, in the currency with the most sales." value={money(summary.netCents)} change={change(summary.netCents, previous.netCents)} />
           <Kpi
             label="Paying customers"
+            icon={<PersonIcon />}
             hint="Different customers with a purchase above zero. A customer is the user id when your server sends one, else the visitor."
             value={formatCount(summary.payingCustomers)}
             change={change(summary.payingCustomers, previous.payingCustomers)}
           />
-          <Kpi label="Purchases" value={formatCount(summary.purchases)} change={change(summary.purchases, previous.purchases)} />
+          <Kpi label="Purchases" icon={<CardIcon />} value={formatCount(summary.purchases)} change={change(summary.purchases, previous.purchases)} />
           <Kpi
             label="Refunds"
+            icon={<RefreshIcon />}
             hint="Refund events, and the money they took back."
             value={summary.refunds ? `${formatCount(summary.refunds)} · ${money(summary.refundedCents)}` : "0"}
             change={null}

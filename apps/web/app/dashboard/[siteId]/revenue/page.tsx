@@ -3,7 +3,7 @@ import { AttributionDrawer } from "@/components/attribution-drawer";
 import { AttributionTable, UNKNOWN_LABEL } from "@/components/attribution-table";
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { dimensionMark } from "@/components/dimension-mark";
-import { CardIcon } from "@/components/icons";
+import { CardIcon, CoinIcon, RouteIcon } from "@/components/icons";
 import { PurchasingJourneysTable } from "@/components/purchasing-journeys-table";
 import { RangePicker } from "@/components/range-picker";
 import { RevenueSummaryCard } from "@/components/revenue-summary";
@@ -75,6 +75,8 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
           <RevenueSummaryCard summary={report.summary} previous={report.previous} />
           <Card
             title={tab === "journeys" ? "Purchasing journeys" : "Attribution"}
+            icon={tab === "journeys" ? <RouteIcon /> : <CoinIcon />}
+            tone="green"
             tabs={[
               { label: "Purchasing journeys", href: hrefWith(here, query, { tab: null, limit: null, [ROW_PARAM]: null }), active: tab === "journeys" },
               { label: "Attribution", href: hrefWith(here, query, { tab: "attribution", limit: null, [ROW_PARAM]: null }), active: tab === "attribution" },

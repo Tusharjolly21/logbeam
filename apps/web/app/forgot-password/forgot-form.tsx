@@ -2,6 +2,8 @@
 
 import { useActionState } from "react";
 import { requestPasswordReset, type ForgotPasswordState } from "../login/actions";
+import { IconField } from "@/components/icon-field";
+import { MailIcon } from "@/components/icons";
 
 export function ForgotPasswordForm() {
   const [state, action, pending] = useActionState<ForgotPasswordState, FormData>(requestPasswordReset, {});
@@ -20,7 +22,9 @@ export function ForgotPasswordForm() {
     <form action={action} className="space-y-4">
       <label className="block">
         <span className="text-sm font-medium">Email</span>
-        <input name="email" type="email" autoComplete="email" defaultValue={state.email} required className="field mt-1.5" />
+        <IconField icon={<MailIcon />}>
+          <input name="email" type="email" autoComplete="email" defaultValue={state.email} required className="field mt-1.5" />
+        </IconField>
       </label>
       {state.error && (
         <p role="alert" className="text-sm text-critical">

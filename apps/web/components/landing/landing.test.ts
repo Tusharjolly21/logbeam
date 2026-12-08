@@ -1,0 +1,57 @@
+import { DEFAULT_CATALOG } from "@logbeam/billing";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { AI_CLIENTS, FAQ, FRAMEWORKS, NAV, PAYMENT_PROVIDERS, SOURCE_URL } from "@/lib/marketing/content";
+import { pricingView } from "@/lib/marketing/pricing";
+import { Landing } from "./landing";
+
+const html = renderToStaticMarkup(createElement(Landing, { pricing: pricingView(DEFAULT_CATALOG) }));
+const text = html.replace(/<[^>]+>/g, " ");
+const decode = (s: string) => s.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+
+describe("Landing (server render)", () => {
+  it("has exactly one h1, the headline", () => {
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(text).toContain("See which visits");
+  });
+
+  it("has a section for every header link", () => {
+    for (const n of NAV) expect(html).toContain(`id="${n.href.slice(1)}"`);
+  });
+
+  it("only links to pages that exist, to sections on the page, or to the source", () => {
+    const allowed = ["/", "/signup", "/login", "#main", SOURCE_URL, ...NAV.map((n) => n.href)];
+    const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!);
+    expect(hrefs.length).toBeGreaterThan(10);
+    for (const h of hrefs) expect(allowed).toContain(h);
+  });
+
+  it("prices the default plan from the billing catalog", () => {
+    const plan = DEFAULT_CATALOG.plans[1]!; // the slider starts on the second rung
+    expect(text).toContain(plan.name);
+    expect(text).toContain(`$${plan.priceCents.month / 100}`);
+    expect(text).toContain(`${DEFAULT_CATALOG.trial.days}-day free trial`);
+  });
+
+  it("renders every answer, so the page is complete without JavaScript", () => {
+    const plain = decode(text);
+    for (const f of FAQ) {
+      expect(plain).toContain(f.q);
+      expect(plain).toContain(f.a);
+    }
+  });
+
+  it("never prints a broken value", () => {
+    expect(text).not.toMatch(/\b(undefined|NaN)\b/);
+  });
+
+  it("labels the sample dashboard as sample data", () => {
+    expect(text).toContain("Sample data");
+  });
+
+  it("shows the logo next to every framework, payment provider and AI assistant it names", () => {
+    for (const t of [...FRAMEWORKS, ...PAYMENT_PROVIDERS, ...AI_CLIENTS]) expect(html).toContain(`data-brand="${t.id}"`);
+    expect(text).toContain("Works with what you already use");
+  });
+});

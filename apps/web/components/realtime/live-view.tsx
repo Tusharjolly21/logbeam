@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { formatCount } from "@/lib/format";
 import { EmptyState } from "../card";
-import { InboxIcon } from "../icons";
+import { FileIcon, InboxIcon, PulseIcon } from "../icons";
 import {
   describeEvent,
   timeAgo,
@@ -18,6 +18,7 @@ import type {
   MinuteBucket,
   RealtimeSnapshot,
 } from "@/lib/realtime/types";
+import { SectionTitle } from "../section-title";
 
 const SPRING = { type: "spring", stiffness: 420, damping: 36 } as const;
 
@@ -233,9 +234,9 @@ function ActivePages({
   const max = Math.max(1, ...pages.map((p) => p.visitors));
   return (
     <section className="card p-5">
-      <h2 className="font-display text-base font-semibold tracking-tight">
+      <SectionTitle icon={<FileIcon />} tone="blue">
         Active pages
-      </h2>
+      </SectionTitle>
       {pages.length === 0 ? (
         <EmptyState
           icon={<InboxIcon />}
@@ -308,9 +309,9 @@ function Feed({
   return (
     <section className="card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-base font-semibold tracking-tight">
+        <SectionTitle icon={<PulseIcon />} tone="green">
           Live feed
-        </h2>
+        </SectionTitle>
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="search"

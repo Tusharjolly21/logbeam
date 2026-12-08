@@ -1,13 +1,17 @@
 "use client";
 
 import type { AccessLevel } from "@logbeam/access-tokens";
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { Notice } from "@/components/card";
 import { CodeBlock } from "@/components/code-block";
 import { Drawer } from "@/components/drawer";
 import { Segmented } from "@/components/segmented";
 import { setupSnippets, type Snippet } from "@/lib/ai-access-snippets";
 import { createToken, revokeToken, type TokenFormState } from "./actions";
+import { BrandMark } from "@/components/brand-chip";
+import { BranchIcon, LinkIcon, SparkleIcon, TerminalIcon } from "@/components/icons";
+import { SectionTitle } from "@/components/section-title";
+import type { MarkId } from "@/lib/icons/brands";
 
 interface Choice {
   value: string;
@@ -120,6 +124,12 @@ export function CreateTokenForm({
   );
 }
 
+/** The logo of the tool a setup snippet is for, or a terminal for a plain script. */
+function snippetMark(key: string): ReactNode {
+  const marks: Record<string, MarkId> = { claude: "claude", cursor: "cursor", other: "mcp", github: "github" };
+  return marks[key] ? <BrandMark id={marks[key]} size={13} /> : <TerminalIcon />;
+}
+
 /** One snippet at a time, picked with pill tabs. */
 export function SetupSnippets({ snippets }: { snippets: Snippet[] }) {
   const [key, setKey] = useState(snippets[0]?.key ?? "");
@@ -127,7 +137,7 @@ export function SetupSnippets({ snippets }: { snippets: Snippet[] }) {
   if (!current) return null;
   return (
     <div className="space-y-3">
-      <Segmented label="Where to use it" value={current.key} onChange={setKey} items={snippets.map((s) => ({ key: s.key, label: s.label }))} />
+      <Segmented label="Where to use it" value={current.key} onChange={setKey} items={snippets.map((s) => ({ key: s.key, label: s.label, icon: snippetMark(s.key) }))} />
       <p className="text-xs leading-relaxed text-muted">{current.caption}</p>
       <CodeBlock label={current.label} text={current.text} />
     </div>
@@ -141,14 +151,14 @@ export function ConnectGuide({ mcpUrl, notesUrl }: { mcpUrl: string; notesUrl: s
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-base font-semibold tracking-tight">How to connect</h2>
+        <SectionTitle icon={<LinkIcon />}>How to connect</SectionTitle>
         <Segmented
           label="Connect"
           value={kind}
           onChange={(k) => setKind(k as "ai" | "pipeline")}
           items={[
-            { key: "ai", label: "AI assistant" },
-            { key: "pipeline", label: "Deploy pipeline" },
+            { key: "ai", label: "AI assistant", icon: <SparkleIcon /> },
+            { key: "pipeline", label: "Deploy pipeline", icon: <BranchIcon /> },
           ]}
         />
       </div>

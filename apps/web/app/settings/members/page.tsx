@@ -1,7 +1,8 @@
 import { canGrant, canLeave, canManage, canManageMembers, INVITE_ROLES, INVITE_TTL_MS, type Role } from "@logbeam/auth";
 import { redirect } from "next/navigation";
 import { AppHeader, PageContainer } from "@/components/app-header";
-import { CheckIcon } from "@/components/icons";
+import { CheckIcon, MailIcon, PeopleIcon, PersonIcon, ShieldIcon } from "@/components/icons";
+import { SectionTitle } from "@/components/section-title";
 import { Kpi } from "@/components/kpi";
 import { SettingsTabs } from "@/components/settings-tabs";
 import { WorkspaceTile } from "@/components/team/avatars";
@@ -82,11 +83,12 @@ export default async function MembersPage() {
         <SettingsTabs />
 
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 lg:grid-cols-4">
-          <Kpi label="Members" value={members.length} change={null} />
-          <Kpi label="Can make changes" value={editors} change={null} hint="The owner and admins" />
-          <Kpi label="Open invitations" value={pendingInvites} change={null} />
+          <Kpi label="Members" icon={<PeopleIcon />} value={members.length} change={null} />
+          <Kpi label="Can make changes" icon={<ShieldIcon />} value={editors} change={null} hint="The owner and admins" />
+          <Kpi label="Open invitations" icon={<MailIcon />} value={pendingInvites} change={null} />
           <Kpi
             label="Seats used"
+            icon={<PersonIcon />}
             value={seats.limit === null ? `${members.length + pendingInvites}` : `${members.length + pendingInvites} of ${seats.limit}`}
             change={null}
             hint="Members plus open invitations"
@@ -105,9 +107,9 @@ function RolesCard({ actor }: { actor: Role }) {
   const roles = ["owner", "admin", "viewer"] as const;
   return (
     <section className="card p-5" aria-labelledby="roles-title">
-      <h2 id="roles-title" className="font-display text-base font-semibold tracking-tight">
+      <SectionTitle id="roles-title" icon={<ShieldIcon />}>
         Roles
-      </h2>
+      </SectionTitle>
       <p className="mt-1 text-xs leading-relaxed text-muted">
         Yours is <span className="font-medium text-accent">{ROLE_LABEL[actor]}</span>. A workspace has one owner, changed only by handing it over.
       </p>

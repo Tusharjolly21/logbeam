@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
-import { FilterIcon } from "@/components/icons";
+import { FilterIcon, FunnelIcon, PlusIcon } from "@/components/icons";
 import { FunnelChart } from "@/components/funnel-chart";
 import { FunnelForm } from "@/components/funnel-form";
 import { RangePicker } from "@/components/range-picker";
@@ -52,7 +52,7 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
             <Segmented label="Funnels" items={funnels.map((f) => ({ key: f.id, label: f.name, href: linkTo(f.id) }))} value={selected?.id ?? ""} />
           )}
           {!selected ? (
-            <Card title="Funnels">
+            <Card title="Funnels" icon={<FunnelIcon />} tone="blue">
               <EmptyState icon={<FilterIcon />} title="No funnels yet">
                 A funnel shows where visitors drop off between goals. Build one from the form next to this card.
               </EmptyState>
@@ -60,7 +60,7 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
           ) : error || !report ? (
             <ErrorPanel>{error}</ErrorPanel>
           ) : (
-            <Card title={selected.name} hint="Steps count in order, on the same day, per visitor.">
+            <Card title={selected.name} icon={<FunnelIcon />} tone="blue" hint="Steps count in order, on the same day, per visitor.">
               <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <div className="text-[0.8125rem] font-medium text-muted">Overall conversion</div>
@@ -78,7 +78,7 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
             </Card>
           )}
         </div>
-        <Card title="New funnel">
+        <Card title="New funnel" icon={<PlusIcon />}>
           <div className="mt-4">
             {goals.length < MIN_STEPS ? (
               <p className="text-sm text-muted">

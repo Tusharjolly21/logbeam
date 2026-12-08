@@ -2,11 +2,13 @@
 
 import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 
 export interface SegmentedItem {
   key: string;
   label: string;
+  /** A small icon or logo before the label. */
+  icon?: ReactNode;
   /** Makes the item a link (works without JavaScript and keeps the URL in step). Leave out for a button. */
   href?: string;
 }
@@ -47,7 +49,10 @@ export function Segmented({ label, items, value, onChange, scroll = false, class
     const inner = (
       <>
         {active && Pill}
-        <span className="relative">{i.label}</span>
+        <span className="relative inline-flex items-center gap-1.5 [&>svg]:size-[13px] [&>svg]:shrink-0">
+          {i.icon}
+          {i.label}
+        </span>
       </>
     );
     return asLinks ? (
