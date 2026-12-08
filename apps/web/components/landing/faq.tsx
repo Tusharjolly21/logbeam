@@ -1,0 +1,77 @@
+"use client";
+
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useId, useState } from "react";
+import { FAQ } from "@/lib/marketing/content";
+
+const OPEN = { type: "spring", stiffness: 260, damping: 30, mass: 0.8 } as const;
+
+/**
+ * Questions that open one at a time. The answer's height springs open and the plus turns into a
+ * cross. Answers stay in the page for search engines and screen readers via a hidden copy until
+ * opened, and every question is a real button with aria-expanded.
+ */
+export function Faq() {
+  const [open, setOpen] = useState<number | null>(0);
+  const reduce = useReducedMotion();
+  const base = useId();
+  return (
+    <div className="tray mx-auto mt-14 max-w-3xl">
+      <ul className="tray-body divide-y divide-line">
+        {FAQ.map((f, i) => {
+          const isOpen = open === i;
+          const panel = `${base}-a${i}`;
+          return (
+            <li key={f.q}>
+              <h3>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={panel}
+                  onClick={() => setOpen(isOpen ? null : i)}
+                  className="flex w-full items-center justify-between gap-6 px-5 py-5 text-left font-medium sm:px-7"
+                >
+                  {f.q}
+                  <motion.svg
+                    viewBox="0 0 16 16"
+                    width={16}
+                    height={16}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.6}
+                    strokeLinecap="round"
+                    className="shrink-0 text-muted"
+                    animate={{ rotate: isOpen ? 45 : 0 }}
+                    transition={reduce ? { duration: 0 } : OPEN}
+                    aria-hidden
+                  >
+                    <path d="M8 3v10M3 8h10" />
+                  </motion.svg>
+                </button>
+              </h3>
+              <AnimatePresence initial={false}>
+                {isOpen ? (
+                  <motion.div
+                    id={panel}
+                    key="a"
+                    initial={reduce ? false : { height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                    transition={OPEN}
+                    className="overflow-hidden"
+                  >
+                    <p className="px-5 pb-6 leading-relaxed text-muted sm:px-7">{f.a}</p>
+                  </motion.div>
+                ) : (
+                  <div id={panel} key="hidden" hidden>
+                    {f.a}
+                  </div>
+                )}
+              </AnimatePresence>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

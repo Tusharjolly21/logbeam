@@ -38,3 +38,7 @@ Pure helpers with tests: `lib/icons/` (which icon a row gets: brands, hosts and 
 ## Motion
 
 Motion is spring based (framer-motion) and explains a change. The pill in `Segmented` and the site tabs springs to the chosen option (one `layoutId` per control). KPI tiles that can be selected lift on hover and press in on tap. Chart dots pop in after the line is drawn and the hover dot springs between points. Numbers spring to their new value without re-rendering React. The realtime feed and active pages reorder with `layout`. Everything stops under `prefers-reduced-motion`, and the first paint always shows final values, so nothing is wrong without JavaScript.
+
+## Landing page
+
+`/` shows the public landing page (`components/landing/`) to signed-out visitors and sends signed-in people to the dashboard (`lib/marketing/home.ts`). Its words live in `lib/marketing/content.ts`; only claim what ships. Prices come from the billing catalog (`lib/marketing/pricing.ts`), so the page cannot drift from checkout. The hero is the real overview (`Kpi`, `LineChart`, `BarList`, `Segmented`) fed with seeded sample data (`lib/marketing/demo.ts`) and labelled as such. Motion: CSS `anim-rise` entrances on a sampled spring (`--ease-spring`) so the page is complete without JavaScript; `Reveal` springs in only what is still below the fold; the looping demos run only while on screen and never under reduced motion. It is the only indexed page (`robots.ts`, `sitemap.ts`, JSON-LD in `app/page.tsx`).

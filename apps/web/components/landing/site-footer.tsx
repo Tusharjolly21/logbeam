@@ -1,0 +1,76 @@
+import Link from "next/link";
+import { NAV, SOURCE_URL } from "@/lib/marketing/content";
+import { Logo, LogoMark } from "../logo";
+import { Reveal } from "./reveal";
+
+/** The last call to action, then the footer with every link on the page. */
+export function ClosingCta({ trialDays }: { trialDays: number }) {
+  return (
+    <section className="relative overflow-hidden py-24 sm:py-32">
+      <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-[min(46vw,480px)] leading-none text-ink opacity-[0.03]">
+        <LogoMark />
+      </div>
+      <Reveal className="relative mx-auto max-w-3xl px-5 text-center">
+        <h2 className="font-display text-[clamp(2.25rem,5.5vw,3.75rem)] font-semibold leading-[1.04] tracking-[-0.035em]">
+          Start seeing what works.
+        </h2>
+        <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted">Add one line to your site and watch the first visitors arrive. {trialDays} days free, no card.</p>
+        <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <Link href="/signup" className="btn btn-primary h-12 w-full rounded-full !px-7 text-[0.95rem] sm:w-auto">
+            Start free trial
+          </Link>
+          <Link href="/login" className="btn h-12 w-full rounded-full !px-7 text-[0.95rem] sm:w-auto">
+            Sign in
+          </Link>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+export function SiteFooter() {
+  const columns = [
+    { title: "Product", links: NAV.map((n) => ({ href: n.href, label: n.label })) },
+    {
+      title: "Account",
+      links: [
+        { href: "/signup", label: "Start free trial" },
+        { href: "/login", label: "Sign in" },
+      ],
+    },
+    { title: "Open source", links: [{ href: SOURCE_URL, label: "Source code" }] },
+  ];
+  return (
+    <footer className="border-t border-line">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.5fr_repeat(3,1fr)]">
+        <div>
+          <Logo href="/" />
+          <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">Privacy-friendly web and product analytics. Open source, or hosted by us.</p>
+        </div>
+        {columns.map((c) => (
+          <nav key={c.title} aria-label={c.title}>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">{c.title}</h2>
+            <ul className="mt-3 space-y-2 text-sm">
+              {c.links.map((l) => (
+                <li key={l.href}>
+                  {l.href.startsWith("/") ? (
+                    <Link href={l.href} className="hover:text-accent">
+                      {l.label}
+                    </Link>
+                  ) : (
+                    <a href={l.href} className="hover:text-accent" rel={l.href.startsWith("http") ? "noopener" : undefined}>
+                      {l.label}
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+      <div className="border-t border-line">
+        <p className="mx-auto max-w-6xl px-4 py-6 text-xs text-muted sm:px-6">© 2026 LogBeam. MIT licensed.</p>
+      </div>
+    </footer>
+  );
+}

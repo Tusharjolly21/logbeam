@@ -31,7 +31,7 @@ export function AuthCard({ title, subtitle, children, hero }: { title: string; s
   return (
     <main className="grid min-h-screen lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-line bg-surface-1/60 p-12 lg:flex">
-        <Logo href="/login" size="lg" />
+        <Logo href="/" size="lg" />
         <div className="max-w-md">
           <h2 className="font-display text-[2.6rem] font-semibold leading-[1.08] tracking-tight">Analytics that stays out of your way.</h2>
           <p className="mt-4 text-base leading-relaxed text-muted">Visitors, sources, goals and funnels on one fast page, without the consent banner.</p>
@@ -51,7 +51,7 @@ export function AuthCard({ title, subtitle, children, hero }: { title: string; s
       <section className="relative flex min-h-screen flex-col px-5 py-6 sm:px-10">
         <div className="flex items-center justify-between lg:justify-end">
           <div className="lg:hidden">
-            <Logo href="/login" />
+            <Logo href="/" />
           </div>
           <ThemeToggle />
         </div>
