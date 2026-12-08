@@ -4,6 +4,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { sign } from "@logbeam/shared";
 import {
+  createPostgresExclusionStore,
   createPostgresRevenueKeyStore,
   createPostgresRevenueWebhookStore,
   createPostgresSiteStore,
@@ -11,6 +12,7 @@ import {
   createRevenueWebhookService,
   createSecretBox,
   createSiteService,
+  parseExclusion,
 } from "@logbeam/sites";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -59,7 +61,7 @@ describe.skipIf(!url)("collector server", () => {
     await setup.query("DROP SCHEMA IF EXISTS collector_test CASCADE; CREATE SCHEMA collector_test");
     await setup.end();
     pool = new Pool({ connectionString: url, options: "-c search_path=collector_test" });
-    for (const f of ["001_auth.sql", "002_sites.sql", "003_billing.sql", "023_subscription_changes.sql", "007_revenue_keys.sql", "009_site_timezone.sql", "014_revenue_webhooks.sql", "015_stripe_webhooks.sql", "016_polar_webhooks.sql", "018_workspace_usage.sql"]) await pool.query(sql(f));
+    for (const f of ["001_auth.sql", "002_sites.sql", "003_billing.sql", "023_subscription_changes.sql", "007_revenue_keys.sql", "009_site_timezone.sql", "014_revenue_webhooks.sql", "015_stripe_webhooks.sql", "016_polar_webhooks.sql", "018_workspace_usage.sql", "029_site_exclusions.sql"]) await pool.query(sql(f));
 
     ch = createServer((req, res) => {
       let body = "";
@@ -222,6 +224,21 @@ describe.skipIf(!url)("collector server", () => {
     await svc().remove("w1", site.id);
     await new Promise((r) => setTimeout(r, 80));
     expect((await app.send(site.publicKey)).status).toBe(401);
+    await app.close();
+  });
+
+  it("applies an exclusion rule saved after startup once the cache expires", async () => {
+    const app = await start({ siteCacheMs: 50 });
+    const site = await newSite();
+    expect(await (await app.send(site.publicKey)).json()).toEqual({ accepted: 1, receipt_version: 1 });
+    const rule = parseExclusion("path", "/pricing");
+    if (!rule.ok) throw new Error(rule.error);
+    expect(await createPostgresExclusionStore(pool).add(site.id, rule.value)).toMatchObject({ ok: true });
+    await new Promise((r) => setTimeout(r, 80));
+    const res = await app.send(site.publicKey);
+    expect(res.status).toBe(202);
+    expect(await res.json()).toEqual({ accepted: 0, receipt_version: 1 });
+    expect(inserted).toHaveLength(1);
     await app.close();
   });
 

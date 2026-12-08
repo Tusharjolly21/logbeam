@@ -9,13 +9,16 @@ import { getFunnelStore } from "./funnels";
 import { getGoalStore } from "./goals";
 import { getNoteStore } from "./notes";
 import { createNotesApi } from "./notes-api";
+import { createStatsApi } from "./stats-api";
+import { createExclusionsApi } from "./exclusions-api";
+import { getExclusionStore } from "./exclusions";
 import { getStatsSource } from "./stats";
 import { oauth } from "./oauth";
 import { resourceMetadataUrl } from "./oauth-core";
 
 // One token service and MCP handler per server process, kept across dev hot reloads.
 type Handler = (req: Request) => Promise<Response>;
-const g = globalThis as unknown as { __logbeamTokens?: AccessTokenService; __logbeamMcp?: Handler; __logbeamNotesApi?: Handler };
+const g = globalThis as unknown as { __logbeamTokens?: AccessTokenService; __logbeamMcp?: Handler; __logbeamNotesApi?: Handler; __logbeamStatsApi?: (req: Request, report: string) => Promise<Response>; __logbeamExclusionsApi?: Handler };
 
 export function accessTokens(): AccessTokenService {
   g.__logbeamTokens ??= createAccessTokensFromEnv(createWorkspaceDirectory(siteStore(), auth().store));
@@ -24,12 +27,13 @@ export function accessTokens(): AccessTokenService {
 
 /** Each site's own time zone, so MCP answers count days the way its dashboard does. */
 const timeZoneOf = async (siteId: string) => (await siteStore().getById(siteId))?.timezone ?? "UTC";
+const reader = () => createAnalyticsReader({ stats: getStatsSource(), goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore(), crawlers: getCrawlerStats(), timeZoneOf });
 const writer = () => createAnalyticsWriter({ goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore(), timeZoneOf });
 
 export function mcpHandler(): Handler {
   g.__logbeamMcp ??= createMcpHandler({
     auth: createAuthenticator(accessTokens(), oauth()),
-    reader: createAnalyticsReader({ stats: getStatsSource(), goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore(), crawlers: getCrawlerStats(), timeZoneOf }),
+    reader: reader(),
     writer: writer(),
     sites: createSiteCatalog(siteStore()),
     resourceMetadataUrl: resourceMetadataUrl(),
@@ -41,4 +45,16 @@ export function mcpHandler(): Handler {
 export function notesApi(): Handler {
   g.__logbeamNotesApi ??= createNotesApi({ auth: createAuthenticator(accessTokens()), writer: writer(), limiter: createMemoryRateLimiter(30) });
   return g.__logbeamNotesApi;
+}
+
+/** GET /api/v1/stats/* and /api/v1/sites. 600 requests an hour per token, like Plausible's default. */
+export function statsApi(): (req: Request, report: string) => Promise<Response> {
+  g.__logbeamStatsApi ??= createStatsApi({ auth: createAuthenticator(accessTokens()), reader: reader(), sites: createSiteCatalog(siteStore()), limiter: createMemoryRateLimiter(600, 3_600_000) });
+  return g.__logbeamStatsApi;
+}
+
+/** /api/v1/exclusions for scripts that keep a site's exclusion rules up to date. 60 calls a minute per token. */
+export function exclusionsApi(): Handler {
+  g.__logbeamExclusionsApi ??= createExclusionsApi({ auth: createAuthenticator(accessTokens()), store: getExclusionStore(), limiter: createMemoryRateLimiter(60) });
+  return g.__logbeamExclusionsApi;
 }
