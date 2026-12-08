@@ -172,7 +172,10 @@ describe("ClickHouseStats", () => {
     const q = calls[0]!.query;
     expect(q).toContain("type IN ('pageview', 'event')");
     expect(q).toContain("quantileExactLowIf(0.5)");
-    expect(q).toContain("PARTITION BY visitor_id, toDate(ts, {tz:String})");
+    expect(q).toContain("toDate(ts, {tz:String}) AS d");
+    expect(q).toContain("PARTITION BY visitor_id, d ORDER BY ts, event_id");
+    // ClickHouse leaves query parameters inside a window definition unset, so none may appear there.
+    expect(q).not.toMatch(/OVER \([^)]*\{/);
     expect(q).toContain("> 1800000");
     expect(q).not.toMatch(/\bFINAL\b/);
     expect(calls[0]!.query_params).toMatchObject({ site: "s1" });
