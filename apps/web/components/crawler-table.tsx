@@ -2,7 +2,9 @@ import { PURPOSE_LABELS, type CrawlerRow } from "@/lib/crawlers/types";
 import { formatCount, formatDateTime } from "@/lib/format";
 import { EmptyState } from "./card";
 import { PURPOSE_COLORS } from "./crawler-chart";
-import { InboxIcon } from "./icons";
+import { BotIcon, InboxIcon } from "./icons";
+import { BrandMark } from "./brand-chip";
+import { brandForCompany } from "@/lib/icons/brands";
 
 /** Requested pages, busiest first: which crawler asked for each page, why, how often and when last. */
 export function CrawlerTable({ rows, siteDomain, timeZone }: { rows: CrawlerRow[]; siteDomain: string; timeZone: string }) {
@@ -34,7 +36,12 @@ export function CrawlerTable({ rows, siteDomain, timeZone }: { rows: CrawlerRow[
                   {page}
                 </td>
                 <td>
-                  <span className="font-medium">{r.crawler}</span> <span className="text-muted">· {r.provider}</span>
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <CompanyMark name={r.provider} />
+                    <span>
+                      <span className="font-medium">{r.crawler}</span> <span className="text-muted">· {r.provider}</span>
+                    </span>
+                  </span>
                 </td>
                 <td>
                   <span className="inline-flex items-center gap-1.5">
@@ -51,4 +58,10 @@ export function CrawlerTable({ rows, siteDomain, timeZone }: { rows: CrawlerRow[
       </table>
     </div>
   );
+}
+
+/** The logo of the company behind a crawler, or a robot when it has none bundled. */
+function CompanyMark({ name }: { name: string }) {
+  const brand = brandForCompany(name);
+  return brand ? <BrandMark id={brand} size={15} /> : <BotIcon width={15} height={15} className="shrink-0 text-muted" />;
 }

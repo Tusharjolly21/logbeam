@@ -18,6 +18,8 @@ import { getStatsSource } from "@/lib/stats";
 import { EmailFrame } from "./email-frame";
 import { ReportSample } from "./report-sample";
 import { ReportSwitch } from "./report-switch";
+import { BellIcon, CalendarIcon, FileIcon, GlobeIcon, MailIcon } from "@/components/icons";
+import { SectionTitle } from "@/components/section-title";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Notifications · LogBeam" };
@@ -71,10 +73,10 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         <SettingsTabs />
 
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 lg:grid-cols-4">
-          <Kpi label="Reports on" value={active.length} change={null} hint="Weekly and monthly reports you get, across this workspace's websites" />
-          <Kpi label="Websites" value={sites.length} change={null} hint={`Websites in ${workspace.name}`} />
-          <Kpi label="Next weekly report" value={next("weekly")} change={null} hint="Every Monday at 8 AM in each website's time zone, for the week before" />
-          <Kpi label="Next monthly report" value={next("monthly")} change={null} hint="On the 1st at 8 AM in each website's time zone, for the month before" />
+          <Kpi label="Reports on" icon={<BellIcon />} value={active.length} change={null} hint="Weekly and monthly reports you get, across this workspace's websites" />
+          <Kpi label="Websites" icon={<GlobeIcon />} value={sites.length} change={null} hint={`Websites in ${workspace.name}`} />
+          <Kpi label="Next weekly report" icon={<CalendarIcon />} value={next("weekly")} change={null} hint="Every Monday at 8 AM in each website's time zone, for the week before" />
+          <Kpi label="Next monthly report" icon={<CalendarIcon />} value={next("monthly")} change={null} hint="On the 1st at 8 AM in each website's time zone, for the month before" />
         </div>
         <p className="mb-5 mt-2 text-xs text-muted">
           Reports go to <span className="font-medium text-ink">{user.email}</span>. Everyone in {workspace.name} picks their own, and nobody else sees your choices.
@@ -82,9 +84,9 @@ export default async function NotificationsPage({ searchParams }: { searchParams
 
         <div className="grid items-start gap-5 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1fr)_300px]">
           <section className="card p-5" aria-labelledby="reports-title">
-            <h2 id="reports-title" className="font-display text-base font-semibold tracking-tight">
+            <SectionTitle id="reports-title" icon={<MailIcon />} tone="blue">
               Email reports
-            </h2>
+            </SectionTitle>
             <p className="mt-1 text-xs leading-relaxed text-muted">
               A short summary of each website in your inbox. Weekly reports come on Monday morning for the week before, monthly ones on the 1st for the month before.
             </p>
@@ -147,9 +149,9 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           </section>
 
           <section className="card p-5" aria-labelledby="inside-title">
-            <h2 id="inside-title" className="font-display text-base font-semibold tracking-tight">
+            <SectionTitle id="inside-title" icon={<FileIcon />}>
               What is in a report
-            </h2>
+            </SectionTitle>
             <p className="mt-1 text-xs leading-relaxed text-muted">Days are counted in UTC, like the dashboard, so the numbers match it.</p>
             <div className="mt-4">
               <ReportSample />

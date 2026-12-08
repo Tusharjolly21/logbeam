@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Tone } from "@/lib/dashboard/marks";
 import { formatCount } from "@/lib/format";
 import { EmptyState } from "./card";
-import { InboxIcon } from "./icons";
+import { InboxIcon, PersonIcon } from "./icons";
 
 export interface BarRow {
   key: string;
@@ -11,6 +11,9 @@ export interface BarRow {
   /** Page views or events, shown in the last column. */
   count: number;
 }
+
+/** Column title with an optional 13px icon. */
+const HEAD = "inline-flex w-full items-center gap-1.5 [&>svg]:size-[13px] [&>svg]:shrink-0";
 
 /**
  * Ranked table with a proportional bar behind each label. Value at the bar end.
@@ -26,6 +29,8 @@ export function BarList({
   href,
   tone = "blue",
   mark,
+  keyIcon,
+  countIcon,
 }: {
   rows: BarRow[];
   keyLabel: string;
@@ -37,6 +42,9 @@ export function BarList({
   tone?: Tone;
   /** Small tile shown before a label. */
   mark?: (key: string) => ReactNode;
+  /** Line icons in the column headers, before the key and count titles. */
+  keyIcon?: ReactNode;
+  countIcon?: ReactNode;
 }) {
   if (rows.length === 0) return <EmptyState icon={<InboxIcon />} title="No data for this period">Try a longer date range.</EmptyState>;
   const max = Math.max(1, ...rows.map((r) => r.visitors));
@@ -44,9 +52,24 @@ export function BarList({
     <table className="mt-4 w-full table-fixed text-sm">
       <thead>
         <tr className="text-xs text-muted">
-          <th className="pb-2 text-left font-medium">{keyLabel}</th>
-          <th className="w-20 pb-2 text-right font-medium">Visitors</th>
-          <th className="w-20 pb-2 text-right font-medium">{countLabel}</th>
+          <th className="pb-2 text-left font-medium">
+            <span className={HEAD}>
+              {keyIcon}
+              {keyLabel}
+            </span>
+          </th>
+          <th className="w-24 pb-2 text-right font-medium">
+            <span className={`${HEAD} justify-end`}>
+              <PersonIcon />
+              Visitors
+            </span>
+          </th>
+          <th className="w-20 pb-2 text-right font-medium">
+            <span className={`${HEAD} justify-end`}>
+              {countIcon}
+              {countLabel}
+            </span>
+          </th>
         </tr>
       </thead>
       <tbody>

@@ -6,6 +6,7 @@ import { signupEnabled } from "@/lib/auth-core";
 import { safeNextPath } from "@/lib/teams-core";
 import { AuthCard } from "../auth-card";
 import { AuthForm } from "./login-form";
+import { EnterIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Log in · LogBeam" };
@@ -15,7 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const next = rawNext ? safeNextPath(rawNext) : undefined;
   if (await currentUser()) redirect(next ?? "/dashboard");
   return (
-    <AuthCard title="Welcome back" subtitle="Log in to see your analytics.">
+    <AuthCard icon={<EnterIcon />} title="Welcome back" subtitle="Log in to see your analytics.">
       {deleted === "1" && (
         <div className="mb-6">
           <Notice tone="good" title="Your account was deleted.">

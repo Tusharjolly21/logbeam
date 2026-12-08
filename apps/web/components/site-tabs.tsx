@@ -3,17 +3,19 @@
 import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import type { ComponentType, SVGProps } from "react";
+import { BotIcon, ChartIcon, CoinIcon, FunnelIcon, PeopleIcon, PulseIcon, SettingsIcon, TargetIcon } from "./icons";
 
 /** Tabs under a site. Add a tab here for a new section at /dashboard/<siteId>/<path>. */
-export const TABS: { path: string; label: string }[] = [
-  { path: "", label: "Overview" },
-  { path: "realtime", label: "Realtime" },
-  { path: "visitors", label: "Visitors" },
-  { path: "revenue", label: "Revenue" },
-  { path: "crawlers", label: "AI crawlers" },
-  { path: "goals", label: "Goals" },
-  { path: "funnels", label: "Funnels" },
-  { path: "settings", label: "Settings" },
+export const TABS: { path: string; label: string; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
+  { path: "", label: "Overview", icon: ChartIcon },
+  { path: "realtime", label: "Realtime", icon: PulseIcon },
+  { path: "visitors", label: "Visitors", icon: PeopleIcon },
+  { path: "revenue", label: "Revenue", icon: CoinIcon },
+  { path: "crawlers", label: "AI crawlers", icon: BotIcon },
+  { path: "goals", label: "Goals", icon: TargetIcon },
+  { path: "funnels", label: "Funnels", icon: FunnelIcon },
+  { path: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
 const RANGE_PARAMS = ["range", "from", "to"];
@@ -40,7 +42,7 @@ export function SiteTabs({ siteId }: { siteId: string }) {
             key={t.path}
             href={`${href}${qs}`}
             aria-current={active ? "page" : undefined}
-            className={`relative shrink-0 rounded-full px-3.5 py-1.5 font-medium transition-colors ${active ? "text-ink" : "text-muted hover:text-ink"}`}
+            className={`relative shrink-0 rounded-full px-3 py-1.5 font-medium transition-colors ${active ? "text-ink" : "text-muted hover:text-ink"}`}
           >
             {active && (
               <motion.span
@@ -50,7 +52,10 @@ export function SiteTabs({ siteId }: { siteId: string }) {
                 transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 38, mass: 0.8 }}
               />
             )}
-            <span className="relative">{t.label}</span>
+            <span className="relative inline-flex items-center gap-1.5">
+              <t.icon width={14} height={14} className={`shrink-0 transition-colors ${active ? "text-accent" : ""}`} aria-hidden />
+              {t.label}
+            </span>
           </Link>
         );
       })}

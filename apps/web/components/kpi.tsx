@@ -20,6 +20,8 @@ const LIFT = { type: "spring", stiffness: 420, damping: 28 } as const;
 
 interface KpiProps {
   label: string;
+  /** A small line icon before the label. */
+  icon?: ReactNode;
   /** May be a count-up. */
   value: ReactNode;
   change: number | null;
@@ -34,11 +36,14 @@ interface KpiProps {
  * One headline number: a grey tray with the label on it and a white card holding the figure and its
  * change against the previous period. Tiles that can be selected lift on hover and press in on tap.
  */
-export function Kpi({ label, value, change, hint, lowerIsBetter = false, onSelect, active = false }: KpiProps) {
+export function Kpi({ label, icon, value, change, hint, lowerIsBetter = false, onSelect, active = false }: KpiProps) {
   const reduce = useReducedMotion();
   const body = (
     <>
-      <div className="px-3 pb-1.5 pt-1 text-xs font-medium text-muted">{label}</div>
+      <div className="flex items-center gap-1.5 px-3 pb-1.5 pt-1 text-xs font-medium text-muted [&>svg]:size-[13px]">
+        {icon}
+        {label}
+      </div>
       <div className={`tray-body flex flex-col justify-center gap-1 px-3.5 py-3 transition-shadow ${active ? "!shadow-[0_0_0_1.5px_var(--accent)]" : ""}`}>
         <span className="tabular font-display text-[1.65rem] font-semibold leading-none tracking-tight">{value}</span>
         <span className="h-4">{change !== null && <Delta change={change} lowerIsBetter={lowerIsBetter} />}</span>

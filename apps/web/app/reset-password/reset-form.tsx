@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { resetPassword, type ResetPasswordState } from "../login/actions";
+import { IconField } from "@/components/icon-field";
+import { LockIcon } from "@/components/icons";
 
 /** The link is checked only on submit: opening the page (or a mail scanner fetching it) does not use it up. */
 export function ResetPasswordForm({ token }: { token: string }) {
@@ -23,12 +25,16 @@ export function ResetPasswordForm({ token }: { token: string }) {
       <input type="hidden" name="token" value={token} />
       <label className="block">
         <span className="text-sm font-medium">New password</span>
-        <input name="password" type="password" autoComplete="new-password" minLength={10} required className="field mt-1.5" />
+        <IconField icon={<LockIcon />}>
+          <input name="password" type="password" autoComplete="new-password" minLength={10} required className="field mt-1.5" />
+        </IconField>
         <span className="mt-1.5 block text-xs text-muted">At least 10 characters.</span>
       </label>
       <label className="block">
         <span className="text-sm font-medium">Repeat it</span>
-        <input name="confirm" type="password" autoComplete="new-password" minLength={10} required className="field mt-1.5" />
+        <IconField icon={<LockIcon />}>
+          <input name="confirm" type="password" autoComplete="new-password" minLength={10} required className="field mt-1.5" />
+        </IconField>
       </label>
       {state.error && (
         <p role="alert" className="text-sm text-critical">

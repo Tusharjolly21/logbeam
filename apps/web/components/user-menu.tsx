@@ -1,7 +1,7 @@
 import type { Role } from "@logbeam/auth";
 import Link from "next/link";
 import { logout, switchWorkspace } from "@/app/login/actions";
-import { CardIcon, CheckIcon, KeyIcon, LogoutIcon, MailIcon, PeopleIcon, PersonIcon } from "./icons";
+import { BellIcon, CardIcon, CheckIcon, LogoutIcon, PeopleIcon, PersonIcon, SparkleIcon } from "./icons";
 import { Menu } from "./menu";
 import { PersonAvatar, WorkspaceTile } from "./team/avatars";
 import { ROLE_LABEL } from "@/lib/teams-core";
@@ -78,10 +78,10 @@ export function UserMenu({ email, userId, name, workspaces = [], currentWorkspac
           <CardIcon className="text-muted" /> Billing
         </Link>
         <Link href="/settings/ai-access" className={item}>
-          <KeyIcon className="text-muted" /> AI access
+          <SparkleIcon className="text-muted" /> AI access
         </Link>
         <Link href="/settings/notifications" className={item}>
-          <MailIcon className="text-muted" /> Notifications
+          <BellIcon className="text-muted" /> Notifications
         </Link>
         <form action={logout}>
           <button type="submit" className={item}>
