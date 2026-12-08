@@ -9,13 +9,15 @@ import { getFunnelStore } from "./funnels";
 import { getGoalStore } from "./goals";
 import { getNoteStore } from "./notes";
 import { createNotesApi } from "./notes-api";
+import { createExclusionsApi } from "./exclusions-api";
+import { getExclusionStore } from "./exclusions";
 import { getStatsSource } from "./stats";
 import { oauth } from "./oauth";
 import { resourceMetadataUrl } from "./oauth-core";
 
 // One token service and MCP handler per server process, kept across dev hot reloads.
 type Handler = (req: Request) => Promise<Response>;
-const g = globalThis as unknown as { __logbeamTokens?: AccessTokenService; __logbeamMcp?: Handler; __logbeamNotesApi?: Handler };
+const g = globalThis as unknown as { __logbeamTokens?: AccessTokenService; __logbeamMcp?: Handler; __logbeamNotesApi?: Handler; __logbeamExclusionsApi?: Handler };
 
 export function accessTokens(): AccessTokenService {
   g.__logbeamTokens ??= createAccessTokensFromEnv(createWorkspaceDirectory(siteStore(), auth().store));
@@ -41,4 +43,10 @@ export function mcpHandler(): Handler {
 export function notesApi(): Handler {
   g.__logbeamNotesApi ??= createNotesApi({ auth: createAuthenticator(accessTokens()), writer: writer(), limiter: createMemoryRateLimiter(30) });
   return g.__logbeamNotesApi;
+}
+
+/** /api/v1/exclusions for scripts that keep a site's exclusion rules up to date. 60 calls a minute per token. */
+export function exclusionsApi(): Handler {
+  g.__logbeamExclusionsApi ??= createExclusionsApi({ auth: createAuthenticator(accessTokens()), store: getExclusionStore(), limiter: createMemoryRateLimiter(60) });
+  return g.__logbeamExclusionsApi;
 }

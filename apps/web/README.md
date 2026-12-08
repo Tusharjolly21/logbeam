@@ -35,7 +35,7 @@ Each workspace has its own sites (`packages/sites`, table in `db/postgres/002_si
 
 The site limit is a placeholder (`LOGBEAM_MAX_SITES`, default 5) until billing supplies plan entitlements; `siteLimit()` in `lib/sites-core.ts` is the one place to swap. The collector can look sites up with `createSiteService(store).forCollector(key)`, which returns the shape its `getSite` dependency expects.
 
-Deleting a site deletes its Postgres rows (goals, funnels, notes, keys, share link cascade) and then its events in ClickHouse. If the event delete fails, the site is still gone and the next retention run removes its events.
+Deleting a site deletes its Postgres rows (goals, funnels, notes, keys, share link, exclusion rules cascade) and then its events in ClickHouse. If the event delete fails, the site is still gone and the next retention run removes its events.
 
 ## All websites
 
@@ -137,6 +137,15 @@ It is skipped when the variable is not set.
 - **Visitors** (`/dashboard/<siteId>/visitors`): visitor ids active in the range, most recently active first, with entry referrer and page, client and country. "Load more" grows `?limit=` by 50 up to 500. When the site has goals, a picker narrows the list to the visitors who completed one in the range (`?goal=<goalId>`); their rows still count all of their activity. Each goal's name on the Goals tab opens that list. A second picker sorts it (`?sort=`): recently active (default), newest, most page views or most events; ties fall to last activity, then id, so paging stays stable (`lib/stats/visitor-sort.ts`).
 - **Journey** (`/dashboard/<siteId>/visitors/<visitorId>`): the visitor's page views and custom events over the 30 days up to now (or `?until=<ISO time>`), grouped into visits (30 minute gap) with time on page, and custom event properties on expand. If the site has goals, the journey ends at the first goal the visitor completed, which is shown as the conversion with "came from", "landed on", "converted on", client and country, first seen and time to convert. Pure logic: `lib/journeys/build.ts`.
 - In Private mode ids rotate daily, so a journey is one day. Product mode keeps ids across days, so the 30 day lookback and "first seen" are real there.
+
+## Exclusion rules API
+
+Scripts can keep a site's exclusion rules (traffic the collector drops before storing it: the owner's IP or range, a country, a page pattern like `/admin/**`, a hostname like `staging.example.com` or `*.preview.example.com`; see the collector README) up to date with an access token:
+
+- `GET /api/v1/exclusions?site_id=...` lists the rules, oldest first. Any token that can read.
+- `POST /api/v1/exclusions` with `{"kind": "ip", "value": "203.0.113.7"}` (`kind` is `ip`, `country`, `path` or `hostname`) adds one; "Read and add" tokens only. Values come back normalized (`203.0.113.77/24` is stored as `203.0.113.0/24`). Sending a rule that exists answers 200 with it, so retries never stack duplicates; a site holds up to 100.
+
+`site_id` may be left out when the token has one site. 60 requests a minute per token. Like every token API, it cannot delete. Logic in `lib/exclusions-api.ts`; the rules engine is in `packages/sites`.
 
 ## Chart notes
 

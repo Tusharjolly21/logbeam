@@ -40,6 +40,17 @@ Before anything is stored, `src/shield/shield.ts` drops traffic that is not a pe
 
 Refresh both lists with `pnpm --filter @logbeam/collector shield:update` and review the diff before committing: a wrong entry drops real visits.
 
+## Site exclusion rules
+
+Each site can also drop traffic its owner does not want counted (`packages/sites/src/exclusions.ts`, table `db/postgres/029_site_exclusions.sql`), up to 100 rules:
+
+- `ip`: one address or a CIDR range, IPv4 or IPv6 (`203.0.113.7`, `2001:db8::/48`), for the owner's own visits. The address is compared in memory and never stored; IPv4-mapped IPv6 counts as IPv4.
+- `country`: a two-letter code.
+- `path`: a page pattern, `*` for one segment and `**` for any number (`/admin/**` also matches `/admin`).
+- `hostname`: an exact host, or `*.example.com` for every subdomain (staging and preview deploys).
+
+Address and country rules are checked once per request, before the rate and plan limits, and answer the same quiet `202` as the traffic filter, so excluded visits cost no quota. Path and hostname rules skip single events. The rules load with the site and share its cache, so a new rule applies within 60 seconds; past data is not changed. Rules are managed with `GET`/`POST /api/v1/exclusions` in the web app.
+
 ## Site lookup
 
 The project key in each request is resolved through a cache (`createSiteLookup` in `packages/sites`), so events cost no database query:

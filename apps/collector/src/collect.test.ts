@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { autoTrack, createLogBeam, type BrowserLike } from "@logbeam/script";
+import { compileExclusions, parseExclusion } from "@logbeam/sites";
 import { handleCollect, type CollectorDeps, type EventRow, type Site } from "./collect";
 
 const UA = "Mozilla/5.0 (Macintosh) AppleWebKit/605 Safari/605";
@@ -244,5 +245,58 @@ describe("browser script to collector, end to end", () => {
     const only = await handleCollect(post({ schema_version: 1, events: [{ ...spam, event_id: id(3) }] }), deps);
     expect(await only.json()).toEqual({ accepted: 0, receipt_version: 1 });
     expect(enqueued).toBe(1);
+  });
+});
+
+describe("site exclusion rules", () => {
+  const rules = (...pairs: [string, string][]) =>
+    compileExclusions(
+      pairs.map(([k, v]) => {
+        const r = parseExclusion(k, v);
+        if (!r.ok) throw new Error(r.error);
+        return r.value;
+      }),
+    );
+  const withRules = (...pairs: [string, string][]) => {
+    let checked = 0;
+    const { deps, queued } = setup({ id: "s1", mode: "private", allowedOrigins: [ORIGIN], exclusions: rules(...pairs) });
+    deps.allowRequest = () => (checked++, true);
+    deps.allowCollection = () => (checked++, true);
+    return { deps, queued, checked: () => checked };
+  };
+  const page = (n: number, path: string, host = "example.com") => ({ event_id: id(n), type: "pageview", url: `https://${host}${path}` });
+
+  it("drops the owner's own address quietly, before rate and plan limits", async () => {
+    const { deps, queued, checked } = withRules(["ip", "9.9.9.0/24"]);
+    const res = await handleCollect(post({ schema_version: 1, events: [pv()] }), deps);
+    expect(res.status).toBe(202);
+    expect(await res.json()).toEqual({ accepted: 0, receipt_version: 1 });
+    expect(queued).toHaveLength(0);
+    expect(checked()).toBe(0);
+    const other = await handleCollect(post({ schema_version: 1, events: [pv()] }, { "cf-connecting-ip": "8.8.8.8" }), deps);
+    expect(await other.json()).toEqual({ accepted: 1, receipt_version: 1 });
+  });
+
+  it("drops a country", async () => {
+    const { deps, queued } = withRules(["country", "IN"]);
+    await handleCollect(post({ schema_version: 1, events: [pv()] }, { "cf-ipcountry": "IN" }), deps);
+    await handleCollect(post({ schema_version: 1, events: [pv(2)] }, { "cf-ipcountry": "US" }), deps);
+    expect(queued.map((r) => r.country)).toEqual(["US"]);
+  });
+
+  it("skips only the events on excluded pages", async () => {
+    const { deps, queued } = withRules(["path", "/admin/**"]);
+    const res = await handleCollect(post({ schema_version: 1, events: [page(1, "/admin"), page(2, "/admin/users?id=1"), page(3, "/pricing")] }), deps);
+    expect(await res.json()).toEqual({ accepted: 1, receipt_version: 1 });
+    expect(queued.map((r) => r.path)).toEqual(["/pricing"]);
+  });
+
+  it("drops a staging hostname", async () => {
+    const staging = "https://staging.example.com";
+    const { deps, queued } = setup({ id: "s1", mode: "private", allowedOrigins: [ORIGIN, staging], exclusions: rules(["hostname", "staging.example.com"]) });
+    const res = await handleCollect(post({ schema_version: 1, events: [page(1, "/", "staging.example.com")] }, { origin: staging }), deps);
+    expect(await res.json()).toEqual({ accepted: 0, receipt_version: 1 });
+    await handleCollect(post({ schema_version: 1, events: [pv(2)] }), deps);
+    expect(queued.map((r) => r.host)).toEqual(["example.com"]);
   });
 });

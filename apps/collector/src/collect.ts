@@ -6,6 +6,7 @@ import {
   type IncomingEvent,
   type RevenueEventType,
 } from "@logbeam/shared";
+import type { ExclusionMatcher } from "@logbeam/sites";
 import { handleRevenue } from "./revenue";
 import { handleServerEvents } from "./server-events";
 import { handleWebhook, isWebhookPath } from "./webhooks";
@@ -20,6 +21,8 @@ export interface Site {
   allowedOrigins: string[];
   /** The site's time zone (IANA). Private mode visitor ids rotate at its midnight. UTC when left out. */
   timezone?: string;
+  /** The owner's exclusion rules (own visits, admin pages, countries, staging hosts). None when left out. */
+  exclusions?: ExclusionMatcher;
 }
 
 /** One row as stored in the analytics database. Never contains the IP address. */
@@ -123,6 +126,11 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   if (filtered) return json(202, { accepted: 0, receipt_version: 1 }, headers);
 
   const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  const country = request.headers.get("x-logbeam-country") ?? request.headers.get("cf-ipcountry") ?? "";
+  // The owner's own rules: excluded senders get the same quiet success, before limits so they cost no quota.
+  const exclusions = site.exclusions;
+  if (exclusions && !exclusions.empty && exclusions.excludesSender({ ip, country })) return json(202, { accepted: 0, receipt_version: 1 }, headers);
+
   if (deps.allowRequest && !(await deps.allowRequest(site.id, ip))) {
     return json(429, { error: "rate_limited" }, { ...headers, "retry-after": "10" });
   }
@@ -142,7 +150,6 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   if (!batch.ok) return json(400, { error: "invalid_batch", detail: batch.error }, headers);
 
   const now = (deps.now ?? (() => new Date()))();
-  const country = request.headers.get("x-logbeam-country") ?? request.headers.get("cf-ipcountry") ?? "";
 
   const device = parseUserAgent(ua);
   const rows: EventRow[] = [];
@@ -153,6 +160,7 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
     const clean = sanitizeUrl(e.url);
     // The event must belong to the origin that sent it.
     if (`${new URL(e.url).origin}` !== origin) return json(400, { error: "url_origin_mismatch" }, headers);
+    if (exclusions && !exclusions.empty && exclusions.excludesPage({ path: clean.path, host: clean.host })) continue;
     const referrer = e.referrer ? externalReferrerHost(e.referrer, clean.host) : "";
     // Referrer spam: fake visits that advertise a domain in the Sources report. Skipped quietly.
     if (isSpamReferrer(referrer)) continue;
