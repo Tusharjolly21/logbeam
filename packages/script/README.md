@@ -62,6 +62,22 @@ Step-by-step setup for [React](https://github.com/Tusharjolly21/logbeam/blob/mai
 
 For full control, `createLogBeam(options)` returns an instance without starting anything, `autoTrack(instance)` hooks it to the History API, and `trackLinks(instance)` records outbound link and file download clicks.
 
+## Web vitals
+
+An optional add-on measures Core Web Vitals (LCP, INP, CLS, FCP and TTFB) once per page load and sends them when the visitor leaves the page. They appear on the dashboard's Web vitals tab and don't count toward your plan's events. With the script tag, add the add-on next to the tracker (under 1 KB gzipped):
+
+```html
+<script defer src="https://cdn.logbeam.io/vitals.js"></script>
+```
+
+With npm, call `trackVitals()` once after `init()`:
+
+```ts
+import { init, trackVitals } from "@logbeam/script";
+init({ projectKey: "lb_live_..." });
+trackVitals();
+```
+
 ## Serving the script yourself
 
 The package ships the script-tag build at `@logbeam/script/script.js`, so you can serve it from your own domain instead of the CDN. Copy `node_modules/@logbeam/script/dist/script.js` into your public folder as part of your build, and point the tag at it:

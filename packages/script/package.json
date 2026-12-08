@@ -47,6 +47,7 @@
         }
       },
       "./script.js": "./dist/script.js",
+      "./vitals.js": "./dist/vitals.js",
       "./package.json": "./package.json"
     }
   },

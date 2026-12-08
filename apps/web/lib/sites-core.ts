@@ -38,3 +38,8 @@ export function siteErrorMessage(error: SiteError, detail?: string): string {
 export function scriptUrl(env: Env = process.env): string {
   return env.LOGBEAM_SCRIPT_URL || "https://cdn.logbeam.io/script.js";
 }
+
+/** The web vitals add-on, served next to the script (vitals.js in the same folder). */
+export function vitalsScriptUrl(env: Env = process.env): string {
+  return scriptUrl(env).replace(/[^/]*$/, "vitals.js");
+}
