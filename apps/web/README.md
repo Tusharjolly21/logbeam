@@ -102,6 +102,10 @@ Tokens are 32 random bytes; only their SHA-256 hash is stored (`auth_tokens`).
 
 Not yet: Google sign-in, magic links, invitations.
 
+## Changing or cancelling a plan
+
+On `/billing`, owners and admins of a paying workspace switch plans in place (`changePlan` in `app/billing/actions.ts`): an upgrade starts at once and Dodo charges the prorated difference; a downgrade waits for the renewal and costs nothing now. Picking the current plan again, or "Keep current plan", drops a waiting downgrade. "Cancel plan" asks once more, then cancels at the end of the paid period; "Resume plan" takes that back. "Payment method and invoices" opens Dodo's customer portal. The page never shows a change as done before Dodo's webhook confirms it, so a declined card cannot leave a plan nobody paid for. Workspaces without a running subscription still buy through checkout.
+
 ## Overview metrics
 
 - **Sessions** are derived, not stored: one visitor on one UTC day, split at gaps over 30 minutes (`lib/stats/sessions.ts`, mirrored in `sessions-sql.ts`). **Bounce rate** = sessions with one page view and no custom event / all sessions. **Visit duration** = median first-to-last event time over sessions with at least two events.

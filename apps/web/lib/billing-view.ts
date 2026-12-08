@@ -1,4 +1,4 @@
-import type { BillingInterval, BillingStatus, Plan, PlanCatalog } from "@logbeam/billing";
+import { classifyPlanChange, findPlan, type BillingInterval, type BillingStatus, type Plan, type PlanCatalog } from "@logbeam/billing";
 import { formatCount } from "./format";
 
 export type Tone = "info" | "warning" | "critical";
@@ -73,8 +73,30 @@ export function billingNotice(status: BillingStatus, now: Date): Notice | null {
       return { tone: "info", title: `Your trial ends in ${plural(left, "day")}`, body: "Choose a plan to keep collecting events after the trial." };
     }
   }
-  if (subscription?.status === "cancelled" && subscription.currentPeriodEnd) {
+  if ((subscription?.status === "cancelled" || subscription?.cancelAtPeriodEnd) && subscription.currentPeriodEnd) {
     return { tone: "info", title: "Your plan won't renew", body: `It stays active until ${formatDate(subscription.currentPeriodEnd)}.` };
+  }
+  return null;
+}
+
+/**
+ * Whether the workspace pays through a running subscription that can be changed in place (as opposed to
+ * buying one through checkout). A cancelled plan still in its paid period must be bought again.
+ */
+export function canChangeInPlace(status: BillingStatus): boolean {
+  const sub = status.subscription;
+  return !!sub?.provider && (sub.status === "active" || sub.status === "past_due" || sub.status === "on_hold");
+}
+
+/** One line under "Current plan" about a downgrade waiting for the renewal. A pending cancellation is billingNotice's. */
+export function upcomingChange(status: BillingStatus, catalog: PlanCatalog): string | null {
+  const sub = status.subscription;
+  if (!sub || sub.cancelAtPeriodEnd) return null;
+  if (sub.scheduledChange) {
+    const plan = findPlan(catalog, sub.scheduledChange.planId);
+    const name = plan ? `${plan.name} events/month` : "another plan";
+    const billed = sub.scheduledChange.interval === "year" ? "yearly" : "monthly";
+    return `Changes to ${name}, billed ${billed}, on ${formatDate(sub.scheduledChange.effectiveAt)}.`;
   }
   return null;
 }
@@ -87,17 +109,42 @@ export interface PlanCard {
   /** Monthly equivalent shown under yearly prices. */
   note: string | null;
   current: boolean;
+  /** The downgrade already waiting for the renewal, if this is its plan. */
+  scheduled: boolean;
+  /**
+   * What the button does: buy through checkout, change the running subscription now (upgrade), or at the
+   * renewal (downgrade). Null on the current plan.
+   */
+  action: "checkout" | "upgrade" | "downgrade" | null;
+  /** Button text. */
+  cta: string;
 }
 
 export function planCards(catalog: PlanCatalog, interval: BillingInterval, status: BillingStatus): PlanCard[] {
   const paid = status.entitlement.source === "paid" ? status.subscription : null;
-  return catalog.plans.map((plan) => ({
-    plan,
-    price: formatPrice(plan.priceCents[interval]),
-    per: interval === "month" ? "/mo" : "/yr",
-    note: interval === "year" ? `${formatPrice(Math.round(plan.priceCents.year / 12))}/mo billed yearly` : null,
-    current: !!paid && paid.planId === plan.id && paid.interval === interval,
-  }));
+  const sub = status.subscription;
+  const inPlace = canChangeInPlace(status) && sub ? sub : null;
+  return catalog.plans.map((plan) => {
+    const current = !!paid && paid.planId === plan.id && paid.interval === interval;
+    const scheduled = !!sub?.scheduledChange && sub.scheduledChange.planId === plan.id && sub.scheduledChange.interval === interval;
+    const kind = inPlace ? classifyPlanChange(catalog, inPlace, { planId: plan.id, interval }) : null;
+    const action: PlanCard["action"] = current ? null : !inPlace ? "checkout" : kind === "downgrade" ? "downgrade" : "upgrade";
+    const cta =
+      action === "checkout" ? `Choose ${plan.name}`
+      : action === "upgrade" ? `Upgrade to ${plan.name}`
+      : action === "downgrade" ? (scheduled ? `Starts ${formatDate(sub!.scheduledChange!.effectiveAt)}` : `Switch to ${plan.name} at renewal`)
+      : "Current plan";
+    return {
+      plan,
+      price: formatPrice(plan.priceCents[interval]),
+      per: interval === "month" ? "/mo" : "/yr",
+      note: interval === "year" ? `${formatPrice(Math.round(plan.priceCents.year / 12))}/mo billed yearly` : null,
+      current,
+      scheduled,
+      action,
+      cta,
+    };
+  });
 }
 
 /** Width of the usage meter, capped at the hard cap so the bar never overflows. */

@@ -1,7 +1,7 @@
-import type { BillingInterval, CheckoutError } from "@logbeam/billing";
+import type { BillingInterval, CheckoutError, PlanChangeAccepted, SubscriptionChangeError } from "@logbeam/billing";
 import type { Role } from "@logbeam/auth";
 
-export type CheckoutFormError = CheckoutError | "forbidden" | "invalid_request" | "checkout_failed";
+export type CheckoutFormError = CheckoutError | SubscriptionChangeError | "forbidden" | "invalid_request" | "checkout_failed" | "change_failed";
 
 /** Only owners and admins can spend the workspace's money. */
 export const canManageBilling = (role: Role) => role === "owner" || role === "admin";
@@ -15,12 +15,37 @@ export function parseCheckoutForm(form: FormData): { planId: string; interval: B
 
 const MESSAGES: Record<CheckoutFormError, string> = {
   unknown_plan: "That plan doesn't exist.",
-  already_subscribed: "This workspace already has a paid plan. Plan changes are coming soon; email support@logbeam.io meanwhile.",
+  already_subscribed: "This workspace already has a paid plan. Pick another plan below to switch to it.",
   billing_disabled: "Billing is not enabled on this server.",
   forbidden: "Only workspace owners and admins can change the plan.",
   invalid_request: "Something was wrong with that request. Please try again.",
   checkout_failed: "We couldn't reach the payment provider. Please try again in a minute.",
+  change_failed: "We couldn't reach the payment provider, so nothing changed. Please try again in a minute.",
+  not_subscribed: "This workspace has no paid plan to change. Choose a plan to start one.",
+  payment_issue: "Your last payment didn't go through. Update your payment method first, then change the plan.",
+  cancelling: "This plan is set to cancel. Resume it first, then change the plan.",
+  same_plan: "You're already on that plan.",
+  nothing_scheduled: "There was no plan change waiting.",
+  no_customer: "There's no payment account for this workspace yet. It appears after the first payment.",
+  provider_conflict: "A previous change is still being processed. Please try again in a few minutes.",
 };
 
+/** What the page confirms after a change the provider accepted. The plan itself updates when the provider confirms. */
+export type ChangeOutcome = "upgraded" | "scheduled" | "kept" | "cancelling" | "resumed";
+
+export const changeOutcome = (accepted: PlanChangeAccepted, wasScheduled: boolean): ChangeOutcome =>
+  accepted.timing === "period_end" ? "scheduled" : wasScheduled ? "kept" : "upgraded";
+
+const OUTCOMES: Record<ChangeOutcome, { title: string; body: string }> = {
+  upgraded: { title: "Plan upgraded", body: "The new limits apply as soon as the payment is confirmed, usually within a minute." },
+  scheduled: { title: "Plan change scheduled", body: "You keep your current plan until the renewal date, then the new plan starts." },
+  kept: { title: "Staying on your plan", body: "The scheduled change was dropped. Your plan renews as it is." },
+  cancelling: { title: "Plan cancelled", body: "It stays active until the end of the paid period and won't renew. You can resume it any time before then." },
+  resumed: { title: "Plan resumed", body: "It will renew as usual." },
+};
+
+export const changeOutcomeMessage = (code: string | undefined) =>
+  code && Object.hasOwn(OUTCOMES, code) ? OUTCOMES[code as ChangeOutcome] : null;
+
 export const checkoutErrorMessage = (code: string | undefined): string | null =>
-  code && code in MESSAGES ? MESSAGES[code as CheckoutFormError] : null;
+  code && Object.hasOwn(MESSAGES, code) ? MESSAGES[code as CheckoutFormError] : null;
