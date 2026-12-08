@@ -138,6 +138,23 @@ It is skipped when the variable is not set.
 - **Journey** (`/dashboard/<siteId>/visitors/<visitorId>`): the visitor's page views and custom events over the 30 days up to now (or `?until=<ISO time>`), grouped into visits (30 minute gap) with time on page, and custom event properties on expand. If the site has goals, the journey ends at the first goal the visitor completed, which is shown as the conversion with "came from", "landed on", "converted on", client and country, first seen and time to convert. Pure logic: `lib/journeys/build.ts`.
 - In Private mode ids rotate daily, so a journey is one day. Product mode keeps ids across days, so the 30 day lookback and "first seen" are real there.
 
+## Stats API
+
+Read-only JSON reports for scripts, internal dashboards and spreadsheets, with any access token that can read (Settings > AI access), as `Authorization: Bearer lb_at_...`. Same numbers as the dashboard and the MCP tools: all three go through one reader (`createAnalyticsReader` in `lib/mcp-core.ts`) on the dashboard's own queries. Logic in `lib/stats-api.ts`.
+
+| Endpoint | Answers |
+|---|---|
+| `GET /api/v1/sites` | The sites the token can read |
+| `GET /api/v1/stats/overview` | Visitors, page views, visits, bounce rate and median visit duration, each with the previous period, plus a time series |
+| `GET /api/v1/stats/breakdown?dimension=...` | Rows by `page`, `entry_page`, `exit_page`, `source`, `utm_source`, `utm_medium`, `utm_campaign`, `country`, `device`, `browser`, `os` or `hostname` |
+| `GET /api/v1/stats/goals` | Each goal's converting visitors, conversions and conversion rate |
+| `GET /api/v1/stats/funnels` | Each funnel's visitors per step |
+| `GET /api/v1/stats/events` | Custom events; `?event=signup` lists its properties, `&property=plan` its values |
+| `GET /api/v1/stats/revenue?by=source\|landing\|campaign` | Revenue totals with the previous period, and attribution |
+| `GET /api/v1/stats/visitors` | Most recently active visitors |
+
+Every report takes `site_id` (optional for one-site tokens), `period` (`24h`, `today`, `yesterday`, `7d`, `30d`, `90d`; default `7d`) or `from` and `to` (`YYYY-MM-DD` in the site's time zone), and `limit` (1 to 100, default 10) where it lists rows. `overview` and `breakdown` take the dashboard's filters as they appear in its URL: `f_<dimension>` (is), `fn_` (is not), `fc_` (contains) and `fnc_` (does not contain), e.g. `f_country=IN&fc_page=/blog`; `(none)` matches an empty value. Unknown filter names are refused rather than ignored, so a typo never returns unfiltered numbers. Keys are snake_case; rates are percentages with one decimal, `null` when there is nothing to divide by. 600 requests an hour per token.
+
 ## Chart notes
 
 A note pins a sentence to one day (in the site's time zone) ("Launched on Product Hunt"). Notes show as markers on the overview chart (a number when several share a day) and in a list under it, where owners, admins and members can add and delete them; viewers only read. Up to 500 per site, 280 characters each. Stored in Postgres (`db/postgres/008_chart_notes.sql`), or in memory with sample notes in demo mode. If the notes cannot be read, the charts still load.
