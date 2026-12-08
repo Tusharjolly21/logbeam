@@ -20,6 +20,7 @@ import {
 } from "@logbeam/sites";
 import type { CollectorDeps } from "./collect";
 import { insertEvents } from "./clickhouse";
+import type { IngestdConfig } from "./ingestd";
 
 type Env = Record<string, string | undefined>;
 
@@ -33,6 +34,8 @@ export interface RuntimeConfig {
   siteCacheMs: number;
   /** Opens payment providers' webhook signing secrets (LOGBEAM_SECRETS_KEY, same value as the web app). Null turns /v1/webhooks off. */
   secretsKey: Buffer | null;
+  /** Self-hosting: write through the Go ingestion service (INGESTD_URL, INGESTD_TOKEN) instead of straight into ClickHouse. */
+  ingestd: IngestdConfig | null;
 }
 
 /** Reads and checks env once at startup, so a misconfigured collector fails fast instead of per request. */
@@ -43,6 +46,7 @@ export function readConfig(env: Env = process.env): RuntimeConfig {
   const cache = Number(env.LOGBEAM_SITE_CACHE_MS ?? 60_000);
   const secretsKey = parseSecretKey(env.LOGBEAM_SECRETS_KEY);
   if (env.LOGBEAM_SECRETS_KEY && !secretsKey) throw new Error("collector: LOGBEAM_SECRETS_KEY must be 32 bytes in base64 (openssl rand -base64 32)");
+  if (env.INGESTD_URL && (env.INGESTD_TOKEN ?? "").length < 32) throw new Error("collector: INGESTD_URL needs INGESTD_TOKEN, the same value as ingestd's (at least 32 characters)");
   return {
     port: Number(env.PORT ?? 8787),
     databaseUrl: env.DATABASE_URL!,
@@ -56,6 +60,7 @@ export function readConfig(env: Env = process.env): RuntimeConfig {
     billing: env.LOGBEAM_BILLING === "1",
     siteCacheMs: Number.isFinite(cache) && cache >= 0 ? cache : 60_000,
     secretsKey,
+    ingestd: env.INGESTD_URL ? { url: env.INGESTD_URL, token: env.INGESTD_TOKEN! } : null,
   };
 }
 

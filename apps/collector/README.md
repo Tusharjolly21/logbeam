@@ -19,7 +19,12 @@ DATABASE_URL=postgres://… CLICKHOUSE_URL=http://localhost:8123 LOGBEAM_HASH_SE
 | `LOGBEAM_SITE_CACHE_MS` | How long a site is cached (default 60000) |
 | `LOGBEAM_TRUST_PROXY=1` | Trust `x-forwarded-for` / `cf-connecting-ip` from a proxy in front. Otherwise the socket address is used |
 | `LOGBEAM_SECRETS_KEY` | 32 random bytes in base64 (`openssl rand -base64 32`), the same value as the web app. Opens the payment providers' signing secrets. Without it `/v1/webhooks` answers 404; a malformed value stops startup |
+| `INGESTD_URL`, `INGESTD_TOKEN` | Optional. Write through the Go ingestion service ([`services/ingestd`](../../services/ingestd/README.md)) instead of straight into ClickHouse, with the token ingestd was started with (32+ characters) |
 | `PORT` | Default 8787. `GET /healthz` answers `ok` |
+
+### Write buffer (Node)
+
+The Node server does not write each request to ClickHouse. Accepted rows go into an in-memory buffer (`src/write-buffer.ts`) and the request is answered at once. The buffer writes every 2 seconds or every 5000 rows. While ClickHouse (or ingestd) is unreachable it keeps the rows and retries after 1, 2, 4… up to 60 seconds; past 200,000 waiting rows new requests get `503` so browsers and servers back off. If ClickHouse refuses a batch because of a bad value, the batch is halved until the bad rows are found; only those are logged and dropped. On `SIGTERM` the server stops taking requests and writes out what is held. Held rows live only in memory, so a crash loses what was waiting (at most a few seconds' worth when ClickHouse is healthy).
 
 ## Cloudflare
 
@@ -27,7 +32,7 @@ The hosted cloud runs the collector as a Cloudflare Worker: `src/worker.ts`, `wr
 
 - **Settings:** the same names as the table above, set as Worker secrets (`wrangler secret put NAME`). They are read once per isolate, so a missing one answers `500` and logs the reason. `PORT` and `LOGBEAM_TRUST_PROXY` do not apply: Cloudflare always sets `cf-connecting-ip`, and clients cannot forge it.
 - **Postgres** goes through Hyperdrive (binding `HYPERDRIVE`, the same config as the website, with query caching disabled so a deleted site, revoked key or disconnected webhook stops at once). Each request opens its own small pool and closes it after the response (`ctx.waitUntil`), because a Worker may not reuse another request's connection. Site and key lookups stay cached across requests in the isolate.
-- **ClickHouse** inserts already use `fetch`, with async inserts.
+- **Events queue:** accepted rows go on the Cloudflare Queue `logbeam-events` (binding `EVENTS_QUEUE`, `src/queue.ts`), packed into messages under Cloudflare's 128 KB cap, and the request is answered `202` once the queue has them. If the queue refuses, the answer is `503` with `retry-after`. [`apps/ingestd-worker`](../ingestd-worker/README.md) drains the queue into ClickHouse through the Go ingestion service, with retries and a dead-letter queue, so a slow, sleeping or down ClickHouse no longer loses visits. Without the binding, rows go straight to ClickHouse.
 - **Rate limit:** `POST /v1/events` is capped per site and visitor address by the `EVENTS_LIMITER` rate limiting binding (600 a minute in each Cloudflare location), answering `429` past it. The address is only a counter key inside Cloudflare. If the limiter fails, requests go through.
 
 ## Site lookup

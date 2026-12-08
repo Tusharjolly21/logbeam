@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { insertEvents, toClickHouseRow } from "./clickhouse";
+import { InsertError, insertEvents, toClickHouseRow } from "./clickhouse";
 import type { EventRow } from "./collect";
 
 const row: EventRow = {
@@ -30,5 +31,23 @@ describe("clickhouse", () => {
     expect(seen!.searchParams.get("query")).toBe("INSERT INTO logbeam.events FORMAT JSONEachRow");
     expect(seen!.searchParams.get("async_insert")).toBe("1");
     expect(seen!.searchParams.get("wait_for_async_insert")).toBe("1");
+  });
+  it("tells refused rows apart from failures worth retrying", async () => {
+    const cfg = { url: "http://ch:8123", user: "u", password: "p" };
+    const answer = (status: number) => (async () => new Response("Code: 27. DB::Exception: Cannot parse input\nmore lines", { status })) as unknown as typeof fetch;
+    for (const [status, rejected] of [[400, true], [404, true], [401, false], [403, false], [429, false], [500, false], [503, false]] as const) {
+      const err = await insertEvents(cfg, [row], answer(status)).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(InsertError);
+      expect((err as InsertError).rejected).toBe(rejected);
+      expect((err as InsertError).message).toBe(`clickhouse insert failed: ${status} Code: 27. DB::Exception: Cannot parse input`);
+    }
+    const down = (async () => Promise.reject(new TypeError("fetch failed"))) as unknown as typeof fetch;
+    const err = (await insertEvents(cfg, [row], down).catch((e: unknown) => e)) as InsertError;
+    expect(err.status).toBeNull();
+    expect(err.rejected).toBe(false);
+  });
+  it("writes the same row as ingestd (shared fixtures in services/ingestd)", () => {
+    const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../../services/ingestd/internal/event/testdata/${name}`, import.meta.url), "utf8"));
+    expect(toClickHouseRow(fixture("queued-row.json") as EventRow)).toEqual(fixture("clickhouse-row.json"));
   });
 });

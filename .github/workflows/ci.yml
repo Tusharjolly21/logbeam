@@ -54,6 +54,22 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       - run: go build ./cmd/crawlerd
+  ingestd:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/ingestd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/ingestd/go.mod
+          # No third-party modules yet, so there is no go.sum to key a cache on.
+          cache: false
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go build ./cmd/ingestd
   importd:
     runs-on: ubuntu-latest
     services:
