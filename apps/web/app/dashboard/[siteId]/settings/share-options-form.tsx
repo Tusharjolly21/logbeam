@@ -1,11 +1,12 @@
 "use client";
 
 import type { ShareCard } from "@logbeam/sites";
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { CodeIcon, LockIcon, ShareIcon } from "@/components/icons";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useActionState, useEffect, useRef, useState, useTransition, type ComponentType, type ReactNode, type SVGProps } from "react";
 import { CopyButton } from "@/components/copy-button";
+import { IconChoice } from "@/components/icon-choice";
+import { BanIcon, ChartIcon, CheckIcon, ClockIcon, CodeIcon, CursorIcon, FileIcon, GlobeIcon, LinkIcon, LockIcon, MonitorIcon } from "@/components/icons";
 import { Segmented } from "@/components/segmented";
-import { Switch } from "@/components/switch";
 import { embedSnippet, MIN_SHARE_PASSWORD, SHARE_CARD_INFO, type EmbedTheme } from "@/lib/share-ui";
 import { saveShareOptions, saveSharePassword, type ShareOptionsState } from "./share-actions";
 
@@ -18,9 +19,70 @@ export interface ShareOptionsView {
   embed: boolean;
 }
 
+type Icon = ComponentType<SVGProps<SVGSVGElement>>;
+const CARD_ICONS: Record<ShareCard, Icon> = { chart: ChartIcon, pages: FileIcon, sources: LinkIcon, devices: MonitorIcon, countries: GlobeIcon, events: CursorIcon, active_times: ClockIcon };
+const SHOW_HIDE = [
+  { key: "show", label: "Show", icon: <CheckIcon width={14} height={14} /> },
+  { key: "hide", label: "Hide", icon: <BanIcon width={14} height={14} /> },
+] as const;
+const ALLOW_BLOCK = [
+  { key: "show", label: "Allow", icon: <CheckIcon width={14} height={14} /> },
+  { key: "hide", label: "Don't allow", icon: <BanIcon width={14} height={14} /> },
+] as const;
+
+/** One setting: an icon on a soft tile, a name and a muted line, and its control at the end. */
+function Row({ icon: I, title, hint, children }: { icon: Icon; title: string; hint: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-3.5 px-4 py-3">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-line bg-[var(--surface-2)] text-[var(--text-primary)]" aria-hidden>
+        <I width={16} height={16} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm">{title}</p>
+        <p className="text-xs text-muted">{hint}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Group({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+  return (
+    <div>
+      <h3 className="text-sm font-medium">
+        {title}
+        {count !== undefined && <span className="ml-1.5 font-normal text-muted">{count}</span>}
+      </h3>
+      <div className="tray mt-2">
+        <div className="tray-body divide-y divide-[var(--border)]">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** A panel that opens under a row with a spring. */
+function Reveal({ open, children }: { open: boolean; children: ReactNode }) {
+  const reduce = useReducedMotion();
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 38 }}
+          className="overflow-hidden"
+        >
+          <div className="px-4 pb-4 pl-[4.25rem]">{children}</div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 /**
- * What the public link shows and who can open it: a switch per card (saved as it flips), an optional password,
- * and embedding with a ready-to-paste snippet. A password and embedding exclude each other.
+ * What the public link shows and who can open it, as icon rows: show or hide each card (saved as it flips), a
+ * password, and embedding with a ready-to-paste snippet. A password and embedding exclude each other.
  */
 export function ShareOptionsForm({ siteId, view }: { siteId: string; view: ShareOptionsView }) {
   const [cards, setCards] = useState<ShareCard[]>(view.cards);
@@ -28,7 +90,7 @@ export function ShareOptionsForm({ siteId, view }: { siteId: string; view: Share
   const [saved, save] = useActionState<ShareOptionsState, FormData>(saveShareOptions, {});
   const [pw, savePassword, savingPassword] = useActionState<ShareOptionsState, FormData>(saveSharePassword, {});
   const [, startTransition] = useTransition();
-  const [changing, setChanging] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [theme, setTheme] = useState<EmbedTheme>("auto");
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
@@ -40,7 +102,7 @@ export function ShareOptionsForm({ siteId, view }: { siteId: string; view: Share
   const pwForm = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (pw.saved) {
-      setChanging(false);
+      setEditing(false);
       pwForm.current?.reset();
     }
   }, [pw.saved]);
@@ -62,106 +124,78 @@ export function ShareOptionsForm({ siteId, view }: { siteId: string; view: Share
     setEmbed(on);
     submit({ cards, embed: on });
   };
+  const snippet = origin ? embedSnippet(origin, view.token, theme) : "";
 
   return (
-    <div className="mt-5 space-y-6">
+    <div className="mt-6 space-y-6">
       <div>
-        <h3 className="flex items-center gap-2 text-sm font-medium">
-          <ShareIcon width={14} height={14} className="text-muted" />
-          On the page
-        </h3>
-        <ul className="tray mt-2">
-          <li className="tray-body divide-y divide-[var(--border)]">
-            {view.all.map((card) => {
-              const on = cards.includes(card);
-              return (
-                <div key={card} className="flex items-center justify-between gap-4 px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="text-sm">{SHARE_CARD_INFO[card].label}</p>
-                    <p className="text-xs text-muted">{SHARE_CARD_INFO[card].hint}</p>
-                  </div>
-                  <Switch checked={on} onChange={(next) => toggleCard(card, next)} label={`Show ${SHARE_CARD_INFO[card].label}`} disabled={on && cards.length === 1} />
-                </div>
-              );
-            })}
-          </li>
-        </ul>
+        <Group title="On the page" count={cards.length}>
+          {view.all.map((card) => {
+            const on = cards.includes(card);
+            return (
+              <Row key={card} icon={CARD_ICONS[card]} title={SHARE_CARD_INFO[card].label} hint={SHARE_CARD_INFO[card].hint}>
+                <IconChoice label={SHARE_CARD_INFO[card].label} options={SHOW_HIDE} value={on ? "show" : "hide"} onChange={(k) => toggleCard(card, k === "show")} disabled={on && cards.length === 1} />
+              </Row>
+            );
+          })}
+        </Group>
         <p className="mt-2 text-xs text-muted" role="status">
-          {saved.error ?? (saved.saved ? "Saved. The page shows this now." : "Changes save as you flip them. Keep at least one card on.")}
+          {saved.error ?? (saved.saved ? "Saved. The page shows this now." : "Changes save as you choose. Keep at least one card on.")}
         </p>
       </div>
 
-      <div>
-        <h3 className="flex items-center gap-2 text-sm font-medium">
-          <LockIcon width={14} height={14} className="text-muted" />
-          Password
-        </h3>
-        {view.hasPassword && !changing ? (
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="chip">
-              <LockIcon width={12} height={12} />
-              Visitors need a password
-            </span>
-            <button type="button" className="btn btn-sm" onClick={() => setChanging(true)}>
-              Change
-            </button>
-            <form action={savePassword}>
-              <input type="hidden" name="siteId" value={siteId} />
-              <input type="hidden" name="remove" value="1" />
-              <button type="submit" disabled={savingPassword} className="btn btn-sm">
-                Remove password
-              </button>
-            </form>
-          </div>
-        ) : (
-          <form ref={pwForm} action={savePassword} className="mt-2 flex flex-wrap items-center gap-2">
-            <input type="hidden" name="siteId" value={siteId} />
-            <input name="password" type="password" autoComplete="new-password" minLength={MIN_SHARE_PASSWORD} required placeholder={`At least ${MIN_SHARE_PASSWORD} characters`} className="field max-w-xs" aria-label="New password" />
-            <button type="submit" disabled={savingPassword} className="btn btn-sm">
-              {savingPassword ? "Saving…" : view.hasPassword ? "Save password" : "Set password"}
-            </button>
-            {changing && (
-              <button type="button" className="btn btn-sm" onClick={() => setChanging(false)}>
-                Cancel
-              </button>
+      <Group title="Who can see it">
+        <Row icon={LockIcon} title="Password" hint={view.hasPassword ? "Visitors type a password before they see anything." : "Anyone with the link can open the page."}>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {view.hasPassword && (
+              <form action={savePassword}>
+                <input type="hidden" name="siteId" value={siteId} />
+                <input type="hidden" name="remove" value="1" />
+                <button type="submit" disabled={savingPassword} className="btn btn-sm">
+                  Remove
+                </button>
+              </form>
             )}
+            <button type="button" className="btn btn-sm" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
+              {editing ? "Cancel" : view.hasPassword ? "Change" : "Add password"}
+            </button>
+          </div>
+        </Row>
+        <Reveal open={editing}>
+          <form ref={pwForm} action={savePassword} className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="siteId" value={siteId} />
+            <input name="password" type="password" autoComplete="new-password" minLength={MIN_SHARE_PASSWORD} required autoFocus placeholder={`At least ${MIN_SHARE_PASSWORD} characters`} className="field max-w-xs" aria-label="New password" />
+            <button type="submit" disabled={savingPassword} className="btn btn-sm btn-primary">
+              {savingPassword ? "Saving…" : "Save password"}
+            </button>
           </form>
+          <p className="mt-2 text-xs text-muted">Changing it later signs out everyone who opened the page with the old one. It also turns embedding off.</p>
+        </Reveal>
+        {pw.error && (
+          <p role="alert" className="px-4 py-2 text-xs text-critical">
+            {pw.error}
+          </p>
         )}
-        <p className={`mt-2 text-xs ${pw.error ? "text-critical" : "text-muted"}`} role={pw.error ? "alert" : "status"}>
-          {pw.error ?? "Changing or removing it signs out everyone who opened the page with the old one."}
-        </p>
-      </div>
-
-      <div>
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h3 className="flex items-center gap-2 text-sm font-medium">
-              <CodeIcon width={14} height={14} className="text-muted" />
-              Embed on your website
-            </h3>
-            <p className="mt-0.5 text-xs text-muted">{view.hasPassword ? "Remove the password to embed the page: a frame cannot ask for one." : "Show these numbers on your own site, as a live frame."}</p>
+        <Row icon={CodeIcon} title="Embed on your website" hint={view.hasPassword ? "Remove the password first: a frame cannot ask for one." : "Show these numbers on your own site, as a live frame."}>
+          <IconChoice label="Embedding" options={ALLOW_BLOCK} value={embed && !view.hasPassword ? "show" : "hide"} onChange={(k) => toggleEmbed(k === "show")} disabled={view.hasPassword} />
+        </Row>
+        <Reveal open={embed && !view.hasPassword}>
+          <Segmented
+            label="Embed theme"
+            value={theme}
+            onChange={(k) => setTheme(k as EmbedTheme)}
+            items={[
+              { key: "auto", label: "Match visitor" },
+              { key: "light", label: "Light" },
+              { key: "dark", label: "Dark" },
+            ]}
+          />
+          <div className="mt-2 flex items-start gap-2">
+            <code className="inset min-w-0 flex-1 break-all px-3 py-2 font-mono text-xs leading-relaxed">{snippet || "…"}</code>
+            <CopyButton text={snippet} label="Copy code" />
           </div>
-          <Switch checked={embed} onChange={toggleEmbed} label="Allow embedding" disabled={view.hasPassword} />
-        </div>
-        {embed && !view.hasPassword && (
-          <div className="mt-3 space-y-2">
-            <Segmented
-              label="Embed theme"
-              value={theme}
-              onChange={(k) => setTheme(k as EmbedTheme)}
-              items={[
-                { key: "auto", label: "Match visitor" },
-                { key: "light", label: "Light" },
-                { key: "dark", label: "Dark" },
-              ]}
-            />
-            <div className="flex items-start gap-2">
-              <code className="inset min-w-0 flex-1 break-all px-3 py-2 font-mono text-xs leading-relaxed">{origin ? embedSnippet(origin, view.token, theme) : "…"}</code>
-              <CopyButton text={origin ? embedSnippet(origin, view.token, theme) : ""} label="Copy code" />
-            </div>
-          </div>
-        )}
-      </div>
+        </Reveal>
+      </Group>
     </div>
   );
 }
