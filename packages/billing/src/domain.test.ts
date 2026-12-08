@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CatalogError, DEFAULT_CATALOG, createCatalog, findPlan, type Plan } from "./plans";
+import { CatalogError, DEFAULT_CATALOG, classifyPlanChange, createCatalog, findPlan, type Plan } from "./plans";
 import { resolveEntitlement, retentionMonthsFor, stillBilling, type Subscription } from "./subscription";
 import { evaluateUsage, usagePeriod } from "./usage";
 
@@ -11,7 +11,7 @@ const DAY = 86_400_000;
 const sub = (over: Partial<Subscription> = {}): Subscription => ({
   workspaceId: "w1", planId: "1m", interval: "month", status: "active", provider: "dodo",
   providerSubscriptionId: "sub_1", providerCustomerId: "cus_1", trialEndsAt: null,
-  currentPeriodEnd: new Date(NOW.getTime() + 10 * DAY), lastEventAt: NOW, ...over,
+  currentPeriodEnd: new Date(NOW.getTime() + 10 * DAY), cancelAtPeriodEnd: false, scheduledChange: null, lastEventAt: NOW, ...over,
 });
 
 describe("plan catalog", () => {
@@ -133,5 +133,26 @@ describe("stillBilling", () => {
     expect(stillBilling(sub({ status: "trialing", provider: null }))).toBe(false);
     for (const status of ["active", "past_due", "on_hold"] as const) expect(stillBilling(sub({ ...paid, status }))).toBe(true);
     for (const status of ["cancelled", "expired"] as const) expect(stillBilling(sub({ ...paid, status }))).toBe(false);
+  });
+});
+
+describe("classifyPlanChange", () => {
+  const c = (from: string, fi: "month" | "year", to: string, ti: "month" | "year") =>
+    classifyPlanChange(DEFAULT_CATALOG, { planId: from, interval: fi }, { planId: to, interval: ti });
+
+  it("ranks by monthly events first, then yearly over monthly", () => {
+    expect(c("1m", "month", "2m", "month")).toBe("upgrade");
+    expect(c("2m", "year", "1m", "year")).toBe("downgrade");
+    expect(c("1m", "month", "1m", "year")).toBe("upgrade");
+    expect(c("1m", "year", "1m", "month")).toBe("downgrade");
+    expect(c("1m", "month", "1m", "month")).toBe("same");
+    // More events wins even when the billing period gets shorter.
+    expect(c("1m", "year", "2m", "month")).toBe("upgrade");
+    expect(c("2m", "month", "1m", "year")).toBe("downgrade");
+  });
+
+  it("returns null for a plan outside the catalog", () => {
+    expect(c("retired", "month", "1m", "month")).toBeNull();
+    expect(c("1m", "month", "free", "month")).toBeNull();
   });
 });
