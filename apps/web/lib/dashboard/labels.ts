@@ -1,5 +1,5 @@
 import type { Dimension } from "../stats/dimensions";
-import { isContains, type Filter, type FilterDimension, type FilterOp } from "../stats/filters";
+import { isContains, PROP, type Filter, type FilterDimension, type FilterOp } from "../stats/filters";
 
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 
@@ -61,6 +61,7 @@ export const FILTER_OP_LABELS: Record<FilterOp, string> = { is: "is", is_not: "i
  */
 export function filterText(f: Filter): { name: string; op: string; value: string } {
   const op = FILTER_OP_LABELS[f.op ?? "is"];
+  if (f.dimension === PROP) return { name: f.property ?? "", op, value: isContains(f.op) ? `“${f.value}”` : f.value === "" ? "(not set)" : f.value };
   if (isContains(f.op)) return { name: FILTER_NAMES[f.dimension], op, value: `“${f.value}”` };
   const empty = f.dimension === "source" ? "Direct / none" : f.dimension.startsWith("utm_") ? "(none)" : "(unknown)";
   return { name: FILTER_NAMES[f.dimension], op, value: dimensionLabel(f.dimension, f.value) ?? empty };

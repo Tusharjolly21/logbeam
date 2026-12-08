@@ -4,7 +4,7 @@ import { activeTimesWindow, toActiveTimes, type ActiveTimes } from "./active-tim
 import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import { AI_HOSTS } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
-import { filterKey, narrowsViews, type Filter } from "./filters";
+import { isNegated, narrowsViews, PROP, type Filter } from "./filters";
 import { reachedPerStep } from "./funnel";
 import { fillEventSeries, fillSeries } from "./series";
 import type { GoalMatcher } from "../goals/types";
@@ -117,16 +117,21 @@ function goalConditions(goals: readonly GoalMatcher[], values: Record<string, st
 }
 
 /**
- * Binds each filter value under its query parameter name ({f_source:String}, {fn_country:String}...).
- * Only parameter names and constant column expressions go into the SQL text.
+ * Binds each filter's value as {fvN:String} (and a property name as {fpN:String}), N being its position in the
+ * list, so values and property names never go into the SQL text.
  */
 function filterValues(filters: readonly Filter[]): Record<string, string> {
-  return Object.fromEntries(filters.map((f) => [filterKey(f), f.value]));
+  const out: Record<string, string> = {};
+  filters.forEach((f, i) => {
+    out[`fv${i}`] = f.value;
+    if (f.dimension === PROP) out[`fp${i}`] = f.property ?? "";
+  });
+  return out;
 }
 
-/** SQL condition that `expr` meets the filter. Mirrors `matchesFilter` in filters.ts. */
-function filterPredicate(expr: string, f: Filter): string {
-  const value = `{${filterKey(f)}:String}`;
+/** SQL condition that `expr` meets filter number `i`. Mirrors `matchesFilter` in filters.ts. */
+function filterPredicate(expr: string, f: Filter, i: number): string {
+  const value = `{fv${i}:String}`;
   switch (f.op ?? "is") {
     case "is":
       return `${expr} = ${value}`;
@@ -139,17 +144,29 @@ function filterPredicate(expr: string, f: Filter): string {
   }
 }
 
-/** Condition a visit (visitor-day) must meet for one filter, as a HAVING clause over its page views. */
-function visitCondition(f: Filter): string {
+/** Condition a visit (visitor-day) must meet for dimension filter number `i`, as a HAVING clause over its page views. */
+function visitCondition(f: Filter, i: number): string {
+  if (f.dimension === PROP) throw new Error("property filters are checked over all events of a visit");
   const expr = COLUMN[f.dimension];
   switch (ATTRIBUTION[f.dimension]) {
     case "entry":
-      return filterPredicate(`argMin(${expr}, ts)`, f);
+      return filterPredicate(`argMin(${expr}, ts)`, f, i);
     case "exit":
-      return filterPredicate(`argMax(${expr}, ts)`, f);
+      return filterPredicate(`argMax(${expr}, ts)`, f, i);
     default:
-      return `countIf(${filterPredicate(expr, f)}) > 0`;
+      return `countIf(${filterPredicate(expr, f, i)}) > 0`;
   }
+}
+
+/**
+ * Condition a visit must meet for property filter number `i`, over all its events. The negated operators keep
+ * visits with no event that has the value (filters.ts), so they test the positive form's count for zero.
+ */
+function propVisitCondition(f: Filter, i: number): string {
+  const name = `{fp${i}:String}`;
+  const value = `if(JSONType(props, ${name}) = 'String', JSONExtractString(props, ${name}), JSONExtractRaw(props, ${name}))`;
+  const positive: Filter = { ...f, op: f.op === "is_not" ? "is" : f.op === "not_contains" ? "contains" : (f.op ?? "is") };
+  return `countIf(${filterPredicate(value, positive, i)}) ${isNegated(f.op) ? "= 0" : "> 0"}`;
 }
 
 export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats {
@@ -163,15 +180,26 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
 
   /** `AND ...` that keeps rows of the visits the filters pick (see filters.ts). Empty without filters. */
   private inVisits(filters: readonly Filter[]): string {
-    if (filters.length === 0) return "";
-    return ` AND (toDate(ts, {tz:String}), visitor_id) IN (
-         SELECT toDate(ts, {tz:String}) AS d, visitor_id FROM ${this.table} WHERE ${WHERE}
-         GROUP BY d, visitor_id HAVING ${filters.map(visitCondition).join(" AND ")})`;
+    const numbered = filters.map((f, i) => ({ f, i }));
+    const dims = numbered.filter(({ f }) => f.dimension !== PROP);
+    const props = numbered.filter(({ f }) => f.dimension === PROP);
+    const visits = (where: string, having: string[]) => ` AND (toDate(ts, {tz:String}), visitor_id) IN (
+         SELECT toDate(ts, {tz:String}) AS d, visitor_id FROM ${this.table} WHERE ${where}
+         GROUP BY d, visitor_id HAVING ${having.join(" AND ")})`;
+    return (
+      (dims.length ? visits(WHERE, dims.map(({ f, i }) => visitCondition(f, i))) : "") +
+      (props.length ? visits(`${IN_RANGE} AND type IN ('pageview', 'event')`, props.map(({ f, i }) => propVisitCondition(f, i))) : "")
+    );
   }
 
   /** `AND ...` for page views: the visits, narrowed by the event-dimension filters. */
   private inViews(filters: readonly Filter[]): string {
-    return this.inVisits(filters) + filters.filter(narrowsViews).map((f) => ` AND ${filterPredicate(COLUMN[f.dimension], f)}`).join("");
+    return (
+      this.inVisits(filters) +
+      filters
+        .map((f, i) => (narrowsViews(f) && f.dimension !== PROP ? ` AND ${filterPredicate(COLUMN[f.dimension], f, i)}` : ""))
+        .join("")
+    );
   }
 
   private async rows<T>(query: string, query_params: Record<string, unknown>): Promise<T[]> {
