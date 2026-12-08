@@ -6,10 +6,10 @@ import { fakeAuth, fakeReader, fakeSites, fakeWriter, PRINCIPAL, SECRET, type Ca
 
 const URL_ = "https://app.logbeam.io/api/mcp";
 
-function setup(overrides: { reader?: AnalyticsReader; auth?: ReturnType<typeof fakeAuth>; limiter?: ReturnType<typeof createMemoryRateLimiter> } = {}) {
+function setup(overrides: { reader?: AnalyticsReader; auth?: ReturnType<typeof fakeAuth>; limiter?: ReturnType<typeof createMemoryRateLimiter>; resourceMetadataUrl?: string } = {}) {
   const calls: Call[] = [];
   const logger = { error: vi.fn() };
-  const handler = createMcpHandler({ auth: overrides.auth ?? fakeAuth(), reader: overrides.reader ?? fakeReader(calls), writer: fakeWriter(), sites: fakeSites, logger, limiter: overrides.limiter });
+  const handler = createMcpHandler({ auth: overrides.auth ?? fakeAuth(), reader: overrides.reader ?? fakeReader(calls), writer: fakeWriter(), sites: fakeSites, logger, limiter: overrides.limiter, resourceMetadataUrl: overrides.resourceMetadataUrl });
   return { handler, calls, logger };
 }
 
@@ -37,6 +37,14 @@ describe("HTTP layer", () => {
     const res = await handler(post(INIT));
     expect(res.status).toBe(401);
     expect(res.headers.get("www-authenticate")).toContain("Bearer");
+  });
+
+  it("points OAuth clients at the sign-in metadata, with invalid_token only when a token was sent", async () => {
+    const { handler } = setup({ resourceMetadataUrl: "https://logbeam.io/.well-known/oauth-protected-resource/api/mcp" });
+    const none = (await handler(post(INIT))).headers.get("www-authenticate");
+    expect(none).toBe('Bearer realm="LogBeam", resource_metadata="https://logbeam.io/.well-known/oauth-protected-resource/api/mcp", scope="analytics:read"');
+    const bad = (await handler(post(INIT, { authorization: "Bearer lb_oat_nope" }))).headers.get("www-authenticate");
+    expect(bad).toContain('error="invalid_token"');
   });
 
   it("rejects an unknown token", async () => {

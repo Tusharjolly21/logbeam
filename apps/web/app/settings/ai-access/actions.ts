@@ -4,6 +4,7 @@ import type { AccessLevel } from "@logbeam/access-tokens";
 import { revalidatePath } from "next/cache";
 import { getCurrentWorkspace, requireUser } from "@/lib/auth";
 import { accessTokens } from "@/lib/mcp";
+import { oauth } from "@/lib/oauth";
 import { parseAccess, parseExpiry, tokenErrorMessage } from "@/lib/mcp-core";
 
 export interface TokenFormState {
@@ -39,5 +40,16 @@ export async function revokeToken(form: FormData): Promise<void> {
   const workspace = await getCurrentWorkspace();
   if (!canManage(workspace.role)) return;
   await accessTokens().revoke(workspace.id, String(form.get("tokenId") ?? ""));
+  revalidatePath("/settings/ai-access");
+}
+
+/** Disconnects an app connected with "Sign in". Owners and admins can disconnect any; others only their own. */
+export async function disconnectApp(form: FormData): Promise<void> {
+  const user = await requireUser();
+  const workspace = await getCurrentWorkspace();
+  const id = String(form.get("grantId") ?? "");
+  const conn = (await oauth().listConnections(workspace.id)).find((c) => c.id === id);
+  if (!conn || (!canManage(workspace.role) && conn.userId !== user.id)) return;
+  await oauth().disconnect(workspace.id, id);
   revalidatePath("/settings/ai-access");
 }

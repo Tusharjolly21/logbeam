@@ -181,3 +181,15 @@ Settings: `LOGBEAM_IMPORT_SECRET` (at least 32 characters, the same value as imp
 ## Export to CSV
 
 **Export** next to the range picker on the overview downloads a ZIP of CSV files for the selected range and filters (`GET /api/sites/<siteId>/export`, any member of the workspace, viewers included): `summary.csv` (visitors, pageviews, visits, bounce rate, visit duration), `visitors.csv` (per day, or per hour for short ranges, in UTC), one file per breakdown (pages, entry and exit pages, hostnames, sources, AI sources, UTM tags, devices, browsers, operating systems, countries; up to 1,000 rows each) and `custom_events.csv`. Custom events cannot be filtered yet, so a filtered export leaves that file out. Text cells that a spreadsheet would run as a formula get a leading apostrophe. The ZIP is written in `lib/export/zip.ts` (stored, no compression), so it needs no extra dependency on Workers.
+
+## Connect Claude by signing in (MCP OAuth)
+
+Claude.ai, Claude Desktop, Claude Code, Cursor and other MCP clients can connect to `/api/mcp` without a pasted token: add `https://<your LogBeam>/api/mcp` as a custom connector, sign in to LogBeam, pick the websites and read or read-and-add access, and press Allow. The engine is `packages/oauth` (OAuth 2.1 with PKCE, dynamic client registration RFC 7591, metadata RFC 8414 and RFC 9728, resource indicators RFC 8707); this app adds the endpoints:
+
+- `/.well-known/oauth-protected-resource/api/mcp` and `/.well-known/oauth-authorization-server`: discovery. A request to `/api/mcp` without a valid token answers 401 with `WWW-Authenticate: Bearer resource_metadata="…"`, which is how clients find them.
+- `POST /api/oauth/register` (20 per address per hour), `GET /oauth/authorize` (the consent page; signs you in first), `POST /api/oauth/token` (form-encoded or JSON).
+- Access tokens (`lb_oat_`) last an hour, refresh tokens (`lb_ort_`) 60 days and rotate on every use; a reused refresh token disconnects the app. Tokens are stored hashed (db/postgres/025_oauth.sql).
+- A connection keeps working only while its person is a member; viewers can give read access only, and a connection loses write access if its person becomes a viewer.
+- Settings > AI access lists connected apps. Owners and admins can disconnect any, others their own. The daily retention run also clears expired codes and tokens.
+
+`LOGBEAM_APP_URL` must be exactly the public address: clients check that the `resource` and `issuer` in the metadata match the address they were given.

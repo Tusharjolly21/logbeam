@@ -35,6 +35,11 @@ export interface McpHandlerOptions {
   limiter?: RateLimiter;
   logger?: Logger;
   version?: string;
+  /**
+   * Where OAuth clients find how to sign in (RFC 9728 protected resource metadata). When set, a 401
+   * points at it, so Claude.ai and other clients can start the sign-in flow on their own.
+   */
+  resourceMetadataUrl?: string;
 }
 
 /** Builds one MCP server bound to a principal. Exposed for in-process use and tests. */
@@ -56,7 +61,13 @@ function bearer(req: Request): string | null {
   return m?.[1] ?? null;
 }
 
-const CHALLENGE = 'Bearer realm="LogBeam", error="invalid_token"';
+/** RFC 6750 challenge: no error code when no token was sent, invalid_token when one was refused. */
+export function challenge(tokenSent: boolean, resourceMetadataUrl?: string): string {
+  const parts = ['Bearer realm="LogBeam"'];
+  if (resourceMetadataUrl) parts.push(`resource_metadata="${resourceMetadataUrl}"`, 'scope="analytics:read"');
+  if (tokenSent) parts.push('error="invalid_token"');
+  return parts.join(", ");
+}
 
 /**
  * Streamable HTTP endpoint (stateless, JSON responses) using web-standard Request/Response,
@@ -72,7 +83,11 @@ export function createMcpHandler(opts: McpHandlerOptions): (req: Request) => Pro
 
     const token = bearer(req);
     const principal = token ? await opts.auth.verify(token) : null;
-    if (!principal) return jsonError(401, "Missing or invalid access token. Create one in LogBeam under Settings → AI access.", { "www-authenticate": CHALLENGE });
+    if (!principal) {
+      return jsonError(401, "Missing or invalid access token. Sign in when your app asks, or create a token in LogBeam under Settings → AI access.", {
+        "www-authenticate": challenge(token !== null, opts.resourceMetadataUrl),
+      });
+    }
     const can = permissions(principal.scopes);
     if (!can.read && !can.notes) {
       return jsonError(403, "This token cannot do anything right now. Its creator may no longer be allowed to change this workspace's sites.", {

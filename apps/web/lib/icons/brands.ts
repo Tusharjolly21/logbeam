@@ -142,3 +142,20 @@ export function brandForName(name: string): BrandId | null {
   const key = name.toLowerCase().replace(/[^a-z0-9]+/g, "");
   return NAMES[key] ?? NAMES[key.replace(/(?:mobile|browser)$/, "")] ?? null;
 }
+
+/**
+ * MCP clients by the name they register with ("Claude", "Claude Code", "Cursor", "Codex"). Names
+ * are chosen by the app itself, so this only picks a logo; it never vouches for who the app is.
+ */
+const APPS: ReadonlyArray<readonly [BrandId, RegExp]> = [
+  ["claude", /\bclaude\b|anthropic/i],
+  ["cursor", /\bcursor\b/i],
+  ["chatgpt", /chatgpt|openai|\bcodex\b/i],
+  ["gemini", /gemini/i],
+  ["perplexity", /perplexity/i],
+];
+
+/** The logo of a connected AI app by its registered name, or null for one we don't know. */
+export function brandForApp(name: string): BrandId | null {
+  return APPS.find(([, re]) => re.test(name))?.[0] ?? null;
+}
