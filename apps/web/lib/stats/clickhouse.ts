@@ -7,6 +7,7 @@ import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isNegated, narrowsViews, PROP, type Filter } from "./filters";
 import { reachedPerStep } from "./funnel";
 import { fillEventSeries, fillGoalSeries, fillSeries } from "./series";
+import { PATH_EXIT, type NextSteps, type PathAnchor, type PathStats, type TopPath } from "./paths";
 import type { GoalMatcher } from "../goals/types";
 import { pathPatternToRegex } from "../goals/pattern";
 import { paymentRows } from "../revenue/sql";
@@ -169,7 +170,7 @@ function propVisitCondition(f: Filter, i: number): string {
   return `countIf(${filterPredicate(value, positive, i)}) ${isNegated(f.op) ? "= 0" : "> 0"}`;
 }
 
-export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats {
+export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -621,6 +622,54 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
       params(siteId, range, values),
     );
     return goals.map((_, i) => ({ visitors: Number(r?.[`v${i}`] ?? 0), conversions: Number(r?.[`c${i}`] ?? 0) }));
+  }
+
+  /**
+   * One row per session with a page view: `seq`, its page paths by time (then event id) with repeats in
+   * a row collapsed, and `at`, where {first:String} first appears (0 when it doesn't). Mirrors paths.ts.
+   */
+  private sessionPathsSql(): string {
+    return `SELECT seq, indexOf(seq, {first:String}) AS at FROM (
+      SELECT arrayMap(x -> x.2, arraySort(x -> (x.1, x.3), groupUniqArrayIf((ts, path, event_id), type = 'pageview'))) AS raw,
+             arrayFilter((p, i) -> i = 1 OR p != raw[i - 1], raw, arrayEnumerate(raw)) AS seq
+      FROM (${sessionEventsSql(this.table, `${IN_RANGE} AND type IN ('pageview', 'event')`, ["path"])})
+      GROUP BY visitor_id, d, session_no
+      HAVING length(seq) > 0
+    )`;
+  }
+
+  async nextSteps(siteId: string, range: DateRange, prefix: readonly string[], anchor: PathAnchor, limit: number): Promise<NextSteps> {
+    const n = prefix.length;
+    // Only constant SQL is chosen here; the prefix travels as parameters.
+    const [key, cond] =
+      n === 0
+        ? [anchor === "entry" ? "seq[1]" : "arrayJoin(arrayDistinct(seq))", "1"]
+        : anchor === "entry"
+          ? ["seq[{n:UInt32} + 1]", "arraySlice(seq, 1, {n:UInt32}) = {prefix:Array(String)}"]
+          : ["seq[at + {n:UInt32}]", "at > 0 AND arraySlice(seq, at, {n:UInt32}) = {prefix:Array(String)}"];
+    const p = params(siteId, range, { first: prefix[0] ?? "", n, prefix: [...prefix], limit });
+    const [rows, [count]] = await Promise.all([
+      this.rows<{ key: string; sessions: string }>(
+        `SELECT key, count() AS sessions FROM (SELECT ${key} AS key FROM (${this.sessionPathsSql()}) WHERE ${cond})
+         GROUP BY key ORDER BY sessions DESC, key ASC LIMIT {limit:UInt32}`,
+        p,
+      ),
+      this.rows<{ total: string }>(`SELECT count() AS total FROM (${this.sessionPathsSql()}) WHERE ${cond}`, p),
+    ]);
+    return { total: Number(count?.total ?? 0), rows: rows.map((r) => ({ key: r.key ?? PATH_EXIT, sessions: Number(r.sessions) })) };
+  }
+
+  async topPaths(siteId: string, range: DateRange, steps: number, limit: number): Promise<{ total: number; rows: TopPath[] }> {
+    const p = params(siteId, range, { first: "", steps, limit });
+    const [rows, [count]] = await Promise.all([
+      this.rows<{ path: string[]; sessions: string }>(
+        `SELECT arraySlice(seq, 1, {steps:UInt32}) AS path, count() AS sessions FROM (${this.sessionPathsSql()}) WHERE length(seq) >= 2
+         GROUP BY path ORDER BY sessions DESC, path ASC LIMIT {limit:UInt32}`,
+        p,
+      ),
+      this.rows<{ total: string }>(`SELECT count() AS total FROM (${this.sessionPathsSql()}) WHERE length(seq) >= 2`, p),
+    ]);
+    return { total: Number(count?.total ?? 0), rows: rows.map((r) => ({ path: r.path, sessions: Number(r.sessions) })) };
   }
 
   async goalDetail(siteId: string, range: DateRange, goal: GoalMatcher, limit: number, now: Date = new Date()): Promise<GoalDetail> {

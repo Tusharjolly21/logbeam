@@ -5,6 +5,7 @@ import { isAiHost } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isNegated, matchesFilter, narrowsViews, PROP, type Filter } from "./filters";
 import { fillEventSeries, fillGoalSeries, fillSeries } from "./series";
+import { collapseRepeats, nextSteps, topPaths, type NextSteps, type PathAnchor, type PathStats, type TopPath } from "./paths";
 import { pathPatternToRegex } from "../goals/pattern";
 import type { GoalMatcher } from "../goals/types";
 import { averageCompletion, funnelProgress, reachedPerStep } from "./funnel";
@@ -74,7 +75,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per day (in the range's time zone) summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats {
+export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats {
   constructor(private readonly events: StoredEvent[]) {}
 
   private select(siteId: string, range: Pick<DateRange, "start" | "end">, type = "pageview"): StoredEvent[] {
@@ -334,6 +335,22 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
       const { pageviews, visitors } = count(events.filter(goalPredicate(goal)), range.timeZone);
       return { visitors, conversions: pageviews };
     });
+  }
+
+  /** Each session's page path (paths.ts), from the same sessions as `sessions`. */
+  private sessionPaths(siteId: string, range: DateRange): string[][] {
+    const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
+    return [...groupBy(events, visitKey(range.timeZone)).values()].flatMap((visit) =>
+      splitSessions(visit).map((evs) => collapseRepeats(evs.filter((e) => e.type === "pageview").map((e) => e.path))),
+    );
+  }
+
+  async nextSteps(siteId: string, range: DateRange, prefix: readonly string[], anchor: PathAnchor, limit: number): Promise<NextSteps> {
+    return nextSteps(this.sessionPaths(siteId, range), prefix, anchor, limit);
+  }
+
+  async topPaths(siteId: string, range: DateRange, steps: number, limit: number): Promise<{ total: number; rows: TopPath[] }> {
+    return topPaths(this.sessionPaths(siteId, range), steps, limit);
   }
 
   async goalDetail(siteId: string, range: DateRange, goal: GoalMatcher, limit: number, now: Date = new Date()): Promise<GoalDetail> {

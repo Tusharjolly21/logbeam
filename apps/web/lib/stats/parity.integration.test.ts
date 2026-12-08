@@ -95,6 +95,16 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
       expect(await ch.sessions(SITE, range, 200, 0)).toEqual(await memory.sessions(SITE, range, 200, 0));
       const goals = [{ kind: "event" as const, match: "signup" }, { kind: "page" as const, match: "/docs/**" }];
       expect(await ch.goalConversions(SITE, range, goals)).toEqual(await memory.goalConversions(SITE, range, goals));
+      expect(await ch.topPaths(SITE, range, 4, 20)).toEqual(await memory.topPaths(SITE, range, 4, 20));
+      for (const anchor of ["entry", "any"] as const) {
+        const first = await memory.nextSteps(SITE, range, [], anchor, 20);
+        expect(await ch.nextSteps(SITE, range, [], anchor, 20), anchor).toEqual(first);
+        const prefix = [first.rows[0]!.key];
+        const second = await memory.nextSteps(SITE, range, prefix, anchor, 20);
+        expect(await ch.nextSteps(SITE, range, prefix, anchor, 20), `${anchor} ${prefix}`).toEqual(second);
+        const deeper = [...prefix, second.rows.find((r) => r.key !== "")!.key];
+        expect(await ch.nextSteps(SITE, range, deeper, anchor, 20), `${anchor} ${deeper}`).toEqual(await memory.nextSteps(SITE, range, deeper, anchor, 20));
+      }
       for (const goal of goals) expect(await ch.goalDetail(SITE, range, goal, 10, now), goal.match).toEqual(await memory.goalDetail(SITE, range, goal, 10, now));
       expect(await ch.funnel(SITE, range, [{ kind: "page", match: "/" }, { kind: "event", match: "signup" }])).toEqual(await memory.funnel(SITE, range, [{ kind: "page", match: "/" }, { kind: "event", match: "signup" }]));
       expect(await ch.eventNames(SITE, range, 10)).toEqual(await memory.eventNames(SITE, range, 10));
