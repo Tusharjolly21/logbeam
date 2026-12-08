@@ -2,7 +2,8 @@ import Link from "next/link";
 import { SettingsTabs } from "@/components/settings-tabs";
 import { AppHeader, PageContainer, PageTitle } from "@/components/app-header";
 import { Notice } from "@/components/card";
-import { CheckIcon } from "@/components/icons";
+import { BoltIcon, CardIcon, CheckIcon, LayersIcon } from "@/components/icons";
+import { SectionTitle } from "@/components/section-title";
 import { Segmented } from "@/components/segmented";
 import type { BillingStatus } from "@logbeam/billing";
 import { getCurrentWorkspace, requireUser } from "@/lib/auth";
@@ -49,7 +50,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
       </AppHeader>
       <PageContainer width="max-w-5xl">
         <SettingsTabs />
-        <PageTitle title="Billing" />
+        <PageTitle title="Billing" icon={<CardIcon />} />
         {!status ? (
           <p className="card p-8 text-center text-sm text-muted">This is a self-hosted LogBeam. There are no plans or event limits.</p>
         ) : (
@@ -80,7 +81,7 @@ function CurrentPlan({ status, now }: { status: BillingStatus; now: Date }) {
   const barColor = usage.level === "blocked" ? "var(--critical)" : usage.level === "over" ? "var(--warning)" : "var(--accent)";
   return (
     <section className="card p-5 sm:p-6">
-      <h2 className="font-display text-base font-semibold tracking-tight">Current plan</h2>
+      <SectionTitle icon={<CardIcon />} tone="accent">Current plan</SectionTitle>
       <p className="mt-1 text-sm text-muted">{planSummary(status, now)}</p>
       <div className="mt-6 flex items-baseline justify-between gap-3">
         <span className="text-sm font-medium">Events this month</span>
@@ -118,7 +119,7 @@ function Plans({ status, interval, canBuy }: { status: BillingStatus; interval: 
   return (
     <section>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-base font-semibold tracking-tight">Plans</h2>
+        <SectionTitle icon={<LayersIcon />}>Plans</SectionTitle>
         <Segmented
           label="Billing interval"
           items={[
@@ -133,7 +134,10 @@ function Plans({ status, interval, canBuy }: { status: BillingStatus; interval: 
         {cards.map((c) => (
           <div key={c.plan.id} className={`card relative flex flex-col p-5 ${c.current ? "!border-transparent ring-2 ring-accent" : ""}`}>
             {c.current && <span className="chip absolute right-4 top-4 !border-accent/25 !bg-accent/10 !text-accent">Current plan</span>}
-            <h3 className="text-sm font-medium text-muted">{c.plan.name} events / month</h3>
+            <h3 className="inline-flex items-center gap-1.5 text-sm font-medium text-muted">
+              <BoltIcon width={14} height={14} className={c.current ? "text-accent" : ""} />
+              {c.plan.name} events / month
+            </h3>
             <p className="mt-3">
               <span className="tabular font-display text-[2rem] font-semibold leading-none tracking-tight">{c.price}</span>
               <span className="ml-1 text-sm text-muted">{c.per}</span>

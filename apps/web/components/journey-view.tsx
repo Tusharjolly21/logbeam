@@ -3,6 +3,7 @@ import { countryFlag, countryName } from "@/lib/dashboard/labels";
 import { formatCount, formatDateTime, formatGap, formatSpan, formatTime } from "@/lib/format";
 import type { Journey, JourneyStep, JourneyVisit } from "@/lib/journeys/types";
 import { gapBetween, longestStay, stayRatio } from "@/lib/journeys/view";
+import { IconTile } from "./icon-tile";
 import { CalendarIcon, ClockIcon, CodeIcon, CursorIcon, EnterIcon, FlagIcon, GlobeIcon, MonitorIcon } from "./icons";
 import { SourceMark } from "./source-mark";
 import { TechMarks } from "./tech-marks";
@@ -194,9 +195,9 @@ export function Visit({ visit, longest, timeZone }: { visit: JourneyVisit; longe
     <section className="card overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-7 items-center justify-center text-muted">
+          <IconTile size="sm">
             <GlobeIcon />
-          </span>
+          </IconTile>
           <div>
             <h3 className="font-display text-[0.9375rem] font-semibold tracking-tight">Visit on {formatDateTime(visit.start, timeZone)}</h3>
             <p className="text-xs text-muted">Came from {visit.referrer || "direct"}</p>

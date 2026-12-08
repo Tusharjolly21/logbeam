@@ -6,13 +6,13 @@ import { MonitorIcon, PhoneIcon, TabletIcon } from "./icons";
 const SIZE = 18;
 
 /** A bundled brand logo, drawn inline: no request, works offline, follows dark mode for black marks. */
-export function BrandGlyph({ id }: { id: BrandId }) {
+export function BrandGlyph({ id, size = SIZE }: { id: BrandId; size?: number }) {
   const { color, path } = brandIcon(id);
   return (
     <svg
       viewBox="0 0 24 24"
-      width={SIZE}
-      height={SIZE}
+      width={size}
+      height={size}
       aria-hidden
       data-brand={id}
       className="shrink-0"

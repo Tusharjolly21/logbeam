@@ -7,6 +7,7 @@ import { teams } from "@/lib/teams";
 import { ROLE_HELP, ROLE_LABEL } from "@/lib/teams-core";
 import { InviteHero } from "./invite-hero";
 import { AcceptForm, NewAccountForm } from "./invite-forms";
+import { MailIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 // The token is in the URL: never send it to another site in a Referer header.
@@ -23,7 +24,7 @@ export default async function InvitePage({ searchParams }: { searchParams: Promi
 
   if (!invite) {
     return (
-      <AuthCard title="This invitation does not work" subtitle="It has expired, was withdrawn, or was already used.">
+      <AuthCard icon={<MailIcon />} title="This invitation does not work" subtitle="It has expired, was withdrawn, or was already used.">
         <p className="text-sm text-muted">Invitations last 7 days and work once. Ask the person who invited you to send a new one.</p>
         <Link href="/login" className="btn btn-primary mt-6 w-full !py-2.5">
           Go to log in

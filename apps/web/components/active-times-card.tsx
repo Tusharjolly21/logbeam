@@ -15,7 +15,7 @@ function hourLabel(h: number): string {
 export function ActiveTimesCard({ data }: { data: ActiveTimes }) {
   const busy = data.max > 0;
   return (
-    <Card title="Active times" hint={`Last 28 days, average active visitors by weekday and hour · ${data.timeZone}`}>
+    <Card title="Active times" icon={<ClockIcon />} tone="blue" hint={`Last 28 days, average active visitors by weekday and hour · ${data.timeZone}`}>
       {!busy ? (
         <EmptyState icon={<ClockIcon />} title="No activity in the last 28 days">
           Busy hours show up here once visitors arrive.

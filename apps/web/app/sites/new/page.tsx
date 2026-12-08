@@ -4,6 +4,8 @@ import { getCurrentWorkspace, requireUser } from "@/lib/auth";
 import { siteLimit } from "@/lib/billing";
 import { sites } from "@/lib/sites";
 import { NewSiteForm } from "./new-site-form";
+import { IconTile } from "@/components/icon-tile";
+import { GlobeIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Add a site · LogBeam" };
@@ -21,7 +23,10 @@ export default async function NewSitePage() {
       </AppHeader>
       <PageContainer width="max-w-xl">
         <div className="card p-6 sm:p-8">
-          <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight">{existing.length ? "Add a site" : "Add your first site"}</h1>
+          <IconTile size="lg" tone="accent">
+            <GlobeIcon />
+          </IconTile>
+          <h1 className="mt-4 font-display text-[1.75rem] font-semibold leading-tight tracking-tight">{existing.length ? "Add a site" : "Add your first site"}</h1>
           <p className="mt-1.5 text-sm text-muted">
             {existing.length} of {limit} sites used in {workspace.name}.
           </p>

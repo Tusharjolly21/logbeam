@@ -6,6 +6,18 @@ import { BUYER_DIMENSIONS, type AttributionBy, type AttributionDetail } from "@/
 import { AttributionTable } from "./attribution-table";
 import { dimensionMark } from "./dimension-mark";
 import { Drawer } from "./drawer";
+import type { ReactNode } from "react";
+import { CoinIcon, FileIcon, GlobeIcon, LayersIcon, LinkIcon, MonitorIcon, SidebarIcon } from "./icons";
+import { SectionTitle } from "./section-title";
+
+const BUYER_ICON: Record<(typeof BUYER_DIMENSIONS)[number], ReactNode> = {
+  source: <LinkIcon />,
+  landing: <FileIcon />,
+  country: <GlobeIcon />,
+  device: <MonitorIcon />,
+  browser: <SidebarIcon />,
+  os: <LayersIcon />,
+};
 
 /** "" in a buyer breakdown: no first page view, or one without this value. */
 const BUYER_UNKNOWN = { source: "Direct or unknown", landing: "Unknown", country: "Unknown", device: "Unknown", browser: "Unknown", os: "Unknown" } as const;
@@ -40,7 +52,9 @@ export function AttributionDrawer({
       header={
         <>
           <p className="text-xs text-muted">{byLabel}</p>
-          <h2 className="truncate font-display text-base font-semibold tracking-tight">{title}</h2>
+          <SectionTitle icon={<CoinIcon />} tone="green" className="[&>span]:truncate">
+            {title}
+          </SectionTitle>
           <p className="text-xs text-muted">
             {formatMoney(total.revenueCents, currency)} net · {formatCount(total.purchases)} {total.purchases === 1 ? "purchase" : "purchases"} · {formatCount(total.customers)}{" "}
             {total.customers === 1 ? "customer" : "customers"}
@@ -53,7 +67,9 @@ export function AttributionDrawer({
         const dimension = BUYER_AS_DIMENSION[d];
         return (
           <section key={d} className="card p-4">
-            <h3 className="font-display text-sm font-semibold tracking-tight">{BUYER_TITLE[d]}</h3>
+            <SectionTitle as="h3" size="sm" icon={BUYER_ICON[d]}>
+              {BUYER_TITLE[d]}
+            </SectionTitle>
             <AttributionTable
               compact
               rows={detail.breakdowns[d]}
