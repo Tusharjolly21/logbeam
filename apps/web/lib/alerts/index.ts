@@ -11,6 +11,7 @@ import { createAuthenticator } from "../mcp-core";
 import { spanRange } from "../range";
 import { siteStore } from "../sites";
 import { getStatsSource } from "../stats";
+import { loadExplanation } from "../insights/load";
 import { createAlertsApi } from "./api";
 import { createAlert } from "./create";
 import { createAlertDelivery } from "./deliver";
@@ -47,6 +48,10 @@ export function trafficAlerts() {
     async visitors(siteId, start, end) {
       const timeZone = (await siteStore().getById(siteId))?.timezone ?? "UTC";
       return (await getStatsSource().summary(siteId, spanRange(start, end, timeZone))).visitors;
+    },
+    async explain(siteId, current, previous) {
+      const timeZone = (await siteStore().getById(siteId))?.timezone ?? "UTC";
+      return loadExplanation(getStatsSource(), siteId, spanRange(current.start, current.end, timeZone), spanRange(previous.start, previous.end, timeZone));
     },
     async site(siteId) {
       const s = await siteStore().getById(siteId);
