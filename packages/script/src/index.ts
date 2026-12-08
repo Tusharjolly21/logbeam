@@ -14,3 +14,6 @@ export { autoTrack, createLogBeam, linkEvent, SESSION_IDLE_MS, trackLinks } from
 export type { BrowserLike, CollectionMode, Consent, DocumentLike, KeyValueStore, LogBeam, LogBeamOptions, WindowLike } from "./core.js";
 export { flush, getLogBeam, identify, init, page, reset, setConsent, track, visitorId } from "./init.js";
 export type { InitOptions } from "./init.js";
+export { browserVitalsEnv, createVitalsCollector, observeVitals, VITALS_EVENT } from "./vitals.js";
+export type { PerfEntry, Vitals, VitalsCollector, VitalsEnv } from "./vitals.js";
+export { trackVitals } from "./vitals-track.js";

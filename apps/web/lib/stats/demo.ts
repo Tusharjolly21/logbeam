@@ -114,7 +114,7 @@ export function demoEvents(siteId: string, now: Date = new Date(), days = 90): S
       }
     }
   }
-  return [...out, ...demoRevenue(out, end)];
+  return [...out, ...demoRevenue(out, end), ...demoVitals(out, end)];
 }
 
 const PLAN_CENTS: Record<string, number> = { pro: 1900, team: 4900 };
@@ -148,6 +148,36 @@ function demoRevenue(events: readonly StoredEvent[], end: number): StoredEvent[]
     out.push(payment("purchase", at, "a"));
     const refundAt = at + (1 + Math.floor(rand() * 5)) * 3_600_000;
     if (rand() < 0.08 && refundAt < end) out.push(payment("refund", refundAt, "b"));
+  }
+  return out;
+}
+
+/** Extra time to the largest paint by page: blog posts have big images, docs have code blocks. */
+const LCP_EXTRA: Record<string, number> = { "/": 700, "/pricing": 450, "/docs": 500, "/docs/install": 550, "/blog/cookieless-analytics": 1300, "/blog/utm-guide": 1100, "/blog/ga4-alternative": 1200 };
+
+/**
+ * Web vitals for about half of the page views (the vitals add-on is optional), with phones slower
+ * than desktops and image-heavy blog posts slowest. Uses its own generator, so the page views above
+ * stay the same.
+ */
+function demoVitals(views: readonly StoredEvent[], end: number): StoredEvent[] {
+  const rand = rng(1907);
+  // Log-normal spread around a typical value.
+  const spread = (typical: number, sigma: number) => typical * Math.exp(sigma * Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand()));
+  const out: StoredEvent[] = [];
+  let n = 0;
+  for (const view of views) {
+    if (view.type !== "pageview" || rand() >= 0.55) continue;
+    const at = Date.parse(view.ts) + 20_000 + Math.floor(rand() * 100_000);
+    if (at >= end) continue;
+    const slow = view.device === "mobile" ? 1.7 : view.device === "tablet" ? 1.3 : 1;
+    const ttfb = spread(170 * slow, 0.5);
+    const fcp = ttfb + spread(650 * slow, 0.35);
+    const lcp = fcp + spread((LCP_EXTRA[view.path] ?? 300) * slow, 0.45);
+    const cls = spread((view.path.startsWith("/blog/") ? 0.07 : 0.02) * slow, 0.8);
+    const props: Record<string, number> = { lcp: Math.round(lcp), cls: Math.round(cls * 10_000) / 10_000, fcp: Math.round(fcp), ttfb: Math.round(ttfb) };
+    if (rand() < 0.6) props.inp = Math.round(spread(95 * slow, 0.6));
+    out.push({ ...view, event_id: `00000000-0000-4000-a000-${(++n).toString(16).padStart(12, "0")}`, ts: new Date(at).toISOString(), type: "vitals", name: "web_vitals", referrer: "", utm: {}, props: JSON.stringify(props) });
   }
   return out;
 }

@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ComponentType, SVGProps } from "react";
-import { BotIcon, ChartIcon, CoinIcon, FunnelIcon, PeopleIcon, PersonIcon, PulseIcon, RouteIcon, SettingsIcon, TargetIcon } from "./icons";
+import { BoltIcon, BotIcon, ChartIcon, CoinIcon, FunnelIcon, PeopleIcon, PersonIcon, PulseIcon, RouteIcon, SettingsIcon, TargetIcon } from "./icons";
 
 /** Tabs under a site. Add a tab here for a new section at /dashboard/<siteId>/<path>. */
 export const TABS: { path: string; label: string; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
@@ -15,6 +15,7 @@ export const TABS: { path: string; label: string; icon: ComponentType<SVGProps<S
   { path: "revenue", label: "Revenue", icon: CoinIcon },
   { path: "crawlers", label: "AI crawlers", icon: BotIcon },
   { path: "journeys", label: "Journeys", icon: RouteIcon },
+  { path: "vitals", label: "Web vitals", icon: BoltIcon },
   { path: "goals", label: "Goals", icon: TargetIcon },
   { path: "funnels", label: "Funnels", icon: FunnelIcon },
   { path: "settings", label: "Settings", icon: SettingsIcon },
@@ -44,7 +45,7 @@ export function SiteTabs({ siteId }: { siteId: string }) {
             key={t.path}
             href={`${href}${qs}`}
             aria-current={active ? "page" : undefined}
-            className={`relative shrink-0 rounded-full px-3 py-1.5 font-medium transition-colors ${active ? "text-ink" : "text-muted hover:text-ink"}`}
+            className={`relative shrink-0 rounded-full px-2.5 py-1.5 font-medium transition-colors ${active ? "text-ink" : "text-muted hover:text-ink"}`}
           >
             {active && (
               <motion.span

@@ -73,7 +73,7 @@ func TestToRowRejectsBadEvents(t *testing.T) {
 }
 
 func TestEveryStoredTypeIsAccepted(t *testing.T) {
-	for _, ty := range []string{"pageview", "event", "identify", "purchase", "refund"} {
+	for _, ty := range []string{"pageview", "event", "identify", "purchase", "refund", "vitals"} {
 		e := valid()
 		e.Type = ty
 		if _, err := e.ToRow(); err != nil {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayIn, isBot, parseUserAgent, privateVisitorId, sanitizeUrl, validateBatch, validateEvent } from "./index";
+import { dayIn, isBot, parseVitals, parseUserAgent, privateVisitorId, sanitizeUrl, validateBatch, validateEvent } from "./index";
 
 const id = "123e4567-e89b-42d3-a456-426614174000";
 const base = { event_id: id, type: "pageview", url: "https://example.com/a?utm_source=x&token=secret#frag" };
@@ -16,6 +16,19 @@ describe("validateEvent", () => {
     expect(validateEvent({ ...base, type: "event", name: "x", props: { a: "y".repeat(1025) } }).ok).toBe(false);
     expect(validateEvent({ ...base, type: "event", name: "x", props: { a: { b: { c: { d: { e: 1 } } } } } }).ok).toBe(false);
     expect(validateEvent({ ...base, type: "event", name: "x", props: { n: Infinity } }).ok).toBe(false);
+  });
+});
+
+describe("web vitals", () => {
+  it("accepts only known metrics with plausible values", () => {
+    expect(parseVitals({ lcp: 1200, cls: 0.05, inp: 80, fcp: 900, ttfb: 120 })).toEqual({ lcp: 1200, cls: 0.05, inp: 80, fcp: 900, ttfb: 120 });
+    expect(parseVitals({ ttfb: 0 })).toEqual({ ttfb: 0 });
+    for (const bad of [{}, null, [], { lcp: -1 }, { lcp: "1" }, { cls: 101 }, { lcp: 700_000 }, { lcp: 1, plan: "pro" }, { inp: NaN }]) expect(parseVitals(bad), JSON.stringify(bad)).toBeNull();
+  });
+  it("lets the web_vitals event through only with valid metrics", () => {
+    expect(validateEvent({ ...base, type: "event", name: "web_vitals", props: { lcp: 1200 } }).ok).toBe(true);
+    expect(validateEvent({ ...base, type: "event", name: "web_vitals", props: { plan: "pro" } })).toEqual({ ok: false, error: "invalid web_vitals" });
+    expect(validateEvent({ ...base, type: "event", name: "web_vitals" }).ok).toBe(false);
   });
 });
 

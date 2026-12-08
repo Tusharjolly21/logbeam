@@ -4,7 +4,8 @@ import { activeTimesWindow, localWeekdayHour, toActiveTimes, type ActiveHourRow,
 import { isAiHost } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isNegated, matchesFilter, narrowsViews, PROP, type Filter } from "./filters";
-import { fillEventSeries, fillGoalSeries, fillSeries } from "./series";
+import { fillEventSeries, fillGoalSeries, fillSeries, fillVitalsSeries } from "./series";
+import { score, p75, VITAL_METRICS, type VitalMetric, type VitalScore, type VitalsDimension, type VitalsPoint, type VitalsRow, type VitalsStats } from "./vitals";
 import { collapseRepeats, nextSteps, topPaths, type NextSteps, type PathAnchor, type PathStats, type TopPath } from "./paths";
 import { pathPatternToRegex } from "../goals/pattern";
 import type { GoalMatcher } from "../goals/types";
@@ -75,7 +76,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per day (in the range's time zone) summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats {
+export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats {
   constructor(private readonly events: StoredEvent[]) {}
 
   private select(siteId: string, range: Pick<DateRange, "start" | "end">, type = "pageview"): StoredEvent[] {
@@ -335,6 +336,40 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
       const { pageviews, visitors } = count(events.filter(goalPredicate(goal)), range.timeZone);
       return { visitors, conversions: pageviews };
     });
+  }
+
+  /** Vitals events in range, each once, with their metrics parsed. */
+  private vitals(siteId: string, range: DateRange): { ev: StoredEvent; m: Partial<Record<VitalMetric, number>> }[] {
+    const seen = new Set<string>();
+    return this.select(siteId, range, "vitals")
+      .filter((ev) => !seen.has(ev.event_id) && seen.add(ev.event_id))
+      .map((ev) => {
+        const props = parseProps(ev.props);
+        const m: Partial<Record<VitalMetric, number>> = {};
+        for (const k of VITAL_METRICS) if (typeof props[k] === "number") m[k] = props[k] as number;
+        return { ev, m };
+      });
+  }
+
+  async vitalsSummary(siteId: string, range: DateRange): Promise<Record<VitalMetric, VitalScore>> {
+    const rows = this.vitals(siteId, range);
+    return Object.fromEntries(VITAL_METRICS.map((k) => [k, score(k, rows.flatMap((r) => (r.m[k] === undefined ? [] : [r.m[k]!])))])) as Record<VitalMetric, VitalScore>;
+  }
+
+  async vitalsSeries(siteId: string, range: DateRange, metric: VitalMetric, now: Date = new Date()): Promise<VitalsPoint[]> {
+    const rows = this.vitals(siteId, range).filter((r) => r.m[metric] !== undefined);
+    const byBucket = groupBy(rows, (r) => new Date(bucketStart(Date.parse(r.ev.ts), range.interval, range.timeZone)).toISOString());
+    const points = [...byBucket].map(([t, rs]) => ({ t, p75: p75(rs.map((r) => r.m[metric]!)), samples: rs.length }));
+    return fillVitalsSeries(range, points, now);
+  }
+
+  async vitalsBreakdown(siteId: string, range: DateRange, dimension: VitalsDimension, metric: VitalMetric, limit: number): Promise<VitalsRow[]> {
+    const read = { page: (e: StoredEvent) => e.path, device: (e: StoredEvent) => e.device, browser: (e: StoredEvent) => e.browser, country: (e: StoredEvent) => e.country }[dimension];
+    const rows = this.vitals(siteId, range).filter((r) => r.m[metric] !== undefined);
+    return [...groupBy(rows, (r) => read(r.ev))]
+      .map(([key, rs]) => ({ key, ...score(metric, rs.map((r) => r.m[metric]!)) }))
+      .sort((a, b) => b.samples - a.samples || compare(a.key, b.key))
+      .slice(0, limit);
   }
 
   /** Each session's page path (paths.ts), from the same sessions as `sessions`. */

@@ -6,7 +6,8 @@ import { AI_HOSTS } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isNegated, narrowsViews, PROP, type Filter } from "./filters";
 import { reachedPerStep } from "./funnel";
-import { fillEventSeries, fillGoalSeries, fillSeries } from "./series";
+import { fillEventSeries, fillGoalSeries, fillSeries, fillVitalsSeries } from "./series";
+import { VITAL_METRICS, VITAL_THRESHOLDS, type VitalMetric, type VitalScore, type VitalsDimension, type VitalsPoint, type VitalsRow, type VitalsStats } from "./vitals";
 import { PATH_EXIT, type NextSteps, type PathAnchor, type PathStats, type TopPath } from "./paths";
 import type { GoalMatcher } from "../goals/types";
 import { pathPatternToRegex } from "../goals/pattern";
@@ -170,7 +171,7 @@ function propVisitCondition(f: Filter, i: number): string {
   return `countIf(${filterPredicate(value, positive, i)}) ${isNegated(f.op) ? "= 0" : "> 0"}`;
 }
 
-export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats {
+export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -624,6 +625,45 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
     return goals.map((_, i) => ({ visitors: Number(r?.[`v${i}`] ?? 0), conversions: Number(r?.[`c${i}`] ?? 0) }));
   }
 
+  /** Vitals events in range, each once (retries share an event id). */
+  private vitalsRowsSql(): string {
+    return `SELECT event_id, ts, path, device, browser, country, props
+      FROM ${this.table} WHERE ${IN_RANGE} AND type = 'vitals' LIMIT 1 BY event_id`;
+  }
+
+  async vitalsSummary(siteId: string, range: DateRange): Promise<Record<VitalMetric, VitalScore>> {
+    const [r] = await this.rows<Record<string, number | string | null>>(
+      `SELECT ${VITAL_METRICS.map((m) => vitalScoreSql(m, `a_${m}`, `${m}_`)).join(",\n       ")}
+       FROM (SELECT ${VITAL_METRICS.map((m) => `${vitalValuesSql(m)} AS a_${m}`).join(", ")} FROM (${this.vitalsRowsSql()}))`,
+      params(siteId, range),
+    );
+    return Object.fromEntries(VITAL_METRICS.map((m) => [m, readScore(r ?? {}, `${m}_`)])) as Record<VitalMetric, VitalScore>;
+  }
+
+  async vitalsSeries(siteId: string, range: DateRange, metric: VitalMetric, now: Date = new Date()): Promise<VitalsPoint[]> {
+    const bucket = range.interval === "hour" ? "toStartOfHour(ts, {tz:String})" : "toStartOfDay(ts, {tz:String})";
+    const rows = await this.rows<Record<string, number | string | null>>(
+      `SELECT t, ${vitalScoreSql(metric, "a", "")} FROM (
+         SELECT formatDateTime(${bucket}, '%Y-%m-%dT%H:%i:%SZ', 'UTC') AS t, ${vitalValuesSql(metric)} AS a
+         FROM (${this.vitalsRowsSql()}) GROUP BY t
+       ) WHERE length(a) > 0`,
+      params(siteId, range),
+    );
+    return fillVitalsSeries(range, rows.map((r) => ({ t: String(r.t), p75: readScore(r, "").p75, samples: Number(r.samples) })), now);
+  }
+
+  async vitalsBreakdown(siteId: string, range: DateRange, dimension: VitalsDimension, metric: VitalMetric, limit: number): Promise<VitalsRow[]> {
+    const column = VITALS_COLUMNS[dimension];
+    const rows = await this.rows<Record<string, number | string | null>>(
+      `SELECT key, ${vitalScoreSql(metric, "a", "")} FROM (
+         SELECT ${column} AS key, ${vitalValuesSql(metric)} AS a FROM (${this.vitalsRowsSql()}) GROUP BY key
+       ) WHERE length(a) > 0
+       ORDER BY samples DESC, key ASC LIMIT {limit:UInt32}`,
+      params(siteId, range, { limit }),
+    );
+    return rows.map((r) => ({ key: String(r.key), ...readScore(r, "") }));
+  }
+
   /**
    * One row per session with a page view: `seq`, its page paths by time (then event id) with repeats in
    * a row collapsed, and `at`, where {first:String} first appears (0 when it doesn't). Mirrors paths.ts.
@@ -771,4 +811,32 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
     );
     return rows.map((r) => ({ key: r.key, events: Number(r.events), visitors: Number(r.visitors) }));
   }
+}
+
+/** Columns a vitals breakdown groups by; only these constants reach the SQL text. */
+const VITALS_COLUMNS: Record<VitalsDimension, string> = { page: "path", device: "device", browser: "browser", country: "country" };
+
+/** One metric's values over the rows that measured it. `m` is one of VITAL_METRICS, a constant. */
+function vitalValuesSql(m: VitalMetric): string {
+  return `groupArrayIf(JSONExtractFloat(props, '${m}'), JSONHas(props, '${m}'))`;
+}
+
+/**
+ * samples, p75 (nearest rank below, as vitals.ts), good and poor counts over the values array `a`,
+ * as columns with the prefix. Thresholds are constants.
+ */
+function vitalScoreSql(m: VitalMetric, a: string, prefix: string): string {
+  const [good, poor] = VITAL_THRESHOLDS[m];
+  return `length(${a}) AS ${prefix}samples,
+       if(length(${a}) = 0, NULL, arraySort(${a})[toUInt32(floor(0.75 * (greatest(length(${a}), 1) - 1))) + 1]) AS ${prefix}p75,
+       arrayCount(x -> x <= ${good}, ${a}) AS ${prefix}good,
+       arrayCount(x -> x > ${poor}, ${a}) AS ${prefix}poor`;
+}
+
+function readScore(r: Record<string, number | string | null>, prefix: string): VitalScore {
+  const samples = Number(r[`${prefix}samples`] ?? 0);
+  const good = Number(r[`${prefix}good`] ?? 0);
+  const poor = Number(r[`${prefix}poor`] ?? 0);
+  const p = r[`${prefix}p75`];
+  return { samples, p75: p === null || p === undefined ? null : Number(p), good, needs: samples - good - poor, poor };
 }

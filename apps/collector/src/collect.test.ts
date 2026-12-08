@@ -220,6 +220,20 @@ describe("browser script to collector, end to end", () => {
     expect(queued[0]!.session_id).toBeTruthy();
   });
 
+  it("stores web vitals under their own type", async () => {
+    const { deps, queued } = setup();
+    const vitals = { event_id: id(3), type: "event", name: "web_vitals", url: `${ORIGIN}/pricing`, props: { lcp: 1800, cls: 0.02 } };
+    const res = await handleCollect(post({ schema_version: 1, events: [pv(), vitals] }), deps);
+    expect(res.status).toBe(202);
+    expect(queued.map((r) => [r.type, r.name])).toEqual([
+      ["pageview", "page_view"],
+      ["vitals", "web_vitals"],
+    ]);
+    expect(queued[1]).toMatchObject({ path: "/pricing", props: { lcp: 1800, cls: 0.02 } });
+    const bad = await handleCollect(post({ schema_version: 1, events: [{ ...vitals, props: { lcp: "slow" } }] }), deps);
+    expect(bad.status).toBe(400);
+  });
+
   it("quietly drops visits from data-center networks (Cloudflare's network number)", async () => {
     const { deps, queued } = setup();
     const req = Object.assign(post({ schema_version: 1, events: [pv()] }), { cf: { asn: 16509 } });
