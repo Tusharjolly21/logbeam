@@ -128,6 +128,24 @@ export const FAQ: readonly { icon: IconName; q: string; a: string }[] = [
 ];
 
 /** The long tail under the feature grid. Each one ships today. */
+/** Sample visitors by country for the landing page's maps. Labelled as sample data wherever it is shown. */
+export const WORLD_SAMPLE: readonly { country: string; visitors: number }[] = [
+  { country: "US", visitors: 4210 },
+  { country: "IN", visitors: 2380 },
+  { country: "DE", visitors: 1640 },
+  { country: "GB", visitors: 1490 },
+  { country: "BR", visitors: 980 },
+  { country: "JP", visitors: 860 },
+  { country: "CA", visitors: 740 },
+  { country: "FR", visitors: 690 },
+  { country: "AU", visitors: 520 },
+  { country: "NG", visitors: 310 },
+  { country: "MX", visitors: 280 },
+  { country: "SG", visitors: 240 },
+  { country: "ZA", visitors: 160 },
+  { country: "ID", visitors: 150 },
+];
+
 export const MORE_FEATURES: readonly { icon: IconName; title: string; body: string }[] = [
   { icon: "tag", title: "Custom events", body: "Track sign-ups, clicks and anything else, with properties." },
   { icon: "link", title: "UTM campaigns", body: "Sources, referrers and campaign tags on every visit." },

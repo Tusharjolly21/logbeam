@@ -32,7 +32,7 @@ describe("handleRealtime", () => {
   });
 
   it("passes options through to the source", async () => {
-    const snapshot = vi.fn(async () => ({ now: now.toISOString(), windowMinutes: 5, visitors: 0, pageviews: 0, pages: [], minutes: [], feed: [] }));
+    const snapshot = vi.fn(async () => ({ now: now.toISOString(), windowMinutes: 5, visitors: 0, pageviews: 0, pages: [], countries: [], minutes: [], feed: [] }));
     await handleRealtime({ userId: "u1", siteId: "s1", canRead: () => true, source: () => ({ snapshot }), now, options: { pageLimit: 1, feedLimit: 1 } });
     expect(snapshot).toHaveBeenCalledWith("s1", now, { pageLimit: 1, feedLimit: 1 });
   });

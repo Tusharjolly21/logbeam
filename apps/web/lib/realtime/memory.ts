@@ -1,5 +1,6 @@
 import {
   DEFAULT_FEED_LIMIT,
+  COUNTRY_LIMIT,
   DEFAULT_PAGE_LIMIT,
   MAX_FEED_LIMIT,
   type LiveEvent,
@@ -69,6 +70,18 @@ export class MemoryRealtime implements RealtimeSource {
       .sort((a, b) => b.visitors - a.visitors || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
       .slice(0, pageLimit);
 
+    const lastCountry = new Map<string, { country: string; t: number }>();
+    for (const e of active) {
+      const prev = lastCountry.get(e.visitor_id);
+      if (!prev || prev.t < e.t) lastCountry.set(e.visitor_id, { country: e.country, t: e.t });
+    }
+    const countryCounts = new Map<string, number>();
+    for (const { country } of lastCountry.values()) if (country) countryCounts.set(country, (countryCounts.get(country) ?? 0) + 1);
+    const countries = [...countryCounts]
+      .map(([country, visitors]) => ({ country, visitors }))
+      .sort((a, b) => b.visitors - a.visitors || (a.country < b.country ? -1 : a.country > b.country ? 1 : 0))
+      .slice(0, COUNTRY_LIMIT);
+
     const minuteGroups = new Map<string, { visitors: Set<string>; pageviews: number }>();
     for (const e of events) {
       const key = new Date(e.t - (e.t % 60_000)).toISOString();
@@ -100,6 +113,7 @@ export class MemoryRealtime implements RealtimeSource {
       visitors: new Set(active.map((e) => e.visitor_id)).size,
       pageviews: active.filter((e) => e.type === "pageview").length,
       pages,
+      countries,
       minutes: fillMinutes(now, [...minuteGroups].map(([t, g]) => ({ t, visitors: g.visitors.size, pageviews: g.pageviews }))),
       feed,
     };

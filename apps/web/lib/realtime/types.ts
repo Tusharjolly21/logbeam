@@ -28,6 +28,13 @@ export interface ActivePage {
   visitors: number;
 }
 
+export interface ActiveCountry {
+  /** ISO 3166-1 alpha-2, upper case. */
+  country: string;
+  /** Visitors active in the window whose most recent event came from this country. */
+  visitors: number;
+}
+
 export interface MinuteBucket {
   /** Minute start, ISO string. */
   t: string;
@@ -45,6 +52,8 @@ export interface RealtimeSnapshot {
   pageviews: number;
   /** Where active visitors are now, by their latest page view. */
   pages: ActivePage[];
+  /** Where active visitors are, by the country of their latest event; unknown countries left out. */
+  countries: ActiveCountry[];
   /** Oldest first, one entry per minute, HISTORY_MINUTES long, ending with the current minute. */
   minutes: MinuteBucket[];
   /** Newest first. */
@@ -62,6 +71,8 @@ export interface RealtimeSource {
 }
 
 export const DEFAULT_PAGE_LIMIT = 8;
+/** Countries the realtime globe shows at most. Enough for every pin anyone can tell apart. */
+export const COUNTRY_LIMIT = 50;
 export const DEFAULT_FEED_LIMIT = 50;
 /** Upper bound for feedLimit so a client cannot ask for an unbounded scan. */
 export const MAX_FEED_LIMIT = 200;

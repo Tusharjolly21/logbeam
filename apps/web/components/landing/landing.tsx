@@ -8,6 +8,7 @@ import { SectionHeading } from "./section-heading";
 import { ClosingCta, SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { WorksWith } from "./works-with";
+import { WorldSection } from "./world-section";
 
 /** The public home page, for people who are not signed in. */
 export function Landing({ pricing }: { pricing: PricingView }) {
@@ -21,6 +22,7 @@ export function Landing({ pricing }: { pricing: PricingView }) {
         <Hero trialDays={pricing.trialDays} />
         <WorksWith />
         <Features />
+        <WorldSection />
         <Install />
         <section id="pricing" className="scroll-mt-20 py-20 sm:py-28">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">

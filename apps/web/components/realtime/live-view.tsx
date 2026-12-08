@@ -19,6 +19,7 @@ import type {
   RealtimeSnapshot,
 } from "@/lib/realtime/types";
 import { SectionTitle } from "../section-title";
+import { LiveGlobe } from "./live-globe";
 
 const SPRING = { type: "spring", stiffness: 420, damping: 36 } as const;
 
@@ -101,9 +102,12 @@ function useRealtime(siteId: string, initial: RealtimeSnapshot | null, held: boo
   return { snap, status, fresh };
 }
 
-/** Re-renders every few seconds so "12s ago" labels keep moving between polls. */
-function useNow(intervalMs = 5_000) {
-  const [now, setNow] = useState(() => new Date());
+/**
+ * Re-renders every few seconds so "12s ago" labels keep moving between polls. Starts from the
+ * snapshot's own time, so the server and the browser render the same labels on first paint.
+ */
+function useNow(start: string | undefined, intervalMs = 5_000) {
+  const [now, setNow] = useState(() => (start ? new Date(start) : new Date()));
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), intervalMs);
     return () => clearInterval(id);
@@ -122,7 +126,7 @@ export function LiveView({
 }) {
   const [held, setHeld] = useState(false);
   const { snap, status, fresh } = useRealtime(siteId, initial, held);
-  const now = useNow();
+  const now = useNow(initial?.now);
 
   return (
     <div className="space-y-5">
@@ -156,8 +160,11 @@ export function LiveView({
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-[2fr_3fr] [&>*]:min-w-0">
-        <ActivePages pages={snap?.pages ?? []} total={snap?.visitors ?? 0} />
+      <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[2fr_3fr] [&>*]:min-w-0">
+        <div className="space-y-5">
+          <LiveGlobe countries={snap?.countries ?? []} feed={snap?.feed ?? []} fresh={fresh} />
+          <ActivePages pages={snap?.pages ?? []} total={snap?.visitors ?? 0} />
+        </div>
         <Feed feed={snap?.feed ?? []} fresh={fresh} now={now} />
       </div>
     </div>
