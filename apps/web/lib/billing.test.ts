@@ -1,8 +1,8 @@
 import { DEFAULT_CATALOG, createFixedUsage, sign, type BillingStatus, type Subscription } from "@logbeam/billing";
 import { describe, expect, it } from "vitest";
-import { canManageBilling, checkoutErrorMessage, parseCheckoutForm } from "./billing-actions-core";
+import { canManageBilling, changeOutcome, changeOutcomeMessage, checkoutErrorMessage, parseCheckoutForm } from "./billing-actions-core";
 import { appUrl, createBillingFromEnv, dodoConfigFromEnv, statsUsage, webhookResponse } from "./billing-core";
-import { billingNotice, daysLeft, formatPrice, parseInterval, planCards, usagePercent } from "./billing-view";
+import { billingNotice, canChangeInPlace, daysLeft, formatPrice, parseInterval, planCards, upcomingChange, usagePercent } from "./billing-view";
 import { MemoryStats } from "./stats/memory";
 
 const NOW = new Date("2026-12-04T10:00:00Z");
@@ -113,7 +113,19 @@ describe("billing actions core", () => {
   it("maps only known error codes to messages", () => {
     expect(checkoutErrorMessage("forbidden")).toMatch(/owners and admins/);
     expect(checkoutErrorMessage("<script>")).toBeNull();
+    expect(checkoutErrorMessage("constructor")).toBeNull();
     expect(checkoutErrorMessage(undefined)).toBeNull();
+    for (const code of ["not_subscribed", "payment_issue", "cancelling", "same_plan", "nothing_scheduled", "no_customer", "provider_conflict", "change_failed"]) {
+      expect(checkoutErrorMessage(code)).toBeTruthy();
+    }
+  });
+  it("names what a change the provider accepted did", () => {
+    expect(changeOutcome({ timing: "now", effectiveAt: NOW }, false)).toBe("upgraded");
+    expect(changeOutcome({ timing: "now", effectiveAt: NOW }, true)).toBe("kept");
+    expect(changeOutcome({ timing: "period_end", effectiveAt: NOW }, false)).toBe("scheduled");
+    expect(changeOutcomeMessage("scheduled")?.title).toBe("Plan change scheduled");
+    expect(changeOutcomeMessage("toString")).toBeNull();
+    expect(changeOutcomeMessage(undefined)).toBeNull();
   });
 });
 
@@ -150,6 +162,33 @@ describe("plan cards and formatting", () => {
     const year = planCards(DEFAULT_CATALOG, "year", status());
     expect(year[0]).toMatchObject({ price: "$90", per: "/yr", note: "$7.50/mo billed yearly", current: false });
     expect(planCards(DEFAULT_CATALOG, "month", status({ source: "trial" })).some((c) => c.current)).toBe(false);
+  });
+  it("buys through checkout without a running subscription, and changes in place with one", () => {
+    const trial = planCards(DEFAULT_CATALOG, "month", status({ source: "trial", sub: { status: "trialing", provider: null, providerSubscriptionId: null } }));
+    expect(trial.map((c) => c.action)).toEqual(Array(6).fill("checkout"));
+    expect(trial[1]!.cta).toBe("Choose 1M");
+    const paying = planCards(DEFAULT_CATALOG, "month", status());
+    expect(paying.map((c) => c.action)).toEqual(["downgrade", null, "upgrade", "upgrade", "upgrade", "upgrade"]);
+    expect(paying.map((c) => c.cta).slice(0, 3)).toEqual(["Switch to 300K at renewal", "Current plan", "Upgrade to 2M"]);
+    // Yearly billing of the same tier is an upgrade.
+    expect(planCards(DEFAULT_CATALOG, "year", status())[1]!.action).toBe("upgrade");
+    // A plan cancelled and past its period is bought again through checkout.
+    expect(planCards(DEFAULT_CATALOG, "month", status({ source: "none", sub: { status: "expired" } }))[0]!.action).toBe("checkout");
+  });
+  it("marks the downgrade waiting for the renewal and describes it", () => {
+    const effectiveAt = new Date("2027-01-04T00:00:00Z");
+    const s = status({ sub: { scheduledChange: { planId: "300k", interval: "month", effectiveAt } } });
+    expect(planCards(DEFAULT_CATALOG, "month", s)[0]).toMatchObject({ scheduled: true, action: "downgrade", cta: "Starts Jan 4, 2027" });
+    expect(upcomingChange(s, DEFAULT_CATALOG)).toBe("Changes to 300K events/month, billed monthly, on Jan 4, 2027.");
+    expect(upcomingChange(status({ sub: { cancelAtPeriodEnd: true, scheduledChange: { planId: "300k", interval: "month", effectiveAt } } }), DEFAULT_CATALOG)).toBeNull();
+    expect(upcomingChange(status(), DEFAULT_CATALOG)).toBeNull();
+    expect(billingNotice(status({ sub: { cancelAtPeriodEnd: true } }), NOW)?.title).toBe("Your plan won't renew");
+  });
+  it("changes in place only while the provider still bills", () => {
+    expect(canChangeInPlace(status())).toBe(true);
+    expect(canChangeInPlace(status({ sub: { status: "past_due" } }))).toBe(true);
+    expect(canChangeInPlace(status({ sub: { status: "cancelled" } }))).toBe(false);
+    expect(canChangeInPlace(status({ sub: null }))).toBe(false);
   });
   it("formats prices, days and the meter", () => {
     expect(formatPrice(149_000)).toBe("$1,490");
