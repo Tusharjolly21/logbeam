@@ -60,7 +60,7 @@ function call<T>(run: (lb: LogBeam) => T): T | undefined {
 export const track = (name: string, props?: Record<string, unknown>): string | undefined => call((lb) => lb.track(name, props));
 
 /** Product mode only: links this browser to your own user id. Never pass emails or names. */
-export const identify = (userId: string): string | undefined => call((lb) => lb.identify(userId));
+export const identify = (userId: string, traits?: Record<string, unknown>): string | undefined => call((lb) => lb.identify(userId, traits));
 
 /** Records a page view for the current URL. Only needed with `autoTrack: false`. */
 export const page = (): string | undefined => call((lb) => lb.page());

@@ -104,6 +104,13 @@ describe("product mode", () => {
     expect(again.user_id).toBeUndefined();
     expect(again.anonymous_id).not.toBe(before.anonymous_id);
   });
+  it("identify sends the user's traits as the event's props", () => {
+    const { env, events } = fakeEnv();
+    const lb = createLogBeam({ projectKey: "k", env, collectionMode: "product" });
+    lb.identify("user_42", { plan: "pro", seats: 3 });
+    lb.flush();
+    expect(events()[0]).toMatchObject({ type: "identify", user_id: "user_42", props: { plan: "pro", seats: 3 } });
+  });
   it("hands out the anonymous id that its events carry, only in product mode and with consent", () => {
     const { env, events } = fakeEnv();
     const lb = createLogBeam({ projectKey: "k", env, collectionMode: "product" });

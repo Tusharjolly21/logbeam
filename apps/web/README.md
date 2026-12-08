@@ -138,6 +138,16 @@ It is skipped when the variable is not set.
 - **Journey** (`/dashboard/<siteId>/visitors/<visitorId>`): the visitor's page views and custom events over the 30 days up to now (or `?until=<ISO time>`), grouped into visits (30 minute gap) with time on page, and custom event properties on expand. If the site has goals, the journey ends at the first goal the visitor completed, which is shown as the conversion with "came from", "landed on", "converted on", client and country, first seen and time to convert. Pure logic: `lib/journeys/build.ts`.
 - In Private mode ids rotate daily, so a journey is one day. Product mode keeps ids across days, so the 30 day lookback and "first seen" are real there.
 
+## People
+
+In Product mode, `identify(userId, traits?)` links the browser's anonymous id to the site's own user id. Every anonymous id ever linked to a user id is one of that **person's** devices, so their visits before sign-in and on their other devices read as one person. Server events sent with only a `user_id` are stored under the anonymous id `user:<id>` and link the same way.
+
+- **Rules** (`lib/persons/types.ts`): the first user id an anonymous id is identified as keeps it, so a shared computer that later signs in as someone else does not move the first person's history. `traits` overwrite the keys they send and keep the others. Never send emails or names.
+- **Storage** (`db/clickhouse/005_persons.sql`): ClickHouse fills `person_aliases` (anonymous id to person) and `person_properties` (one row per trait) from `events` with materialized views as visits are written; the migration also fills them from events already stored. Reads aggregate (`argMinMerge`, `argMax`), never `FINAL`. A bloom filter index on `events.visitor_id` keeps one person's events from reading the whole site.
+- **API** (tokens that can read, 600 requests an hour): `GET /api/v1/persons?search=&limit=&offset=` lists people most recently active first (search matches the user id or any current trait value); `?visitor_id=` answers the person an anonymous id belongs to. `GET /api/v1/persons/<userId>?events_limit=&events_offset=` answers traits, devices, activity (page views, custom events, first and last event, signed in or not) and their events from every device, newest first.
+- **Retention**: a device link goes once its last signed-in event is older than the plan's retention period, a trait once the identify that last set it is, and both go with a deleted site. Call `identify` at sign-in so traits stay fresh. Undoing an import leaves the links it made.
+- Dashboard counts still count anonymous ids (devices), not people.
+
 ## Chart notes
 
 A note pins a sentence to one day (in the site's time zone) ("Launched on Product Hunt"). Notes show as markers on the overview chart (a number when several share a day) and in a list under it, where owners, admins and members can add and delete them; viewers only read. Up to 500 per site, 280 characters each. Stored in Postgres (`db/postgres/008_chart_notes.sql`), or in memory with sample notes in demo mode. If the notes cannot be read, the charts still load.

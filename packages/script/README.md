@@ -53,7 +53,7 @@ Step-by-step setup for [React](https://github.com/Tusharjolly21/logbeam/blob/mai
 |---|---|
 | `init(options)` | Starts tracking and returns the instance. |
 | `track(name, props?)` | Records a custom event. Names start with a letter and use letters, digits, `.`, `_`, `:` or `-` (up to 100 characters). |
-| `identify(userId)` | Product mode only: links this browser to your own user id. Never send emails or names. |
+| `identify(userId, traits?)` | Product mode only: links this browser to your own user id, so its visits before and after sign-in, and on other devices, belong to one person. `traits` are facts about that user, such as `{ plan: "pro" }`; a later call overwrites the keys it sends. Never send emails or names. |
 | `visitorId()` | Product mode only: the anonymous id, to send to your server with an order so revenue is tied to the visits before it. |
 | `setConsent("granted" \| "denied")` | Updates consent. `"denied"` drops queued events and forgets stored ids. |
 | `reset()` | Forgets stored ids, for example on sign-out. |

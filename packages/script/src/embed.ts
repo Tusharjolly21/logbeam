@@ -11,7 +11,8 @@
  *   window.logbeam = window.logbeam || function () { (logbeam.q = logbeam.q || []).push(arguments) };
  *   logbeam("track", "signup_completed", { plan: "pro" });
  *
- * In Product mode, logbeam("visitorId") returns the visitor's anonymous id once the script has
+ * In Product mode, logbeam("identify", "user_42", { plan: "pro" }) links the browser to your user
+ * id and records facts about that user. logbeam("visitorId") returns the visitor's anonymous id once the script has
  * loaded. Send it to your server with an order so the payment is tied to the visits before it.
  */
 import { autoTrack, createLogBeam, trackLinks, type CollectionMode, type Consent } from "./core.js";
@@ -35,9 +36,8 @@ if (d.key) {
   const run = ([cmd, ...args]: Command): unknown => {
     switch (cmd) {
       case "track":
-        return lb.track(args[0] as string, args[1] as Record<string, unknown> | undefined);
       case "identify":
-        return lb.identify(args[0] as string);
+        return lb[cmd](args[0] as string, args[1] as Record<string, unknown> | undefined);
       case "visitorId":
         return lb.visitorId();
       case "reset":
