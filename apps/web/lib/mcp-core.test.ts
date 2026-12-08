@@ -40,6 +40,7 @@ const EVENTS = [
 describe("toDateRange", () => {
   it("uses the dashboard's presets and custom-day clamping", () => {
     expect(toDateRange({ preset: "today" }, now)).toMatchObject({ start: new Date("2026-12-04T00:00:00Z"), end: new Date("2026-12-05T00:00:00Z"), interval: "hour" });
+    expect(toDateRange({ preset: "24h" }, now)).toMatchObject({ preset: "24h", interval: "hour" });
     const custom = toDateRange({ from: "2026-12-01", to: "2027-01-01" }, now);
     expect(custom.end).toEqual(new Date("2026-12-05T00:00:00Z"));
   });

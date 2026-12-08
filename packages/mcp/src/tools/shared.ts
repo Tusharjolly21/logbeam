@@ -14,7 +14,7 @@ export const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHin
 export const siteId = z.string().min(1).max(100).describe("Site id from list_sites.");
 export const periodShape = {
   period: z.enum(PERIOD_PRESETS as [string, ...string[]]).optional()
-    .describe("Time window: today, yesterday, 7d, 30d or 90d (days in the site's time zone). Default 7d. Ignored when from and to are set."),
+    .describe("Time window: 24h (the last 24 hours, by hour), today, yesterday, 7d, 30d or 90d (days in the site's time zone). Default 7d. Ignored when from and to are set."),
   from: z.string().regex(DAY_RE).optional().describe("First day, YYYY-MM-DD in the site's time zone, inclusive. Use together with to."),
   to: z.string().regex(DAY_RE).optional().describe("Last day, YYYY-MM-DD in the site's time zone, inclusive. Ranges longer than 366 days are shortened."),
 };
