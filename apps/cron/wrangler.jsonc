@@ -5,7 +5,7 @@
   "name": "logbeam-cron",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "triggers": { "crons": ["17 3 * * *", "5 * * * *", "35 * * * *", "*/10 * * * *"] },
+  "triggers": { "crons": ["17 3 * * *", "5 * * * *", "35 * * * *", "*/10 * * * *", "45 * * * *"] },
   "services": [{ "binding": "WEB", "service": "logbeam-web" }],
   "vars": { "LOGBEAM_APP_URL": "https://logbeam.io" },
   "observability": { "enabled": true }

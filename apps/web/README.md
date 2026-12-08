@@ -138,6 +138,16 @@ It is skipped when the variable is not set.
 - **Journey** (`/dashboard/<siteId>/visitors/<visitorId>`): the visitor's page views and custom events over the 30 days up to now (or `?until=<ISO time>`), grouped into visits (30 minute gap) with time on page, and custom event properties on expand. If the site has goals, the journey ends at the first goal the visitor completed, which is shown as the conversion with "came from", "landed on", "converted on", client and country, first seen and time to convert. Pure logic: `lib/journeys/build.ts`.
 - In Private mode ids rotate daily, so a journey is one day. Product mode keeps ids across days, so the 30 day lookback and "first seen" are real there.
 
+## Warehouse export
+
+Each finished UTC day of a site's events can be written to the customer's own bucket, for BigQuery, Snowflake, Athena, DuckDB or their own scripts (`lib/warehouse`). ClickHouse writes the files itself with its `s3()` table function, so no event passes through LogBeam's servers.
+
+- **Where**: Cloudflare R2 (account id), Amazon S3 (region) or Google Cloud Storage (HMAC keys), a bucket and an optional folder. Only those three addresses can be built: ClickHouse makes the request, so a free-form URL would let anyone point it at any server. Every part is checked against a strict character set before it goes into the SQL.
+- **Files**: `<prefix>/site=<site id>/date=<YYYY-MM-DD>/events.parquet` (or `events.jsonl.gz`), the Hive layout warehouses read as partitions. Every stored column except the site and import ids, oldest first, retried events once. Writing a day again replaces its file.
+- **When**: hourly (`/api/cron/warehouse-export`), each finished day once, oldest first, at most a week back for a new or stalled export and 50 files per run. A failure stops that export for the run and saves its reason (keys removed); the next hour starts again from the same day.
+- **API**: `GET /api/v1/exports?site_id=` (tokens that can read) and `POST /api/v1/exports` (tokens that can make changes) with `provider`, `account_id` or `region`, `bucket`, `prefix`, `format` (`parquet` default or `jsonl`), `access_key_id`, `secret_access_key`. Setting up first writes `<prefix>/_logbeam/check.jsonl` with the keys and answers 400 with the bucket's reason if that fails. New keys for the same place keep the progress; a new place starts from yesterday. The secret is sealed with `LOGBEAM_SECRETS_KEY` and never shown. Tokens cannot remove an export.
+- **Setup**: Postgres `031_warehouse_exports.sql`; the website's ClickHouse user needs the `S3` grant and a profile that lets it turn read-only off for these writes.
+
 ## People
 
 In Product mode, `identify(userId, traits?)` links the browser's anonymous id to the site's own user id. Every anonymous id ever linked to a user id is one of that **person's** devices, so their visits before sign-in and on their other devices read as one person. Server events sent with only a `user_id` are stored under the anonymous id `user:<id>` and link the same way.

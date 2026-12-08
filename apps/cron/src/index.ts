@@ -26,6 +26,8 @@ export const JOBS: Readonly<Record<string, string>> = {
   "35 * * * *": "/api/cron/email-reports",
   // Traffic spike and drop alerts, every 10 minutes.
   "*/10 * * * *": "/api/cron/traffic-alerts",
+  // Warehouse export, hourly: each finished UTC day is written once, failures are tried again the next hour.
+  "45 * * * *": "/api/cron/warehouse-export",
 };
 
 export async function runJob(path: string, env: CronEnv): Promise<string> {
