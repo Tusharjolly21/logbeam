@@ -118,7 +118,7 @@ describe("memory report store", () => {
 
 describe("previewReport", () => {
   it("renders last week's email for the settings page, without an unsubscribe link", async () => {
-    const email = await previewReport(stats, { id: "s1", name: "Acme", domain: "acme.com" }, "weekly", "https://logbeam.io", monday9);
+    const email = await previewReport(stats, { id: "s1", name: "Acme", domain: "acme.com", timezone: "UTC" }, "weekly", "https://logbeam.io", monday9);
     expect(email.subject).toBe("Acme: 1 visitor last week");
     expect(email.unsubscribeUrl).toBeNull();
   });

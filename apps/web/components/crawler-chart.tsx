@@ -20,7 +20,7 @@ const PAD = { top: 12, right: 8, bottom: 26, left: 40 };
 const total = (p: CrawlerPoint) => PURPOSES.reduce((n, k) => n + p.counts[k], 0);
 
 /** Requests per bucket as stacked bars, one segment per purpose. Hover or focus a bar for its numbers. */
-export function CrawlerChart({ series, interval, purposes }: { series: CrawlerPoint[]; interval: Interval; purposes: readonly Purpose[] }) {
+export function CrawlerChart({ series, interval, purposes, timeZone = "UTC" }: { series: CrawlerPoint[]; interval: Interval; purposes: readonly Purpose[]; timeZone?: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...series.map(total));
   const ticks = niceTicks(max);
@@ -52,7 +52,7 @@ export function CrawlerChart({ series, interval, purposes }: { series: CrawlerPo
             <g
               key={p.t}
               tabIndex={0}
-              aria-label={`${bucketTitle(p.t, interval)}: ${formatCount(total(p))} requests`}
+              aria-label={`${bucketTitle(p.t, interval, timeZone)}: ${formatCount(total(p))} requests`}
               onMouseEnter={() => setHover(i)}
               onFocus={() => setHover(i)}
               onBlur={() => setHover(null)}
@@ -69,7 +69,7 @@ export function CrawlerChart({ series, interval, purposes }: { series: CrawlerPo
               })}
               {i % every === 0 && (
                 <text x={PAD.left + i * slot + slot / 2} y={HEIGHT - 8} textAnchor="middle" className="fill-muted text-[11px]">
-                  {bucketLabel(p.t, interval)}
+                  {bucketLabel(p.t, interval, timeZone)}
                 </text>
               )}
             </g>
@@ -82,7 +82,7 @@ export function CrawlerChart({ series, interval, purposes }: { series: CrawlerPo
           className="pointer-events-none absolute top-2 z-10 min-w-44 rounded-xl border border-line bg-surface-1 px-3 py-2 text-xs shadow-lg"
           style={{ left: `${Math.min(70, Math.max(0, ((PAD.left + hover * slot) / WIDTH) * 100))}%` }}
         >
-          <p className="font-medium">{bucketTitle(active.t, interval)}</p>
+          <p className="font-medium">{bucketTitle(active.t, interval, timeZone)}</p>
           <ul className="mt-1.5 space-y-1">
             {purposes.map((k) => (
               <li key={k} className="flex items-center justify-between gap-4">

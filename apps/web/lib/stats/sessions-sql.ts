@@ -1,8 +1,8 @@
 import { SESSION_GAP_SECONDS } from "./sessions";
 
 /**
- * ClickHouse form of `sessionize` (sessions.ts): one row per session, with visitor_id, d (UTC
- * day), session_no, views, events, started, ended and duration (seconds). Sessions are per
+ * ClickHouse form of `sessionize` (sessions.ts): one row per session, with visitor_id, d (local
+ * day in {tz:String}), session_no, views, events, started, ended and duration (seconds). Sessions are per
  * visitor-day, split at gaps over 30 minutes. The caller supplies `where` (it must bind the
  * site and range, and select pageviews and custom events).
  *
@@ -21,17 +21,17 @@ GROUP BY visitor_id, d, session_no`;
 }
 
 /**
- * Every event matching `where`, with visitor_id, d (UTC day), ts, type, event_id, session_no
+ * Every event matching `where`, with visitor_id, d (day in {tz:String}), ts, type, event_id, session_no
  * and the `columns` asked for. Group by (visitor_id, d, session_no) for one row per session.
  * `columns` are constant column names, never user input.
  */
 export function sessionEventsSql(table: string, where: string, columns: readonly string[] = []): string {
-  const w = `PARTITION BY visitor_id, toDate(ts) ORDER BY ts, event_id`;
+  const w = `PARTITION BY visitor_id, toDate(ts, {tz:String}) ORDER BY ts, event_id`;
   const extra = columns.map((c) => `, ${c}`).join("");
   return `SELECT visitor_id, d, ts, type, event_id${extra},
          sum(is_new) OVER (PARTITION BY visitor_id, d ORDER BY ts, event_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS session_no
   FROM (
-    SELECT visitor_id, toDate(ts) AS d, ts, type, event_id${extra},
+    SELECT visitor_id, toDate(ts, {tz:String}) AS d, ts, type, event_id${extra},
            if(toUnixTimestamp64Milli(ts) - toUnixTimestamp64Milli(lagInFrame(ts, 1, ts) OVER (${w} ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)) > ${SESSION_GAP_SECONDS * 1000}, 1, 0) AS is_new
     FROM ${table} WHERE ${where}
   )`;

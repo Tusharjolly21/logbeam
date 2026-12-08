@@ -17,6 +17,7 @@ import type { AnalyticsReader, AnalyticsWriter, Authenticator, Period, ResolvedP
 import type { SiteStore } from "@logbeam/sites";
 import { poolFor } from "./db";
 import { previousRange, resolveRange, type DateRange } from "./range";
+import { localDayKey } from "./timezone";
 import type { CrawlerStats } from "./crawlers/types";
 import type { FunnelStore } from "./funnels/types";
 import { FUNNEL_CREATE_ERRORS, parseFunnelSteps } from "./funnels/validate";
@@ -30,12 +31,15 @@ import type { AnalyticsStore, Row } from "./stats/types";
 type Env = Record<string, string | undefined>;
 
 /** Turns an MCP period into the dashboard's DateRange, with the same clamping the dashboard applies. */
-export function toDateRange(period: Period, now: Date): DateRange {
-  return "preset" in period ? resolveRange({ range: period.preset }, now) : resolveRange({ range: "custom", from: period.from, to: period.to }, now);
+export function toDateRange(period: Period, now: Date, timeZone = "UTC"): DateRange {
+  return "preset" in period ? resolveRange({ range: period.preset }, now, timeZone) : resolveRange({ range: "custom", from: period.from, to: period.to }, now, timeZone);
 }
 
-const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-const resolved = (r: DateRange): ResolvedPeriod => ({ start: r.start.toISOString(), end: r.end.toISOString(), interval: r.interval });
+/** The site's time zone, or UTC when the site cannot be found (it is then refused elsewhere anyway). */
+export type TimeZoneOf = (siteId: string) => Promise<string>;
+const utc: TimeZoneOf = async () => "UTC";
+const dayIn = (ms: number, timeZone: string) => localDayKey(new Date(ms).toISOString(), timeZone);
+const resolved = (r: DateRange): ResolvedPeriod => ({ start: r.start.toISOString(), end: r.end.toISOString(), interval: r.interval, time_zone: r.timeZone });
 const rows = (r: Row[]) => r.map(({ key, visitors, pageviews }) => ({ key, visitors, pageviews }));
 
 const money = (r: RevenueSummary): RevenueTotals => ({
@@ -55,19 +59,22 @@ export interface ReaderDeps {
   notes: Pick<NoteStore, "list">;
   /** Left out where AI crawlers are not tracked. */
   crawlers?: CrawlerStats;
+  /** Days are counted in each site's own time zone, like on the dashboard. */
+  timeZoneOf?: TimeZoneOf;
   now?: () => Date;
 }
 
 /** The MCP server's read port, implemented with the dashboard's own queries so both always agree. */
-export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, now = () => new Date() }: ReaderDeps): AnalyticsReader {
+export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, timeZoneOf = utc, now = () => new Date() }: ReaderDeps): AnalyticsReader {
+  const rangeOf = async (siteId: string, period: Period, at: Date = now()) => toDateRange(period, at, await timeZoneOf(siteId));
   const breakdown = async (siteId: string, period: Period, dimension: Parameters<AnalyticsStore["breakdown"]>[2], limit: number) => {
-    const range = toDateRange(period, now());
+    const range = await rangeOf(siteId, period);
     return { period: resolved(range), rows: rows(await stats.breakdown(siteId, range, dimension, limit)) };
   };
   return {
     async overview(siteId, period) {
       const at = now();
-      const range = toDateRange(period, at);
+      const range = await rangeOf(siteId, period, at);
       const before = previousRange(range, at);
       const [current, previous, engagement, previousEngagement, series] = await Promise.all([
         stats.summary(siteId, range),
@@ -82,14 +89,14 @@ export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, 
     topSources: (siteId, period, limit) => breakdown(siteId, period, "source", limit),
     breakdown,
     async aiReferrals(siteId, period, limit) {
-      const range = toDateRange(period, now());
+      const range = await rangeOf(siteId, period);
       const [summary, ai] = await Promise.all([stats.summary(siteId, range), stats.breakdown(siteId, range, "ai_source", limit)]);
       return { period: resolved(range), totalVisitors: summary.visitors, rows: rows(ai) };
     },
     async aiCrawlers(siteId, period, limit) {
       if (!crawlers) return null;
       const at = now();
-      const range = toDateRange(period, at);
+      const range = await rangeOf(siteId, period, at);
       const r = await crawlers.report(siteId, range, previousRange(range, at), {}, at);
       return {
         period: resolved(range),
@@ -101,7 +108,7 @@ export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, 
       };
     },
     async goals(siteId, period) {
-      const range = toDateRange(period, now());
+      const range = await rangeOf(siteId, period);
       const list = await goals.list(siteId);
       const [summary, results] = await Promise.all([stats.summary(siteId, range), list.length ? stats.goalConversions(siteId, range, list) : Promise.resolve([])]);
       return {
@@ -111,7 +118,7 @@ export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, 
       };
     },
     async funnels(siteId, period) {
-      const range = toDateRange(period, now());
+      const range = await rangeOf(siteId, period);
       const list = await funnels.list(siteId);
       const counts = await Promise.all(list.map((f) => stats.funnel(siteId, range, f.steps, f.windowDays)));
       return {
@@ -126,31 +133,31 @@ export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, 
       };
     },
     async events(siteId, period, limit) {
-      const range = toDateRange(period, now());
+      const range = await rangeOf(siteId, period);
       return { period: resolved(range), rows: await stats.eventNames(siteId, range, limit) };
     },
     async eventPropertyKeys(siteId, period, event, limit) {
-      const range = toDateRange(period, now());
+      const range = await rangeOf(siteId, period);
       return { period: resolved(range), keys: await stats.eventPropertyKeys(siteId, range, event, limit) };
     },
     async eventPropertyValues(siteId, period, event, property, limit) {
-      const range = toDateRange(period, now());
+      const range = await rangeOf(siteId, period);
       return { period: resolved(range), rows: await stats.eventProperty(siteId, range, event, property, limit) };
     },
     async revenue(siteId, period, by, limit) {
       const at = now();
-      const range = toDateRange(period, at);
+      const range = await rangeOf(siteId, period, at);
       const [current, previous, summary] = await Promise.all([stats.revenueSummary(siteId, range), stats.revenueSummary(siteId, previousRange(range, at)), stats.summary(siteId, range)]);
       const attribution = current.currency ? await stats.attribution(siteId, range, by, current.currency, limit) : [];
       return { period: resolved(range), current: money(current), previous: money(previous), visitors: summary.visitors, attribution };
     },
     async visitors(siteId, period, limit) {
-      const range = toDateRange(period, now());
+      const range = await rangeOf(siteId, period);
       return { period: resolved(range), visitors: await stats.visitors(siteId, range, limit, 0) };
     },
     async notes(siteId, period) {
-      const range = toDateRange(period, now());
-      const list = await notes.list(siteId, utcDay(range.start.getTime()), utcDay(range.end.getTime() - 1));
+      const range = await rangeOf(siteId, period);
+      const list = await notes.list(siteId, dayIn(range.start.getTime(), range.timeZone), dayIn(range.end.getTime() - 1, range.timeZone));
       return { period: resolved(range), notes: list.map(({ id, day, text }) => ({ id, day, text })) };
     },
   };
@@ -160,6 +167,8 @@ export interface WriterDeps {
   goals: Pick<GoalStore, "create">;
   funnels: Pick<FunnelStore, "create">;
   notes: Pick<NoteStore, "add" | "list">;
+  /** "Today" for a note is today in the site's time zone. */
+  timeZoneOf?: TimeZoneOf;
   now?: () => Date;
 }
 
@@ -167,7 +176,7 @@ export interface WriterDeps {
  * The MCP server's write port: the dashboard's own validation and stores, so a goal made by an AI
  * follows the same rules as one made in the form. It only ever adds.
  */
-export function createAnalyticsWriter({ goals, funnels, notes, now = () => new Date() }: WriterDeps): AnalyticsWriter {
+export function createAnalyticsWriter({ goals, funnels, notes, timeZoneOf = utc, now = () => new Date() }: WriterDeps): AnalyticsWriter {
   return {
     async createGoal(siteId, input) {
       const parsed = parseGoalInput(input);
@@ -186,7 +195,7 @@ export function createAnalyticsWriter({ goals, funnels, notes, now = () => new D
       return { ok: true, value: { id, name, windowDays, steps: steps.map(({ name, kind, match }) => ({ name, kind, match })) } };
     },
     async addNote(siteId, input) {
-      const parsed = parseNoteInput({ day: input.day ?? utcDay(now().getTime()), text: input.text });
+      const parsed = parseNoteInput({ day: input.day ?? dayIn(now().getTime(), await timeZoneOf(siteId)), text: input.text });
       if (!parsed.ok) return parsed;
       const { day, text } = parsed.value;
       // A retried deploy step or a repeated AI call must not stack the same note twice.

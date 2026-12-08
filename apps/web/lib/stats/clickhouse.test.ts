@@ -29,7 +29,16 @@ describe("ClickHouseStats", () => {
       site: "site'; DROP TABLE x",
       start: "2026-11-28 00:00:00.000",
       end: "2026-12-05 00:00:00.000",
+      tz: "UTC",
     });
+  });
+
+  it("counts days and buckets in the range's time zone, bound as a parameter", async () => {
+    const { client, calls } = fakeClient([]);
+    const kolkata = resolveRange({ range: "7d" }, now, "Asia/Kolkata");
+    await new ClickHouseStats(client).series("s1", kolkata, now);
+    expect(calls[0]!.query).toContain("toStartOfDay(ts, {tz:String})");
+    expect(calls[0]!.query_params).toMatchObject({ tz: "Asia/Kolkata", start: "2026-11-27 18:30:00.000" });
   });
 
   it("fills missing days in the series", async () => {
@@ -142,7 +151,7 @@ describe("ClickHouseStats", () => {
     expect(await new ClickHouseStats(client).funnel("s1", range, steps)).toEqual({ reached: [8, 2, 2], avgCompletionMs: 150_000 });
     expect(calls[0]!.query).toContain("arrayFold(");
     expect(calls[0]!.query).toContain("toUInt8((type = 'pageview' AND match(path, {g0:String})))");
-    expect(calls[0]!.query).toContain("GROUP BY visitor_id, toDate(ts)");
+    expect(calls[0]!.query).toContain("GROUP BY visitor_id, toDate(ts, {tz:String})");
     expect(calls[0]!.query_params).toMatchObject({ g0: "^/pricing$", g1: "^/signup$", g2: "signup", window_ms: 86_400_000 });
   });
 
@@ -163,7 +172,7 @@ describe("ClickHouseStats", () => {
     const q = calls[0]!.query;
     expect(q).toContain("type IN ('pageview', 'event')");
     expect(q).toContain("quantileExactLowIf(0.5)");
-    expect(q).toContain("PARTITION BY visitor_id, toDate(ts)");
+    expect(q).toContain("PARTITION BY visitor_id, toDate(ts, {tz:String})");
     expect(q).toContain("> 1800000");
     expect(q).not.toMatch(/\bFINAL\b/);
     expect(calls[0]!.query_params).toMatchObject({ site: "s1" });

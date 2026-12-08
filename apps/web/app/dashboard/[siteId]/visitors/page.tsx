@@ -12,7 +12,7 @@ import { PAGE_SIZE, parseLimit } from "@/lib/dashboard/limit";
 import { buildJourney } from "@/lib/journeys/build";
 import type { JourneyVisit, VisitorRow } from "@/lib/journeys/types";
 import { longestStay } from "@/lib/journeys/view";
-import { resolveRange } from "@/lib/range";
+import { endOfLocalDay, resolveRange, spanRange } from "@/lib/range";
 import { parseSessionKey, sessionKey } from "@/lib/sessions/key";
 import { getSiteForPage } from "@/lib/sites";
 import { getStatsSource, type AnalyticsStore } from "@/lib/stats";
@@ -24,7 +24,6 @@ export const metadata = { title: "Visitors · LogBeam" };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
-const DAY = 86_400_000;
 /** Bounds the timeline read for one very busy session. */
 const MAX_SESSION_EVENTS = 500;
 
@@ -35,14 +34,13 @@ interface OpenSession {
 }
 
 /**
- * The session a `?session=` key names, with its steps. Sessions never cross midnight UTC, so
- * reading from its start to the end of that day returns the whole session and nothing before it.
+ * The session a `?session=` key names, with its steps. Sessions never cross midnight in the site's
+ * time zone, so reading from its start to the end of that day returns the whole session and nothing before it.
  */
-async function loadSession(store: AnalyticsStore, siteId: string, value: string | undefined): Promise<OpenSession | null> {
+async function loadSession(store: AnalyticsStore, siteId: string, timeZone: string, value: string | undefined): Promise<OpenSession | null> {
   const key = parseSessionKey(value);
   if (!key) return null;
-  const dayEnd = new Date(Math.floor(key.start.getTime() / DAY) * DAY + DAY);
-  const found = await store.sessions(siteId, { preset: "custom", start: key.start, end: dayEnd, interval: "day" }, 50, 0, key.visitorId);
+  const found = await store.sessions(siteId, spanRange(key.start, endOfLocalDay(key.start, timeZone), timeZone), 50, 0, key.visitorId);
   const session = found.find((s) => s.start === key.start.toISOString());
   if (!session) return null;
   const events = await store.visitorEvents(siteId, key.visitorId, key.start, new Date(Date.parse(session.end) + 1), MAX_SESSION_EVENTS);
@@ -54,7 +52,7 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
   const query = firstValues(await searchParams);
-  const range = resolveRange(query);
+  const range = resolveRange(query, new Date(), site.timezone);
   const limit = parseLimit(query.limit);
   const view = query.view === "sessions" ? "sessions" : "visitors";
   const sort = parseVisitorSort(query.sort);
@@ -71,7 +69,7 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
   try {
     const store = getStatsSource();
     // One extra row tells us whether there is more to load.
-    if (view === "sessions") [sessions, open] = await Promise.all([store.sessions(site.id, range, limit + 1, 0), loadSession(store, site.id, query.session)]);
+    if (view === "sessions") [sessions, open] = await Promise.all([store.sessions(site.id, range, limit + 1, 0), loadSession(store, site.id, site.timezone, query.session)]);
     else {
       goals = await getGoalStore().list(site.id);
       goal = goals.find((g) => g.id === query.goal);
@@ -89,8 +87,8 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
   ];
   const hint =
     view === "sessions"
-      ? `Newest first, times in ${site.timezone}. A session is a visitor's activity with no gap over 30 minutes, within one UTC day. Open one to see its steps.`
-      : `${goal ? `Visitors who completed ${goal.name} in this period, with all of their activity. ` : ""}${VISITOR_SORT_HINTS[sort]}, times in ${site.timezone}. In Private mode a visitor is one person on one day, because ids rotate at midnight UTC; in Product mode a visitor keeps their id across days.`;
+      ? `Newest first, times in ${site.timezone}. A session is a visitor's activity with no gap over 30 minutes, within one day. Open one to see its steps.`
+      : `${goal ? `Visitors who completed ${goal.name} in this period, with all of their activity. ` : ""}${VISITOR_SORT_HINTS[sort]}, times in ${site.timezone}. In Private mode a visitor is one person on one day, because ids rotate at midnight in the site's time zone; in Product mode a visitor keeps their id across days.`;
 
   return (
     <>

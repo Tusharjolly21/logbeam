@@ -1,5 +1,6 @@
 import type { DateRange } from "../range";
 import { fillCrawlerSeries } from "./series";
+import { bucketStart } from "../timezone";
 import { ROW_LIMIT, type CrawlerFilter, type CrawlerReport, type CrawlerRow, type CrawlerStats, type Purpose } from "./types";
 
 /** One stored crawler request, as in the crawler_requests table. */
@@ -54,8 +55,7 @@ export class MemoryCrawlerStats implements CrawlerStats {
 
     const buckets = new Map<string, { t: string; purpose: string; requests: number }>();
     for (const e of inRange) {
-      const d = new Date(e.ts);
-      const start = range.interval === "hour" ? new Date(Math.floor(d.getTime() / 3_600_000) * 3_600_000) : new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+      const start = new Date(bucketStart(new Date(e.ts).getTime(), range.interval, range.timeZone));
       const k = `${start.toISOString()}|${e.purpose}`;
       const b = buckets.get(k);
       if (b) b.requests += 1;

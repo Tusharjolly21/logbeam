@@ -18,7 +18,7 @@ export const fakeSites: SiteCatalog = {
       : [],
 };
 
-const P = { start: "2026-11-28T00:00:00.000Z", end: "2026-12-05T00:00:00.000Z", interval: "day" as const };
+const P = { start: "2026-11-28T00:00:00.000Z", end: "2026-12-05T00:00:00.000Z", interval: "day" as const, time_zone: "UTC" };
 
 export type Call = { method: string; siteId: string; period: Period; limit?: number; extra?: unknown };
 

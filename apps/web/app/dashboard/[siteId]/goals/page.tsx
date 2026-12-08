@@ -20,7 +20,7 @@ export default async function GoalsPage({ params, searchParams }: { params: Prom
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
   const query = firstValues(await searchParams);
-  const range = resolveRange(query);
+  const range = resolveRange(query, new Date(), site.timezone);
   const basePath = `/dashboard/${site.id}/goals`;
 
   let report: GoalsReport | null = null;

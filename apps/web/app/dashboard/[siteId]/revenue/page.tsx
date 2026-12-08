@@ -29,7 +29,7 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
   const query = firstValues(await searchParams);
-  const range = resolveRange(query);
+  const range = resolveRange(query, new Date(), site.timezone);
   const limit = parseLimit(query.limit);
   const by: AttributionBy = isAttributionBy(query.by) ? query.by : "source";
   const tab = query.tab === "attribution" ? "attribution" : "journeys";

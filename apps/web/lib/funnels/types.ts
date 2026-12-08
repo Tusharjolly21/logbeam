@@ -13,7 +13,7 @@ export interface Funnel {
   siteId: string;
   name: string;
   steps: FunnelStep[];
-  /** How long a visitor has from the first step to each later one, in days. 1 means the same UTC day. */
+  /** How long a visitor has from the first step to each later one, in days. 1 means the same day in the site's time zone. */
   windowDays: number;
   createdAt: Date;
 }

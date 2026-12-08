@@ -46,7 +46,7 @@ export function SiteSettingsForm({ site }: { site: { id: string; name: string; m
           ))}
         </datalist>
         <span className="mt-1 block text-xs text-muted">
-          Times in visitor lists and journeys, and the active-times heatmap, use this zone. Charts and counts stay per UTC day, so they do not change.
+          Every day on the dashboard starts at midnight in this zone: "Today", charts, visitor counts, sessions, email reports and exports. Times in visitor lists and journeys use it too. Changing it recounts past days in the new zone; in Private mode, visitor ids start rotating at its midnight from then on.
         </span>
       </label>
       {state.error && (

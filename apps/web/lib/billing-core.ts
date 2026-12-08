@@ -14,6 +14,7 @@ import {
   type WebhookError,
   type WebhookOutcome,
 } from "@logbeam/billing";
+import { spanRange } from "./range";
 import type { StatsSource } from "./stats/types";
 
 type Env = Record<string, string | undefined>;
@@ -68,7 +69,7 @@ export function statsUsage(stats: StatsSource, sitesOf: (workspaceId: string) =>
   return {
     async countEvents(workspaceId, from, to) {
       const sites = await sitesOf(workspaceId);
-      const counts = await Promise.all(sites.map((s) => stats.summary(s, { preset: "custom", start: from, end: to, interval: "day" })));
+      const counts = await Promise.all(sites.map((s) => stats.summary(s, spanRange(from, to))));
       return counts.reduce((n, c) => n + c.pageviews, 0);
     },
   };

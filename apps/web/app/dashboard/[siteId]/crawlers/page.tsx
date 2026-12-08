@@ -24,7 +24,7 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
   const { site } = await getSiteForPage(siteId);
   const query = firstValues(await searchParams);
   const now = new Date();
-  const range = resolveRange(query, now);
+  const range = resolveRange(query, now, site.timezone);
   const filter: CrawlerFilter = {
     purpose: isPurpose(query.purpose) ? query.purpose : undefined,
     provider: query.provider ? query.provider.slice(0, 64) : undefined,
@@ -100,7 +100,7 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
               />
             </div>
             <div className="mt-4">
-              <CrawlerChart series={report.series} interval={range.interval} purposes={shown} />
+              <CrawlerChart series={report.series} interval={range.interval} purposes={shown} timeZone={site.timezone} />
             </div>
           </Card>
           <Card

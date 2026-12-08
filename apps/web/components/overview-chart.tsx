@@ -32,6 +32,7 @@ export function OverviewChart({
   siteId,
   canEditNotes = false,
   today,
+  timeZone = "UTC",
 }: {
   series: Point[];
   summary: Summary;
@@ -45,8 +46,10 @@ export function OverviewChart({
   notes?: NoteView[];
   siteId: string;
   canEditNotes?: boolean;
-  /** Today as "YYYY-MM-DD" in UTC, the default day for a new note. */
+  /** Today as "YYYY-MM-DD" in the site's time zone, the default day for a new note. */
   today: string;
+  /** The site's time zone: buckets are its hours and days. */
+  timeZone?: string;
 }) {
   const [metric, setMetric] = useState<Metric>("visitors");
   const [view, setView] = useState<"chart" | "table" | "all">("chart");
@@ -108,21 +111,21 @@ export function OverviewChart({
         </div>
       <div className="px-3 pb-2 pt-3 sm:px-4">
         {view === "table" ? (
-          <SeriesTable series={series} interval={interval} />
+          <SeriesTable series={series} interval={interval} timeZone={timeZone} />
         ) : view === "all" ? (
-          <AllMetrics series={series} summary={summary} previous={previous} interval={interval} />
+          <AllMetrics series={series} summary={summary} previous={previous} interval={interval} timeZone={timeZone} />
         ) : (
           <LineChart
             series={series}
             metric={metric}
-            label={(i) => bucketLabel(series[i]!.t, interval)}
-            title={(i) => bucketTitle(series[i]!.t, interval)}
-            markers={noteMarkers(series, notes.map((n) => ({ ...n, siteId, createdAt: new Date(0) })))}
+            label={(i) => bucketLabel(series[i]!.t, interval, timeZone)}
+            title={(i) => bucketTitle(series[i]!.t, interval, timeZone)}
+            markers={noteMarkers(series, notes.map((n) => ({ ...n, siteId, createdAt: new Date(0) })), timeZone)}
           />
         )}
       </div>
       <ChartNotes siteId={siteId} notes={notes} canEdit={canEditNotes} today={today} />
-      <p className="border-t border-line px-5 py-3 text-xs text-muted">Change compares with the previous period, up to the same point in time. Times are UTC.</p>
+      <p className="border-t border-line px-5 py-3 text-xs text-muted">Change compares with the previous period, up to the same point in time. Days and hours are in the site's time zone.</p>
       </section>
     </div>
   );
@@ -132,7 +135,7 @@ function rateChange(current: number | null, previous: number | null): number | n
   return current === null || previous === null ? null : percentChange(current, previous);
 }
 
-function SeriesTable({ series, interval }: { series: Point[]; interval: "hour" | "day" }) {
+function SeriesTable({ series, interval, timeZone }: { series: Point[]; interval: "hour" | "day"; timeZone: string }) {
   return (
     <div className="max-h-72 overflow-auto">
       <table className="w-full text-sm">
@@ -146,7 +149,7 @@ function SeriesTable({ series, interval }: { series: Point[]; interval: "hour" |
         <tbody className="tabular">
           {series.map((p) => (
             <tr key={p.t} className="row-hover border-t border-line">
-              <td className="py-1.5">{bucketTitle(p.t, interval)}</td>
+              <td className="py-1.5">{bucketTitle(p.t, interval, timeZone)}</td>
               <td className="py-1.5 text-right">{formatCount(p.visitors)}</td>
               <td className="py-1.5 text-right">{formatCount(p.pageviews)}</td>
             </tr>

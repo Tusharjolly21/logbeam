@@ -2,7 +2,7 @@ import { renderEmail, type EmailList, type EmailStat } from "@logbeam/mailer";
 import { emailLogo } from "../brand/files";
 import { formatDuration, formatMoney, formatRate, percentChange } from "../format";
 import { hrefWith } from "../dashboard/href";
-import { formatDay } from "../range";
+import { addDays, formatLocalDate, localDate, type LocalDate } from "../timezone";
 import { bounceRate } from "../stats/sessions";
 import type { Row } from "../stats/types";
 import type { ReportData } from "./data";
@@ -37,11 +37,19 @@ const TITLE: Record<ReportFrequency, string> = { weekly: "Weekly report", monthl
 
 /** "Nov 30 – Dec 6, 2026" for a week, "November 2026" for a month. */
 export function periodLabel(period: ReportPeriod): string {
-  const { start, end } = period.range;
-  if (period.frequency === "monthly") return monthName.format(start);
-  const last = new Date(end.getTime() - 86_400_000);
-  return `${shortDay.format(start)} – ${longDay.format(last)}`;
+  const { first, last } = periodDays(period);
+  if (period.frequency === "monthly") return monthName.format(asUtc(first));
+  return `${shortDay.format(asUtc(first))} – ${longDay.format(asUtc(last))}`;
 }
+
+/** First and last calendar day of the period, in the site's time zone. */
+function periodDays(period: ReportPeriod): { first: LocalDate; last: LocalDate } {
+  const { start, end, timeZone } = period.range;
+  return { first: localDate(start, timeZone), last: addDays(localDate(end, timeZone), -1) };
+}
+
+/** A calendar day as midnight UTC, for the UTC formatters above. */
+const asUtc = (d: LocalDate) => new Date(Date.UTC(d.year, d.month - 1, d.day));
 
 /** A tile's change line. `lowerIsBetter` (bounce rate) flips which way is green. */
 function change(pct: number | null, lowerIsBetter = false): EmailStat["change"] {
@@ -89,7 +97,7 @@ function subject(input: ReportEmailInput): string {
 export function reportEmail(input: ReportEmailInput): ReportEmail {
   const { site, period, data, baseUrl, unsubscribeToken } = input;
   const noun = NOUN[period.frequency];
-  const dashboard = hrefWith(`${baseUrl}/dashboard/${encodeURIComponent(site.id)}`, { range: "custom", from: formatDay(period.range.start), to: formatDay(new Date(period.range.end.getTime() - 86_400_000)) }, {});
+  const dashboard = hrefWith(`${baseUrl}/dashboard/${encodeURIComponent(site.id)}`, { range: "custom", from: formatLocalDate(periodDays(period).first), to: formatLocalDate(periodDays(period).last) }, {});
   const token = unsubscribeToken ? encodeURIComponent(unsubscribeToken) : null;
   // The link in the email opens a page with a button (link checkers that open every link must not
   // unsubscribe anyone); the header's link is for the inbox's own Unsubscribe button, which POSTs.
@@ -106,7 +114,7 @@ export function reportEmail(input: ReportEmailInput): ReportEmail {
       list("Top sources", data.sources, (k) => k || "Direct / none", `No visits last ${noun}.`),
     ],
     action: { label: "Open the full report", url: dashboard },
-    footnote: `Days are counted in UTC, like the dashboard. You get this because you turned on ${period.frequency} reports for ${site.name} in LogBeam.`,
+    footnote: `Days follow the site's time zone (${period.range.timeZone.replaceAll("_", " ")}), like the dashboard. You get this because you turned on ${period.frequency} reports for ${site.name} in LogBeam.`,
     links: [
       { label: "Manage email reports", url: `${baseUrl}/settings/notifications` },
       ...(unsubscribePage ? [{ label: `Unsubscribe from this ${period.frequency} report`, url: unsubscribePage }] : []),

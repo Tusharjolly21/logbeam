@@ -13,6 +13,7 @@ import { selectTabs } from "@/lib/dashboard/panels";
 import { resolveRange } from "@/lib/range";
 import { shareLinks } from "@/lib/share-links";
 import { getStatsSource, loadOverview } from "@/lib/stats";
+import { localDayKey } from "@/lib/timezone";
 import { EyeIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export default async function SharedOverviewPage({ params, searchParams }: { par
   const site = await shareLinks().resolve(token);
   if (!site) notFound();
   const query = firstValues(await searchParams);
-  const range = resolveRange(query);
+  const range = resolveRange(query, new Date(), site.timezone);
   const panels = selectTabs(query);
   const basePath = `/share/${token}`;
 
@@ -77,7 +78,8 @@ export default async function SharedOverviewPage({ params, searchParams }: { par
             previousEngagement={data[0].previousEngagement}
             interval={range.interval}
             siteId={site.id}
-            today={new Date().toISOString().slice(0, 10)}
+            today={localDayKey(new Date().toISOString(), site.timezone)}
+            timeZone={site.timezone}
           />
           <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
             {panels.map(({ panel, tab }) => (

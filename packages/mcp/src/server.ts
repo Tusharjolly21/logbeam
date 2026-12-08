@@ -14,7 +14,7 @@ export function instructions(scopes: readonly string[]): string {
     parts.push(
       "get_traffic_overview answers most \"how is my site doing\" questions; get_breakdown splits traffic by country, device, browser, page, source or UTM tag; " +
         "get_goals, get_funnels, get_custom_events, get_revenue, get_ai_traffic, get_recent_visitors and get_notes cover the rest of the dashboard. " +
-        "Days are UTC. Visitors are counted per day and summed over the window (LogBeam does not use cookies, so the same person on two days counts twice).",
+        "Days are the site's own calendar days, in the time zone set in its settings (each answer's period.time_zone). Visitors are counted per day and summed over the window (LogBeam does not use cookies, so the same person on two days counts twice).",
     );
   }
   const adds = [can.write && "create_goal and create_funnel", can.notes && "add_note"].filter(Boolean).join(", and ");

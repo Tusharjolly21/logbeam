@@ -17,7 +17,7 @@ const bearer = (req: Request) => /^Bearer\s+(\S+)\s*$/i.exec(req.headers.get("au
 /**
  * POST /api/v1/notes: pins a note to a day of a site's charts, for deploy pipelines and scripts.
  * Body: {"text": "...", "site_id"?: "...", "day"?: "YYYY-MM-DD"}. site_id may be left out when the
- * token has one site; day defaults to today (UTC). Sending the same note again answers 200 with the
+ * token has one site; day defaults to today in the site's time zone. Sending the same note again answers 200 with the
  * existing one, so a retried pipeline step never adds it twice. It can only add notes.
  */
 export function createNotesApi({ auth, writer, limiter, logger = console }: NotesApiDeps): (req: Request) => Promise<Response> {

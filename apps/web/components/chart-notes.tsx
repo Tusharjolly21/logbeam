@@ -57,7 +57,7 @@ export function ChartNotes({ siteId, notes, canEdit, today }: { siteId: string; 
         <form ref={form} action={action} className="mt-4 flex flex-wrap items-end gap-2.5">
           <input type="hidden" name="siteId" value={siteId} />
           <label className="block">
-            <span className="text-xs text-muted">Day (UTC)</span>
+            <span className="text-xs text-muted">Day</span>
             <input type="date" name="day" required defaultValue={today} className="field mt-1 !w-auto !py-1.5" />
           </label>
           <label className="block min-w-56 flex-1">

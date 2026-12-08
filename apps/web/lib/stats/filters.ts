@@ -4,7 +4,7 @@ import { ATTRIBUTION, DIMENSIONS, type Dimension } from "./dimensions";
  * Report filters ("Source is google.com", "Country is IN"). Several filters on different
  * dimensions all have to hold.
  *
- * A filter first picks visits (a visitor's page views on one UTC day, the same unit the
+ * A filter first picks visits (a visitor's page views on one day in the site's time zone, the same unit the
  * breakdowns use):
  * - an entry dimension (source, UTM tags, entry page) keeps visits whose first page view has the value;
  * - exit_page keeps visits whose last page view has it;

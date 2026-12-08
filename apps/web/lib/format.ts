@@ -24,17 +24,34 @@ export function niceTicks(max: number, count = 4): number[] {
   return ticks;
 }
 
-const dayFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
-const hourFmt = new Intl.DateTimeFormat("en", { hour: "numeric", timeZone: "UTC" });
-const fullFmt = new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-
-export function bucketLabel(iso: string, interval: "hour" | "day"): string {
-  return interval === "hour" ? hourFmt.format(new Date(iso)) : dayFmt.format(new Date(iso));
+const bucketFormats = new Map<string, { day: Intl.DateTimeFormat; hour: Intl.DateTimeFormat; full: Intl.DateTimeFormat; zone: Intl.DateTimeFormat }>();
+function bucketFormatsFor(timeZone: string) {
+  let f = bucketFormats.get(timeZone);
+  if (!f) {
+    f = {
+      day: new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone }),
+      hour: new Intl.DateTimeFormat("en", { hour: "numeric", timeZone }),
+      full: new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone }),
+      zone: new Intl.DateTimeFormat("en", { timeZoneName: "short", timeZone }),
+    };
+    bucketFormats.set(timeZone, f);
+  }
+  return f;
 }
 
-export function bucketTitle(iso: string, interval: "hour" | "day"): string {
+/** Short axis label of a chart bucket, in the site's time zone: "3 PM" or "Dec 4". */
+export function bucketLabel(iso: string, interval: "hour" | "day", timeZone = "UTC"): string {
+  const f = bucketFormatsFor(timeZone);
+  return (interval === "hour" ? f.hour : f.day).format(new Date(iso));
+}
+
+/** Full name of a chart bucket: "Fri, Dec 4, 2026" or "Fri, Dec 4, 2026, 3 PM GMT+5:30". */
+export function bucketTitle(iso: string, interval: "hour" | "day", timeZone = "UTC"): string {
   const d = new Date(iso);
-  return interval === "hour" ? `${fullFmt.format(d)}, ${hourFmt.format(d)} UTC` : fullFmt.format(d);
+  const f = bucketFormatsFor(timeZone);
+  if (interval === "day") return f.full.format(d);
+  const zone = f.zone.formatToParts(d).find((p) => p.type === "timeZoneName")?.value ?? timeZone;
+  return `${f.full.format(d)}, ${f.hour.format(d)} ${zone}`;
 }
 
 /** Conversion rate 0..1 as "12.3%" (one decimal under 10%, none above); "–" when unknown. */

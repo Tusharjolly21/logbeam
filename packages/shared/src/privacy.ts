@@ -19,10 +19,29 @@ function toHex(buf: ArrayBuffer): string {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** "YYYY-MM-DD" of `now` in `timeZone`; UTC for an unknown zone, so a bad setting never drops events. */
+export function dayIn(now: Date, timeZone = "UTC"): string {
+  if (timeZone === "UTC") return now.toISOString().slice(0, 10);
+  let f = dayFormats.get(timeZone);
+  if (!f) {
+    try {
+      // en-CA formats dates as YYYY-MM-DD.
+      f = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+    } catch {
+      return now.toISOString().slice(0, 10);
+    }
+    dayFormats.set(timeZone, f);
+  }
+  return f.format(now);
+}
+
 /**
- * Cookieless visitor id. HMAC over (UTC day, site, ip, user agent) keyed by a server secret.
- * The day is part of the input so ids rotate daily and cannot be linked across days.
- * The IP is only an input to the hash and is never stored.
+ * Cookieless visitor id. HMAC over (day, site, ip, user agent) keyed by a server secret.
+ * The day is part of the input so ids rotate daily and cannot be linked across days. It is the
+ * site's own calendar day, so one visit before and after UTC midnight is still one visitor on the
+ * dashboard, which counts days in the site's time zone. The IP is only an input to the hash and is never stored.
  */
 export async function privateVisitorId(
   secret: string,
@@ -30,8 +49,9 @@ export async function privateVisitorId(
   ip: string,
   userAgent: string,
   now: Date,
+  timeZone = "UTC",
 ): Promise<string> {
-  const day = now.toISOString().slice(0, 10);
+  const day = dayIn(now, timeZone);
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", key, enc.encode(`${day}|${siteId}|${ip}|${userAgent}`));
   return toHex(sig).slice(0, 32);

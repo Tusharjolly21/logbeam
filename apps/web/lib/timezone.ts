@@ -64,3 +64,53 @@ export function startOfLocalDay({ year, month, day }: LocalDate, tz: string): Da
 export function weekdayMonday0({ year, month, day }: LocalDate): number {
   return (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
 }
+
+/** The local calendar day an instant falls on. */
+export function localDate(instant: Date, tz: string): LocalDate {
+  const { year, month, day } = localFields(instant, tz);
+  return { year, month, day };
+}
+
+/** `n` calendar days after `date` (negative goes back), normalised through the calendar. */
+export function addDays({ year, month, day }: LocalDate, n: number): LocalDate {
+  const d = new Date(Date.UTC(year, month - 1, day + n));
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+}
+
+/** "2026-12-04" for a calendar day. */
+export function formatLocalDate({ year, month, day }: LocalDate): string {
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+// Offsets only change on quarter-hour boundaries, so one lookup per quarter hour is exact.
+const QUARTER = 900_000;
+const offsets = new Map<string, number>();
+function cachedOffset(ms: number, tz: string): number {
+  const key = `${tz}|${Math.floor(ms / QUARTER)}`;
+  let o = offsets.get(key);
+  if (o === undefined) {
+    if (offsets.size > 50_000) offsets.clear();
+    o = offsetMs(new Date(Math.floor(ms / QUARTER) * QUARTER), tz);
+    offsets.set(key, o);
+  }
+  return o;
+}
+
+/**
+ * "YYYY-MM-DD" of the local day an ISO instant falls on: the key for "one visitor per day".
+ * UTC is a plain slice, so the default path stays as fast as before.
+ */
+export function localDayKey(iso: string, tz: string): string {
+  if (tz === "UTC") return iso.slice(0, 10);
+  const ms = Date.parse(iso);
+  return new Date(ms + cachedOffset(ms, tz)).toISOString().slice(0, 10);
+}
+
+/** Start of the local hour (interval "hour") or local day (interval "day") an instant falls in. */
+export function bucketStart(ms: number, interval: "hour" | "day", tz: string): number {
+  const offset = tz === "UTC" ? 0 : cachedOffset(ms, tz);
+  const wall = ms + offset;
+  if (interval === "hour") return wall - (((wall % 3_600_000) + 3_600_000) % 3_600_000) - offset;
+  const d = new Date(wall);
+  return startOfLocalDay({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }, tz).getTime();
+}

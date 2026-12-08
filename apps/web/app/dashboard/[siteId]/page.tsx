@@ -17,6 +17,7 @@ import { revenueKpis } from "@/lib/revenue/kpis";
 import { loadRevenueComparison } from "@/lib/revenue/load";
 import { resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
+import { localDayKey } from "@/lib/timezone";
 import { getNoteStore } from "@/lib/notes";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { getStatsSource, loadOverview, parseFilters, type AnalyticsStore } from "@/lib/stats";
@@ -31,7 +32,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
   const query = firstValues(await searchParams);
-  const range = resolveRange(query);
+  const range = resolveRange(query, new Date(), site.timezone);
   const panels = selectTabs(query);
   const filters = parseFilters(query);
   // ?event_detail=<name> opens the event drawer. Longer names than the collector accepts cannot match.
@@ -72,7 +73,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   }
   try {
     // Notes are a bonus: if they cannot be read (for example the migration is not applied yet), the charts still show.
-    const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+    const day = (t: number) => localDayKey(new Date(t).toISOString(), site.timezone);
     notes = await getNoteStore().list(site.id, day(range.start.getTime()), day(range.end.getTime() - 1));
   } catch (e) {
     console.error("notes query failed", e);
@@ -122,7 +123,8 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             siteId={site.id}
             notes={notes.map((n) => ({ id: n.id, day: n.day, text: n.text }))}
             canEditNotes={canEditNotes}
-            today={new Date().toISOString().slice(0, 10)}
+            today={localDayKey(new Date().toISOString(), site.timezone)}
+            timeZone={site.timezone}
           />
           <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
             {panels.map(({ panel, tab }) => (

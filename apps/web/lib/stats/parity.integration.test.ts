@@ -79,6 +79,34 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     expect(await ch.activeTimes(SITE, now, zone)).toEqual(await memory.activeTimes(SITE, now, zone));
   });
 
+  describe.each(["Asia/Kolkata", "America/Los_Angeles", "Australia/Adelaide"])("days in %s", (zone) => {
+    const zoned = ["today", "yesterday", "7d", "30d"].map((range) => resolveRange({ range }, now, zone));
+
+    it.each(zoned.map((r) => [r.preset, r] as const))("overview, sessions and conversions over %s", async (_name, range) => {
+      expect(range.timeZone).toBe(zone);
+      expect(await ch.summary(SITE, range)).toEqual(await memory.summary(SITE, range));
+      expect(await ch.engagement(SITE, range)).toEqual(await memory.engagement(SITE, range));
+      const series = await memory.series(SITE, range, now);
+      expect(series.length).toBeGreaterThan(0);
+      expect(await ch.series(SITE, range, now)).toEqual(series);
+      for (const d of ["page", "source", "entry_page", "exit_page", "country"] as const) expect(await ch.breakdown(SITE, range, d, 30), d).toEqual(await memory.breakdown(SITE, range, d, 30));
+      const filters: Filter[] = [{ dimension: "source", value: "" }];
+      expect(await ch.summary(SITE, range, filters)).toEqual(await memory.summary(SITE, range, filters));
+      expect(await ch.sessions(SITE, range, 200, 0)).toEqual(await memory.sessions(SITE, range, 200, 0));
+      const goals = [{ kind: "event" as const, match: "signup" }, { kind: "page" as const, match: "/docs/**" }];
+      expect(await ch.goalConversions(SITE, range, goals)).toEqual(await memory.goalConversions(SITE, range, goals));
+      expect(await ch.funnel(SITE, range, [{ kind: "page", match: "/" }, { kind: "event", match: "signup" }])).toEqual(await memory.funnel(SITE, range, [{ kind: "page", match: "/" }, { kind: "event", match: "signup" }]));
+      expect(await ch.eventNames(SITE, range, 10)).toEqual(await memory.eventNames(SITE, range, 10));
+      expect(await ch.eventDetail(SITE, range, "signup", 10, 10, now)).toEqual(await memory.eventDetail(SITE, range, "signup", 10, 10, now));
+    }, 60_000);
+
+    it("counts a different number of visitors than UTC days would", async () => {
+      const range = resolveRange({ range: "30d" }, now, zone);
+      const utc = await memory.summary(SITE, { ...range, timeZone: "UTC" });
+      expect((await memory.summary(SITE, range)).visitors).not.toBe(utc.visitors);
+    });
+  });
+
   it("visitor list and one visitor's events", async () => {
     const range = resolveRange({ range: "7d" }, now);
     const list = await memory.visitors(SITE, range, 100, 0);

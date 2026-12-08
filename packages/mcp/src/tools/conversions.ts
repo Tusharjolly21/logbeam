@@ -42,7 +42,7 @@ export function registerConversionTools(server: McpServer, deps: ToolDeps): void
       title: "Funnels",
       description:
         "Funnels defined for a site, each with its ordered steps and how many visitors reached every step (in order, within the funnel's " +
-        "window: window_days 1 means the same UTC day), the share of the first step that got there, the drop-off from the step before, and " +
+        "window: window_days 1 means the same day), the share of the first step that got there, the drop-off from the step before, and " +
         "the average time visitors who finished took from the first step to the last. Pass funnel_id for one funnel.",
       inputSchema: { site_id: siteId, funnel_id: z.string().min(1).max(100).optional().describe("Only this funnel, from an earlier answer."), ...periodShape },
       annotations: READ_ONLY,

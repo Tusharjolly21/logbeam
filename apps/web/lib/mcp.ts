@@ -22,12 +22,14 @@ export function accessTokens(): AccessTokenService {
   return g.__logbeamTokens;
 }
 
-const writer = () => createAnalyticsWriter({ goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore() });
+/** Each site's own time zone, so MCP answers count days the way its dashboard does. */
+const timeZoneOf = async (siteId: string) => (await siteStore().getById(siteId))?.timezone ?? "UTC";
+const writer = () => createAnalyticsWriter({ goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore(), timeZoneOf });
 
 export function mcpHandler(): Handler {
   g.__logbeamMcp ??= createMcpHandler({
     auth: createAuthenticator(accessTokens(), oauth()),
-    reader: createAnalyticsReader({ stats: getStatsSource(), goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore(), crawlers: getCrawlerStats() }),
+    reader: createAnalyticsReader({ stats: getStatsSource(), goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore(), crawlers: getCrawlerStats(), timeZoneOf }),
     writer: writer(),
     sites: createSiteCatalog(siteStore()),
     resourceMetadataUrl: resourceMetadataUrl(),

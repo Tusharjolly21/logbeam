@@ -15,7 +15,7 @@ describe("createSiteLookup", () => {
   it("returns the collector shape and caches hits", async () => {
     const { store, site, spy, now, advance } = await setup();
     const lookup = createSiteLookup(store, { ttlMs: 1000, now });
-    const expected = { id: site.id, mode: "private", allowedOrigins: ["https://example.com", "https://www.example.com"] };
+    const expected = { id: site.id, mode: "private", allowedOrigins: ["https://example.com", "https://www.example.com"], timezone: "UTC" };
     expect(await lookup.get(site.publicKey)).toEqual(expected);
     expect(await lookup.get(site.publicKey)).toEqual(expected);
     expect(spy).toHaveBeenCalledTimes(1);

@@ -39,6 +39,20 @@ describe("handleCollect", () => {
     expect(res.headers.get("access-control-allow-origin")).toBe(ORIGIN);
   });
 
+  it("private mode: one visitor across UTC midnight while it is the same day in the site's time zone", async () => {
+    const at = (iso: string, site: Site) => {
+      const { deps, queued } = setup(site);
+      return handleCollect(post({ schema_version: 1, events: [pv()] }), { ...deps, now: () => new Date(iso) }).then(() => queued[0]!.visitor_id);
+    };
+    const la: Site = { id: "s1", mode: "private", allowedOrigins: [ORIGIN], timezone: "America/Los_Angeles" };
+    const utc: Site = { id: "s1", mode: "private", allowedOrigins: [ORIGIN] };
+    // 15:30 and 16:30 in Los Angeles on Dec 4, either side of UTC midnight.
+    expect(await at("2026-12-04T23:30:00Z", la)).toBe(await at("2026-12-05T00:30:00Z", la));
+    expect(await at("2026-12-04T23:30:00Z", utc)).not.toBe(await at("2026-12-05T00:30:00Z", utc));
+    // Los Angeles midnight is a new day there.
+    expect(await at("2026-12-05T07:30:00Z", la)).not.toBe(await at("2026-12-05T08:30:00Z", la));
+  });
+
   it("rejects unknown keys and wrong origins", async () => {
     const { deps, queued } = setup();
     expect((await handleCollect(post({}, { "x-logbeam-key": "nope" }), deps)).status).toBe(401);

@@ -8,6 +8,7 @@ import { formatDateTime } from "@/lib/format";
 import { getGoalStore } from "@/lib/goals";
 import { visitorLabel } from "@/lib/journeys/label";
 import { loadJourney, LOOKBACK_DAYS } from "@/lib/journeys/load";
+import { spanRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { getStatsSource } from "@/lib/stats";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
@@ -39,7 +40,7 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
     // `?payment=<time>` opens the journey that ended in the purchase made at that time.
     const paidAt = parseUntil(query.payment);
     const payment = paidAt
-      ? (await store.purchases(site.id, { preset: "custom", start: paidAt, end: new Date(paidAt.getTime() + 1), interval: "day" }, 50, 0)).find((p) => p.visitorId === visitorId)
+      ? (await store.purchases(site.id, spanRange(paidAt, new Date(paidAt.getTime() + 1), site.timezone), 50, 0)).find((p) => p.visitorId === visitorId)
       : undefined;
     journey = await loadJourney(store, await getGoalStore().list(site.id), site.id, visitorId, until ?? new Date(), payment);
   } catch (e) {

@@ -371,3 +371,23 @@ describe("MemoryStats visitors", () => {
     expect(await stats.visitorEvents("other", "a", new Date("2026-12-01T00:00:00Z"), new Date("2026-12-05T00:00:00Z"), 100)).toEqual([]);
   });
 });
+
+describe("MemoryStats in a site's time zone", () => {
+  // In UTC the days are {17:00, 20:00} on Dec 3 and {02:00} on Dec 4. In Kolkata (+5:30) they are
+  // {22:30} on Dec 3 and {01:30, 07:30} on Dec 4: same totals, different days.
+  const stats = new MemoryStats([ev("2026-12-03T17:00:00Z", "a"), ev("2026-12-03T20:00:00Z", "a"), ev("2026-12-04T02:00:00Z", "a")]);
+
+  it("counts a visitor once per local day", async () => {
+    const kolkata = resolveRange({ range: "7d" }, now, "Asia/Kolkata");
+    const utc = resolveRange({ range: "7d" }, now);
+    expect((await stats.summary("s1", kolkata)).visitors).toBe(2); // Dec 3 and Dec 4 in Kolkata
+    expect((await stats.summary("s1", utc)).visitors).toBe(2);
+    expect((await stats.series("s1", utc, now)).filter((p) => p.pageviews > 0).map((p) => p.pageviews)).toEqual([2, 1]);
+    const days = (await stats.series("s1", kolkata, now)).filter((p) => p.pageviews > 0);
+    expect(days.map((p) => [p.t, p.pageviews, p.visitors])).toEqual([
+      ["2026-12-02T18:30:00.000Z", 1, 1],
+      ["2026-12-03T18:30:00.000Z", 2, 1],
+    ]);
+    expect((await stats.engagement("s1", kolkata)).sessions).toBe(3);
+  });
+});
