@@ -1,6 +1,6 @@
 import type { BillingInterval } from "../plans";
-import type { CheckoutRequest, ParseResult, PaymentProvider, ProviderEvent } from "../ports";
-import type { SubscriptionStatus } from "../subscription";
+import { ProviderConflictError, type ChangePlanRequest, type CheckoutRequest, type ParseResult, type PaymentProvider, type ProviderEvent } from "../ports";
+import type { ScheduledChange, SubscriptionStatus } from "../subscription";
 import { DEFAULT_TOLERANCE_SEC, verifyWebhookSignature } from "./signature";
 
 /** One Dodo product per plan and interval, created in the Dodo dashboard. */
@@ -72,28 +72,84 @@ const date = (v: unknown): Date | null => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
+/** Dodo answers 409 for a change already in flight and 422 for a subscription that cannot change now. */
+const CONFLICT_STATUSES = new Set([409, 422]);
+
 export function createDodoProvider(cfg: DodoConfig): PaymentProvider {
   const doFetch = cfg.fetch ?? fetch;
   const now = cfg.now ?? (() => new Date());
   const byPlan = new Map(cfg.products.map((p) => [`${p.planId}:${p.interval}`, p]));
   const byProduct = new Map(cfg.products.map((p) => [p.productId, p]));
 
+  const productFor = (planId: string, interval: BillingInterval): DodoProduct => {
+    const product = byPlan.get(`${planId}:${interval}`);
+    if (!product) throw new Error(`no Dodo product configured for ${planId}:${interval}`);
+    return product;
+  };
+
+  /** One authenticated call. Returns the response for the caller to read; the body is never logged. */
+  const call = (method: string, path: string, body?: unknown): Promise<Response> =>
+    doFetch(`${DODO_BASE_URL[cfg.mode]}${path}`, {
+      method,
+      headers: { authorization: `Bearer ${cfg.apiKey}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+
+  const fail = (res: Response, what: string): never => {
+    if (CONFLICT_STATUSES.has(res.status)) throw new ProviderConflictError(`Dodo refused ${what} (${res.status})`);
+    throw new DodoApiError(res.status, `Dodo ${what} failed with ${res.status}`);
+  };
+
+  const subPath = (id: string) => `/subscriptions/${encodeURIComponent(id)}`;
+
   return {
     name: "dodo",
 
+    async changePlan(req: ChangePlanRequest) {
+      const product = productFor(req.planId, req.interval);
+      const res = await call("POST", `${subPath(req.providerSubscriptionId)}/change-plan`, {
+        product_id: product.productId,
+        quantity: 1,
+        // Upgrades charge the prorated difference now. Downgrades wait for the renewal and bill the new
+        // price then (the mode Dodo's own portal uses for next_billing_date changes).
+        proration_billing_mode: req.timing === "now" ? "prorated_immediately" : "full_immediately",
+        effective_at: req.timing === "now" ? "immediately" : "next_billing_date",
+        // A declined card must leave the customer on the plan they have, not on one they did not pay for.
+        on_payment_failure: "prevent_change",
+        cancel_scheduled_change_plan: true,
+      });
+      if (!res.ok) fail(res, "plan change");
+    },
+
+    async cancelScheduledChange(providerSubscriptionId) {
+      const res = await call("DELETE", `${subPath(providerSubscriptionId)}/change-plan/scheduled`);
+      // 404 means nothing was scheduled, which is the state the caller wants.
+      if (!res.ok && res.status !== 404) fail(res, "cancelling a scheduled change");
+    },
+
+    async setCancelAtPeriodEnd(providerSubscriptionId, cancel) {
+      const res = await call("PATCH", subPath(providerSubscriptionId), { cancel_at_next_billing_date: cancel });
+      if (!res.ok) fail(res, cancel ? "cancellation" : "resuming the subscription");
+    },
+
+    async createPortalSession({ providerCustomerId, returnUrl }) {
+      const qs = new URLSearchParams({ return_url: returnUrl });
+      const res = await call("POST", `/customers/${encodeURIComponent(providerCustomerId)}/customer-portal/session?${qs}`);
+      if (!res.ok) fail(res, "portal session");
+      const body: unknown = await res.json();
+      const url = isObj(body) ? str(body.link) : null;
+      if (!url) throw new DodoApiError(res.status, "Dodo portal response had no link");
+      return { url };
+    },
+
     async createCheckout(req: CheckoutRequest) {
-      const product = byPlan.get(`${req.planId}:${req.interval}`);
-      if (!product) throw new Error(`no Dodo product configured for ${req.planId}:${req.interval}`);
-      const res = await doFetch(`${DODO_BASE_URL[cfg.mode]}/checkouts`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${cfg.apiKey}`, "content-type": "application/json" },
-        body: JSON.stringify({
-          product_cart: [{ product_id: product.productId, quantity: 1 }],
-          customer: { email: req.customerEmail },
-          return_url: req.returnUrl,
-          // Echoed back on subscription webhooks so we can tie the subscription to the workspace.
-          metadata: { workspace_id: req.workspaceId, plan_id: req.planId, interval: req.interval },
-        }),
+      const product = productFor(req.planId, req.interval);
+      const res = await call("POST", "/checkouts", {
+        product_cart: [{ product_id: product.productId, quantity: 1 }],
+        customer: { email: req.customerEmail },
+        return_url: req.returnUrl,
+        // Echoed back on subscription webhooks so we can tie the subscription to the workspace.
+        metadata: { workspace_id: req.workspaceId, plan_id: req.planId, interval: req.interval },
       });
       if (!res.ok) throw new DodoApiError(res.status, `Dodo checkout failed with ${res.status}`);
       const body: unknown = await res.json();
@@ -126,6 +182,14 @@ export function createDodoProvider(cfg: DodoConfig): PaymentProvider {
       if (status === undefined) return { ok: false, error: "invalid_payload" };
       if (status === null) return { ok: true, event: ignored };
 
+      const scheduledChange = (v: unknown): ScheduledChange | null => {
+        if (!isObj(v)) return null;
+        const target = byProduct.get(str(v.product_id) ?? "");
+        const effectiveAt = date(v.effective_at);
+        // A change to a product we do not sell is not ours to show; the webhook that applies it will say "unknown_product".
+        return target && effectiveAt ? { planId: target.planId, interval: target.interval, effectiveAt } : null;
+      };
+
       const product = byProduct.get(str(d.product_id) ?? "");
       if (!product) return { ok: false, error: "unknown_product" };
       const metadata = isObj(d.metadata) ? d.metadata : {};
@@ -144,6 +208,8 @@ export function createDodoProvider(cfg: DodoConfig): PaymentProvider {
           interval: product.interval,
           status,
           currentPeriodEnd: date(d.next_billing_date),
+          cancelAtPeriodEnd: d.cancel_at_next_billing_date === true,
+          scheduledChange: scheduledChange(d.scheduled_change),
         },
       };
     },

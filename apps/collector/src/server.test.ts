@@ -53,7 +53,7 @@ describe.skipIf(!url)("collector server", () => {
     await setup.query("DROP SCHEMA IF EXISTS collector_test CASCADE; CREATE SCHEMA collector_test");
     await setup.end();
     pool = new Pool({ connectionString: url, options: "-c search_path=collector_test" });
-    for (const f of ["001_auth.sql", "002_sites.sql", "003_billing.sql", "007_revenue_keys.sql", "009_site_timezone.sql", "014_revenue_webhooks.sql", "015_stripe_webhooks.sql", "016_polar_webhooks.sql", "018_workspace_usage.sql"]) await pool.query(sql(f));
+    for (const f of ["001_auth.sql", "002_sites.sql", "003_billing.sql", "023_subscription_changes.sql", "007_revenue_keys.sql", "009_site_timezone.sql", "014_revenue_webhooks.sql", "015_stripe_webhooks.sql", "016_polar_webhooks.sql", "018_workspace_usage.sql"]) await pool.query(sql(f));
 
     ch = createServer((req, res) => {
       let body = "";

@@ -8,7 +8,8 @@ export interface Queryable {
 }
 
 const COLUMNS = `workspace_id, plan_id, billing_interval, status, provider, provider_subscription_id,
-  provider_customer_id, trial_ends_at, current_period_end, last_event_at`;
+  provider_customer_id, trial_ends_at, current_period_end, last_event_at,
+  cancel_at_period_end, scheduled_plan_id, scheduled_interval, scheduled_change_at`;
 
 const toSub = (r: Record<string, any>): Subscription => ({
   workspaceId: r.workspace_id,
@@ -20,17 +21,22 @@ const toSub = (r: Record<string, any>): Subscription => ({
   providerCustomerId: r.provider_customer_id,
   trialEndsAt: r.trial_ends_at,
   currentPeriodEnd: r.current_period_end,
+  cancelAtPeriodEnd: r.cancel_at_period_end === true,
+  scheduledChange: r.scheduled_plan_id
+    ? { planId: r.scheduled_plan_id, interval: r.scheduled_interval as BillingInterval, effectiveAt: r.scheduled_change_at }
+    : null,
   lastEventAt: r.last_event_at,
 });
 
 const params = (s: Subscription) => [
   s.workspaceId, s.planId, s.interval, s.status, s.provider, s.providerSubscriptionId,
   s.providerCustomerId, s.trialEndsAt, s.currentPeriodEnd, s.lastEventAt,
+  s.cancelAtPeriodEnd, s.scheduledChange?.planId ?? null, s.scheduledChange?.interval ?? null, s.scheduledChange?.effectiveAt ?? null,
 ];
 
-const VALUES = "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)";
+const VALUES = "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)";
 
-/** Postgres adapter for db/postgres/003_billing.sql. */
+/** Postgres adapter for db/postgres/003_billing.sql and 023_subscription_changes.sql. */
 export function createPostgresBillingStore(db: Queryable): BillingStore {
   return {
     async getSubscription(workspaceId) {
@@ -68,6 +74,10 @@ export function createPostgresBillingStore(db: Queryable): BillingStore {
            trial_ends_at = EXCLUDED.trial_ends_at,
            current_period_end = EXCLUDED.current_period_end,
            last_event_at = EXCLUDED.last_event_at,
+           cancel_at_period_end = EXCLUDED.cancel_at_period_end,
+           scheduled_plan_id = EXCLUDED.scheduled_plan_id,
+           scheduled_interval = EXCLUDED.scheduled_interval,
+           scheduled_change_at = EXCLUDED.scheduled_change_at,
            updated_at = now()
          WHERE subscriptions.last_event_at <= EXCLUDED.last_event_at
          RETURNING workspace_id`,

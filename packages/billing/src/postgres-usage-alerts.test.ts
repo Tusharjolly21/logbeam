@@ -19,7 +19,7 @@ describe.skipIf(!url)("postgres usage alert store", () => {
     await setup.query(`CREATE SCHEMA ${SCHEMA}`);
     await setup.end();
     pool = new Pool({ connectionString: url, options: `-c search_path=${SCHEMA}` });
-    for (const f of ["001_auth.sql", "003_billing.sql", "012_usage_alerts.sql"]) await pool.query(sql(f));
+    for (const f of ["001_auth.sql", "003_billing.sql", "023_subscription_changes.sql", "012_usage_alerts.sql"]) await pool.query(sql(f));
   });
   beforeEach(async () => {
     await pool.query("TRUNCATE usage_alerts, subscriptions, workspaces CASCADE");
@@ -52,7 +52,7 @@ describe.skipIf(!url)("postgres usage alert store", () => {
   it("lists workspaces that have a subscription", async () => {
     await createPostgresBillingStore(pool).insertIfAbsent({
       workspaceId: "w2", planId: "300k", interval: "month", status: "trialing", provider: null, providerSubscriptionId: null,
-      providerCustomerId: null, trialEndsAt: JAN, currentPeriodEnd: null, lastEventAt: DEC,
+      providerCustomerId: null, trialEndsAt: JAN, currentPeriodEnd: null, cancelAtPeriodEnd: false, scheduledChange: null, lastEventAt: DEC,
     });
     expect(await createPostgresUsageAlertStore(pool).listWorkspaceIds()).toEqual(["w2"]);
   });
