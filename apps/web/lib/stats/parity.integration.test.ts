@@ -172,6 +172,11 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
       [{ dimension: "entry_page", op: "not_contains", value: "doc" }, { dimension: "exit_page", op: "contains", value: "/" }],
       [{ dimension: "country", op: "is_not", value: await top("country") }, { dimension: "page", op: "not_contains", value: "pricing" }],
       [{ dimension: "source", op: "contains", value: "GOOGLE" }],
+      // Custom properties, read from custom events (the demo's signup plan and CTA location).
+      [{ dimension: "prop", property: "plan", op: "is", value: "pro" }],
+      [{ dimension: "prop", property: "location", op: "is_not", value: "hero" }],
+      [{ dimension: "prop", property: "plan", op: "contains", value: "TE" }, { dimension: "country", op: "is_not", value: await top("country") }],
+      [{ dimension: "prop", property: "method", op: "not_contains", value: "mail" }, { dimension: "page", op: "contains", value: "sign" }],
     ];
     for (const filters of sets) {
       const label = JSON.stringify(filters);

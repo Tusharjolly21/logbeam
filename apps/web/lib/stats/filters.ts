@@ -18,6 +18,11 @@ import { ATTRIBUTION, DIMENSIONS, type Dimension } from "./dimensions";
  * /pricing" keeps the visits with a page view other than /pricing, and counts those views.
  *
  * `ai_source` is not a filter of its own: an AI assistant row filters by its source host.
+ *
+ * Custom properties (`prop`, with the property's name) filter visits only, by the events sent during them, page
+ * views and custom events alike: "plan is pro" keeps visits with an event whose `plan` is "pro", and "plan is
+ * not pro" keeps visits with no such event (a visit without the property at all is kept). Values read as in the
+ * event property report: strings as they are, anything else as its JSON text, a missing property as "".
  */
 export type FilterDimension = Exclude<Dimension, "ai_source">;
 
@@ -26,27 +31,48 @@ export const FILTER_DIMENSIONS = DIMENSIONS.filter((d): d is FilterDimension => 
 export const FILTER_OPS = ["is", "is_not", "contains", "not_contains"] as const;
 export type FilterOp = (typeof FILTER_OPS)[number];
 
+/** The dimension of a custom property filter; `property` names the property. */
+export const PROP = "prop";
+
 export interface Filter {
-  dimension: FilterDimension;
+  dimension: FilterDimension | typeof PROP;
   /** How the value is compared. Default `is`. */
   op?: FilterOp;
   /** "" means none / unknown (direct traffic, no UTM tag...). Never empty for the contains operators. */
   value: string;
+  /** For `prop` filters: the property's name. */
+  property?: string;
 }
+
+/** A custom property name a filter may use: what the tracker sends as a props key. */
+export const PROPERTY_RE = /^[A-Za-z0-9_$:.@-]{1,64}$/;
 
 const PARAM_PREFIX: Record<FilterOp, string> = { is: "f_", is_not: "fn_", contains: "fc_", not_contains: "fnc_" };
 
 /** Most filters one report takes, to keep its queries bounded. */
 export const MAX_FILTERS = 20;
 
-/** Query parameter of a filter, e.g. `f_source`, `fn_country` (is not), `fc_page` (contains), `fnc_page` (does not contain). */
-export const filterParam = (dimension: FilterDimension, op: FilterOp = "is") => `${PARAM_PREFIX[op]}${dimension}`;
+/**
+ * Query parameter of a filter, e.g. `f_source`, `fn_country` (is not), `fc_page` (contains), `fnc_page` (does not contain),
+ * and `f_prop.plan` for the custom property `plan`.
+ */
+export const filterParam = (dimension: FilterDimension | typeof PROP, op: FilterOp = "is", property?: string) => `${PARAM_PREFIX[op]}${dimension === PROP ? `prop.${property}` : dimension}`;
 
-/** Query parameter of this filter; also the name its value is bound as in SQL. */
-export const filterKey = (f: Filter) => filterParam(f.dimension, f.op);
+/** Query parameter of this filter. */
+export const filterKey = (f: Filter) => filterParam(f.dimension, f.op, f.property);
 
-/** Every filter query parameter, for links that keep the page's filters. */
+/** Every dimension filter query parameter, for links that keep the page's filters. Property filters: see isFilterParam. */
 export const FILTER_PARAMS: readonly string[] = FILTER_DIMENSIONS.flatMap((d) => FILTER_OPS.map((op) => filterParam(d, op)));
+
+const PROP_PARAM_RE = /^(f|fn|fc|fnc)_prop\.(.+)$/;
+const OP_OF_PREFIX: Record<string, FilterOp> = { f: "is", fn: "is_not", fc: "contains", fnc: "not_contains" };
+
+/** Whether a query parameter is a filter: a dimension's, or a custom property's with a valid name. */
+export function isFilterParam(key: string): boolean {
+  if (FILTER_PARAMS.includes(key)) return true;
+  const m = PROP_PARAM_RE.exec(key);
+  return !!m && PROPERTY_RE.test(m[2]!);
+}
 
 export const isContains = (op: FilterOp | undefined) => op === "contains" || op === "not_contains";
 export const isNegated = (op: FilterOp | undefined) => op === "is_not" || op === "not_contains";
@@ -75,15 +101,27 @@ export function filterFor(dimension: Dimension, value: string, op: FilterOp = "i
  */
 export function parseFilters(query: Record<string, string | undefined>): Filter[] {
   const out: Filter[] = [];
+  const add = (f: Omit<Filter, "value">, raw: string | undefined) => {
+    if (raw === undefined || raw === "" || raw.length > MAX_VALUE) return;
+    if (isContains(f.op)) {
+      if (raw.trim() !== "") out.push({ ...f, value: raw });
+    } else out.push({ ...f, value: raw === NONE ? "" : raw });
+  };
   for (const dimension of FILTER_DIMENSIONS) {
     for (const op of FILTER_OPS) {
-      const raw = query[filterParam(dimension, op)];
-      if (raw === undefined || raw === "" || raw.length > MAX_VALUE) continue;
-      if (isContains(op)) {
-        if (raw.trim() !== "") out.push({ dimension, op, value: raw });
-      } else out.push({ dimension, op, value: raw === NONE ? "" : raw });
+      add({ dimension, op }, query[filterParam(dimension, op)]);
       if (out.length === MAX_FILTERS) return out;
     }
+  }
+  // Property filters after the dimensions, by property name and then operator, so the order never depends on the URL.
+  const props = Object.keys(query)
+    .map((key) => ({ key, m: PROP_PARAM_RE.exec(key) }))
+    .filter((p): p is { key: string; m: RegExpExecArray } => !!p.m && PROPERTY_RE.test(p.m[2]!))
+    .map(({ key, m }) => ({ key, property: m[2]!, op: OP_OF_PREFIX[m[1]!]! }))
+    .sort((a, b) => (a.property < b.property ? -1 : a.property > b.property ? 1 : FILTER_OPS.indexOf(a.op) - FILTER_OPS.indexOf(b.op)));
+  for (const p of props) {
+    add({ dimension: PROP, op: p.op, property: p.property }, query[p.key]);
+    if (out.length === MAX_FILTERS) return out;
   }
   return out;
 }
@@ -108,5 +146,5 @@ export function matchesFilter(value: string, f: Filter): boolean {
   }
 }
 
-/** Whether this filter also narrows page views, not only visits. */
-export const narrowsViews = (f: Filter) => ATTRIBUTION[f.dimension] === "event";
+/** Whether this filter also narrows page views, not only visits. Property filters never do. */
+export const narrowsViews = (f: Filter) => f.dimension !== PROP && ATTRIBUTION[f.dimension] === "event";

@@ -1,0 +1,235 @@
+/**
+ * Per-site exclusion rules ("shields"): traffic a site owner does not want counted, such as their own
+ * visits, a staging hostname, an admin area or a country. The collector checks them before anything is
+ * stored, so excluded visits never reach the database. Like Plausible's shields, they apply from the
+ * moment they are saved; past data is not changed.
+ *
+ * - `ip`: one address or a range in CIDR form (IPv4 or IPv6), e.g. "203.0.113.7" or "2001:db8::/48".
+ *   The address is compared in memory and never stored.
+ * - `path`: a page path pattern, "*" for one path segment and "**" for any number, e.g. "/admin/**".
+ * - `country`: a two-letter country code, e.g. "IN".
+ * - `hostname`: an exact hostname, or "*.example.com" for every subdomain (not example.com itself).
+ */
+export const EXCLUSION_KINDS = ["ip", "path", "country", "hostname"] as const;
+export type ExclusionKind = (typeof EXCLUSION_KINDS)[number];
+
+export interface Exclusion {
+  kind: ExclusionKind;
+  /** Normalized: CIDR for ip, upper case for country, lower case for hostname. */
+  value: string;
+}
+
+export interface SiteExclusion extends Exclusion {
+  id: string;
+  siteId: string;
+  createdAt: Date;
+}
+
+/** Keeps the per-request check cheap and the cached site small. */
+export const MAX_EXCLUSIONS_PER_SITE = 100;
+const MAX_PATTERN = 512;
+
+export type AddExclusionResult = { ok: true; exclusion: SiteExclusion } | { ok: false; error: "duplicate" | "limit" };
+
+/** Persistence port. Postgres in production (db/postgres/029_site_exclusions.sql), memory in tests and demo mode. */
+export interface ExclusionStore {
+  /** Oldest first. */
+  list(siteId: string): Promise<SiteExclusion[]>;
+  add(siteId: string, exclusion: Exclusion): Promise<AddExclusionResult>;
+  /** Only removes a rule of this site. Returns whether one was removed. */
+  remove(siteId: string, id: string): Promise<boolean>;
+}
+
+export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export function isExclusionKind(v: unknown): v is ExclusionKind {
+  return typeof v === "string" && (EXCLUSION_KINDS as readonly string[]).includes(v);
+}
+
+/** Checks and normalizes a rule as typed by a person or sent to the API. */
+export function parseExclusion(kind: unknown, raw: unknown): Parsed<Exclusion> {
+  if (!isExclusionKind(kind)) return { ok: false, error: `kind must be one of ${EXCLUSION_KINDS.join(", ")}` };
+  const value = typeof raw === "string" ? raw.trim() : "";
+  if (!value) return { ok: false, error: "value is required" };
+  switch (kind) {
+    case "ip": {
+      const cidr = parseCidr(value);
+      return cidr ? { ok: true, value: { kind, value: formatCidr(cidr) } } : { ok: false, error: "not an IP address or CIDR range (e.g. 203.0.113.7 or 2001:db8::/48)" };
+    }
+    case "path":
+      if (!value.startsWith("/") || value.length > MAX_PATTERN || /\s/.test(value)) return { ok: false, error: "a path starts with / and has no spaces (use * and ** as wildcards)" };
+      if (/\*{3,}/.test(value)) return { ok: false, error: "use * for one path segment or ** for any number" };
+      return { ok: true, value: { kind, value } };
+    case "country":
+      return /^[A-Za-z]{2}$/.test(value) ? { ok: true, value: { kind, value: value.toUpperCase() } } : { ok: false, error: "a two-letter country code, e.g. IN or US" };
+    case "hostname": {
+      const host = value.toLowerCase().replace(/\.$/, "");
+      const bare = host.startsWith("*.") ? host.slice(2) : host;
+      const label = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
+      return new RegExp(`^${label}(?:\\.${label})+$`).test(bare) || bare === "localhost" ? { ok: true, value: { kind, value: host } } : { ok: false, error: "a hostname like staging.example.com, or *.example.com for every subdomain" };
+    }
+  }
+}
+
+/** What one request or event is checked against. All fields as the collector sees them. */
+export interface ExclusionSubject {
+  /** The sender's address, compared in memory only. "" when unknown. */
+  ip: string;
+  /** Two-letter code, "" when unknown. */
+  country: string;
+  /** Page path and hostname of the event. */
+  path: string;
+  host: string;
+}
+
+/** Rules compiled once per cached site, so each request costs a few comparisons. */
+export interface ExclusionMatcher {
+  /** No rules at all: skip every check. */
+  readonly empty: boolean;
+  /** Rules about the sender (ip, country): checked once per request. */
+  excludesSender(s: Pick<ExclusionSubject, "ip" | "country">): boolean;
+  /** Rules about the page (path, hostname): checked per event. */
+  excludesPage(s: Pick<ExclusionSubject, "path" | "host">): boolean;
+}
+
+export const NO_EXCLUSIONS: ExclusionMatcher = { empty: true, excludesSender: () => false, excludesPage: () => false };
+
+export function compileExclusions(rules: readonly Exclusion[]): ExclusionMatcher {
+  if (rules.length === 0) return NO_EXCLUSIONS;
+  const ranges: Cidr[] = [];
+  const countries = new Set<string>();
+  const paths: RegExp[] = [];
+  const hosts = new Set<string>();
+  const suffixes: string[] = [];
+  for (const r of rules) {
+    if (r.kind === "ip") {
+      const c = parseCidr(r.value);
+      if (c) ranges.push(c);
+    } else if (r.kind === "country") countries.add(r.value.toUpperCase());
+    else if (r.kind === "path") paths.push(pathPattern(r.value));
+    else if (r.value.startsWith("*.")) suffixes.push(r.value.slice(1).toLowerCase());
+    else hosts.add(r.value.toLowerCase());
+  }
+  return {
+    empty: false,
+    excludesSender({ ip, country }) {
+      if (country && countries.has(country.toUpperCase())) return true;
+      if (ranges.length === 0 || !ip) return false;
+      const addr = parseIp(ip);
+      return !!addr && ranges.some((c) => inRange(addr, c));
+    },
+    excludesPage({ path, host }) {
+      const h = host.toLowerCase();
+      if (h && (hosts.has(h) || suffixes.some((s) => h.endsWith(s)))) return true;
+      return paths.some((re) => re.test(path));
+    },
+  };
+}
+
+/** "/blog/*" matches one segment, "/docs/**" any depth (also "/docs" itself), everything else literally. */
+function pathPattern(pattern: string): RegExp {
+  let re = "";
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i]!;
+    if (ch === "*" && pattern[i + 1] === "*") {
+      // "/x/**" also matches "/x": the slash before ** is optional.
+      if (re.endsWith("\\/")) re = `${re.slice(0, -2)}(?:\\/.*)?`;
+      else re += ".*";
+      i++;
+    } else if (ch === "*") re += "[^/]*";
+    else re += ch.replace(/[.+?^${}()|[\]\\/]/g, "\\$&");
+  }
+  return new RegExp(`^${re}$`);
+}
+
+// ---- IP addresses -----------------------------------------------------------------------------
+
+interface Addr {
+  v: 4 | 6;
+  n: bigint;
+}
+interface Cidr extends Addr {
+  bits: number;
+}
+
+function parseIpv4(s: string): bigint | null {
+  const parts = s.split(".");
+  if (parts.length !== 4) return null;
+  let n = 0n;
+  for (const p of parts) {
+    if (!/^\d{1,3}$/.test(p) || Number(p) > 255 || (p.length > 1 && p.startsWith("0"))) return null;
+    n = (n << 8n) | BigInt(Number(p));
+  }
+  return n;
+}
+
+function parseIpv6(s: string): bigint | null {
+  let text = s.toLowerCase();
+  const zone = text.indexOf("%");
+  if (zone >= 0) text = text.slice(0, zone);
+  // An embedded IPv4 tail ("::ffff:1.2.3.4") becomes two groups.
+  const v4 = /(\d+\.\d+\.\d+\.\d+)$/.exec(text);
+  if (v4) {
+    const n = parseIpv4(v4[1]!);
+    if (n === null) return null;
+    text = `${text.slice(0, -v4[1]!.length)}${(n >> 16n).toString(16)}:${(n & 0xffffn).toString(16)}`;
+  }
+  const halves = text.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const missing = 8 - head.length - tail.length;
+  if (halves.length === 1 ? head.length !== 8 : missing < 1) return null;
+  const groups = [...head, ...Array<string>(halves.length === 2 ? missing : 0).fill("0"), ...tail];
+  let n = 0n;
+  for (const g of groups) {
+    if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
+    n = (n << 16n) | BigInt(parseInt(g, 16));
+  }
+  return n;
+}
+
+/** An address as the collector sees it; IPv4-mapped IPv6 ("::ffff:1.2.3.4") counts as IPv4. */
+export function parseIp(s: string): Addr | null {
+  const t = s.trim();
+  if (t.includes(":")) {
+    const n = parseIpv6(t.replace(/^\[|\]$/g, ""));
+    if (n === null) return null;
+    if (n >> 32n === 0xffffn) return { v: 4, n: n & 0xffffffffn };
+    return { v: 6, n };
+  }
+  const n = parseIpv4(t);
+  return n === null ? null : { v: 4, n };
+}
+
+function parseCidr(s: string): Cidr | null {
+  const [addrText, bitsText, extra] = s.split("/");
+  if (extra !== undefined || !addrText) return null;
+  const addr = parseIp(addrText);
+  if (!addr) return null;
+  const max = addr.v === 4 ? 32 : 128;
+  const bits = bitsText === undefined ? max : /^\d{1,3}$/.test(bitsText) ? Number(bitsText) : NaN;
+  // A /0 rule would exclude everyone; nobody means that.
+  if (!Number.isInteger(bits) || bits < 1 || bits > max) return null;
+  return { v: addr.v, n: addr.n & mask(addr.v, bits), bits };
+}
+
+function mask(v: 4 | 6, bits: number): bigint {
+  const width = v === 4 ? 32n : 128n;
+  return ((1n << BigInt(bits)) - 1n) << (width - BigInt(bits));
+}
+
+function inRange(a: Addr, c: Cidr): boolean {
+  return a.v === c.v && (a.n & mask(c.v, c.bits)) === c.n;
+}
+
+function formatCidr(c: Cidr): string {
+  const max = c.v === 4 ? 32 : 128;
+  const text =
+    c.v === 4
+      ? [24n, 16n, 8n, 0n].map((s) => ((c.n >> s) & 255n).toString()).join(".")
+      : Array.from({ length: 8 }, (_, i) => ((c.n >> BigInt(112 - i * 16)) & 0xffffn).toString(16))
+          .join(":")
+          .replace(/(^|:)0(:0)+(:|$)/, "::");
+  return c.bits === max ? text : `${text}/${c.bits}`;
+}

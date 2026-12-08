@@ -1,5 +1,5 @@
 import { hrefWith, type SearchParams } from "../dashboard/href";
-import { FILTER_PARAMS, filterPatch, parseFilters, type Filter } from "../stats/filters";
+import { FILTER_PARAMS, filterPatch, isFilterParam, parseFilters, type Filter } from "../stats/filters";
 import { MAX_SEGMENT_NAME, type NewSegment } from "./types";
 
 /** Filters as a query string with sorted keys, e.g. "fc_page=%2Fblog&fn_country=IN": how a segment stores them. */
@@ -18,7 +18,7 @@ export const sameFilters = (a: readonly Filter[], b: readonly Filter[]) => a.len
 
 /** Link to the report with exactly these filters: the page's own filters are replaced, everything else is kept. */
 export function withFiltersHref(basePath: string, params: SearchParams, filters: readonly Filter[]): string {
-  const cleared = Object.fromEntries(FILTER_PARAMS.map((p) => [p, null]));
+  const cleared = Object.fromEntries([...FILTER_PARAMS, ...Object.keys(params).filter(isFilterParam)].map((p) => [p, null]));
   return hrefWith(basePath, params, {
     ...cleared,
     ...Object.assign({}, ...filters.map(filterPatch)),

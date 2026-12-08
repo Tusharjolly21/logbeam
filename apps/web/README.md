@@ -35,7 +35,7 @@ Each workspace has its own sites (`packages/sites`, table in `db/postgres/002_si
 
 The site limit is a placeholder (`LOGBEAM_MAX_SITES`, default 5) until billing supplies plan entitlements; `siteLimit()` in `lib/sites-core.ts` is the one place to swap. The collector can look sites up with `createSiteService(store).forCollector(key)`, which returns the shape its `getSite` dependency expects.
 
-Deleting a site deletes its Postgres rows (goals, funnels, notes, keys, share link cascade) and then its events in ClickHouse. If the event delete fails, the site is still gone and the next retention run removes its events.
+Deleting a site deletes its Postgres rows (goals, funnels, notes, keys, share link, exclusion rules cascade) and then its events in ClickHouse. If the event delete fails, the site is still gone and the next retention run removes its events.
 
 ## All websites
 
@@ -148,6 +148,43 @@ In Product mode, `identify(userId, traits?)` links the browser's anonymous id to
 - **Retention**: a device link goes once its last signed-in event is older than the plan's retention period, a trait once the identify that last set it is, and both go with a deleted site. Call `identify` at sign-in so traits stay fresh. Undoing an import leaves the links it made.
 - Dashboard counts still count anonymous ids (devices), not people.
 
+## Traffic alerts
+
+A site can have up to 20 alerts (`lib/alerts`, table `db/postgres/030_traffic_alerts.sql`), checked every 10 minutes by `/api/cron/traffic-alerts`:
+
+- **spike**: visitors in the last 30 minutes reach the threshold ("someone is linking to us"). At most one every 12 hours per alert.
+- **drop**: visitors in the last 24 hours fall below the threshold while the 24 hours before reached it, which usually means the tracking script was removed or the site is down. A site that was always quiet never fires one. At most one a day.
+
+Each alert goes to one channel: **email** (the workspace's owners and admins), **Slack** (an incoming webhook URL) or a **webhook** (a JSON `POST` with `type` `traffic.spike` or `traffic.drop`, the site, `visitors`, `previous_visitors`, `threshold`, `window_minutes`, `at`, `dashboard_url` and a ready-made `text`). Webhooks are signed like Stripe's: `X-LogBeam-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">` with the alert's own `whsec_` secret. Slack and webhook URLs must be public `https://` addresses (no private, loopback or link-local hosts, no redirects followed), and they and the signing secret are sealed with `LOGBEAM_SECRETS_KEY`; without that key only email alerts can be added. A run claims an alert before sending it (compare-and-set on `last_fired_at`), so overlapping runs never send it twice, and a failed send is retried on the next run.
+
+Scripts manage them with an access token: `GET /api/v1/alerts?site_id=...` lists them (URLs shown only by host), and `POST /api/v1/alerts` with `{"kind": "spike", "threshold": 500, "channel": "webhook", "target": "https://..."}` adds one ("Read and add" tokens), answering a webhook alert's `signing_secret` once. Like every token API it cannot delete. 60 requests a minute per token.
+
+## Stats API
+
+Read-only JSON reports for scripts, internal dashboards and spreadsheets, with any access token that can read (Settings > AI access), as `Authorization: Bearer lb_at_...`. Same numbers as the dashboard and the MCP tools: all three go through one reader (`createAnalyticsReader` in `lib/mcp-core.ts`) on the dashboard's own queries. Logic in `lib/stats-api.ts`.
+
+| Endpoint | Answers |
+|---|---|
+| `GET /api/v1/sites` | The sites the token can read |
+| `GET /api/v1/stats/overview` | Visitors, page views, visits, bounce rate and median visit duration, each with the previous period, plus a time series |
+| `GET /api/v1/stats/breakdown?dimension=...` | Rows by `page`, `entry_page`, `exit_page`, `source`, `utm_source`, `utm_medium`, `utm_campaign`, `country`, `device`, `browser`, `os` or `hostname` |
+| `GET /api/v1/stats/goals` | Each goal's converting visitors, conversions and conversion rate |
+| `GET /api/v1/stats/funnels` | Each funnel's visitors per step |
+| `GET /api/v1/stats/events` | Custom events; `?event=signup` lists its properties, `&property=plan` its values |
+| `GET /api/v1/stats/revenue?by=source\|landing\|campaign` | Revenue totals with the previous period, and attribution |
+| `GET /api/v1/stats/visitors` | Most recently active visitors |
+
+Every report takes `site_id` (optional for one-site tokens), `period` (`24h`, `today`, `yesterday`, `7d`, `30d`, `90d`; default `7d`) or `from` and `to` (`YYYY-MM-DD` in the site's time zone), and `limit` (1 to 100, default 10) where it lists rows. `overview` and `breakdown` take the dashboard's filters as they appear in its URL: `f_<dimension>` (is), `fn_` (is not), `fc_` (contains) and `fnc_` (does not contain), e.g. `f_country=IN&fc_page=/blog`, and `prop.<name>` for a custom event property, e.g. `f_prop.plan=pro`; `(none)` matches an empty value. Unknown filter names are refused rather than ignored, so a typo never returns unfiltered numbers. Keys are snake_case; rates are percentages with one decimal, `null` when there is nothing to divide by. 600 requests an hour per token.
+
+## Exclusion rules API
+
+Scripts can keep a site's exclusion rules (traffic the collector drops before storing it: the owner's IP or range, a country, a page pattern like `/admin/**`, a hostname like `staging.example.com` or `*.preview.example.com`; see the collector README) up to date with an access token:
+
+- `GET /api/v1/exclusions?site_id=...` lists the rules, oldest first. Any token that can read.
+- `POST /api/v1/exclusions` with `{"kind": "ip", "value": "203.0.113.7"}` (`kind` is `ip`, `country`, `path` or `hostname`) adds one; "Read and add" tokens only. Values come back normalized (`203.0.113.77/24` is stored as `203.0.113.0/24`). Sending a rule that exists answers 200 with it, so retries never stack duplicates; a site holds up to 100.
+
+`site_id` may be left out when the token has one site. 60 requests a minute per token. Like every token API, it cannot delete. Logic in `lib/exclusions-api.ts`; the rules engine is in `packages/sites`.
+
 ## Chart notes
 
 A note pins a sentence to one day (in the site's time zone) ("Launched on Product Hunt"). Notes show as markers on the overview chart (a number when several share a day) and in a list under it, where owners, admins and members can add and delete them; viewers only read. Up to 500 per site, 280 characters each. Stored in Postgres (`db/postgres/008_chart_notes.sql`), or in memory with sample notes in demo mode. If the notes cannot be read, the charts still load.
@@ -185,6 +222,8 @@ The AI crawlers tab (`/dashboard/<siteId>/crawlers`) shows requests (with the ch
 Click any row in the overview panels (a source, page, country, device...) to filter the whole overview by it, or use "Add filter" to pick a dimension, an operator and a value (values on screen are suggested; a country can be typed by name). Operators are **is**, **is not**, **contains** and **does not contain** (the contains ones ignore case; countries get is and is not only, since they are stored as codes). Clicking the operator in a chip flips it (is to is not, contains to does not contain), and × removes the filter. All filters must hold, several on one dimension included, up to 20.
 
 Filters live in the URL, one parameter per dimension and operator: `f_<dimension>` (is), `fn_<dimension>` (is not), `fc_<dimension>` (contains) and `fnc_<dimension>` (does not contain), with `(none)` for the empty value of is / is not, such as direct traffic. So a filtered view can be bookmarked or shared, and the export link carries it. AI referral rows filter by their source host.
+
+Custom event properties filter too, with the property's name after `prop.`: `f_prop.plan=pro` keeps visits in which an event (a custom event or a page view sent with props) had `plan` = `pro`, so "where did pro sign-ups come from" is one URL. Values read as in the event property report (numbers and booleans as their JSON text, `3`, `true`). A property filter picks visits and never narrows page views by itself, and its negated forms keep visits with no matching event: `fn_prop.plan=pro` is every visit without a pro sign-up, visits without the property included. Property names are 1 to 64 letters, digits or `_ $ : . @ -`. Saved segments, export links and the Stats API carry them like any other filter; there is no picker for them in "Add filter" yet.
 
 A filter picks visits (a visitor's page views on one day in the site's time zone): entry dimensions by the visit's first page view, `exit_page` by its last, and page-view dimensions (page, hostname, device, browser, OS, country) by any page view. Every operator works the same way, so "Page is not /pricing" keeps visits with a page view other than /pricing and counts those views. Page-view filters also narrow the page views counted, so "Page is /pricing" counts views of /pricing, while Sources shows where those visits came from and bounce rate covers the whole visits. Rules in `lib/stats/filters.ts`; both adapters are checked against each other in the parity test. Custom events, active times and revenue are not filtered yet.
 

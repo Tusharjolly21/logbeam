@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createMemorySiteStore, createSiteLookup, createSiteService } from "./index";
+import { createMemoryExclusionStore, createMemorySiteStore, createSiteLookup, createSiteService, NO_EXCLUSIONS } from "./index";
 
 async function setup() {
   const store = createMemorySiteStore();
@@ -15,7 +15,7 @@ describe("createSiteLookup", () => {
   it("returns the collector shape and caches hits", async () => {
     const { store, site, spy, now, advance } = await setup();
     const lookup = createSiteLookup(store, { ttlMs: 1000, now });
-    const expected = { id: site.id, mode: "private", allowedOrigins: ["https://example.com", "https://www.example.com"], timezone: "UTC" };
+    const expected = { id: site.id, mode: "private", allowedOrigins: ["https://example.com", "https://www.example.com"], timezone: "UTC", exclusions: NO_EXCLUSIONS };
     expect(await lookup.get(site.publicKey)).toEqual(expected);
     expect(await lookup.get(site.publicKey)).toEqual(expected);
     expect(spy).toHaveBeenCalledTimes(1);
@@ -84,5 +84,22 @@ describe("createSiteLookup", () => {
     const lookup = createSiteLookup(store, { maxEntries: 3 });
     for (let i = 0; i < 10; i++) await lookup.get(`lb_live_${String(i).padStart(24, "C")}`);
     expect(lookup.size()).toBe(3);
+  });
+
+  it("caches the site's exclusion rules with it, compiled", async () => {
+    const { store, site, now, advance } = await setup();
+    const rules = createMemoryExclusionStore();
+    await rules.add(site.id, { kind: "path", value: "/admin/**" });
+    const list = vi.spyOn(rules, "list");
+    const lookup = createSiteLookup(store, { ttlMs: 1000, now, exclusions: rules });
+    const found = (await lookup.get(site.publicKey))!;
+    expect(found.exclusions.excludesPage({ path: "/admin/users", host: "example.com" })).toBe(true);
+    expect(found.exclusions.excludesPage({ path: "/pricing", host: "example.com" })).toBe(false);
+    await lookup.get(site.publicKey);
+    expect(list).toHaveBeenCalledTimes(1);
+    // A new rule applies once the cached site expires.
+    await rules.add(site.id, { kind: "country", value: "IN" });
+    advance(1001);
+    expect((await lookup.get(site.publicKey))!.exclusions.excludesSender({ ip: "", country: "IN" })).toBe(true);
   });
 });
