@@ -77,6 +77,10 @@ const BRANDS = {
   nuxt: ["latest", "nuxt"],
   svelte: ["latest", "svelte"],
   astro: ["latest", "astro"],
+  // Analytics tools LogBeam imports from.
+  umami: ["latest", "umami"],
+  posthog: ["latest", "posthog"],
+  plausible: ["latest", "plausibleanalytics"],
 };
 
 const dirs = { latest: latestDir, legacy: legacyDir };

@@ -1,7 +1,8 @@
 import type { SiteDirectory } from "@logbeam/sites";
 
 /**
- * Deletes stored events. ClickHouse in production (an asynchronous mutation), memory in tests.
+ * Deletes stored events, and daily totals imported from other tools. ClickHouse in production (an
+ * asynchronous mutation), memory in tests.
  * Implementations never throw for "nothing to delete".
  */
 export interface EventPurger {

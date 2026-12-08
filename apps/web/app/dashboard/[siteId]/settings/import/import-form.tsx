@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { BrandMark } from "@/components/brand-chip";
 import { CodeBlock } from "@/components/code-block";
 import { Segmented } from "@/components/segmented";
 import { IMPORT_SOURCES, type ImportSource } from "@/lib/imports/types";
@@ -57,7 +58,7 @@ export function ImportForm({ siteId }: { siteId: string }) {
     <div className="mt-4 space-y-5">
       <Segmented
         label="Import from"
-        items={IMPORT_SOURCES.map((s) => ({ key: s, label: SOURCE_GUIDES[s].name }))}
+        items={IMPORT_SOURCES.map((s) => ({ key: s, label: SOURCE_GUIDES[s].name, icon: <BrandMark id={s} size={14} /> }))}
         value={source}
         onChange={(k) => !busy && setSource(k as ImportSource)}
       />

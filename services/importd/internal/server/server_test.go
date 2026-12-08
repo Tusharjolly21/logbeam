@@ -1,6 +1,7 @@
 package server
 
 import (
+	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"context"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tusharjolly21/logbeam/services/importd/internal/daily"
 	"github.com/Tusharjolly21/logbeam/services/importd/internal/importer"
 	"github.com/Tusharjolly21/logbeam/services/importd/internal/store"
 	"github.com/Tusharjolly21/logbeam/services/importd/internal/token"
@@ -22,6 +24,7 @@ var now = time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 
 type fakeJobs struct {
 	source   string
+	timeZone string
 	claimErr error
 	claimed  []string
 	cutoff   time.Time
@@ -34,7 +37,7 @@ func (f *fakeJobs) Claim(_ context.Context, id, site, name string) (store.Claime
 		return store.Claimed{}, f.claimErr
 	}
 	f.claimed = append(f.claimed, id+"|"+site+"|"+name)
-	return store.Claimed{Source: f.source, SiteHost: "example.com"}, nil
+	return store.Claimed{Source: f.source, SiteHost: "example.com", TimeZone: f.timeZone}, nil
 }
 func (f *fakeJobs) SetCutoff(_ context.Context, _ string, c time.Time) error {
 	f.cutoff = c
@@ -194,5 +197,69 @@ func TestSanitizeName(t *testing.T) {
 		if got := sanitizeName(in); got != want {
 			t.Errorf("sanitizeName(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+type fakeDaily struct {
+	rows    []daily.Row
+	covered map[string]bool
+	tz      string
+}
+
+func (f *fakeDaily) InsertDaily(_ context.Context, rows []daily.Row) error {
+	f.rows = append(f.rows, rows...)
+	return nil
+}
+func (f *fakeDaily) CoveredDays(_ context.Context, _, tz, _, _ string) (map[string]bool, error) {
+	f.tz = tz
+	return f.covered, nil
+}
+
+func plausibleExport(t *testing.T) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, _ := zw.Create("imported_visitors_20261101_20261102.csv")
+	w.Write([]byte("date,visitors,pageviews,bounces,visits,visit_duration\n2026-11-01,5,9,2,6,120\n2026-11-02,3,3,3,3,0\n"))
+	w, _ = zw.Create("imported_pages_20261101_20261102.csv")
+	w.Write([]byte("date,hostname,page,visits,visitors,pageviews\n2026-11-01,example.com,/a,1,1,1\n"))
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestPlausibleUploadStoresDailyTotals(t *testing.T) {
+	h, jobs, events := setup("plausible")
+	jobs.timeZone = "Europe/Berlin"
+	totals := &fakeDaily{covered: map[string]bool{"2026-11-02": true}}
+	h.Daily = totals
+	rec := upload(h, "imp_1", plausibleExport(t), tok("imp_1", "s1"))
+	if rec.Code != 200 {
+		t.Fatalf("status %d %s", rec.Code, rec.Body)
+	}
+	if got := result(t, rec); got != (Result{Status: "done", Read: 3, Imported: 1, Overlap: 1}) {
+		t.Fatalf("result %+v", got)
+	}
+	if len(totals.rows) != 2 || totals.rows[0].Dimension != "total" || totals.rows[1].Key != "/a" || totals.tz != "Europe/Berlin" {
+		t.Fatalf("rows %+v tz %q", totals.rows, totals.tz)
+	}
+	if len(events.rows) != 0 || !jobs.cutoff.IsZero() || jobs.finished[0] != "" {
+		t.Fatalf("events %v jobs %+v", events.rows, jobs)
+	}
+}
+
+func TestPlausibleUploadExplainsWrongFiles(t *testing.T) {
+	h, jobs, _ := setup("plausible")
+	h.Daily = &fakeDaily{}
+	rec := upload(h, "imp_1", []byte(csv), tok("imp_1", "s1"))
+	if rec.Code != http.StatusUnprocessableEntity || !strings.HasPrefix(result(t, rec).Error, "The file is not a ZIP file") || jobs.finished[0] == "" {
+		t.Fatalf("status %d %s", rec.Code, rec.Body)
+	}
+
+	h, _, _ = setup("plausible") // no daily store configured
+	rec = upload(h, "imp_1", plausibleExport(t), tok("imp_1", "s1"))
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(result(t, rec).Error, "Plausible imports") {
+		t.Fatalf("status %d %s", rec.Code, rec.Body)
 	}
 }

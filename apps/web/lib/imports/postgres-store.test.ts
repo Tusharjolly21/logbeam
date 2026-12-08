@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PostgresImportStore } from "./postgres-store";
+import { IMPORT_SOURCES } from "./types";
 
 // Runs against a real Postgres when TEST_DATABASE_URL is set (CI does); skipped otherwise.
 // Uses its own schema, because other packages' Postgres tests run in parallel against the same database.
@@ -17,7 +18,7 @@ describe.skipIf(!url)("postgres import store", () => {
     await admin.query("DROP SCHEMA IF EXISTS imports_test CASCADE; CREATE SCHEMA imports_test");
     await admin.end();
     pool = new Pool({ connectionString: url, options: "-c search_path=imports_test" });
-    for (const f of ["001_auth.sql", "002_sites.sql", "024_site_imports.sql"]) await pool.query(sql(f));
+    for (const f of ["001_auth.sql", "002_sites.sql", "024_site_imports.sql", "027_plausible_imports.sql"]) await pool.query(sql(f));
     store = new PostgresImportStore(pool);
   });
   beforeEach(async () => {
@@ -39,6 +40,11 @@ describe.skipIf(!url)("postgres import store", () => {
     expect(job.createdAt).toBeInstanceOf(Date);
     expect(await store.get("s1", "imp_1")).toEqual(job);
     expect(await store.get("s2", "imp_1")).toBeNull();
+  });
+
+  it("takes every source the web app offers, and nothing else", async () => {
+    for (const [i, source] of IMPORT_SOURCES.entries()) expect((await store.create({ id: `imp_${i}`, siteId: "s1", source, createdBy: null })).source).toBe(source);
+    await expect(pool.query("INSERT INTO site_imports (id, site_id, source) VALUES ('imp_x', 's1', 'ga4')")).rejects.toThrow(/site_imports_source_check/);
   });
 
   it("lists newest first, per site, and reads counters as numbers", async () => {

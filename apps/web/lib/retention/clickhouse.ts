@@ -13,9 +13,10 @@ function chunks<T>(items: readonly T[], size: number): T[][] {
 }
 
 /**
- * Deletes from the `events` table with `ALTER TABLE ... DELETE`, which ClickHouse applies in the
- * background as a mutation, so calls return before the rows are gone. The ClickHouse user needs the
- * ALTER DELETE grant on logbeam.events (the dashboard's queries are read-only; this client is not).
+ * Deletes from the `events` table, and from `imported_daily` (daily totals imported from other tools),
+ * with `ALTER TABLE ... DELETE`, which ClickHouse applies in the background as a mutation, so calls return
+ * before the rows are gone. The ClickHouse user needs the ALTER DELETE grant on logbeam.events and
+ * logbeam.imported_daily (the dashboard's queries are read-only; this client is not).
  */
 export class ClickHouseEventPurger implements EventPurger {
   constructor(private readonly client: ClickHouseClient) {}
@@ -27,13 +28,13 @@ export class ClickHouseEventPurger implements EventPurger {
   }
 
   async listSiteIds(): Promise<string[]> {
-    const rows = await this.rows<{ site_id: string }>("SELECT DISTINCT site_id FROM events", {});
+    const rows = await this.rows<{ site_id: string }>("SELECT DISTINCT site_id FROM (SELECT site_id FROM events UNION ALL SELECT site_id FROM imported_daily)", {});
     return rows.map((r) => r.site_id);
   }
 
   async isBusy(): Promise<boolean> {
     const [row] = await this.rows<{ n: string | number }>(
-      "SELECT count() AS n FROM system.mutations WHERE database = currentDatabase() AND table = 'events' AND is_done = 0",
+      "SELECT count() AS n FROM system.mutations WHERE database = currentDatabase() AND table IN ('events', 'imported_daily') AND is_done = 0",
       {},
     );
     return Number(row?.n ?? 0) > 0;
@@ -43,20 +44,27 @@ export class ClickHouseEventPurger implements EventPurger {
     let matched = 0;
     for (const ids of chunks(siteIds, BATCH)) {
       const params = { ids, before: ts(before) };
-      const where = "site_id IN {ids:Array(String)} AND ts < {before:DateTime64(3, 'UTC')}";
-      // Counting first is cheap on the (site_id, ts) key and avoids queueing a mutation that would change nothing.
-      const [row] = await this.rows<{ n: string | number }>(`SELECT count() AS n FROM events WHERE ${where}`, params);
-      const n = Number(row?.n ?? 0);
-      if (n === 0) continue;
-      await this.client.command({ query: `ALTER TABLE events DELETE WHERE ${where}`, query_params: params });
-      matched += n;
+      // Imported days are whole days: one is kept while any part of it is inside the retention period.
+      for (const [table, where] of [
+        ["events", "site_id IN {ids:Array(String)} AND ts < {before:DateTime64(3, 'UTC')}"],
+        ["imported_daily", "site_id IN {ids:Array(String)} AND date < toDate({before:DateTime64(3, 'UTC')})"],
+      ] as const) {
+        // Counting first is cheap on the sorting key and avoids queueing a mutation that would change nothing.
+        const [row] = await this.rows<{ n: string | number }>(`SELECT count() AS n FROM ${table} WHERE ${where}`, params);
+        const n = Number(row?.n ?? 0);
+        if (n === 0) continue;
+        await this.client.command({ query: `ALTER TABLE ${table} DELETE WHERE ${where}`, query_params: params });
+        matched += n;
+      }
     }
     return matched;
   }
 
   async deleteSites(siteIds: readonly string[]): Promise<void> {
     for (const ids of chunks(siteIds, BATCH)) {
-      await this.client.command({ query: "ALTER TABLE events DELETE WHERE site_id IN {ids:Array(String)}", query_params: { ids } });
+      for (const table of ["events", "imported_daily"]) {
+        await this.client.command({ query: `ALTER TABLE ${table} DELETE WHERE site_id IN {ids:Array(String)}`, query_params: { ids } });
+      }
     }
   }
 

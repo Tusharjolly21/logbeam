@@ -1,5 +1,5 @@
-// Command importd takes export files from other analytics tools (Umami, PostHog) and adds their events
-// to a LogBeam site, tagged so the import can be undone.
+// Command importd takes export files from other analytics tools (Umami, PostHog, Plausible) and adds their
+// events or daily totals to a LogBeam site, tagged so the import can be undone.
 package main
 
 import (
@@ -99,7 +99,7 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle("/v1/imports/", &server.Handler{Secret: cfg.secret, Jobs: jobs, Events: &cfg.clickhouse, Origins: cfg.origins, MaxBytes: cfg.maxBytes})
+	mux.Handle("/v1/imports/", &server.Handler{Secret: cfg.secret, Jobs: jobs, Events: &cfg.clickhouse, Daily: &cfg.clickhouse, Origins: cfg.origins, MaxBytes: cfg.maxBytes})
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 
 	srv := &http.Server{

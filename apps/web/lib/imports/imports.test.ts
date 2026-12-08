@@ -4,7 +4,7 @@ import { MemoryImportStore } from "./memory-store";
 import { createImportService } from "./service";
 import { uploadToken } from "./token";
 import type { SiteImport } from "./types";
-import { canUndo, importSummary, isActive, statusOf } from "./view";
+import { canUndo, importedUnits, importSummary, isActive, statusOf } from "./view";
 
 const SECRET = "s".repeat(32);
 const T0 = new Date("2026-12-08T10:00:00Z");
@@ -144,7 +144,10 @@ describe("ClickHouseImportRemover", () => {
     const calls: unknown[] = [];
     const remover = new ClickHouseImportRemover({ command: async (c: unknown) => void calls.push(c) } as never);
     await remover.removeImport("s1", "imp_1");
-    expect(calls).toEqual([{ query: "ALTER TABLE events DELETE WHERE site_id = {site:String} AND import_id = {imp:String}", query_params: { site: "s1", imp: "imp_1" } }]);
+    expect(calls).toEqual([
+      { query: "ALTER TABLE events DELETE WHERE site_id = {site:String} AND import_id = {imp:String}", query_params: { site: "s1", imp: "imp_1" } },
+      { query: "ALTER TABLE imported_daily DELETE WHERE site_id = {site:String} AND import_id = {imp:String}", query_params: { site: "s1", imp: "imp_1" } },
+    ]);
   });
   it("never runs with an empty import id, which would match collected events", async () => {
     const remover = new ClickHouseImportRemover({ command: async () => {} } as never);
@@ -178,6 +181,19 @@ describe("import view", () => {
   });
   it("uses the site's time zone for days", () => {
     expect(importSummary(job({ rowsImported: 1, firstTs: new Date("2026-01-01T02:00:00Z"), lastTs: new Date("2026-01-01T02:00:00Z") }), "America/New_York")[0]).toContain("Dec 31, 2025");
+  });
+  it("counts days for Plausible imports, shown as calendar days", () => {
+    const plausible = (over: Partial<SiteImport>) => job({ source: "plausible", ...over });
+    expect(importSummary(plausible({ rowsImported: 400, rowsOverlap: 3, rowsSkipped: 2, firstTs: new Date("2024-01-01T00:00:00Z"), lastTs: new Date("2025-02-03T00:00:00Z") }), "America/New_York")).toEqual([
+      "400 days of totals imported, Jan 1, 2024 to Feb 3, 2025.",
+      "3 days left out, because LogBeam already has data for them.",
+      "2 lines of the export could not be read and were skipped.",
+    ]);
+    expect(importSummary(plausible({ rowsOverlap: 1 }))).toEqual(["0 days of totals imported.", "1 day left out, because LogBeam already has data for it."]);
+    expect(importSummary(plausible({}))).toEqual(["The export has no days to import."]);
+    expect(importSummary(plausible({ status: "undone", rowsImported: 1 }))).toEqual(["Its 1 day was removed."]);
+    expect(importedUnits(plausible({ rowsImported: 30 }))).toBe("30 days");
+    expect(importedUnits(job({ rowsImported: 1 }))).toBe("1 event");
   });
   it("knows when to refresh and when undo is allowed", () => {
     expect(isActive([job({ status: "done" })])).toBe(false);

@@ -2,6 +2,8 @@ import { previousRange, type DateRange } from "../range";
 import { ClickHouseStats } from "./clickhouse";
 import { demoEvents } from "./demo";
 import { MemoryStats } from "./memory";
+import { withImported } from "./imported";
+import { ClickHouseImported } from "./imported-sources";
 import type { Dimension } from "./dimensions";
 import type { Filter } from "./filters";
 import type { AnalyticsStore, EngagementStats, Overview, Row, StatsSource } from "./types";
@@ -12,10 +14,13 @@ export type { ActivityStats, AnalyticsStore, EngagementStats, EventRow, EventSta
 
 let source: AnalyticsStore | null = null;
 
-/** ClickHouse when CLICKHOUSE_URL is set, generated sample data when LOGBEAM_DEMO_DATA=1. */
+/**
+ * ClickHouse when CLICKHOUSE_URL is set, with imported daily totals added (imported.ts); generated sample
+ * data when LOGBEAM_DEMO_DATA=1.
+ */
 export function getStatsSource(env: NodeJS.ProcessEnv = process.env): AnalyticsStore {
   if (source) return source;
-  if (env.CLICKHOUSE_URL) source = ClickHouseStats.fromEnv(env);
+  if (env.CLICKHOUSE_URL) source = withImported(ClickHouseStats.fromEnv(env), ClickHouseImported.fromEnv(env));
   else if (env.LOGBEAM_DEMO_DATA === "1") source = everySiteIsDemo(new MemoryStats(demoEvents("demo")));
   else throw new Error("No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data");
   return source;

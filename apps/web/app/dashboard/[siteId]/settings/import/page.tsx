@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandMark } from "@/components/brand-chip";
 import { Notice } from "@/components/card";
 import { IconTile } from "@/components/icon-tile";
 import { ClockIcon, FileIcon, InboxIcon } from "@/components/icons";
@@ -6,7 +7,7 @@ import { SectionTitle } from "@/components/section-title";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
 import { imports } from "@/lib/imports";
-import { canUndo, importSummary, isActive, SOURCE_LABEL, statusOf, type Tone } from "@/lib/imports/view";
+import { canUndo, importedUnits, importSummary, isActive, SOURCE_LABEL, statusOf, type Tone } from "@/lib/imports/view";
 import { getSiteForPage } from "@/lib/sites";
 import { AutoRefresh } from "./auto-refresh";
 import { ImportForm } from "./import-form";
@@ -71,7 +72,10 @@ export default async function ImportPage({ params }: { params: Promise<{ siteId:
                   </IconTile>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{SOURCE_LABEL[job.source]}</span>
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <BrandMark id={job.source} size={14} />
+                        {SOURCE_LABEL[job.source]}
+                      </span>
                       <span className={`chip ${TONE[status.tone]}`}>{status.label}</span>
                     </div>
                     <p className="mt-0.5 truncate text-xs text-muted">
@@ -84,7 +88,7 @@ export default async function ImportPage({ params }: { params: Promise<{ siteId:
                     </ul>
                   </div>
                   {canEdit && canUndo(job, now) && (
-                    <UndoImportForm siteId={site.id} importId={job.id} events={job.rowsImported === 1 ? "1 event" : `${new Intl.NumberFormat("en").format(job.rowsImported)} events`} />
+                    <UndoImportForm siteId={site.id} importId={job.id} events={importedUnits(job)} />
                   )}
                 </li>
               );

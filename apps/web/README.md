@@ -172,11 +172,13 @@ The Visitors page has a Sessions tab: every session of the period (a visitor's a
 
 Clicking a custom event on the overview opens its drawer (`?event_detail=<name>`, server-rendered like the session drawer, both built on `components/drawer.tsx`): events and visitors, a bar chart over the range, the pages it fired on, the sources of the visits it happened in (each visit once, under the source of its first page view), devices, countries and the 20 latest occurrences with their properties and a link to the visitor. "Break down by property" opens the existing property breakdown in the card. `EventStats.eventDetail` is in both adapters and in the parity test.
 
-## Importing data from Umami and PostHog
+## Importing data from Umami, PostHog and Plausible
 
 Site settings has an **Import data** page (`/dashboard/<site>/settings/import`). It creates an import (`site_imports`, `db/postgres/024_site_imports.sql`) and a one-hour upload token, and the browser sends the export file straight to the Go import service (`services/importd`), which stores the events tagged with the import's id. The list refreshes while an import runs and shows what was imported, what was left out because LogBeam already had those days, and what was skipped. **Remove** deletes an import's events from ClickHouse (needs the same `ALTER DELETE` grant as the retention job). Viewers see the list but cannot import or remove.
 
 Settings: `LOGBEAM_IMPORT_SECRET` (at least 32 characters, the same value as importd's) turns the page on; `LOGBEAM_IMPORT_URL` is importd's address (default `https://import.logbeam.io`). In demo mode the page works against an in-memory list, but uploads need a running importd. Imported events follow the plan's data retention like any others: history older than the plan keeps is removed by the daily retention job.
+
+Plausible exports daily totals, not events, so a Plausible import (a ZIP from Plausible's CSV export) is stored in ClickHouse `imported_daily` (`db/clickhouse/004_imported_daily.sql`) and its counters count days. `lib/stats/imported.ts` adds those days to the reports they can answer (`withImported` wraps the ClickHouse store): totals, the daily chart, breakdowns other than hostname, bounce rate and visits, and custom event names, for days a range covers whole and only when no filter is set. Goals, funnels, sessions, visitor lists and hour charts use collected events only. A day LogBeam already has, collected or imported, is left out of a Plausible import whole. Remove and the retention job delete from `imported_daily` too, so the website's ClickHouse user needs the `ALTER DELETE` grant on both tables.
 
 ## Export to CSV
 
