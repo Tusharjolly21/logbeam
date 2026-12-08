@@ -289,23 +289,32 @@ describe("recap text", () => {
 });
 
 describe("recapCard", () => {
-  const base: LaunchRoom = { phase: "ended", elapsedMs: 24 * H, durationMs: 24 * H, visitors: 1240, pageviews: 2100, platformVisitors: 812, baselinePerHour: 8, lift: 6.23, series: [], peak: null, sources: [], countries: [], devices: [], landingPages: [], signups: { name: "Sign up", visitors: 41, conversions: 44 }, revenue: null };
+  const series = [5, 40, 12].map((v, i) => ({ t: `2026-12-08T0${i}:00:00.000Z`, visitors: v, pageviews: v }));
+  const base: LaunchRoom = { phase: "ended", elapsedMs: 24 * H, durationMs: 24 * H, visitors: 1240, pageviews: 2100, platformVisitors: 812, baselinePerHour: 8, lift: 6.23, series, peak: null, sources: [], countries: [], devices: [], landingPages: [], signups: { name: "Sign up", visitors: 41, conversions: 44 }, revenue: null };
   const site = { name: "Acme", domain: "acme.com" };
-  it("picks the three most telling numbers", () => {
+  it("leads with visitors, then the most telling numbers and the spike", () => {
     expect(recapCard(launch(), site, base)).toEqual({
       title: "Show HN",
       subtitle: "acme.com on Hacker News",
-      figures: [
-        { value: "1,240", label: "visitors" },
+      hero: { value: "1,240", label: "visitors in 24 hours" },
+      stats: [
         { value: "6.2×", label: "the usual pace" },
         { value: "812", label: "from Hacker News" },
+        { value: "41", label: "signed up" },
       ],
+      series: [5, 40, 12],
+      peak: { index: 1, label: "Peak: 40 an hour" },
     });
   });
   it("fills in with pageviews and shortens a long name", () => {
-    const c = recapCard(launch({ platform: "other", name: "x".repeat(60) }), site, { ...base, lift: null, signups: null });
+    const c = recapCard(launch({ platform: "other", name: "x".repeat(60) }), site, { ...base, lift: null, signups: null, series: [], elapsedMs: 3 * 24 * H });
     expect(c.title).toHaveLength(48);
     expect(c.subtitle).toBe("acme.com");
-    expect(c.figures.map((f) => f.label)).toEqual(["visitors", "pageviews"]);
+    expect(c.hero.label).toBe("visitors in 3 days");
+    expect(c.stats.map((f) => f.label)).toEqual(["pageviews"]);
+    expect(c.peak).toBeNull();
+  });
+  it("names another goal", () => {
+    expect(recapCard(launch(), site, { ...base, signups: { name: "Start trial", visitors: 3, conversions: 3 } }).stats[2]).toEqual({ value: "3", label: "reached Start trial" });
   });
 });
