@@ -18,6 +18,9 @@ import { CrawlerKeyForm } from "./crawler-key-form";
 import { crawlerKeys } from "@/lib/crawler-keys";
 import { ShareForm } from "./share-form";
 import { DeleteSiteForm, SiteSettingsForm } from "./settings-forms";
+import { BrandMark } from "@/components/brand-chip";
+import { BotIcon, CardIcon, CodeIcon, CoinIcon, SettingsIcon, ShareIcon, SparkleIcon, TrashIcon } from "@/components/icons";
+import { SectionTitle } from "@/components/section-title";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Site settings · LogBeam" };
@@ -52,7 +55,6 @@ export default async function SiteSettingsPage({
   const installStatus = await readInstallStatus(site.id);
 
   const section = "card p-5 sm:p-6";
-  const heading = "font-display text-base font-semibold tracking-tight";
   return (
     <div className="max-w-3xl space-y-5">
       {created && (
@@ -62,7 +64,7 @@ export default async function SiteSettingsPage({
       )}
 
       <section id="install" className={`${section} scroll-mt-24`}>
-        <h2 className={heading}>Install</h2>
+        <SectionTitle icon={<CodeIcon />} tone="blue">Install</SectionTitle>
         <p className="mt-1 text-sm text-muted">
           Add this to the <code className="rounded bg-surface-0 px-1 py-0.5 text-[0.8rem] text-ink ring-1 ring-line">&lt;head&gt;</code> of every page on {site.domain}.
         </p>
@@ -83,7 +85,7 @@ export default async function SiteSettingsPage({
       </section>
 
       <section className={section}>
-        <h2 className={heading}>Settings</h2>
+        <SectionTitle icon={<SettingsIcon />}>Settings</SectionTitle>
         {canEdit ? (
           <SiteSettingsForm site={{ id: site.id, name: site.name, mode: site.mode, allowedOrigins: site.allowedOrigins.join("\n"), timezone: site.timezone }} />
         ) : (
@@ -92,7 +94,7 @@ export default async function SiteSettingsPage({
       </section>
 
       <section className={section}>
-        <h2 className={heading}>Revenue</h2>
+        <SectionTitle icon={<CoinIcon />} tone="green">Revenue</SectionTitle>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           Record purchases and refunds from your server, and LogBeam shows revenue and which visits led to it. The key is secret: keep it on your server, never in the browser.
         </p>
@@ -125,7 +127,7 @@ export default async function SiteSettingsPage({
       </section>
 
       <section id="payments" className={`${section} scroll-mt-24`}>
-        <h2 className={heading}>Payment providers</h2>
+        <SectionTitle icon={<CardIcon />} tone="green">Payment providers</SectionTitle>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           Let Dodo Payments, Stripe or Polar send purchases and refunds to LogBeam directly, instead of calling the revenue API from your server. Each delivery is checked with the endpoint&apos;s signing secret, which LogBeam stores encrypted.
         </p>
@@ -144,7 +146,10 @@ export default async function SiteSettingsPage({
           const guide = PROVIDER_GUIDES[provider];
           return (
             <div key={provider} id={`payments-${provider}`} className="mt-6 scroll-mt-24 border-t border-line pt-5">
-              <h3 className="text-sm font-semibold">{guide.name}</h3>
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
+                <BrandMark id={provider} size={16} />
+                {guide.name}
+              </h3>
               {site.mode === "product" && webhookService ? (
                 canEdit ? (
                   <ProviderWebhookForm
@@ -170,7 +175,7 @@ export default async function SiteSettingsPage({
       </section>
 
       <section id="crawlers" className={`${section} scroll-mt-24`}>
-        <h2 className={heading}>AI crawlers</h2>
+        <SectionTitle icon={<BotIcon />} tone="orange">AI crawlers</SectionTitle>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           Crawlers such as GPTBot and ClaudeBot do not run the tracking script, so your server has to tell LogBeam about them. Send the requests you serve to the crawler endpoint with this key; LogBeam keeps only the ones from known AI crawlers and drops the query string. The key is secret: keep it on your server.
         </p>
@@ -195,7 +200,7 @@ export default async function SiteSettingsPage({
       </section>
 
       <section className={section}>
-        <h2 className={heading}>Public link</h2>
+        <SectionTitle icon={<ShareIcon />}>Public link</SectionTitle>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           Anyone with the link can see this site&apos;s overview: visitors, pages, sources, countries, events and active times. They cannot see individual visitors, goals, funnels or settings, and cannot change anything.
         </p>
@@ -204,7 +209,7 @@ export default async function SiteSettingsPage({
 
       <section className={`${section} flex flex-wrap items-center justify-between gap-4`}>
         <div className="max-w-xl">
-          <h2 className={heading}>AI access</h2>
+          <SectionTitle icon={<SparkleIcon />} tone="purple">AI access</SectionTitle>
           <p className="mt-1 text-sm leading-relaxed text-muted">Ask Claude, Cursor or Codex about this site&apos;s traffic with a read-only token.</p>
         </div>
         <Link href="/settings/ai-access" className="btn btn-sm">
@@ -214,7 +219,7 @@ export default async function SiteSettingsPage({
 
       {(workspace.role === "owner" || workspace.role === "admin") && (
         <section className="card border-critical/30 p-5 sm:p-6">
-          <h2 className={heading}>Delete site</h2>
+          <SectionTitle icon={<TrashIcon />} tone="red">Delete site</SectionTitle>
           <p className="mt-1 text-sm leading-relaxed text-muted">
             Removes {site.domain} from this workspace, stops accepting its events and permanently deletes the events already collected. This cannot be undone.
           </p>

@@ -3,6 +3,8 @@
  * here is about something LogBeam does today; check the code before adding one.
  */
 
+import type { MarkId } from "@/lib/icons/brands";
+
 /** Where the source code lives. The repository must be public before launch for this link to work. */
 export const SOURCE_URL = "https://github.com/Tusharjolly21/logbeam";
 
@@ -37,7 +39,48 @@ export const INSTALL_STEPS: readonly { icon: IconName; title: string; body: stri
   { icon: "pulse", title: "Watch it arrive", body: "LogBeam checks for your first event and the dashboard fills in live." },
 ];
 
-export const FRAMEWORKS = ["HTML", "React", "Next.js", "Vue", "Nuxt", "Svelte", "SvelteKit", "Astro"] as const;
+/** A product or company the page names, with the logo shown beside it. */
+export interface NamedTool {
+  id: MarkId;
+  label: string;
+}
+
+export const FRAMEWORKS: readonly NamedTool[] = [
+  { id: "html", label: "HTML" },
+  { id: "react", label: "React" },
+  { id: "nextjs", label: "Next.js" },
+  { id: "vue", label: "Vue" },
+  { id: "nuxt", label: "Nuxt" },
+  { id: "svelte", label: "Svelte" },
+  { id: "svelte", label: "SvelteKit" },
+  { id: "astro", label: "Astro" },
+];
+
+/** Payment providers that send purchases and refunds to LogBeam by webhook. */
+export const PAYMENT_PROVIDERS: readonly NamedTool[] = [
+  { id: "stripe", label: "Stripe" },
+  { id: "dodo", label: "Dodo Payments" },
+  { id: "polar", label: "Polar" },
+];
+
+/** AI assistants that can read LogBeam over MCP. */
+export const AI_CLIENTS: readonly NamedTool[] = [
+  { id: "claude", label: "Claude" },
+  { id: "claude", label: "Claude Code" },
+  { id: "cursor", label: "Cursor" },
+  { id: "mcp", label: "Any MCP client" },
+];
+
+/** AI crawlers named on the page, with the company that runs them. */
+export const AI_CRAWLERS: readonly NamedTool[] = [
+  { id: "chatgpt", label: "GPTBot" },
+  { id: "anthropic", label: "ClaudeBot" },
+  { id: "perplexity", label: "PerplexityBot" },
+  { id: "meta", label: "Meta-ExternalAgent" },
+  { id: "amazon", label: "Amazonbot" },
+  { id: "apple", label: "Applebot" },
+  { id: "bytedance", label: "Bytespider" },
+];
 
 export const PRIVACY_POINTS: readonly string[] = [
   "No cookies or local storage in private mode",

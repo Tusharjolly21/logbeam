@@ -2,7 +2,7 @@ import { DEFAULT_CATALOG } from "@logbeam/billing";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { FAQ, NAV, SOURCE_URL } from "@/lib/marketing/content";
+import { AI_CLIENTS, FAQ, FRAMEWORKS, NAV, PAYMENT_PROVIDERS, SOURCE_URL } from "@/lib/marketing/content";
 import { pricingView } from "@/lib/marketing/pricing";
 import { Landing } from "./landing";
 
@@ -48,5 +48,10 @@ describe("Landing (server render)", () => {
 
   it("labels the sample dashboard as sample data", () => {
     expect(text).toContain("Sample data");
+  });
+
+  it("shows the logo next to every framework, payment provider and AI assistant it names", () => {
+    for (const t of [...FRAMEWORKS, ...PAYMENT_PROVIDERS, ...AI_CLIENTS]) expect(html).toContain(`data-brand="${t.id}"`);
+    expect(text).toContain("Works with what you already use");
   });
 });

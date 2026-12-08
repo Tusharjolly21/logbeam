@@ -8,6 +8,8 @@ import { HoldButton } from "@/components/team/hold-button";
 import { MatchCheck } from "@/components/team/match-check";
 import { PasswordMeter } from "@/components/team/password-meter";
 import { changePassword, deleteAccount, saveProfile, type AccountFormState } from "./actions";
+import { TrashIcon } from "@/components/icons";
+import { SectionTitle } from "@/components/section-title";
 
 const SPRING = { type: "spring", stiffness: 420, damping: 34 } as const;
 
@@ -142,8 +144,10 @@ export function DeleteAccountPanel({ deletes, leaves, blockers }: { deletes: Del
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-semibold tracking-tight">Delete account</h2>
-          <p className="mt-0.5 text-sm text-muted">Removes you and every workspace only you are in. This cannot be undone.</p>
+          <SectionTitle icon={<TrashIcon />} tone="red">
+            Delete account
+          </SectionTitle>
+          <p className="mt-1 text-sm text-muted sm:pl-[2.375rem]">Removes you and every workspace only you are in. This cannot be undone.</p>
         </div>
         {!open && (
           <button type="button" onClick={() => setOpen(true)} className="btn btn-danger">

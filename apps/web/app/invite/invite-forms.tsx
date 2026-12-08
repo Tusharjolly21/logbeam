@@ -4,6 +4,8 @@ import { useActionState, useState } from "react";
 import { MatchCheck } from "@/components/team/match-check";
 import { PasswordMeter } from "@/components/team/password-meter";
 import { acceptInvite, joinWithNewAccount, type InviteActionState } from "./actions";
+import { IconField } from "@/components/icon-field";
+import { LockIcon } from "@/components/icons";
 
 function ErrorText({ state }: { state: InviteActionState }) {
   return state.error ? (
@@ -38,13 +40,17 @@ export function NewAccountForm({ token, email }: { token: string; email: string 
       <input type="email" name="username" value={email} autoComplete="username" readOnly hidden />
       <label className="block">
         <span className="text-sm font-medium">Choose a password</span>
-        <input name="password" type="password" autoComplete="new-password" minLength={10} required value={password} onChange={(e) => setPassword(e.target.value)} className="field mt-1.5" />
+        <IconField icon={<LockIcon />}>
+          <input name="password" type="password" autoComplete="new-password" minLength={10} required value={password} onChange={(e) => setPassword(e.target.value)} className="field mt-1.5" />
+        </IconField>
         <PasswordMeter password={password} />
       </label>
       <label className="block">
         <span className="text-sm font-medium">Repeat it</span>
         <span className="relative mt-1.5 block">
-          <input name="confirm" type="password" autoComplete="new-password" minLength={10} required value={confirm} onChange={(e) => setConfirm(e.target.value)} className="field !pr-10" />
+          <IconField icon={<LockIcon />}>
+            <input name="confirm" type="password" autoComplete="new-password" minLength={10} required value={confirm} onChange={(e) => setConfirm(e.target.value)} className="field !pr-10" />
+          </IconField>
           <MatchCheck show={matches} />
         </span>
       </label>

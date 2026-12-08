@@ -1,4 +1,5 @@
 import { FRAMEWORKS, INSTALL_SNIPPET, INSTALL_STEPS, SOURCE_URL, TRACK_SNIPPET } from "@/lib/marketing/content";
+import { BrandChip } from "../brand-chip";
 import { CodeBlock } from "../code-block";
 import { IconTile } from "../icon-tile";
 import { BranchIcon, ExternalIcon } from "../icons";
@@ -36,9 +37,7 @@ export function Install() {
           <Reveal delay={0.24} className="-mt-4 flex flex-wrap gap-2 pl-[3.25rem] lg:col-start-1">
             <span className="sr-only">Install guides for:</span>
             {FRAMEWORKS.map((f) => (
-              <span key={f} className="chip">
-                {f}
-              </span>
+              <BrandChip key={f.label} id={f.id} label={f.label} />
             ))}
           </Reveal>
           <Reveal delay={0.1} className="space-y-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">

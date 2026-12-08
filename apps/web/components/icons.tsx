@@ -222,6 +222,12 @@ export const TagIcon = icon(
     <circle cx="5.3" cy="5.3" r="0.9" />
   </>,
 );
+export const TrashIcon = icon(
+  <>
+    <path d="M2.5 4.5h11M6.5 4.5V3a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1.5" />
+    <path d="M4 4.5l.6 8.1a1.5 1.5 0 0 0 1.5 1.4h3.8a1.5 1.5 0 0 0 1.5-1.4l.6-8.1M6.8 7v4M9.2 7v4" />
+  </>,
+);
 export const ServerIcon = icon(
   <>
     <rect x="2.2" y="2.5" width="11.6" height="4.6" rx="1.3" />

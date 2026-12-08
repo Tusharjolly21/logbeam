@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { IconTile } from "./icon-tile";
+import { SectionTitle } from "./section-title";
 import type { Tone } from "@/lib/dashboard/marks";
 import { Segmented } from "./segmented";
 
@@ -28,14 +28,13 @@ export function Card({
 }) {
   return (
     <section className="card p-5">
-      <h2 className="flex items-center gap-2.5 font-display text-base font-semibold tracking-tight">
-        {icon && (
-          <IconTile size="sm" tone={tone}>
-            {icon}
-          </IconTile>
-        )}
-        {title}
-      </h2>
+      {icon ? (
+        <SectionTitle icon={icon} tone={tone}>
+          {title}
+        </SectionTitle>
+      ) : (
+        <h2 className="font-display text-base font-semibold tracking-tight">{title}</h2>
+      )}
       {tabs.length > 1 && (
         <div className="mt-3">
           <Segmented label={`${title} breakdown`} items={tabs.map((t) => ({ key: t.href, label: t.label, href: t.href }))} value={tabs.find((t) => t.active)?.href ?? ""} />

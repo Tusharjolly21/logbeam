@@ -9,6 +9,8 @@ import { PersonAvatar } from "@/components/team/avatars";
 import { RolePicker, type RoleOption } from "@/components/team/role-picker";
 import { SeatMeter } from "@/components/team/seat-meter";
 import { changeRole, inviteMember, leaveWorkspace, removeMember, resendInvite, revokeInvite, transferOwnership, type MemberActionState } from "./actions";
+import { MailIcon, PeopleIcon } from "@/components/icons";
+import { SectionTitle } from "@/components/section-title";
 
 export interface MemberRowData {
   userId: string;
@@ -85,7 +87,7 @@ export function TeamView({ workspaceName, members, invites, inviteRoles, seats, 
       <div className="grid items-start gap-5 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="space-y-5">
           <section className="card p-5">
-            <h2 className="font-display text-base font-semibold tracking-tight">Team</h2>
+            <SectionTitle icon={<PeopleIcon />} tone="blue">Team</SectionTitle>
             <div className="mt-3">
               <Segmented
                 label="Team list"
@@ -207,7 +209,7 @@ function InviteComposer({ roles, members, pending, limit, onSent }: { roles: Rol
 
   return (
     <section className="card p-5">
-      <h2 className="font-display text-base font-semibold tracking-tight">Invite people</h2>
+      <SectionTitle icon={<MailIcon />}>Invite people</SectionTitle>
       <p className="mt-1 text-xs leading-relaxed text-muted">They get an email with a link that works for 7 days.</p>
       {full ? (
         <div className="mt-4 rounded-xl border border-warning/35 bg-warning/10 px-3.5 py-3 text-sm">

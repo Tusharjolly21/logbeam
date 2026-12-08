@@ -4,6 +4,7 @@ import { Logo } from "./logo";
 import { Skeleton } from "./skeleton";
 import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./user-menu";
+import { IconTile } from "./icon-tile";
 
 /**
  * Top bar shared by every signed-in page. It sticks to the top and blurs what scrolls under it.
@@ -46,10 +47,17 @@ export function PageContainer({ children, width = "max-w-6xl" }: { children: Rea
 }
 
 /** Title block for pages that are not a site section (billing, AI access, add a site). */
-export function PageTitle({ title, children }: { title: string; children?: ReactNode }) {
+export function PageTitle({ title, icon, children }: { title: string; /** A line icon on a tile before the title. */ icon?: ReactNode; children?: ReactNode }) {
   return (
     <div className="mb-6">
-      <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight">{title}</h1>
+      <h1 className="flex items-center gap-3 font-display text-[1.75rem] font-semibold leading-tight tracking-tight">
+        {icon && (
+          <IconTile size="lg" tone="accent">
+            {icon}
+          </IconTile>
+        )}
+        {title}
+      </h1>
       {children && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">{children}</p>}
     </div>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { BRAND_ICON_DATA } from "./brand-icons.generated";
-import { brandIcon, type BrandId } from "./brands";
+import { brandForCompany, brandIcon, type BrandId } from "./brands";
 import { faviconSource, fetchFavicon, remoteIconsEnabled } from "./fetch";
 import { faviconUrl, rowIcon, siteDomain } from "./resolve";
 
@@ -161,5 +161,19 @@ describe("remoteIconsEnabled", () => {
   it("is on unless switched off", () => {
     expect(remoteIconsEnabled({})).toBe(true);
     expect(remoteIconsEnabled({ LOGBEAM_REMOTE_ICONS: "off" })).toBe(false);
+  });
+});
+
+describe("brandForCompany", () => {
+  it("finds the logo of every company that runs a known AI crawler, ignoring case", () => {
+    expect(brandForCompany("OpenAI")).toBe("chatgpt");
+    expect(brandForCompany("Anthropic")).toBe("anthropic");
+    expect(brandForCompany(" meta ")).toBe("meta");
+    expect(brandForCompany("ByteDance")).toBe("bytedance");
+  });
+
+  it("has none for a company whose logo is not bundled", () => {
+    expect(brandForCompany("Common Crawl")).toBeNull();
+    expect(brandForCompany("")).toBeNull();
   });
 });

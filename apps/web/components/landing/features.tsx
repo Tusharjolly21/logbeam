@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Tone } from "@/lib/dashboard/marks";
-import { MORE_FEATURES, type IconName } from "@/lib/marketing/content";
+import { MORE_FEATURES, PAYMENT_PROVIDERS, type IconName, type NamedTool } from "@/lib/marketing/content";
+import { BrandChip } from "../brand-chip";
 import { IconTile } from "../icon-tile";
 import { Icon } from "./icon";
 import { AskAiVisual, CrawlerVisual, FunnelVisual, PrivacyVisual, RealtimeVisual, RevenueVisual, TeamVisual } from "./feature-visuals";
@@ -14,6 +15,7 @@ function Feature({
   title,
   children,
   visual,
+  logos,
   className = "",
 }: {
   icon: IconName;
@@ -22,6 +24,8 @@ function Feature({
   title: string;
   children: ReactNode;
   visual: ReactNode;
+  /** Products the feature works with, shown as logo chips under the text. */
+  logos?: readonly NamedTool[];
   className?: string;
 }) {
   return (
@@ -34,6 +38,13 @@ function Feature({
       </div>
       <h3 className="mt-4 font-display text-xl font-semibold tracking-tight">{title}</h3>
       <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">{children}</p>
+      {logos && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {logos.map((l) => (
+            <BrandChip key={l.label} id={l.id} label={l.label} />
+          ))}
+        </div>
+      )}
       {visual}
     </article>
   );
@@ -61,7 +72,7 @@ export function Features() {
           </Reveal>
 
           <Reveal className="lg:col-span-2">
-            <Feature icon="coin" tone="green" kicker="Revenue" title="Know which channel pays" visual={<RevenueVisual />}>
+            <Feature icon="coin" tone="green" kicker="Revenue" title="Know which channel pays" visual={<RevenueVisual />} logos={PAYMENT_PROVIDERS}>
               Connect Stripe, Dodo Payments or Polar. Every sale and refund is tied to the visit that earned it.
             </Feature>
           </Reveal>

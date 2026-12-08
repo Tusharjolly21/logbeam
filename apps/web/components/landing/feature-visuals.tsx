@@ -3,8 +3,9 @@
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import type { BrandId } from "@/lib/icons/brands";
-import { PRIVACY_POINTS } from "@/lib/marketing/content";
+import { AI_CLIENTS, PRIVACY_POINTS } from "@/lib/marketing/content";
 import { Avatar } from "../avatar";
+import { BrandChip } from "../brand-chip";
 import { GlobeIcon } from "../icons";
 import { BrandGlyph } from "../row-glyph";
 import { useOnScreen, useTicker } from "./reveal";
@@ -169,11 +170,11 @@ const CHANNELS: readonly { label: string; brand: BrandId | null; cents: number }
   { label: "Hacker News", brand: "hackernews", cents: 164_000 },
   { label: "Direct / none", brand: null, cents: 92_000 },
 ];
-const SALES = [
-  { amount: "$29", from: "Google" },
-  { amount: "$15", from: "ChatGPT" },
-  { amount: "$49", from: "Hacker News" },
-] as const;
+const SALES: readonly { amount: string; from: string; brand: BrandId }[] = [
+  { amount: "$29", from: "Google", brand: "google" },
+  { amount: "$15", from: "ChatGPT", brand: "chatgpt" },
+  { amount: "$49", from: "Hacker News", brand: "hackernews" },
+];
 
 /** Revenue per channel, with a new sale popping in from the top every few seconds. */
 export function RevenueVisual() {
@@ -197,7 +198,9 @@ export function RevenueVisual() {
             className="inline-flex items-center gap-2 rounded-full bg-[color-mix(in_srgb,var(--good)_12%,transparent)] px-3 py-1 text-xs font-medium text-good"
           >
             New purchase <span className="tabular font-semibold">{current.amount}</span>
-            <span className="text-muted">from {current.from}</span>
+            <span className="inline-flex items-center gap-1 text-muted">
+              from <BrandGlyph id={current.brand} size={13} /> {current.from}
+            </span>
           </motion.div>
         </AnimatePresence>
       </div>
@@ -222,11 +225,11 @@ export function RevenueVisual() {
 
 /* ---------------------------------------------------------------- AI crawlers */
 
-const BOTS: readonly { name: string; owner: string; purpose: string; hits: number }[] = [
-  { name: "GPTBot", owner: "OpenAI", purpose: "Training", hits: 1840 },
-  { name: "ClaudeBot", owner: "Anthropic", purpose: "Training", hits: 1320 },
-  { name: "PerplexityBot", owner: "Perplexity", purpose: "Indexing", hits: 960 },
-  { name: "OAI-SearchBot", owner: "OpenAI", purpose: "Indexing", hits: 610 },
+const BOTS: readonly { name: string; owner: string; brand: BrandId; purpose: string; hits: number }[] = [
+  { name: "GPTBot", owner: "OpenAI", brand: "chatgpt", purpose: "Training", hits: 1840 },
+  { name: "ClaudeBot", owner: "Anthropic", brand: "anthropic", purpose: "Training", hits: 1320 },
+  { name: "PerplexityBot", owner: "Perplexity", brand: "perplexity", purpose: "Indexing", hits: 960 },
+  { name: "OAI-SearchBot", owner: "OpenAI", brand: "chatgpt", purpose: "Indexing", hits: 610 },
 ];
 
 /** AI crawler visits per bot; the counts tick up while on screen. */
@@ -243,8 +246,11 @@ export function CrawlerVisual() {
       {BOTS.map((b, i) => (
         <li key={b.name}>
           <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
-            <span className="min-w-0 truncate">
-              <span className="font-medium">{b.name}</span> <span className="text-xs text-muted">{b.owner}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <BrandGlyph id={b.brand} size={15} />
+              <span className="truncate">
+                <span className="font-medium">{b.name}</span> <span className="text-xs text-muted">{b.owner}</span>
+              </span>
             </span>
             <span className="tabular text-xs text-muted">{counts[i]!.toLocaleString("en")}</span>
           </div>
@@ -303,10 +309,8 @@ export function AskAiVisual() {
     <div ref={ref} className="mt-6 space-y-3 text-sm" aria-label="Example conversation with an AI assistant">
       <div className="flex flex-wrap items-center gap-2 pb-1 text-xs text-muted">
         Works with
-        {["Claude", "Claude Code", "Cursor", "any MCP client"].map((c) => (
-          <span key={c} className="chip">
-            {c}
-          </span>
+        {AI_CLIENTS.map((c) => (
+          <BrandChip key={c.label} id={c.id} label={c.label} />
         ))}
       </div>
       <AnimatePresence mode="popLayout" initial={false}>

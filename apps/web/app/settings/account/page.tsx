@@ -8,17 +8,19 @@ import { siteStore } from "@/lib/sites";
 import { ROLE_LABEL } from "@/lib/teams-core";
 import { DeleteAccountPanel, PasswordForm, ProfileForm, type DeletionBlockerView } from "./account-forms";
 import { ResendVerification } from "./resend-verification";
+import { LayersIcon, LockIcon } from "@/components/icons";
+import { SectionTitle } from "@/components/section-title";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Account · LogBeam" };
 
-function Section({ title, hint, children, tone, className = "" }: { title?: string; hint?: string; children: React.ReactNode; tone?: "danger"; className?: string }) {
+function Section({ title, icon, hint, children, tone, className = "" }: { title?: string; icon?: React.ReactNode; hint?: string; children: React.ReactNode; tone?: "danger"; className?: string }) {
   return (
     <section className={`card p-5 ${tone === "danger" ? "!border-critical/25" : ""} ${className}`}>
       {title && (
         <div className="mb-4">
-          <h2 className="font-display text-base font-semibold tracking-tight">{title}</h2>
-          {hint && <p className="mt-1 text-xs leading-relaxed text-muted">{hint}</p>}
+          {icon ? <SectionTitle icon={icon}>{title}</SectionTitle> : <h2 className="font-display text-base font-semibold tracking-tight">{title}</h2>}
+          {hint && <p className={`mt-1 text-xs leading-relaxed text-muted ${icon ? "sm:pl-[2.375rem]" : ""}`}>{hint}</p>}
         </div>
       )}
       {children}
@@ -90,7 +92,7 @@ export default async function AccountPage() {
             </Section>
 
             {workspaces.length > 0 && (
-              <Section title="Your workspaces" hint="Everywhere you belong. Switch between them from the account menu.">
+              <Section title="Your workspaces" icon={<LayersIcon />} hint="Everywhere you belong. Switch between them from the account menu.">
                 <div className="tray overflow-x-auto">
                   <table className="dtable min-w-[480px]">
                     <thead>
@@ -124,7 +126,7 @@ export default async function AccountPage() {
             )}
           </div>
 
-          <Section title="Password" hint="Changing it signs you out everywhere else. You stay signed in here.">
+          <Section title="Password" icon={<LockIcon />} hint="Changing it signs you out everywhere else. You stay signed in here.">
             <PasswordForm email={user.email} />
           </Section>
         </div>

@@ -10,13 +10,17 @@ import { BarList } from "./bar-list";
 import { dimensionMark } from "./dimension-mark";
 import { Drawer } from "./drawer";
 import { VisitorAvatar } from "./visitor-avatar";
+import { BoltIcon, ChartIcon, ClockIcon, FileIcon, GlobeIcon, LinkIcon, MonitorIcon } from "./icons";
+import { SectionTitle } from "./section-title";
 
 const toBars = (rows: EventRow[]) => rows.map((r) => ({ key: r.key, visitors: r.visitors, count: r.events }));
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   return (
     <section className="card p-4">
-      <h3 className="font-display text-sm font-semibold tracking-tight">{title}</h3>
+      <SectionTitle as="h3" size="sm" icon={icon}>
+        {title}
+      </SectionTitle>
       {children}
     </section>
   );
@@ -85,31 +89,33 @@ export function EventDrawer({
       closeHref={closeHref}
       header={
         <>
-          <h2 className="truncate font-display text-base font-semibold tracking-tight">{name}</h2>
+          <SectionTitle icon={<BoltIcon />} tone="green" className="[&>span]:truncate">
+            {name}
+          </SectionTitle>
           <p className="text-xs text-muted">
             {formatCount(detail.events)} {detail.events === 1 ? "event" : "events"} · {formatCount(detail.visitors)} {detail.visitors === 1 ? "visitor" : "visitors"}
           </p>
         </>
       }
     >
-      <Section title="Over time">
+      <Section title="Over time" icon={<ChartIcon />}>
         <MiniBars series={detail.series} interval={interval} />
       </Section>
-      <Section title="Pages">
+      <Section title="Pages" icon={<FileIcon />}>
         <BarList rows={toBars(detail.pages)} keyLabel="Page" emptyLabel="(unknown)" countLabel="Events" tone="green" />
       </Section>
-      <Section title="Sources">
+      <Section title="Sources" icon={<LinkIcon />}>
         <p className="mt-1 text-xs text-muted">Where the visits with this event came from: each visit counts once, under the source of its first page view.</p>
         <BarList rows={toBars(detail.sources)} keyLabel="Source" emptyLabel="Direct / none" countLabel="Events" tone="red" mark={(k) => dimensionMark("source", k, { remote })} />
       </Section>
       {/* Full width, like the lists above: side by side, two number columns leave no room for the names. */}
-      <Section title="Devices">
+      <Section title="Devices" icon={<MonitorIcon />}>
         <BarList rows={toBars(detail.devices)} keyLabel="Device" emptyLabel="(unknown)" countLabel="Events" tone="purple" label={(k) => dimensionLabel("device", k)} mark={(k) => dimensionMark("device", k, { remote })} />
       </Section>
-      <Section title="Countries">
+      <Section title="Countries" icon={<GlobeIcon />}>
         <BarList rows={toBars(detail.countries)} keyLabel="Country" emptyLabel="(unknown)" countLabel="Events" tone="teal" label={(k) => dimensionLabel("country", k)} />
       </Section>
-      <Section title="Recent">
+      <Section title="Recent" icon={<ClockIcon />}>
         {detail.recent.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted">None in this period</p>
         ) : (

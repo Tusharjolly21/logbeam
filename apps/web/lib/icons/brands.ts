@@ -7,6 +7,30 @@ export function brandIcon(id: BrandId): BrandIconData {
   return BRAND_ICON_DATA[id];
 }
 
+/** Names the product mentions whose logo is not bundled (Simple Icons has none): drawn as a monogram. */
+export type MonogramId = "dodo" | "polar";
+
+/** Anything that can be shown with a mark: a bundled logo or a monogram. */
+export type MarkId = BrandId | MonogramId;
+
+/** Companies that run AI crawlers (as services/crawlerd names them), by the logo that stands for them. */
+const COMPANIES: Readonly<Record<string, BrandId>> = {
+  openai: "chatgpt",
+  anthropic: "anthropic",
+  perplexity: "perplexity",
+  meta: "meta",
+  amazon: "amazon",
+  apple: "apple",
+  bytedance: "bytedance",
+  duckduckgo: "duckduckgo",
+  google: "google",
+};
+
+/** The logo of a company by its name, or null when none is bundled. */
+export function brandForCompany(name: string): BrandId | null {
+  return COMPANIES[name.trim().toLowerCase()] ?? null;
+}
+
 /**
  * Hosts a brand is known by. A host matches when it is one of these or a subdomain of one, so
  * "out.reddit.com" is Reddit. Order matters: the first match wins, which is why Gemini (a
