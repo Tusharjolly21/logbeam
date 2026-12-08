@@ -70,6 +70,14 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
 
   const ranges = ["24h", "today", "yesterday", "7d", "30d", "90d"].map((range) => resolveRange({ range }, now));
 
+  it("AI referrals by assistant and landing page", async () => {
+    const range = resolveRange({ range: "90d" }, now);
+    const rows = await memory.aiReferrals(SITE, range, 500);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(await ch.aiReferrals(SITE, range, 500)).toEqual(rows);
+    expect(await ch.aiReferrals(SITE, range, 3)).toEqual(rows.slice(0, 3));
+  });
+
   it.each(ranges.map((r) => [r.preset, r] as const))("summary and engagement over %s", async (_name, range) => {
     expect(await ch.summary(SITE, range)).toEqual(await memory.summary(SITE, range));
     expect(await ch.engagement(SITE, range)).toEqual(await memory.engagement(SITE, range));
@@ -90,6 +98,7 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
       expect(series.length).toBeGreaterThan(0);
       expect(await ch.series(SITE, range, now)).toEqual(series);
       for (const d of ["page", "source", "entry_page", "exit_page", "country"] as const) expect(await ch.breakdown(SITE, range, d, 30), d).toEqual(await memory.breakdown(SITE, range, d, 30));
+      expect(await ch.aiReferrals(SITE, range, 50)).toEqual(await memory.aiReferrals(SITE, range, 50));
       const filters: Filter[] = [{ dimension: "source", value: "" }];
       expect(await ch.summary(SITE, range, filters)).toEqual(await memory.summary(SITE, range, filters));
       expect(await ch.sessions(SITE, range, 200, 0)).toEqual(await memory.sessions(SITE, range, 200, 0));

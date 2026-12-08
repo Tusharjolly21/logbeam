@@ -55,4 +55,11 @@ describe.skipIf(!url)("ClickHouseCrawlerStats matches MemoryCrawlerStats", () =>
     expect(expected.series.length).toBeGreaterThan(0);
     expect(await ch.report(SITE, range, previous, filter, now)).toEqual(expected);
   });
+
+  it.each(ranges)("pages over %s", async (_label, range) => {
+    const expected = await memory.pages(SITE, range, 500);
+    expect(expected.length).toBeGreaterThan(0);
+    expect(await ch.pages(SITE, range, 500)).toEqual(expected);
+    expect(await ch.pages(SITE, range, 5)).toEqual(expected.slice(0, 5));
+  });
 });

@@ -18,7 +18,7 @@ import { ATTRIBUTION_LOOKBACK_DAYS, BUYER_DIMENSIONS, type AttributionBy, type A
 import { parseProps } from "./props";
 import { sessionEventsSql, sessionsSql } from "./sessions-sql";
 import type { Engagement } from "./sessions";
-import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalDetail, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
+import type { AiReferralRow, AiReferralStats, ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalDetail, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
 import { DEFAULT_VISITOR_SORT, type VisitorSort } from "./visitor-sort";
 
 /**
@@ -172,7 +172,7 @@ function propVisitCondition(f: Filter, i: number): string {
   return `countIf(${filterPredicate(value, positive, i)}) ${isNegated(f.op) ? "= 0" : "> 0"}`;
 }
 
-export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats {
+export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -250,6 +250,24 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
     const extra = { limit, ...filterValues(filters), ...(dimension === "ai_source" ? { ai: [...AI_HOSTS] } : {}) };
     const rows = await this.rows<{ key: string; pageviews: string; visitors: string }>(query, params(siteId, range, extra));
     return rows.map((r) => ({ key: r.key, pageviews: Number(r.pageviews), visitors: Number(r.visitors) }));
+  }
+
+  async aiReferrals(siteId: string, range: DateRange, limit: number): Promise<AiReferralRow[]> {
+    // One argMin over the pair, so the host and the path come from the same first page view even on a tie.
+    const rows = await this.rows<{ host: string; path: string; visitors: string; pageviews: string }>(
+      `SELECT entry.1 AS host, entry.2 AS path, count() AS visitors, sum(pv) AS pageviews FROM (
+         SELECT toDate(ts, {tz:String}) AS d, visitor_id,
+                argMin((${SOURCE}, path), ts) AS entry,
+                uniqExact(event_id) AS pv
+         FROM ${this.table} WHERE ${WHERE}
+         GROUP BY d, visitor_id
+       )
+       WHERE arrayExists(h -> entry.1 = h OR endsWith(entry.1, concat('.', h)), {ai:Array(String)})
+       GROUP BY host, path ORDER BY visitors DESC, pageviews DESC, host ASC, path ASC
+       LIMIT {limit:UInt32}`,
+      params(siteId, range, { limit, ai: [...AI_HOSTS] }),
+    );
+    return rows.map((r) => ({ host: r.host, path: r.path, visitors: Number(r.visitors), pageviews: Number(r.pageviews) }));
   }
 
   /** Each page view grouped by its own value. Visitors summed per day like everywhere else. */

@@ -1,7 +1,7 @@
 import { clickHouseClient, type ClickHouseClient } from "../clickhouse-client";
 import type { DateRange } from "../range";
 import { fillCrawlerSeries } from "./series";
-import { isPurpose, ROW_LIMIT, type CrawlerFilter, type CrawlerReport, type CrawlerStats, type Purpose } from "./types";
+import { isPurpose, ROW_LIMIT, type CrawlerFilter, type CrawlerPageRow, type CrawlerReport, type CrawlerStats, type Purpose } from "./types";
 
 const ts = (d: Date) => d.toISOString().replace("T", " ").replace("Z", "");
 
@@ -77,5 +77,19 @@ export class ClickHouseCrawlerStats implements CrawlerStats {
         .filter((r) => isPurpose(r.purpose))
         .map((r) => ({ host: r.host, path: r.path, provider: r.provider, crawler: r.crawler, purpose: r.purpose as Purpose, lastSeen: new Date(Number(r.last_seen_ms)).toISOString(), requests: Number(r.requests) })),
     };
+  }
+
+  async pages(siteId: string, range: DateRange, limit: number): Promise<CrawlerPageRow[]> {
+    // Ordered like MemoryCrawlerStats: plain byte order on strings, so both agree on ties.
+    const rows = await this.rows<{ path: string; provider: string; purpose: string; requests: string }>(
+      `SELECT path, provider, purpose, uniqExact(event_id) AS requests
+       FROM crawler_requests
+       WHERE site_id = {site:String} AND ts >= {from:DateTime64(3, 'UTC')} AND ts < {to:DateTime64(3, 'UTC')}
+       GROUP BY path, provider, purpose
+       ORDER BY requests DESC, path, provider, purpose
+       LIMIT {limit:UInt32}`,
+      { site: siteId, from: ts(range.start), to: ts(range.end), limit },
+    );
+    return rows.filter((r) => isPurpose(r.purpose)).map((r) => ({ path: r.path, provider: r.provider, purpose: r.purpose as Purpose, requests: Number(r.requests) }));
   }
 }

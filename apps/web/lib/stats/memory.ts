@@ -16,7 +16,7 @@ import { SESSION_GAP_SECONDS, sessionize, summarizeSessions, type Engagement } f
 import { paymentProps } from "../revenue/props";
 import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
 import { ATTRIBUTION_LOOKBACK_DAYS, BUYER_DIMENSIONS, type AttributionBy, type AttributionDetail, type AttributionRow, type BuyerDimension, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
-import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalDetail, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
+import type { AiReferralRow, AiReferralStats, ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalDetail, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
 import { DEFAULT_VISITOR_SORT, type VisitorSort } from "./visitor-sort";
 import { bucketStart, localDayKey } from "../timezone";
 
@@ -77,7 +77,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per day (in the range's time zone) summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats {
+export class MemoryStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats {
   constructor(private readonly events: StoredEvent[]) {}
 
   private select(siteId: string, range: Pick<DateRange, "start" | "end">, type = "pageview"): StoredEvent[] {
@@ -133,6 +133,21 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
     if (attribution === "event") return rank(byEvent(views, read, range.timeZone), limit);
     const rows = byVisitDay(visits, read, attribution === "entry" ? "first" : "last", range.timeZone);
     return rank(dimension === "ai_source" ? rows.filter((r) => isAiHost(r.key)) : rows, limit);
+  }
+
+  async aiReferrals(siteId: string, range: DateRange, limit: number): Promise<AiReferralRow[]> {
+    const rows = new Map<string, AiReferralRow>();
+    for (const evs of groupBy(this.select(siteId, range, "pageview"), visitKey(range.timeZone)).values()) {
+      const entry = pickView(evs, "first");
+      const host = READ.source(entry);
+      if (host === "" || !isAiHost(host)) continue;
+      const key = `${host}\u0000${entry.path}`;
+      const row = rows.get(key) ?? { host, path: entry.path, visitors: 0, pageviews: 0 };
+      row.visitors += 1;
+      row.pageviews += new Set(evs.map((e) => e.event_id)).size;
+      rows.set(key, row);
+    }
+    return [...rows.values()].sort((a, b) => b.visitors - a.visitors || b.pageviews - a.pageviews || compare(a.host, b.host) || compare(a.path, b.path)).slice(0, limit);
   }
 
   async engagement(siteId: string, range: DateRange, filters: readonly Filter[] = []): Promise<Engagement> {

@@ -213,5 +213,25 @@ export interface SessionStats {
   sessions(siteId: string, range: DateRange, limit: number, offset: number, visitorId?: string): Promise<SessionRow[]>;
 }
 
+/** Visits from one AI assistant that started on one page. */
+export interface AiReferralRow {
+  /** The referrer host, an AI assistant's (see ai-sources.ts), e.g. "chatgpt.com". */
+  host: string;
+  /** Path of the visit's first page view: the page the assistant linked to. */
+  path: string;
+  /** Visits (visitor-days), the same unit as the Sources breakdown. */
+  visitors: number;
+  /** Distinct page views in those visits. */
+  pageviews: number;
+}
+
+export interface AiReferralStats {
+  /**
+   * Visits whose first page view came from an AI assistant, by assistant host and landing page, ranked by visits,
+   * then page views, then host and path. At most `limit` rows.
+   */
+  aiReferrals(siteId: string, range: DateRange, limit: number): Promise<AiReferralRow[]>;
+}
+
 /** Everything the dashboard reads. Both adapters implement all of it. */
-export type AnalyticsStore = StatsSource & EventStats & GoalStats & FunnelStats & EngagementStats & ActivityStats & VisitorStats & SessionStats & RevenueStats & PathStats & VitalsStats & ScrollStats;
+export type AnalyticsStore = StatsSource & AiReferralStats & EventStats & GoalStats & FunnelStats & EngagementStats & ActivityStats & VisitorStats & SessionStats & RevenueStats & PathStats & VitalsStats & ScrollStats;
