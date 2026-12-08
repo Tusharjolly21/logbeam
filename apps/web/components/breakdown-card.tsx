@@ -2,7 +2,7 @@ import { hrefWith, type SearchParams } from "@/lib/dashboard/href";
 import { countryName, dimensionLabel } from "@/lib/dashboard/labels";
 import type { Panel, PanelTab } from "@/lib/dashboard/panels";
 import type { Row } from "@/lib/stats";
-import { filterFor, filterParam, filterValueParam } from "@/lib/stats/filters";
+import { filterFor, filterPatch } from "@/lib/stats/filters";
 import type { Tone } from "@/lib/dashboard/marks";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import type { ReactNode } from "react";
@@ -62,10 +62,7 @@ export function BreakdownCard({
     active: t === tab,
   }));
   const icons = remoteIconsEnabled();
-  const filterHref = (key: string) => {
-    const f = filterFor(tab.dimension, key);
-    return hrefWith(basePath, params, { [filterParam(f.dimension)]: filterValueParam(f.value) });
-  };
+  const filterHref = (key: string) => hrefWith(basePath, params, filterPatch(filterFor(tab.dimension, key)));
   return (
     <Card title={panel.title} tabs={tabs} icon={PANEL_ICON[panel.id]} tone={PANEL_TONE[panel.id]}>
       {tab.dimension === "country" && rows.length > 0 && (

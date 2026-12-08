@@ -1,7 +1,7 @@
 import { formatLocalDate, localDayKey, localFields } from "../timezone";
 import type { DateRange } from "../range";
 import { DIMENSIONS, type Dimension } from "../stats/dimensions";
-import type { Filter } from "../stats/filters";
+import { isContains, type Filter } from "../stats/filters";
 import type { EngagementStats, EventStats, StatsSource } from "../stats/types";
 import { toCsv } from "./csv";
 import type { ZipEntry } from "./zip";
@@ -68,7 +68,7 @@ export async function buildExport(stats: ExportStats, input: ExportInput): Promi
       name: "summary.csv",
       csv: toCsv(
         ["site", "from", "to", "filters", "visitors", "pageviews", "visits", "bounce rate (%)", "visit duration (s)"],
-        [[input.domain, firstDay(range), lastDay(range), filters.map((f) => `${f.dimension}=${f.value || "(none)"}`).join("; "), summary.visitors, summary.pageviews, engagement.sessions, bounceRate, engagement.medianDurationSeconds]],
+        [[input.domain, firstDay(range), lastDay(range), filters.map(describeFilter).join("; "), summary.visitors, summary.pageviews, engagement.sessions, bounceRate, engagement.medianDurationSeconds]],
       ),
     },
     {
@@ -88,4 +88,10 @@ export async function buildExport(stats: ExportStats, input: ExportInput): Promi
 export function exportFileName(domain: string, range: DateRange): string {
   const safe = domain.replace(/[^A-Za-z0-9.-]/g, "_");
   return `logbeam-${safe}-${firstDay(range)}-to-${lastDay(range)}.zip`;
+}
+
+/** "source=(none)", "country!=IN", "page~blog", "page!~blog": one filter in the summary file. */
+export function describeFilter(f: Filter): string {
+  const op = { is: "=", is_not: "!=", contains: "~", not_contains: "!~" }[f.op ?? "is"];
+  return `${f.dimension}${op}${isContains(f.op) ? f.value : f.value || "(none)"}`;
 }

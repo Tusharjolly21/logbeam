@@ -3,7 +3,7 @@ import { resolveRange } from "../range";
 import { toCsv } from "./csv";
 import { handleExport } from "./handler";
 import { exportHref } from "./link";
-import { buildExport, exportFileName, ROW_LIMIT, type ExportStats } from "./report";
+import { buildExport, describeFilter, exportFileName, ROW_LIMIT, type ExportStats } from "./report";
 import { crc32, zip } from "./zip";
 
 const NOW = new Date("2026-12-08T10:00:00Z");
@@ -133,5 +133,17 @@ describe("exportHref", () => {
     expect(exportHref("s1", { range: "custom", from: "2026-11-01", to: "2026-11-30", f_country: "DE", sources: "utm_source", event_detail: "signup" })).toBe(
       "/api/sites/s1/export?f_country=DE&from=2026-11-01&range=custom&to=2026-11-30",
     );
+    expect(exportHref("s1", { fn_country: "DE", fc_page: "blog", fnc_page: "draft" })).toBe("/api/sites/s1/export?fc_page=blog&fn_country=DE&fnc_page=draft");
+  });
+});
+
+describe("describeFilter", () => {
+  it("writes each operator in a short form", () => {
+    expect([
+      describeFilter({ dimension: "source", value: "" }),
+      describeFilter({ dimension: "country", op: "is_not", value: "DE" }),
+      describeFilter({ dimension: "page", op: "contains", value: "blog" }),
+      describeFilter({ dimension: "page", op: "not_contains", value: "draft" }),
+    ]).toEqual(["source=(none)", "country!=DE", "page~blog", "page!~draft"]);
   });
 });

@@ -165,6 +165,13 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
       [{ dimension: "country", value: await top("country") }, { dimension: "device", value: await top("device") }],
       [{ dimension: "utm_source", value: await top("utm_source") }, { dimension: "page", value: await top("page") }],
       [{ dimension: "browser", value: "No such browser" }],
+      [{ dimension: "source", op: "is_not", value: await top("source") }],
+      [{ dimension: "source", op: "is_not", value: "" }],
+      [{ dimension: "page", op: "is_not", value: await top("page") }],
+      [{ dimension: "page", op: "contains", value: (await top("page", 1)).slice(1, 4).toUpperCase() }],
+      [{ dimension: "entry_page", op: "not_contains", value: "doc" }, { dimension: "exit_page", op: "contains", value: "/" }],
+      [{ dimension: "country", op: "is_not", value: await top("country") }, { dimension: "page", op: "not_contains", value: "pricing" }],
+      [{ dimension: "source", op: "contains", value: "GOOGLE" }],
     ];
     for (const filters of sets) {
       const label = JSON.stringify(filters);
