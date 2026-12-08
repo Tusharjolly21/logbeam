@@ -56,7 +56,7 @@ describe("createClickHouseUsage", () => {
     expect(await usage.countEvents("w1", new Date("2026-12-01T00:00:00Z"), new Date("2027-01-01T00:00:00Z"))).toBe(1234);
     expect(seen[0]!.q).toBe(USAGE_SQL);
     expect(USAGE_SQL).toContain("uniqExact(event_id)");
-    expect(USAGE_SQL).toContain("type != 'vitals'");
+    expect(USAGE_SQL).toContain("type NOT IN ('vitals', 'scroll')");
     expect(seen[0]!.p).toEqual({ sites: ["s1", "s2"], start: "2026-12-01 00:00:00.000", end: "2027-01-01 00:00:00.000" });
   });
 

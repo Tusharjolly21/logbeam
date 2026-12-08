@@ -5,6 +5,7 @@ All notable changes to `@logbeam/script`. The package follows [semantic versioni
 ## Unreleased
 
 - Web vitals add-on: `vitals.js` for the script tag and `trackVitals()` for npm send LCP, INP, CLS, FCP and TTFB as one `web_vitals` event per page load.
+- Scroll depth add-on: `scroll.js` for the script tag and `trackScroll()` for npm send how far down each page the visitor got as a `scroll_depth` event.
 - Outbound link clicks (`outbound_click`) and file downloads (`file_download`) are recorded automatically, with the link as `url` (no query string or fragment). Turn off with `trackLinks: false` or `data-links="false"`. Also exported: `trackLinks()` and `linkEvent()`.
 - The script-tag build now targets ES2020 (every browser released since 2020), which keeps it under 2 KB gzipped.
 

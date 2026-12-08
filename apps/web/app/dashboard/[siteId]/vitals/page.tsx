@@ -10,7 +10,7 @@ import { formatCount } from "@/lib/format";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import { resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
-import { vitalsScriptUrl } from "@/lib/sites-core";
+import { addonScriptUrl } from "@/lib/sites-core";
 import { getStatsSource } from "@/lib/stats";
 import { formatVital, isVitalMetric, rate, VITAL_METRICS, VITAL_NAMES, type VitalMetric, type VitalsDimension, type VitalsRow } from "@/lib/stats/vitals";
 import { loadVitalsReport, type VitalsReport } from "@/lib/vitals/report";
@@ -91,7 +91,7 @@ export default async function VitalsPage({ params, searchParams }: { params: Pro
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load web vitals. Check the server logs.";
   }
   const hrefFor = Object.fromEntries(VITAL_METRICS.map((m) => [m, hrefWith(basePath, query, { metric: m === "lcp" ? null : m })])) as Record<VitalMetric, string>;
-  const snippet = `<script defer src="${vitalsScriptUrl()}"></script>`;
+  const snippet = `<script defer src="${addonScriptUrl("vitals")}"></script>`;
 
   return (
     <>

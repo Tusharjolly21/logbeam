@@ -1,6 +1,5 @@
 import {
-  VITALS_EVENT,
-  VITALS_TYPE,
+  ADDON_EVENTS,
   parseUserAgent,
   privateVisitorId,
   sanitizeUrl,
@@ -32,7 +31,8 @@ export interface EventRow {
   event_id: string;
   site_id: string;
   ts: string;
-  type: IncomingEvent["type"] | RevenueEventType | typeof VITALS_TYPE;
+  /** Add-on events (web vitals, scroll depth) have their own types, see ADDON_EVENTS. */
+  type: IncomingEvent["type"] | RevenueEventType | string;
   name: string;
   host: string;
   path: string;
@@ -175,8 +175,8 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
       event_id: e.event_id,
       site_id: site.id,
       ts: now.toISOString(),
-      // Web vitals come through as an event but are stored apart, so no traffic report or quota counts them.
-      type: e.type === "event" && e.name === VITALS_EVENT ? VITALS_TYPE : e.type,
+      // Add-on measurements come through as events but are stored apart, so no traffic report or quota counts them.
+      type: e.type === "event" && e.name && Object.hasOwn(ADDON_EVENTS, e.name) ? ADDON_EVENTS[e.name]!.type : e.type,
       name: e.type === "event" ? (e.name ?? "") : e.type === "pageview" ? "page_view" : "identify",
       host: clean.host,
       path: clean.path,

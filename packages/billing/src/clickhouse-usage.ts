@@ -7,12 +7,12 @@ const ts = (d: Date) => d.toISOString().replace("T", " ").replace("Z", "");
 
 /**
  * Billable events = accepted page views, custom events and identifies, pooled over the workspace's sites.
- * Web vitals (type 'vitals') are free: they measure the site, not its traffic.
+ * The add-ons' measurements (types 'vitals' and 'scroll') are free: they measure the site, not its traffic.
  * uniqExact(event_id) makes retried batches free (they keep their event_id) without FINAL.
  * Uses the (site_id, ts) primary key. Replace with a daily rollup when volumes need it.
  */
 export const USAGE_SQL = `SELECT uniqExact(event_id) AS events FROM events
-WHERE site_id IN {sites:Array(String)} AND ts >= {start:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')} AND type != 'vitals'`;
+WHERE site_id IN {sites:Array(String)} AND ts >= {start:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')} AND type NOT IN ('vitals', 'scroll')`;
 
 export function createClickHouseUsage(deps: {
   query: ClickHouseQuery;

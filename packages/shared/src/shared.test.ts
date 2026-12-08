@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayIn, isBot, parseVitals, parseUserAgent, privateVisitorId, sanitizeUrl, validateBatch, validateEvent } from "./index";
+import { dayIn, isBot, parseScroll, parseVitals, parseUserAgent, privateVisitorId, sanitizeUrl, validateBatch, validateEvent } from "./index";
 
 const id = "123e4567-e89b-42d3-a456-426614174000";
 const base = { event_id: id, type: "pageview", url: "https://example.com/a?utm_source=x&token=secret#frag" };
@@ -24,6 +24,12 @@ describe("web vitals", () => {
     expect(parseVitals({ lcp: 1200, cls: 0.05, inp: 80, fcp: 900, ttfb: 120 })).toEqual({ lcp: 1200, cls: 0.05, inp: 80, fcp: 900, ttfb: 120 });
     expect(parseVitals({ ttfb: 0 })).toEqual({ ttfb: 0 });
     for (const bad of [{}, null, [], { lcp: -1 }, { lcp: "1" }, { cls: 101 }, { lcp: 700_000 }, { lcp: 1, plan: "pro" }, { inp: NaN }]) expect(parseVitals(bad), JSON.stringify(bad)).toBeNull();
+  });
+  it("accepts a whole scroll depth percent and nothing else", () => {
+    expect(parseScroll({ depth: 75 })).toEqual({ depth: 75 });
+    for (const bad of [{}, { depth: 101 }, { depth: -1 }, { depth: 50.5 }, { depth: "50" }, { depth: 50, page: "/" }, null]) expect(parseScroll(bad), JSON.stringify(bad)).toBeNull();
+    expect(validateEvent({ ...base, type: "event", name: "scroll_depth", props: { depth: 40 } }).ok).toBe(true);
+    expect(validateEvent({ ...base, type: "event", name: "scroll_depth", props: { depth: 400 } })).toEqual({ ok: false, error: "invalid scroll_depth" });
   });
   it("lets the web_vitals event through only with valid metrics", () => {
     expect(validateEvent({ ...base, type: "event", name: "web_vitals", props: { lcp: 1200 } }).ok).toBe(true);

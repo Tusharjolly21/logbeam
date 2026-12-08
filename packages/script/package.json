@@ -48,6 +48,7 @@
       },
       "./script.js": "./dist/script.js",
       "./vitals.js": "./dist/vitals.js",
+      "./scroll.js": "./dist/scroll.js",
       "./package.json": "./package.json"
     }
   },

@@ -6,7 +6,7 @@ import { CopyButton } from "@/components/copy-button";
 import { InstallCheck } from "@/components/install-check";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { readInstallStatus } from "@/lib/install-status";
-import { scriptUrl } from "@/lib/sites-core";
+import { addonScriptUrl, scriptUrl } from "@/lib/sites-core";
 import { getSiteForPage } from "@/lib/sites";
 import { revenueKeys } from "@/lib/revenue-keys";
 import { shareLinks } from "@/lib/share-links";
@@ -82,6 +82,14 @@ export default async function SiteSettingsPage({
           <dd>{site.mode === "product" ? "Product (anonymous id in the browser)" : "Private (no cookies or storage)"}</dd>
         </dl>
         <p className="mt-4 text-xs leading-relaxed text-muted">The project key is public: it only lets the listed origins send events. It cannot read data.</p>
+        <div className="mt-5 border-t border-line pt-4">
+          <h3 className="text-sm font-medium">Optional add-ons</h3>
+          <p className="mt-1 text-sm text-muted">Add either next to the tracking script. Their measurements don&apos;t count toward your plan&apos;s events.</p>
+          <div className="mt-3 grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
+            <CodeBlock label="Web vitals: page speed for real visitors (Web vitals tab)" text={`<script defer src="${addonScriptUrl("vitals")}"></script>`} />
+            <CodeBlock label="Scroll depth: how far down each page visitors get (Overview)" text={`<script defer src="${addonScriptUrl("scroll")}"></script>`} />
+          </div>
+        </div>
       </section>
 
       <section className={section}>

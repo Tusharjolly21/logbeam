@@ -1,4 +1,6 @@
 /**
+ * Measurements from the optional add-ons (vitals.js, scroll.js), sent through the tracker as events.
+ *
  * Core Web Vitals. The vitals add-on (packages/script, vitals.js) measures them once per page load
  * and sends them through the tracker as the event `web_vitals`, so consent, Do Not Track and Product
  * mode ids work as for any event. The collector stores them under their own type, `vitals`, which
@@ -29,3 +31,27 @@ export function parseVitals(props: unknown): Vitals | null {
   }
   return Object.keys(out).length > 0 ? out : null;
 }
+
+/** The event the scroll add-on sends once per page view: how far down the page the visitor got. */
+export const SCROLL_EVENT = "scroll_depth";
+export const SCROLL_TYPE = "scroll";
+
+/** `{ depth }` with depth a whole percent 0..100, and nothing else; else null. */
+export function parseScroll(props: unknown): { depth: number } | null {
+  if (typeof props !== "object" || props === null || Array.isArray(props)) return null;
+  const keys = Object.keys(props);
+  const depth = (props as Record<string, unknown>).depth;
+  return keys.length === 1 && typeof depth === "number" && Number.isInteger(depth) && depth >= 0 && depth <= 100 ? { depth } : null;
+}
+
+/**
+ * Events from the add-ons, stored under their own type so no traffic report or quota counts them:
+ * the type to store, and the check their properties must pass.
+ */
+export const ADDON_EVENTS: Record<string, { type: string; valid(props: unknown): boolean }> = {
+  [VITALS_EVENT]: { type: VITALS_TYPE, valid: (p) => parseVitals(p) !== null },
+  [SCROLL_EVENT]: { type: SCROLL_TYPE, valid: (p) => parseScroll(p) !== null },
+};
+
+/** Types the add-ons' events are stored as. */
+export const ADDON_TYPES: readonly string[] = [VITALS_TYPE, SCROLL_TYPE];

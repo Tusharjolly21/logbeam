@@ -5,6 +5,7 @@ import { isAiHost } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isNegated, matchesFilter, narrowsViews, PROP, type Filter } from "./filters";
 import { fillEventSeries, fillGoalSeries, fillSeries, fillVitalsSeries } from "./series";
+import { scrollReport, type ScrollReport, type ScrollStats } from "./scroll";
 import { score, p75, VITAL_METRICS, type VitalMetric, type VitalScore, type VitalsDimension, type VitalsPoint, type VitalsRow, type VitalsStats } from "./vitals";
 import { collapseRepeats, nextSteps, topPaths, type NextSteps, type PathAnchor, type PathStats, type TopPath } from "./paths";
 import { pathPatternToRegex } from "../goals/pattern";
@@ -76,7 +77,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per day (in the range's time zone) summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats {
+export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats {
   constructor(private readonly events: StoredEvent[]) {}
 
   private select(siteId: string, range: Pick<DateRange, "start" | "end">, type = "pageview"): StoredEvent[] {
@@ -336,6 +337,15 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
       const { pageviews, visitors } = count(events.filter(goalPredicate(goal)), range.timeZone);
       return { visitors, conversions: pageviews };
     });
+  }
+
+  async scrollDepth(siteId: string, range: DateRange, limit: number): Promise<ScrollReport> {
+    const seen = new Set<string>();
+    const pages = this.select(siteId, range, "scroll")
+      .filter((ev) => !seen.has(ev.event_id) && seen.add(ev.event_id))
+      .map((ev) => ({ path: ev.path, depth: Number(parseProps(ev.props).depth) }))
+      .filter((p) => Number.isInteger(p.depth));
+    return scrollReport(pages, limit);
   }
 
   /** Vitals events in range, each once, with their metrics parsed. */

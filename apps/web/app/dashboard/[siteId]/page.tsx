@@ -6,6 +6,8 @@ import { BreakdownDetails } from "@/components/breakdown-details";
 import { CARD_LIMIT, DETAILS_LIMIT, parseDetails } from "@/lib/dashboard/details";
 import { EventDrawer } from "@/components/event-drawer";
 import { EventsCard } from "@/components/events-card";
+import { ScrollDepthCard } from "@/components/scroll-depth-card";
+import type { ScrollReport } from "@/lib/stats/scroll";
 import { FilterBar } from "@/components/filter-bar";
 import { filterSuggestions } from "@/lib/dashboard/add-filter";
 import { getSegmentStore, type Segment } from "@/lib/segments";
@@ -52,12 +54,13 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   let revenue: ReturnType<typeof revenueKpis> = null;
   let eventDetail: EventDetail | null = null;
   let detailRows: Row[] | null = null;
+  let scroll: ScrollReport | null = null;
   let error: string | null = null;
   try {
     const store = getStatsSource();
     const now = new Date();
     let revenueSummaries;
-    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows] = await Promise.all([
+    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll] = await Promise.all([
       loadOverview(
         store,
         site.id,
@@ -73,6 +76,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
       loadRevenueComparison(store, site.id, range, now),
       eventName ? store.eventDetail(site.id, range, eventName, 10, 20, now) : null,
       details ? store.breakdown(site.id, range, details.tab.dimension, DETAILS_LIMIT, filters) : null,
+      store.scrollDepth(site.id, range, CARD_LIMIT),
     ]);
     // Revenue is not filtered yet, so its tiles would not add up against filtered visitors: hide them while filtering.
     revenue = filters.length > 0 ? null : revenueKpis(revenueSummaries.current, revenueSummaries.previous, overview.summary.visitors, overview.previous.visitors);
@@ -118,7 +122,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         params={query}
         suggestions={overview ? filterSuggestions(overview.breakdowns) : {}}
         segments={{ siteId: site.id, list: segments, canEdit }}
-        note="Custom events, active times and revenue are not filtered yet."
+        note="Custom events, scroll depth, active times and revenue are not filtered yet."
       />
 
       {empty && (
@@ -155,6 +159,8 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
               <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} filterable viewAll />
             ))}
             <EventsCard report={events} params={query} basePath={basePath} />
+            {/* From the optional scroll add-on: only once it sends data. */}
+            {scroll && scroll.all.views > 0 && <ScrollDepthCard report={scroll} />}
           </div>
           <ActiveTimesCard data={activeTimes} />
         </div>
