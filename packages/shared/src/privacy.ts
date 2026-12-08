@@ -57,7 +57,12 @@ export async function privateVisitorId(
   return toHex(sig).slice(0, 32);
 }
 
-const BOT_RE = /bot|crawl|spider|slurp|headless|lighthouse|curl\/|wget|python-requests|httpclient/i;
+/**
+ * Crawlers and bots, headless and automated browsers (Selenium, Puppeteer, Playwright, PhantomJS), link
+ * previews, uptime and speed checkers, and HTTP libraries. Real browsers never send these words.
+ */
+const BOT_RE =
+  /bot|crawl|spider|slurp|headless|lighthouse|curl\/|wget|python-requests|python-urllib|httpclient|httpx|aiohttp|scrapy|go-http-client|node-fetch|axios\/|okhttp|java\/|libwww-perl|phantomjs|selenium|puppeteer|playwright|facebookexternalhit|bingpreview|google-inspectiontool|gtmetrix|pingdom|uptimerobot|statuscake|checkly|postmanruntime|insomnia/i;
 
 export function isBot(userAgent: string | null | undefined): boolean {
   if (!userAgent) return true;

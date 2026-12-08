@@ -1,5 +1,4 @@
 import {
-  isBot,
   parseUserAgent,
   privateVisitorId,
   sanitizeUrl,
@@ -10,6 +9,7 @@ import {
 import { handleRevenue } from "./revenue";
 import { handleServerEvents } from "./server-events";
 import { handleWebhook, isWebhookPath } from "./webhooks";
+import { isSpamReferrer, requestFilter } from "./shield/shield";
 
 export type CollectionMode = "private" | "product";
 
@@ -118,8 +118,9 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
 
   const headers = cors(origin, true);
   const ua = request.headers.get("user-agent") ?? "";
-  // Bots get a quiet success so they do not retry, but nothing is stored.
-  if (isBot(ua)) return json(202, { accepted: 0, receipt_version: 1 }, headers);
+  // Bots and data-center traffic get a quiet success so they do not retry, but nothing is stored (shield/shield.ts).
+  const filtered = requestFilter(request, ua);
+  if (filtered) return json(202, { accepted: 0, receipt_version: 1 }, headers);
 
   const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
   if (deps.allowRequest && !(await deps.allowRequest(site.id, ip))) {
@@ -152,6 +153,9 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
     const clean = sanitizeUrl(e.url);
     // The event must belong to the origin that sent it.
     if (`${new URL(e.url).origin}` !== origin) return json(400, { error: "url_origin_mismatch" }, headers);
+    const referrer = e.referrer ? externalReferrerHost(e.referrer, clean.host) : "";
+    // Referrer spam: fake visits that advertise a domain in the Sources report. Skipped quietly.
+    if (isSpamReferrer(referrer)) continue;
     const visitor =
       site.mode === "private"
         ? await privateVisitorId(deps.hashSecret, site.id, ip, ua, now, site.timezone)
@@ -165,7 +169,7 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
       name: e.type === "event" ? (e.name ?? "") : e.type === "pageview" ? "page_view" : "identify",
       host: clean.host,
       path: clean.path,
-      referrer: e.referrer ? externalReferrerHost(e.referrer, clean.host) : "",
+      referrer,
       utm: clean.utm,
       country,
       ...device,
@@ -176,6 +180,7 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
     });
   }
 
+  if (rows.length === 0) return json(202, { accepted: 0, receipt_version: 1 }, headers);
   try {
     await deps.enqueue(rows);
   } catch {
