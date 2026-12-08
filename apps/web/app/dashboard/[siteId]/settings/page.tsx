@@ -19,7 +19,7 @@ import { crawlerKeys } from "@/lib/crawler-keys";
 import { ShareForm } from "./share-form";
 import { DeleteSiteForm, SiteSettingsForm } from "./settings-forms";
 import { BrandMark } from "@/components/brand-chip";
-import { BotIcon, CardIcon, CodeIcon, CoinIcon, InboxIcon, SettingsIcon, ShareIcon, SparkleIcon, TrashIcon } from "@/components/icons";
+import { BotIcon, CardIcon, CodeIcon, CoinIcon, InboxIcon, SettingsIcon, ShareIcon, ShieldIcon, SparkleIcon, TrashIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
 
 export const dynamic = "force-dynamic";
@@ -206,6 +206,16 @@ export default async function SiteSettingsPage({
         </div>
         <Link href={`/dashboard/${site.id}/settings/import`} className="btn btn-sm">
           Import data
+        </Link>
+      </section>
+
+      <section id="exclusions" className={`${section} flex scroll-mt-24 flex-wrap items-center justify-between gap-4`}>
+        <div className="max-w-xl">
+          <SectionTitle icon={<ShieldIcon />} tone="green">Excluded traffic</SectionTitle>
+          <p className="mt-1 text-sm leading-relaxed text-muted">Leave out your own visits, an office network, a country, a staging host or private pages.</p>
+        </div>
+        <Link href={`/dashboard/${site.id}/settings/exclusions`} className="btn btn-sm">
+          Manage rules
         </Link>
       </section>
 
