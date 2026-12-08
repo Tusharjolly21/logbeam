@@ -243,3 +243,12 @@ export const PinIcon = icon(
   </>,
 );
 export const MapIcon = icon(<path d="M6 2.8 2.5 4.2v9l3.5-1.4 4 1.4 3.5-1.4v-9L10 4.2 6 2.8ZM6 2.8v9M10 4.2v9" />);
+export const GridIcon = icon(
+  <>
+    <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" />
+    <rect x="9" y="2.5" width="4.5" height="4.5" rx="1" />
+    <rect x="2.5" y="9" width="4.5" height="4.5" rx="1" />
+    <rect x="9" y="9" width="4.5" height="4.5" rx="1" />
+  </>,
+);
+export const ListIcon = icon(<path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" />);
