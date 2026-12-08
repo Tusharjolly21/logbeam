@@ -627,8 +627,8 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
 
   /** Vitals events in range, each once (retries share an event id). */
   private vitalsRowsSql(): string {
-    return `SELECT event_id, any(ts) AS ts, any(path) AS path, any(device) AS device, any(browser) AS browser, any(country) AS country, any(props) AS props
-      FROM ${this.table} WHERE ${IN_RANGE} AND type = 'vitals' GROUP BY event_id`;
+    return `SELECT event_id, ts, path, device, browser, country, props
+      FROM ${this.table} WHERE ${IN_RANGE} AND type = 'vitals' LIMIT 1 BY event_id`;
   }
 
   async vitalsSummary(siteId: string, range: DateRange): Promise<Record<VitalMetric, VitalScore>> {
