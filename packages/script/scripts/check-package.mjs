@@ -29,7 +29,7 @@ try {
   execFileSync("tar", ["-xzf", join(work, tarball), "-C", installed, "--strip-components=1"]);
 
   const files = execFileSync("tar", ["-tzf", join(work, tarball)], { encoding: "utf8" }).trim().split("\n").map((f) => f.replace(/^package\//, ""));
-  for (const f of ["README.md", "LICENSE", "CHANGELOG.md", "package.json", "dist/script.js", "dist/vitals.js"]) check(files.includes(f), `tarball is missing ${f}`);
+  for (const f of ["README.md", "LICENSE", "CHANGELOG.md", "package.json", "dist/script.js", "dist/vitals.js", "dist/scroll.js"]) check(files.includes(f), `tarball is missing ${f}`);
   check(!files.some((f) => f.startsWith("src/") || /\.test\.|testing\.d\.ts|embed\.d\.ts/.test(f)), `tarball has source or test files: ${files.join(", ")}`);
 
   const packed = JSON.parse(readFileSync(join(installed, "package.json"), "utf8"));

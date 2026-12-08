@@ -1,4 +1,4 @@
-import { parseVitals, VITALS_EVENT } from "./vitals";
+import { ADDON_EVENTS } from "./vitals";
 
 export type EventType = "pageview" | "event" | "identify";
 
@@ -85,7 +85,8 @@ export function validateEvent(input: unknown): Validation<IncomingEvent> {
   if (e.type === "event") {
     if (typeof e.name !== "string" || !EVENT_NAME_RE.test(e.name)) return { ok: false, error: "invalid event name" };
     if (RESERVED_EVENT_NAMES.includes(e.name)) return { ok: false, error: "reserved event name" };
-    if (e.name === VITALS_EVENT && !parseVitals(e.props)) return { ok: false, error: "invalid web_vitals" };
+    const addon = Object.hasOwn(ADDON_EVENTS, e.name) ? ADDON_EVENTS[e.name] : undefined;
+    if (addon && !addon.valid(e.props)) return { ok: false, error: `invalid ${e.name}` };
   }
   if (e.referrer !== undefined && (typeof e.referrer !== "string" || e.referrer.length > 2048))
     return { ok: false, error: "invalid referrer" };

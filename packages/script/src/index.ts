@@ -17,3 +17,6 @@ export type { InitOptions } from "./init.js";
 export { browserVitalsEnv, createVitalsCollector, observeVitals, VITALS_EVENT } from "./vitals.js";
 export type { PerfEntry, Vitals, VitalsCollector, VitalsEnv } from "./vitals.js";
 export { trackVitals } from "./vitals-track.js";
+export { browserScrollEnv, depthOf, observeScroll, SCROLL_EVENT } from "./scroll.js";
+export type { ScrollEnv } from "./scroll.js";
+export { trackScroll } from "./scroll-track.js";

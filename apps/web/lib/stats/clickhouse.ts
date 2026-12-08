@@ -7,6 +7,7 @@ import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isNegated, narrowsViews, PROP, type Filter } from "./filters";
 import { reachedPerStep } from "./funnel";
 import { fillEventSeries, fillGoalSeries, fillSeries, fillVitalsSeries } from "./series";
+import { DEEP_SCROLL, type ScrollReport, type ScrollStats } from "./scroll";
 import { VITAL_METRICS, VITAL_THRESHOLDS, type VitalMetric, type VitalScore, type VitalsDimension, type VitalsPoint, type VitalsRow, type VitalsStats } from "./vitals";
 import { PATH_EXIT, type NextSteps, type PathAnchor, type PathStats, type TopPath } from "./paths";
 import type { GoalMatcher } from "../goals/types";
@@ -171,7 +172,7 @@ function propVisitCondition(f: Filter, i: number): string {
   return `countIf(${filterPredicate(value, positive, i)}) ${isNegated(f.op) ? "= 0" : "> 0"}`;
 }
 
-export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats {
+export class ClickHouseStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -623,6 +624,19 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
       params(siteId, range, values),
     );
     return goals.map((_, i) => ({ visitors: Number(r?.[`v${i}`] ?? 0), conversions: Number(r?.[`c${i}`] ?? 0) }));
+  }
+
+  async scrollDepth(siteId: string, range: DateRange, limit: number): Promise<ScrollReport> {
+    const views = `SELECT event_id, any(path) AS path, JSONExtractUInt(any(props), 'depth') AS depth
+      FROM ${this.table} WHERE ${IN_RANGE} AND type = 'scroll' GROUP BY event_id`;
+    const cols = `count() AS views, sum(depth) AS total, countIf(depth >= ${DEEP_SCROLL}) AS deep`;
+    const p = params(siteId, range, { limit });
+    const [rows, [all]] = await Promise.all([
+      this.rows<Record<string, string>>(`SELECT path AS key, ${cols} FROM (${views}) GROUP BY key ORDER BY views DESC, key ASC LIMIT {limit:UInt32}`, p),
+      this.rows<Record<string, string>>(`SELECT ${cols} FROM (${views})`, p),
+    ]);
+    const read = (r: Record<string, string> | undefined) => ({ views: Number(r?.views ?? 0), total: Number(r?.total ?? 0), deep: Number(r?.deep ?? 0) });
+    return { all: read(all), rows: rows.map((r) => ({ key: r.key!, ...read(r) })) };
   }
 
   /** Vitals events in range, each once (retries share an event id). */

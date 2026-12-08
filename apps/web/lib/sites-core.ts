@@ -39,7 +39,7 @@ export function scriptUrl(env: Env = process.env): string {
   return env.LOGBEAM_SCRIPT_URL || "https://cdn.logbeam.io/script.js";
 }
 
-/** The web vitals add-on, served next to the script (vitals.js in the same folder). */
-export function vitalsScriptUrl(env: Env = process.env): string {
-  return scriptUrl(env).replace(/[^/]*$/, "vitals.js");
+/** An optional add-on, served next to the script (vitals.js or scroll.js in the same folder). */
+export function addonScriptUrl(name: "vitals" | "scroll", env: Env = process.env): string {
+  return scriptUrl(env).replace(/[^/]*$/, `${name}.js`);
 }

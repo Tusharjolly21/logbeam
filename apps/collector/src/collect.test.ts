@@ -220,14 +220,16 @@ describe("browser script to collector, end to end", () => {
     expect(queued[0]!.session_id).toBeTruthy();
   });
 
-  it("stores web vitals under their own type", async () => {
+  it("stores web vitals and scroll depth under their own types", async () => {
     const { deps, queued } = setup();
     const vitals = { event_id: id(3), type: "event", name: "web_vitals", url: `${ORIGIN}/pricing`, props: { lcp: 1800, cls: 0.02 } };
-    const res = await handleCollect(post({ schema_version: 1, events: [pv(), vitals] }), deps);
+    const scroll = { event_id: id(4), type: "event", name: "scroll_depth", url: `${ORIGIN}/pricing`, props: { depth: 80 } };
+    const res = await handleCollect(post({ schema_version: 1, events: [pv(), vitals, scroll] }), deps);
     expect(res.status).toBe(202);
     expect(queued.map((r) => [r.type, r.name])).toEqual([
       ["pageview", "page_view"],
       ["vitals", "web_vitals"],
+      ["scroll", "scroll_depth"],
     ]);
     expect(queued[1]).toMatchObject({ path: "/pricing", props: { lcp: 1800, cls: 0.02 } });
     const bad = await handleCollect(post({ schema_version: 1, events: [{ ...vitals, props: { lcp: "slow" } }] }), deps);

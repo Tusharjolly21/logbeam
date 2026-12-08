@@ -95,6 +95,7 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
       expect(await ch.sessions(SITE, range, 200, 0)).toEqual(await memory.sessions(SITE, range, 200, 0));
       const goals = [{ kind: "event" as const, match: "signup" }, { kind: "page" as const, match: "/docs/**" }];
       expect(await ch.goalConversions(SITE, range, goals)).toEqual(await memory.goalConversions(SITE, range, goals));
+      expect(await ch.scrollDepth(SITE, range, 20)).toEqual(await memory.scrollDepth(SITE, range, 20));
       expect(await ch.vitalsSummary(SITE, range)).toEqual(await memory.vitalsSummary(SITE, range));
       for (const metric of ["lcp", "cls", "inp"] as const) {
         expect(await ch.vitalsSeries(SITE, range, metric, now), metric).toEqual(await memory.vitalsSeries(SITE, range, metric, now));

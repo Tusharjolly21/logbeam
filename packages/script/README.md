@@ -78,6 +78,16 @@ init({ projectKey: "lb_live_..." });
 trackVitals();
 ```
 
+## Scroll depth
+
+Another optional add-on (under 0.5 KB gzipped) records how far down each page visitors scroll. The dashboard shows it per page on the Overview. It doesn't count toward your plan's events either.
+
+```html
+<script defer src="https://cdn.logbeam.io/scroll.js"></script>
+```
+
+With npm, call `trackScroll()` once after `init()`.
+
 ## Serving the script yourself
 
 The package ships the script-tag build at `@logbeam/script/script.js`, so you can serve it from your own domain instead of the CDN. Copy `node_modules/@logbeam/script/dist/script.js` into your public folder as part of your build, and point the tag at it:

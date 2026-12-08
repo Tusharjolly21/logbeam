@@ -114,7 +114,7 @@ export function demoEvents(siteId: string, now: Date = new Date(), days = 90): S
       }
     }
   }
-  return [...out, ...demoRevenue(out, end), ...demoVitals(out, end)];
+  return [...out, ...demoRevenue(out, end), ...demoVitals(out, end), ...demoScroll(out, end)];
 }
 
 const PLAN_CENTS: Record<string, number> = { pro: 1900, team: 4900 };
@@ -178,6 +178,25 @@ function demoVitals(views: readonly StoredEvent[], end: number): StoredEvent[] {
     const props: Record<string, number> = { lcp: Math.round(lcp), cls: Math.round(cls * 10_000) / 10_000, fcp: Math.round(fcp), ttfb: Math.round(ttfb) };
     if (rand() < 0.6) props.inp = Math.round(spread(95 * slow, 0.6));
     out.push({ ...view, event_id: `00000000-0000-4000-a000-${(++n).toString(16).padStart(12, "0")}`, ts: new Date(at).toISOString(), type: "vitals", name: "web_vitals", referrer: "", utm: {}, props: JSON.stringify(props) });
+  }
+  return out;
+}
+
+/** How far visitors typically read each page, in percent: long posts lose readers, sign-up fits the screen. */
+const READ_DEPTH: Record<string, number> = { "/": 55, "/pricing": 72, "/docs": 60, "/docs/install": 78, "/blog/cookieless-analytics": 48, "/blog/utm-guide": 52, "/blog/ga4-alternative": 45, "/signup": 100, "/about": 64, "/changelog": 38 };
+
+/** Scroll depth for about 60% of page views, with its own generator so the data above stays the same. */
+function demoScroll(views: readonly StoredEvent[], end: number): StoredEvent[] {
+  const rand = rng(2711);
+  const out: StoredEvent[] = [];
+  let n = 0;
+  for (const view of views) {
+    if (view.type !== "pageview" || rand() >= 0.6) continue;
+    const at = Date.parse(view.ts) + 10_000 + Math.floor(rand() * 190_000);
+    if (at >= end) continue;
+    const typical = READ_DEPTH[view.path] ?? 60;
+    const depth = typical >= 100 ? 100 : Math.max(5, Math.min(100, Math.round(typical + (rand() + rand() + rand() - 1.5) * 50)));
+    out.push({ ...view, event_id: `00000000-0000-4000-b000-${(++n).toString(16).padStart(12, "0")}`, ts: new Date(at).toISOString(), type: "scroll", name: "scroll_depth", referrer: "", utm: {}, props: JSON.stringify({ depth }) });
   }
   return out;
 }

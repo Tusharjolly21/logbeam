@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createSiteService } from "@logbeam/sites";
-import { createSiteStoreFromEnv, scriptUrl, selfHostedSiteLimit, siteErrorMessage, vitalsScriptUrl } from "./sites-core";
+import { createSiteStoreFromEnv, scriptUrl, selfHostedSiteLimit, siteErrorMessage, addonScriptUrl } from "./sites-core";
 
 describe("sites-core", () => {
   it("uses memory in demo mode and needs a database otherwise", async () => {
@@ -20,7 +20,7 @@ describe("sites-core", () => {
     expect(siteErrorMessage("invalid_origins", "Bad origin x")).toBe("Bad origin x");
     expect(scriptUrl({})).toBe("https://cdn.logbeam.io/script.js");
     expect(scriptUrl({ LOGBEAM_SCRIPT_URL: "https://stats.me/s.js" })).toBe("https://stats.me/s.js");
-    expect(vitalsScriptUrl({})).toBe("https://cdn.logbeam.io/vitals.js");
-    expect(vitalsScriptUrl({ LOGBEAM_SCRIPT_URL: "https://stats.me/js/s.js" })).toBe("https://stats.me/js/vitals.js");
+    expect(addonScriptUrl("vitals", {})).toBe("https://cdn.logbeam.io/vitals.js");
+    expect(addonScriptUrl("scroll", { LOGBEAM_SCRIPT_URL: "https://stats.me/js/s.js" })).toBe("https://stats.me/js/scroll.js");
   });
 });
