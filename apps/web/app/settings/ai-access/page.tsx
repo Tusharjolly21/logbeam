@@ -12,7 +12,9 @@ import { currentSession } from "@/lib/auth";
 import { accessTokens } from "@/lib/mcp";
 import { ACCESS_CHOICES, accessLabel, canAdd, EXPIRY_CHOICES, mcpUrl, notesApiUrl } from "@/lib/mcp-core";
 import { sites } from "@/lib/sites";
+import { oauth } from "@/lib/oauth";
 import { ConnectGuide, CreateTokenForm, RevokeButton } from "./token-forms";
+import { ConnectedApps } from "./connected-apps";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "AI access · LogBeam" };
@@ -40,11 +42,18 @@ export default async function AiAccessPage() {
   if (!session) redirect("/login");
   const { user, workspace } = session;
   const canManage = workspace.role === "owner" || workspace.role === "admin";
-  const [allSites, tokens] = await Promise.all([sites().list(workspace.id), canManage ? accessTokens().list(workspace.id) : Promise.resolve([])]);
+  const [allSites, tokens, allConnections] = await Promise.all([
+    sites().list(workspace.id),
+    canManage ? accessTokens().list(workspace.id) : Promise.resolve([]),
+    oauth().listConnections(workspace.id),
+  ]);
+  // Owners and admins see every connected app; everyone else sees the ones they connected.
+  const connections = canManage ? allConnections : allConnections.filter((c) => c.userId === user.id);
   const siteName = new Map(allSites.map((s) => [s.id, s.name]));
   const now = new Date();
   const active = tokens.filter((t) => isActive(t, now));
   const endpoints = { mcpUrl: mcpUrl(), notesUrl: notesApiUrl() };
+  const apps = <ConnectedApps connections={connections} mcpUrl={endpoints.mcpUrl} userId={user.id} siteName={siteName} lastUsed={(at) => lastUsed(at, now)} />;
 
   return (
     <>
@@ -56,10 +65,13 @@ export default async function AiAccessPage() {
         <SettingsTabs />
 
         {!canManage ? (
-          <section className="card p-5">
-            <SectionTitle icon={<SparkleIcon />} tone="purple">AI access</SectionTitle>
-            <p className="mt-1 text-sm text-muted">Ask an owner or admin of {workspace.name} for an access token. Tokens let Claude, Cursor or Codex answer questions about your websites.</p>
-          </section>
+          <>
+            <section className="card p-5">
+              <SectionTitle icon={<SparkleIcon />} tone="purple">AI access</SectionTitle>
+              <p className="mt-1 text-sm text-muted">Ask an owner or admin of {workspace.name} for an access token, or connect Claude below by signing in.</p>
+            </section>
+            <div className="mt-5">{apps}</div>
+          </>
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 lg:grid-cols-4">
@@ -78,6 +90,7 @@ export default async function AiAccessPage() {
 
             <div className="grid items-start gap-5 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1fr)_360px]">
               <div className="space-y-5 [&>*]:min-w-0">
+                {apps}
                 <section className="card p-5" aria-labelledby="tokens-title">
                   <SectionTitle id="tokens-title" icon={<KeyIcon />} tone="purple">
                     Tokens

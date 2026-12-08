@@ -10,6 +10,8 @@ import { getGoalStore } from "./goals";
 import { getNoteStore } from "./notes";
 import { createNotesApi } from "./notes-api";
 import { getStatsSource } from "./stats";
+import { oauth } from "./oauth";
+import { resourceMetadataUrl } from "./oauth-core";
 
 // One token service and MCP handler per server process, kept across dev hot reloads.
 type Handler = (req: Request) => Promise<Response>;
@@ -24,10 +26,11 @@ const writer = () => createAnalyticsWriter({ goals: getGoalStore(), funnels: get
 
 export function mcpHandler(): Handler {
   g.__logbeamMcp ??= createMcpHandler({
-    auth: createAuthenticator(accessTokens()),
+    auth: createAuthenticator(accessTokens(), oauth()),
     reader: createAnalyticsReader({ stats: getStatsSource(), goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore(), crawlers: getCrawlerStats() }),
     writer: writer(),
     sites: createSiteCatalog(siteStore()),
+    resourceMetadataUrl: resourceMetadataUrl(),
   });
   return g.__logbeamMcp;
 }

@@ -87,6 +87,9 @@ importers:
       '@logbeam/mcp':
         specifier: workspace:*
         version: link:../../packages/mcp
+      '@logbeam/oauth':
+        specifier: workspace:*
+        version: link:../../packages/oauth
       '@logbeam/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -216,6 +219,22 @@ importers:
         specifier: ^22.0.0
         version: 22.20.7
       '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+
+  packages/oauth:
+    dependencies:
+      '@logbeam/access-tokens':
+        specifier: workspace:*
+        version: link:../access-tokens
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      pg:
         specifier: ^8.23.1
         version: 8.23.1
 

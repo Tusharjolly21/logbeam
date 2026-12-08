@@ -9,6 +9,7 @@ import {
   createPostgresTokenStore,
   type AccessTokenService,
   type CreateError,
+  type TokenPrincipal,
   type WorkspaceDirectory,
 } from "@logbeam/access-tokens";
 import type { AuthStore } from "@logbeam/auth";
@@ -211,10 +212,11 @@ export function createWorkspaceDirectory(sites: Pick<SiteStore, "listSiteIds">, 
   };
 }
 
-export function createAuthenticator(tokens: Pick<AccessTokenService, "verify">): Authenticator {
+export function createAuthenticator(tokens: Pick<AccessTokenService, "verify">, oauth?: { verifyAccessToken(secret: string): Promise<TokenPrincipal | null> }): Authenticator {
   return {
     async verify(secret) {
-      const p = await tokens.verify(secret);
+      // OAuth access tokens (lb_oat_) come from "Sign in" in Claude.ai and other clients; lb_at_ ones are pasted.
+      const p = oauth && secret.startsWith("lb_oat_") ? await oauth.verifyAccessToken(secret) : await tokens.verify(secret);
       return p && { tokenId: p.tokenId, workspaceId: p.workspaceId, siteIds: p.siteIds, scopes: p.scopes };
     },
   };
@@ -237,7 +239,8 @@ const MESSAGES: Record<CreateError, string> = {
 };
 export const tokenErrorMessage = (e: CreateError) => MESSAGES[e];
 
-const appUrl = (env: Env) => (env.LOGBEAM_APP_URL || "https://app.logbeam.io").replace(/\/+$/, "");
+/** The app's public address, as people and MCP clients reach it. */
+export const appUrl = (env: Env = process.env) => (env.LOGBEAM_APP_URL || "https://app.logbeam.io").replace(/\/+$/, "");
 
 /** Public URL of the MCP endpoint, shown in setup instructions. */
 export function mcpUrl(env: Env = process.env): string {
