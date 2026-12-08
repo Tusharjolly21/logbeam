@@ -51,4 +51,6 @@ export interface AlertStore {
    * cannot both claim it. `at` null undoes a claim whose sending failed. Returns whether it changed.
    */
   markFired(id: string, at: Date | null, previous: Date | null): Promise<boolean>;
+  /** Only removes an alert of this site (from the dashboard; tokens never delete). Returns whether one was removed. */
+  remove(siteId: string, id: string): Promise<boolean>;
 }

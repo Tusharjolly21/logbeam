@@ -1,7 +1,7 @@
-import { randomBytes } from "node:crypto";
 import { permissions, type Authenticator, type Logger, type RateLimiter } from "@logbeam/mcp";
 import type { SecretBox } from "@logbeam/sites";
-import { MAX_ALERTS_PER_SITE, type AlertStore, type TrafficAlert } from "./types";
+import { createAlert } from "./create";
+import type { AlertStore, TrafficAlert } from "./types";
 import { parseAlertInput } from "./validate";
 
 export const MAX_ALERTS_BODY_BYTES = 8 * 1024;
@@ -77,19 +77,9 @@ export function createAlertsApi({ auth, store, box, limiter, logger = console }:
 
       const parsed = parseAlertInput(body);
       if (!parsed.ok) return json(400, { error: parsed.error });
-      const { kind, threshold, channel, target } = parsed.value;
-      if (channel !== "email" && !box) return json(400, { error: "Slack and webhook alerts need LOGBEAM_SECRETS_KEY on this server. Email alerts work without it." });
-      const secret = channel === "webhook" ? `whsec_${randomBytes(24).toString("base64url")}` : null;
-      const added = await store.add(siteId, {
-        kind,
-        threshold,
-        channel,
-        targetSealed: channel === "email" ? null : box!.seal(target),
-        targetHint: channel === "email" ? "" : new URL(target).hostname,
-        secretSealed: secret ? box!.seal(secret) : null,
-      });
-      if (!added.ok) return json(409, { error: `This site has ${MAX_ALERTS_PER_SITE} alerts, as many as it can hold.` });
-      return json(201, { alert: view(added.alert), ...(secret ? { signing_secret: secret } : {}) });
+      const created = await createAlert(store, box, siteId, parsed.value);
+      if (!created.ok) return json(created.reason === "limit" ? 409 : 400, { error: created.error });
+      return json(201, { alert: view(created.alert), ...(created.signingSecret ? { signing_secret: created.signingSecret } : {}) });
     } catch (err) {
       logger.error("alerts api failed", { tokenId: principal.tokenId, siteId, method: req.method, error: String(err) });
       return json(500, { error: "LogBeam could not reach the site's alerts right now. Try again in a moment." });

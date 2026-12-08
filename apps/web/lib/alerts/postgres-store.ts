@@ -41,5 +41,9 @@ export function createPostgresAlertStore(db: Pick<Db, "query">, max = MAX_ALERTS
       const { rows } = await db.query("UPDATE site_alerts SET last_fired_at = $2 WHERE id = $1 AND last_fired_at IS NOT DISTINCT FROM $3 RETURNING id", [id, at, previous]);
       return rows.length === 1;
     },
+    async remove(siteId, id) {
+      const { rows } = await db.query("DELETE FROM site_alerts WHERE site_id = $1 AND id = $2 RETURNING id", [siteId, id]);
+      return rows.length === 1;
+    },
   };
 }

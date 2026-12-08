@@ -12,11 +12,13 @@ import { spanRange } from "../range";
 import { siteStore } from "../sites";
 import { getStatsSource } from "../stats";
 import { createAlertsApi } from "./api";
+import { createAlert } from "./create";
 import { createAlertDelivery } from "./deliver";
 import { createAlertEngine } from "./engine";
 import { createMemoryAlertStore } from "./memory-store";
 import { createPostgresAlertStore } from "./postgres-store";
 import type { AlertStore } from "./types";
+import type { AlertInput } from "./validate";
 
 type Handler = (req: Request) => Promise<Response>;
 const g = globalThis as unknown as { __logbeamAlerts?: { store: AlertStore; box: SecretBox | null }; __logbeamAlertsApi?: Handler };
@@ -68,4 +70,16 @@ export function alertsApi(): Handler {
     g.__logbeamAlertsApi = createAlertsApi({ auth: createAuthenticator(accessTokens()), store, box, limiter: createMemoryRateLimiter(60) });
   }
   return g.__logbeamAlertsApi;
+}
+
+/** For the site's Alerts settings screen: callers check the site and the person's role first. */
+export function siteAlerts() {
+  const { store, box } = alerts();
+  return {
+    /** Slack and webhook alerts need LOGBEAM_SECRETS_KEY to seal their URLs. */
+    urlChannels: box !== null,
+    list: (siteId: string) => store.list(siteId),
+    add: (siteId: string, input: AlertInput) => createAlert(store, box, siteId, input),
+    remove: (siteId: string, id: string) => store.remove(siteId, id),
+  };
 }
