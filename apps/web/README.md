@@ -148,6 +148,14 @@ In Product mode, `identify(userId, traits?)` links the browser's anonymous id to
 - **Retention**: a device link goes once its last signed-in event is older than the plan's retention period, a trait once the identify that last set it is, and both go with a deleted site. Call `identify` at sign-in so traits stay fresh. Undoing an import leaves the links it made.
 - Dashboard counts still count anonymous ids (devices), not people.
 
+## Privacy requests (export or delete one person)
+
+For a data access or deletion request, owners and admins can hand over or delete everything stored about one subject on a site (`lib/privacy`). A **user** subject is your own user id: every anonymous id `identify` linked to it, its `user:<id>` server events, any event carrying that user id, and its traits. A **visitor** subject is one anonymous id (`logbeam("visitorId")` in the browser): that device's events and its link only.
+
+- **Export**: `GET /api/sites/<siteId>/privacy/export?kind=user|visitor&id=…` answers a JSON file: the anonymous ids included, traits, and every stored event (all columns but the site id, oldest first, retries once, at most 100,000 with `truncated` past that).
+- **Delete**: the `deleteSubjectData` server action (`app/dashboard/[siteId]/settings/privacy-actions.ts`) takes the id twice to confirm and starts `ALTER TABLE ... DELETE` on `events`, `person_aliases` and `person_properties`; rows go within minutes. It answers what matched (events, device links, traits). An empty user id never matches. Access tokens can never delete.
+- Viewers can do neither. New visits from the same browser are stored again as usual; call `logbeam("reset")` on that device to start a new anonymous id.
+
 ## Traffic alerts
 
 A site can have up to 20 alerts (`lib/alerts`, table `db/postgres/030_traffic_alerts.sql`), checked every 10 minutes by `/api/cron/traffic-alerts`:
