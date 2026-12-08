@@ -31,11 +31,15 @@ The hosted cloud runs this app on Cloudflare Workers through [OpenNext](https://
 
 ## Sites
 
-Each workspace has its own sites (`packages/sites`, table in `db/postgres/002_sites.sql`). Adding a site gives it a public project key (`lb_live_…`), default allowed origins (the domain and its www), and an install snippet on its settings page. URLs are per site: `/dashboard/<siteId>` (overview) and `/dashboard/<siteId>/settings`; `/dashboard` goes to the first site, or to `/sites/new` when there are none. New sections go in `components/site-tabs.tsx`.
+Each workspace has its own sites (`packages/sites`, table in `db/postgres/002_sites.sql`). Adding a site gives it a public project key (`lb_live_…`), default allowed origins (the domain and its www), and an install snippet on its settings page. URLs are per site: `/dashboard/<siteId>` (overview) and `/dashboard/<siteId>/settings`; `/dashboard` is the All websites page (see below). New sections go in `components/site-tabs.tsx`.
 
 The site limit is a placeholder (`LOGBEAM_MAX_SITES`, default 5) until billing supplies plan entitlements; `siteLimit()` in `lib/sites-core.ts` is the one place to swap. The collector can look sites up with `createSiteService(store).forCollector(key)`, which returns the shape its `getSite` dependency expects.
 
 Deleting a site deletes its Postgres rows (goals, funnels, notes, keys, share link cascade) and then its events in ClickHouse. If the event delete fails, the site is still gone and the next retention run removes its events.
+
+## All websites
+
+`/dashboard` shows every site of the workspace on one screen once there are two or more (with one site it goes straight to it, with none to Add a site). Each card has the site's visitors, the change against the previous period and a visitor trend; the totals at the top add every site up. Search, sort (visitors, pageviews, change, name) and the grid or list layout are in the URL (`?q=`, `?sort=`, `?view=list`), and opening a site keeps the chosen range. Each site is counted over the picked range in its own time zone, so its card matches its own dashboard. Sites are queried four at a time (`lib/all-sites/load.ts`); a site whose query fails shows "could not be loaded" and is left out of the totals. The site switcher links here.
 
 ## Data retention
 

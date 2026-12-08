@@ -6,7 +6,7 @@ export type DeviceKind = "desktop" | "mobile" | "tablet";
 
 /**
  * The icon a dashboard row gets. Brands and devices ship inside the app. A `site` is any other
- * domain, whose favicon the server may fetch (see fetch.ts); with nothing here a row shows a letter tile.
+ * domain, whose favicon the server may fetch (see fetch.ts); with nothing here a row shows a globe tile.
  */
 export type RowIcon =
   | { kind: "brand"; id: BrandId }
@@ -31,7 +31,7 @@ export function siteDomain(raw: string): string | null {
 const DEVICES: ReadonlySet<string> = new Set<DeviceKind>(["desktop", "mobile", "tablet"]);
 
 /**
- * Icon for a row of a dimension, or null (the caller then shows a letter tile).
+ * Icon for a row of a dimension, or null (the caller then shows a globe tile).
  * `remote` says whether unknown domains may fall back to a fetched favicon.
  */
 export function rowIcon(

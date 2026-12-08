@@ -7,10 +7,10 @@ export function brandIcon(id: BrandId): BrandIconData {
   return BRAND_ICON_DATA[id];
 }
 
-/** Names the product mentions whose logo is not bundled (Simple Icons has none): drawn as a monogram. */
+/** Names the product mentions whose logo is not bundled (Simple Icons has none): drawn as an icon tile. */
 export type MonogramId = "dodo" | "polar";
 
-/** Anything that can be shown with a mark: a bundled logo or a monogram. */
+/** Anything that can be shown with a mark: a bundled logo or an icon tile. */
 export type MarkId = BrandId | MonogramId;
 
 /** Companies that run AI crawlers (as services/crawlerd names them), by the logo that stands for them. */

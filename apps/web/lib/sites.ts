@@ -1,6 +1,6 @@
 import "server-only";
 import { createSiteService, type Site, type SiteDirectory, type SiteService, type SiteStore } from "@logbeam/sites";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getCurrentWorkspace } from "./auth";
 import { createSiteStoreFromEnv } from "./sites-core";
 
@@ -25,11 +25,4 @@ export async function getSiteForPage(siteId: string): Promise<{ site: Site; work
   const site = await sites().get(workspace.id, siteId);
   if (!site) notFound();
   return { site, workspaceId: workspace.id };
-}
-
-/** Sends the user to their first site, or to create one. */
-export async function redirectToFirstSite(): Promise<never> {
-  const workspace = await getCurrentWorkspace();
-  const [first] = await sites().list(workspace.id);
-  redirect(first ? `/dashboard/${first.id}` : "/sites/new");
 }
