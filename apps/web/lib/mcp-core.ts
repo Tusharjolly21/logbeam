@@ -13,7 +13,7 @@ import {
   type WorkspaceDirectory,
 } from "@logbeam/access-tokens";
 import type { AuthStore } from "@logbeam/auth";
-import type { AnalyticsReader, AnalyticsWriter, Authenticator, Period, ResolvedPeriod, RevenueTotals, SiteCatalog } from "@logbeam/mcp";
+import type { AnalyticsReader, AnalyticsWriter, Authenticator, BreakdownDimension, BreakdownReport, OverviewReport, Period, ResolvedPeriod, RevenueTotals, SiteCatalog } from "@logbeam/mcp";
 import type { SiteStore } from "@logbeam/sites";
 import { poolFor } from "./db";
 import { previousRange, resolveRange, type DateRange } from "./range";
@@ -26,6 +26,7 @@ import { GOAL_CREATE_ERRORS, parseGoalInput } from "./goals/validate";
 import type { NoteStore } from "./notes/types";
 import { NOTE_LIMIT_ERROR, parseNoteInput } from "./notes/validate";
 import type { RevenueSummary } from "./revenue/types";
+import type { Filter } from "./stats/filters";
 import type { AnalyticsStore, Row } from "./stats/types";
 
 type Env = Record<string, string | undefined>;
@@ -64,24 +65,33 @@ export interface ReaderDeps {
   now?: () => Date;
 }
 
-/** The MCP server's read port, implemented with the dashboard's own queries so both always agree. */
-export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, timeZoneOf = utc, now = () => new Date() }: ReaderDeps): AnalyticsReader {
+/**
+ * The read port with the dashboard's report filters on traffic reports (the Stats API passes them; MCP tools
+ * do not, yet). Filters follow the dashboard: page-level ones narrow page views, visit-level ones narrow visits.
+ */
+export interface FilteredAnalyticsReader extends AnalyticsReader {
+  overview(siteId: string, period: Period, filters?: readonly Filter[]): Promise<OverviewReport>;
+  breakdown(siteId: string, period: Period, dimension: BreakdownDimension, limit: number, filters?: readonly Filter[]): Promise<BreakdownReport>;
+}
+
+/** The MCP server's and the Stats API's read port, implemented with the dashboard's own queries so all three always agree. */
+export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, timeZoneOf = utc, now = () => new Date() }: ReaderDeps): FilteredAnalyticsReader {
   const rangeOf = async (siteId: string, period: Period, at: Date = now()) => toDateRange(period, at, await timeZoneOf(siteId));
-  const breakdown = async (siteId: string, period: Period, dimension: Parameters<AnalyticsStore["breakdown"]>[2], limit: number) => {
+  const breakdown = async (siteId: string, period: Period, dimension: Parameters<AnalyticsStore["breakdown"]>[2], limit: number, filters: readonly Filter[] = []) => {
     const range = await rangeOf(siteId, period);
-    return { period: resolved(range), rows: rows(await stats.breakdown(siteId, range, dimension, limit)) };
+    return { period: resolved(range), rows: rows(await stats.breakdown(siteId, range, dimension, limit, filters)) };
   };
   return {
-    async overview(siteId, period) {
+    async overview(siteId, period, filters: readonly Filter[] = []) {
       const at = now();
       const range = await rangeOf(siteId, period, at);
       const before = previousRange(range, at);
       const [current, previous, engagement, previousEngagement, series] = await Promise.all([
-        stats.summary(siteId, range),
-        stats.summary(siteId, before),
-        stats.engagement(siteId, range),
-        stats.engagement(siteId, before),
-        stats.series(siteId, range, at),
+        stats.summary(siteId, range, filters),
+        stats.summary(siteId, before, filters),
+        stats.engagement(siteId, range, filters),
+        stats.engagement(siteId, before, filters),
+        stats.series(siteId, range, at, filters),
       ]);
       return { period: resolved(range), current, previous, engagement, previousEngagement, series };
     },
