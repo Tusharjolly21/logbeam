@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { BRAND_ICON_DATA } from "./brand-icons.generated";
-import { brandForCompany, brandIcon, type BrandId } from "./brands";
+import { brandForApp, brandForCompany, brandIcon, type BrandId } from "./brands";
 import { faviconSource, fetchFavicon, remoteIconsEnabled } from "./fetch";
 import { faviconUrl, rowIcon, siteDomain } from "./resolve";
 
@@ -175,5 +175,21 @@ describe("brandForCompany", () => {
   it("has none for a company whose logo is not bundled", () => {
     expect(brandForCompany("Common Crawl")).toBeNull();
     expect(brandForCompany("")).toBeNull();
+  });
+});
+
+describe("brandForApp", () => {
+  it("knows the AI apps that connect by signing in", () => {
+    expect(brandForApp("Claude")).toBe("claude");
+    expect(brandForApp("Claude Code")).toBe("claude");
+    expect(brandForApp("claude-desktop")).toBe("claude");
+    expect(brandForApp("Cursor")).toBe("cursor");
+    expect(brandForApp("Codex CLI")).toBe("chatgpt");
+    expect(brandForApp("ChatGPT")).toBe("chatgpt");
+  });
+  it("has none for other names, and does not match inside words", () => {
+    expect(brandForApp("My MCP client")).toBeNull();
+    expect(brandForApp("Precursory")).toBeNull();
+    expect(brandForApp("")).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import { redirectLabel } from "@logbeam/oauth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ConnectPair } from "@/components/app-mark";
 import { Notice } from "@/components/card";
 import { SparkleIcon } from "@/components/icons";
 import { currentSession } from "@/lib/auth";
@@ -39,7 +40,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
   const list = await sites().list(workspace.id);
   const app = check.request.client.name;
   return (
-    <AuthCard icon={<SparkleIcon />} title={`Connect ${app} to LogBeam`} subtitle={`It will answer questions about ${workspace.name}'s websites as ${user.email}.`}>
+    <AuthCard hero={<ConnectPair name={app} />} title={`Connect ${app} to LogBeam`} subtitle={`It will answer questions about ${workspace.name}'s websites as ${user.email}.`}>
       <p className="mb-5 text-xs leading-relaxed text-muted">
         After you allow it, you go back to <strong className="font-medium text-ink">{redirectLabel(check.request.redirectUri)}</strong>. The app chose the name &ldquo;{app}&rdquo; itself; only continue if you started this
         from that app. You can disconnect it any time under Settings, AI access.

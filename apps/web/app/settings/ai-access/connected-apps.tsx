@@ -1,5 +1,7 @@
 import type { Connection } from "@logbeam/oauth";
 import { EmptyState } from "@/components/card";
+import { AppMark } from "@/components/app-mark";
+import { BrandChip } from "@/components/brand-chip";
 import { CopyButton } from "@/components/copy-button";
 import { LinkIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
@@ -25,6 +27,13 @@ export function ConnectedApps({ connections, mcpUrl, userId, siteName, lastUsed 
       <p className="mt-1 text-xs leading-relaxed text-muted">
         In Claude.ai or Claude Desktop, open Settings, Connectors, Add custom connector, and paste this address. Claude asks you to sign in to LogBeam and pick the websites; no token needed.
       </p>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        <BrandChip id="claude" label="Claude.ai" />
+        <BrandChip id="claude" label="Claude Desktop" />
+        <BrandChip id="claude" label="Claude Code" />
+        <BrandChip id="cursor" label="Cursor" />
+        <BrandChip id="mcp" label="Any MCP client" />
+      </div>
       <div className="inset mt-3 flex items-center gap-2 px-3 py-2">
         <code className="min-w-0 flex-1 truncate text-xs">{mcpUrl}</code>
         <CopyButton text={mcpUrl} />
@@ -49,14 +58,19 @@ export function ConnectedApps({ connections, mcpUrl, userId, siteName, lastUsed 
               {connections.map((c) => (
                 <tr key={c.id}>
                   <td>
-                    <span className="block truncate font-medium">{c.clientName}</span>
-                    <span className="block truncate text-xs text-muted">
-                      {c.scopes.includes("analytics:write") ? "Read and add" : "Read only"} · {c.siteIds.map((id) => siteName.get(id) ?? "Deleted website").join(", ")}
-                    </span>
-                    <span className="block text-xs text-muted">
-                      Connected {date.format(c.createdAt)}
-                      {c.userId === userId ? " by you" : ""}
-                    </span>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <AppMark name={c.clientName} />
+                      <div className="min-w-0">
+                        <span className="block truncate font-medium">{c.clientName}</span>
+                        <span className="block truncate text-xs text-muted">
+                          {c.scopes.includes("analytics:write") ? "Read and add" : "Read only"} · {c.siteIds.map((id) => siteName.get(id) ?? "Deleted website").join(", ")}
+                        </span>
+                        <span className="block text-xs text-muted">
+                          Connected {date.format(c.createdAt)}
+                          {c.userId === userId ? " by you" : ""}
+                        </span>
+                      </div>
+                    </div>
                   </td>
                   <td className="hidden whitespace-nowrap sm:table-cell">{lastUsed(c.lastUsedAt)}</td>
                   <td className="text-right">
