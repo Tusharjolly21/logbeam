@@ -8,5 +8,6 @@ Runs LogBeam's scheduled jobs on Cloudflare. A Cron Trigger Worker calls the web
 | `5 * * * *` (hourly) | `/api/cron/usage-alerts` | Sends the 80% and 100% quota emails |
 | `35 * * * *` (hourly) | `/api/cron/email-reports` | Sends the weekly and monthly email reports that are due |
 | `*/10 * * * *` (every 10 minutes) | `/api/cron/traffic-alerts` | Checks traffic spike and drop alerts and sends the ones that fire |
+| `45 * * * *` (hourly) | `/api/cron/warehouse-export` | Writes each finished UTC day of every warehouse export to the customer's bucket |
 
 A run fails, and shows as failed in the Worker's logs, when the route does not answer 2xx. Deploy with `pnpm cf:deploy` after the website, and set `CRON_SECRET` with `wrangler secret put CRON_SECRET`, using the same value as on the website. Self-hosters can call the same routes from any scheduler instead.
