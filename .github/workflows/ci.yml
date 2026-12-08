@@ -15,8 +15,20 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      # A throwaway ClickHouse, so every ClickHouse query runs for real: the *.integration.test.ts files compare
+      # the ClickHouse adapters with the in-memory ones on the same events (they skip without CLICKHOUSE_PARITY_URL).
+      clickhouse:
+        image: clickhouse/clickhouse-server:25.8
+        env:
+          # Keep the password-less default user reachable over the network; it only exists inside this job.
+          CLICKHOUSE_SKIP_USER_SETUP: "1"
+        ports: ["8123:8123"]
+        options: >-
+          --ulimit nofile=262144:262144
+          --health-cmd "clickhouse client --query 'SELECT 1'" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/logbeam_test
+      CLICKHOUSE_PARITY_URL: http://localhost:8123
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
