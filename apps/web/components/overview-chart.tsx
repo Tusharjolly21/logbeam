@@ -9,14 +9,15 @@ import type { Point, Summary } from "@/lib/stats/types";
 import { AllMetrics } from "./all-metrics";
 import { ChartNotes, type NoteView } from "./chart-notes";
 import { CountUp } from "./count-up";
+import { BounceIcon, ClockIcon, CoinIcon, EyeIcon, PeopleIcon } from "./icons";
 import { Kpi } from "./kpi";
 import { LineChart } from "./line-chart";
 import { Segmented } from "./segmented";
 
 type Metric = "visitors" | "pageviews";
-const METRICS: { key: Metric; label: string }[] = [
-  { key: "visitors", label: "Unique visitors" },
-  { key: "pageviews", label: "Pageviews" },
+const METRICS: { key: Metric; label: string; icon: ReactNode }[] = [
+  { key: "visitors", label: "Unique visitors", icon: <PeopleIcon /> },
+  { key: "pageviews", label: "Pageviews", icon: <EyeIcon /> },
 ];
 
 export function OverviewChart({
@@ -58,6 +59,7 @@ export function OverviewChart({
           <Kpi
             key={m.key}
             label={m.label}
+            icon={m.icon}
             value={count(summary[m.key], formatCount)}
             change={percentChange(summary[m.key], previous[m.key])}
             onSelect={() => setMetric(m.key)}
@@ -67,6 +69,7 @@ export function OverviewChart({
         ))}
         <Kpi
           label="Bounce rate"
+          icon={<BounceIcon />}
           hint="Sessions with one page view and no custom event, divided by all sessions."
           value={bounce === null ? "–" : count(Math.round(bounce * 10_000), (n) => formatRate(n / 10_000))}
           change={rateChange(bounce, bounceRate(previousEngagement))}
@@ -74,14 +77,15 @@ export function OverviewChart({
         />
         <Kpi
           label="Visit duration"
+          icon={<ClockIcon />}
           hint="Median time between the first and last event of a session, for sessions with at least two events."
           value={engagement.medianDurationSeconds === null ? "–" : count(Math.round(engagement.medianDurationSeconds), formatDuration)}
           change={previousEngagement.medianDurationSeconds === null || engagement.medianDurationSeconds === null ? null : percentChange(engagement.medianDurationSeconds, previousEngagement.medianDurationSeconds)}
         />
         {revenue && (
           <>
-            <Kpi label="Revenue" hint="Purchases minus refunds, in the currency with the most sales." value={formatMoney(revenue.netCents, revenue.currency)} change={revenue.netChange} />
-            <Kpi label="Revenue / visitor" hint="Net revenue divided by unique visitors in the period." value={formatMoney(revenue.perVisitorCents, revenue.currency)} change={revenue.perVisitorChange} />
+            <Kpi label="Revenue" icon={<CoinIcon />} hint="Purchases minus refunds, in the currency with the most sales." value={formatMoney(revenue.netCents, revenue.currency)} change={revenue.netChange} />
+            <Kpi label="Revenue / visitor" icon={<CoinIcon />} hint="Net revenue divided by unique visitors in the period." value={formatMoney(revenue.perVisitorCents, revenue.currency)} change={revenue.perVisitorChange} />
           </>
         )}
       </div>

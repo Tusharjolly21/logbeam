@@ -1,6 +1,9 @@
 import { FRAMEWORKS, INSTALL_SNIPPET, INSTALL_STEPS, SOURCE_URL, TRACK_SNIPPET } from "@/lib/marketing/content";
 import { CodeBlock } from "../code-block";
+import { IconTile } from "../icon-tile";
+import { BranchIcon, ExternalIcon } from "../icons";
 import { LogoMark } from "../logo";
+import { Icon } from "./icon";
 import { Reveal } from "./reveal";
 import { SectionHeading } from "./section-heading";
 
@@ -18,8 +21,11 @@ export function Install() {
             {INSTALL_STEPS.map((s, i) => (
               <li key={s.title}>
                 <Reveal delay={i * 0.08} className="flex gap-4">
-                  <span className="tabular flex size-9 shrink-0 items-center justify-center rounded-full bg-tray font-display text-sm font-semibold">{i + 1}</span>
+                  <IconTile tone="accent">
+                    <Icon name={s.icon} />
+                  </IconTile>
                   <div>
+                    <p className="text-xs font-medium text-muted">Step {i + 1}</p>
                     <h3 className="font-display text-lg font-semibold tracking-tight">{s.title}</h3>
                     <p className="mt-1 leading-relaxed text-muted">{s.body}</p>
                   </div>
@@ -54,7 +60,9 @@ export function Install() {
                 </p>
               </div>
               <a href={SOURCE_URL} className="btn h-11 shrink-0 rounded-full !px-5" rel="noopener">
+                <BranchIcon />
                 View the source
+                <ExternalIcon width={13} height={13} className="text-muted" />
               </a>
             </div>
           </div>

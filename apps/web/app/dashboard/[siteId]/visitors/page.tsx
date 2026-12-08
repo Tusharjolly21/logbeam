@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Card, ErrorPanel } from "@/components/card";
+import { PeopleIcon, RouteIcon } from "@/components/icons";
 import { ParamPicker } from "@/components/param-picker";
 import { RangePicker } from "@/components/range-picker";
 import { SessionDrawer } from "@/components/session-drawer";
@@ -99,7 +100,7 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
       {error || !rows ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : (
-        <Card title={view === "sessions" ? "Sessions" : "Visitors"} tabs={tabs} hint={hint}>
+        <Card title={view === "sessions" ? "Sessions" : "Visitors"} icon={view === "sessions" ? <RouteIcon /> : <PeopleIcon />} tone="purple" tabs={tabs} hint={hint}>
           {sessions ? (
             <SessionsTable rows={sessions.slice(0, limit)} href={(r) => hrefWith(basePath, query, { session: sessionKey(r.start, r.visitorId) })} timeZone={site.timezone} />
           ) : (

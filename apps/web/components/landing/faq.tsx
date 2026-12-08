@@ -3,6 +3,8 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useId, useState } from "react";
 import { FAQ } from "@/lib/marketing/content";
+import { IconTile } from "../icon-tile";
+import { Icon } from "./icon";
 
 const OPEN = { type: "spring", stiffness: 260, damping: 30, mass: 0.8 } as const;
 
@@ -29,9 +31,12 @@ export function Faq() {
                   aria-expanded={isOpen}
                   aria-controls={panel}
                   onClick={() => setOpen(isOpen ? null : i)}
-                  className="flex w-full items-center justify-between gap-6 px-5 py-5 text-left font-medium sm:px-7"
+                  className="flex w-full items-center gap-4 px-5 py-4 text-left font-medium sm:px-6"
                 >
-                  {f.q}
+                  <IconTile size="sm" className={`transition-colors duration-300 ${isOpen ? "!text-accent" : ""}`}>
+                    <Icon name={f.icon} />
+                  </IconTile>
+                  <span className="flex-1">{f.q}</span>
                   <motion.svg
                     viewBox="0 0 16 16"
                     width={16}
@@ -60,7 +65,7 @@ export function Faq() {
                     transition={OPEN}
                     className="overflow-hidden"
                   >
-                    <p className="px-5 pb-6 leading-relaxed text-muted sm:px-7">{f.a}</p>
+                    <p className="pb-6 pl-5 pr-5 leading-relaxed text-muted sm:pl-[4.25rem] sm:pr-7">{f.a}</p>
                   </motion.div>
                 ) : (
                   <div id={panel} key="hidden" hidden>

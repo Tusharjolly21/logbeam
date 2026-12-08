@@ -6,11 +6,17 @@
 /** Where the source code lives. The repository must be public before launch for this link to work. */
 export const SOURCE_URL = "https://github.com/Tusharjolly21/logbeam";
 
-export const NAV: readonly { href: string; label: string }[] = [
-  { href: "#features", label: "Features" },
-  { href: "#install", label: "Install" },
-  { href: "#pricing", label: "Pricing" },
-  { href: "#faq", label: "FAQ" },
+/** Names of the line icons the landing page uses; components/landing/icon.tsx draws them. */
+export type IconName =
+  | "globe" | "code" | "pulse" | "tag" | "link" | "route" | "filter" | "note" | "share" | "layers" | "server" | "bell"
+  | "calendar" | "check" | "shield" | "coin" | "sparkle" | "people" | "clock" | "help" | "chart" | "eye" | "person"
+  | "target" | "funnel" | "bot" | "settings" | "branch" | "enter" | "arrow" | "card" | "external";
+
+export const NAV: readonly { href: string; label: string; icon: IconName }[] = [
+  { href: "#features", label: "Features", icon: "sparkle" },
+  { href: "#install", label: "Install", icon: "code" },
+  { href: "#pricing", label: "Pricing", icon: "card" },
+  { href: "#faq", label: "FAQ", icon: "help" },
 ];
 
 export const HERO = {
@@ -25,10 +31,10 @@ export const INSTALL_SNIPPET = `<script defer src="https://cdn.logbeam.io/script
 
 export const TRACK_SNIPPET = `logbeam("track", "signup_completed", { plan: "pro" });`;
 
-export const INSTALL_STEPS: readonly { title: string; body: string }[] = [
-  { title: "Add your site", body: "Sign up and add a domain. You get a project key and a one-line snippet." },
-  { title: "Paste one line", body: "Put the script in your page head, or install @logbeam/script for React, Next.js, Vue, Svelte or Astro." },
-  { title: "Watch it arrive", body: "LogBeam checks for your first event and the dashboard fills in live." },
+export const INSTALL_STEPS: readonly { icon: IconName; title: string; body: string }[] = [
+  { icon: "globe", title: "Add your site", body: "Sign up and add a domain. You get a project key and a one-line snippet." },
+  { icon: "code", title: "Paste one line", body: "Put the script in your page head, or install @logbeam/script for React, Next.js, Vue, Svelte or Astro." },
+  { icon: "pulse", title: "Watch it arrive", body: "LogBeam checks for your first event and the dashboard fills in live." },
 ];
 
 export const FRAMEWORKS = ["HTML", "React", "Next.js", "Vue", "Nuxt", "Svelte", "SvelteKit", "Astro"] as const;
@@ -40,49 +46,56 @@ export const PRIVACY_POINTS: readonly string[] = [
   "Consent mode when you need it",
 ];
 
-export const FAQ: readonly { q: string; a: string }[] = [
+export const FAQ: readonly { icon: IconName; q: string; a: string }[] = [
   {
+    icon: "shield",
     q: "Do I need a cookie banner?",
     a: "In its default private mode LogBeam sets no cookies and stores nothing on the visitor's device, so it adds nothing to your cookie banner. Visitors are counted with a hash that changes every day, and IP addresses are never written to disk. Product mode, which follows signed-in users across visits, does use local storage, so check what your own rules ask for before turning it on.",
   },
   {
+    icon: "tag",
     q: "What counts as an event?",
     a: "A page view, a custom event, an identify call or a revenue event. Properties never multiply the count, and a retried request is not counted twice. Events are pooled across all of your sites.",
   },
   {
+    icon: "bell",
     q: "What happens if I go over my plan?",
     a: "We email you at 80% and 100%. We keep collecting for a while past the limit so nothing is lost on a busy day, then pause collection until the month resets or you upgrade. There are no surprise overage charges.",
   },
   {
+    icon: "server",
     q: "Can I host it myself?",
     a: "Yes. LogBeam is open source under the MIT license. The cloud version runs the same code, so you can move between them.",
   },
   {
+    icon: "coin",
     q: "How does revenue attribution work?",
     a: "Connect Stripe, Dodo Payments or Polar with a webhook. Each purchase and refund is matched to the visitor and the source that brought them, so you see revenue per channel, page and campaign.",
   },
   {
+    icon: "sparkle",
     q: "Which AI assistants can read my analytics?",
     a: "Any assistant that supports MCP, such as Claude, Claude Code and Cursor. Create an access token, paste the setup line, and ask questions in plain words. Tokens can be read only, or allowed to add goals, funnels and chart notes.",
   },
   {
+    icon: "layers",
     q: "Is every feature on every plan?",
     a: "Yes. Plans differ only in monthly events, sites, team seats and how long data is kept.",
   },
 ];
 
 /** The long tail under the feature grid. Each one ships today. */
-export const MORE_FEATURES: readonly string[] = [
-  "Custom events with properties",
-  "UTM campaigns, sources and referrers",
-  "Sessions and visitor journeys",
-  "Filters on every report",
-  "Notes on the chart",
-  "Public share links",
-  "Single-page app routing built in",
-  "Serve the script from your own domain",
-  "Usage alerts at 80% and 100%",
-  "Pages, countries, devices, browsers and OS",
-  "Ranges up to 24 months",
-  "A first-event check while you install",
+export const MORE_FEATURES: readonly { icon: IconName; title: string; body: string }[] = [
+  { icon: "tag", title: "Custom events", body: "Track sign-ups, clicks and anything else, with properties." },
+  { icon: "link", title: "UTM campaigns", body: "Sources, referrers and campaign tags on every visit." },
+  { icon: "route", title: "Visitor journeys", body: "Every session and page, in the order it happened." },
+  { icon: "filter", title: "Filters everywhere", body: "Slice any report by page, source, country or device." },
+  { icon: "note", title: "Chart notes", body: "Mark a launch or a post right on the graph." },
+  { icon: "share", title: "Share links", body: "A read-only dashboard for anyone with the link." },
+  { icon: "layers", title: "Single-page apps", body: "Route changes are counted with no extra code." },
+  { icon: "server", title: "Your own domain", body: "Serve the script from your domain if you prefer." },
+  { icon: "bell", title: "Usage alerts", body: "An email at 80% and 100% of your plan." },
+  { icon: "globe", title: "Every breakdown", body: "Pages, countries, devices, browsers and systems." },
+  { icon: "calendar", title: "Long ranges", body: "Look back up to 24 months at a glance." },
+  { icon: "check", title: "Install check", body: "See the moment your first event arrives." },
 ];

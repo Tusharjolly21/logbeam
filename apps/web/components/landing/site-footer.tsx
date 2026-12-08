@@ -1,7 +1,10 @@
 import Link from "next/link";
-import { NAV, SOURCE_URL } from "@/lib/marketing/content";
+import { NAV, SOURCE_URL, type IconName } from "@/lib/marketing/content";
 import { Logo, LogoMark } from "../logo";
+import { Icon } from "./icon";
 import { Reveal } from "./reveal";
+
+const LINK = "inline-flex items-center gap-2 transition-colors hover:text-accent";
 
 /** The last call to action, then the footer with every link on the page. */
 export function ClosingCta({ trialDays }: { trialDays: number }) {
@@ -29,16 +32,16 @@ export function ClosingCta({ trialDays }: { trialDays: number }) {
 }
 
 export function SiteFooter() {
-  const columns = [
-    { title: "Product", links: NAV.map((n) => ({ href: n.href, label: n.label })) },
+  const columns: { title: string; links: { href: string; label: string; icon: IconName }[] }[] = [
+    { title: "Product", links: NAV.map((n) => ({ href: n.href, label: n.label, icon: n.icon })) },
     {
       title: "Account",
       links: [
-        { href: "/signup", label: "Start free trial" },
-        { href: "/login", label: "Sign in" },
+        { href: "/signup", label: "Start free trial", icon: "arrow" },
+        { href: "/login", label: "Sign in", icon: "enter" },
       ],
     },
-    { title: "Open source", links: [{ href: SOURCE_URL, label: "Source code" }] },
+    { title: "Open source", links: [{ href: SOURCE_URL, label: "Source code", icon: "branch" }] },
   ];
   return (
     <footer className="border-t border-line">
@@ -54,12 +57,15 @@ export function SiteFooter() {
               {c.links.map((l) => (
                 <li key={l.href}>
                   {l.href.startsWith("/") ? (
-                    <Link href={l.href} className="hover:text-accent">
+                    <Link href={l.href} className={LINK}>
+                      <Icon name={l.icon} className="text-muted" />
                       {l.label}
                     </Link>
                   ) : (
-                    <a href={l.href} className="hover:text-accent" rel={l.href.startsWith("http") ? "noopener" : undefined}>
+                    <a href={l.href} className={LINK} rel={l.href.startsWith("http") ? "noopener" : undefined}>
+                      <Icon name={l.icon} className="text-muted" />
                       {l.label}
+                      {l.href.startsWith("http") && <Icon name="external" width={12} height={12} className="text-muted" />}
                     </a>
                   )}
                 </li>

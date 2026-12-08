@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 import type { BillingInterval } from "@logbeam/billing";
 import { formatPrice, type PricingView } from "@/lib/marketing/pricing";
 import { CountUp } from "../count-up";
-import { CheckIcon } from "../icons";
+import { ClockIcon, CoinIcon, GlobeIcon, LayersIcon, PeopleIcon, ShieldIcon } from "../icons";
 import { Segmented } from "../segmented";
 
 const THUMB = { type: "spring", stiffness: 520, damping: 34, mass: 0.7 } as const;
@@ -107,16 +107,18 @@ export function Pricing({ view }: { view: PricingView }) {
 
         <ul className="mt-8 grid gap-3 border-t border-line pt-7 text-[0.9375rem] sm:grid-cols-2">
           {[
-            `${tier.sites} websites`,
-            tier.seats === 1 ? "1 team seat" : `${tier.seats} team seats`,
-            `${tier.retention} of data history`,
-            "Every feature included",
-            "Revenue attribution and MCP access",
-            "No overage charges",
-          ].map((line) => (
-            <li key={line} className="flex items-center gap-2.5">
-              <CheckIcon width={16} height={16} strokeWidth={2} className="shrink-0 text-accent" />
-              {line}
+            { Icon: GlobeIcon, text: `${tier.sites} websites` },
+            { Icon: PeopleIcon, text: tier.seats === 1 ? "1 team seat" : `${tier.seats} team seats` },
+            { Icon: ClockIcon, text: `${tier.retention} of data history` },
+            { Icon: LayersIcon, text: "Every feature included" },
+            { Icon: CoinIcon, text: "Revenue attribution and MCP access" },
+            { Icon: ShieldIcon, text: "No overage charges" },
+          ].map(({ Icon, text }) => (
+            <li key={text} className="flex items-center gap-3">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden>
+                <Icon width={15} height={15} />
+              </span>
+              {text}
             </li>
           ))}
         </ul>

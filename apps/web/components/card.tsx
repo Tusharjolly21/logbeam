@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { IconTile } from "./icon-tile";
+import type { Tone } from "@/lib/dashboard/marks";
 import { Segmented } from "./segmented";
 
 export interface CardTab {
@@ -8,10 +10,32 @@ export interface CardTab {
 }
 
 /** Report card with a title, optional link tabs and an optional line of help text. Tabs are links, so they work without JavaScript. */
-export function Card({ title, tabs = [], hint, children }: { title: string; tabs?: CardTab[]; hint?: ReactNode; children: ReactNode }) {
+export function Card({
+  title,
+  tabs = [],
+  hint,
+  icon,
+  tone,
+  children,
+}: {
+  title: string;
+  tabs?: CardTab[];
+  hint?: ReactNode;
+  /** A line icon on a tile before the title, tinted with `tone` when given. */
+  icon?: ReactNode;
+  tone?: Tone;
+  children: ReactNode;
+}) {
   return (
     <section className="card p-5">
-      <h2 className="font-display text-base font-semibold tracking-tight">{title}</h2>
+      <h2 className="flex items-center gap-2.5 font-display text-base font-semibold tracking-tight">
+        {icon && (
+          <IconTile size="sm" tone={tone}>
+            {icon}
+          </IconTile>
+        )}
+        {title}
+      </h2>
       {tabs.length > 1 && (
         <div className="mt-3">
           <Segmented label={`${title} breakdown`} items={tabs.map((t) => ({ key: t.href, label: t.label, href: t.href }))} value={tabs.find((t) => t.active)?.href ?? ""} />

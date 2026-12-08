@@ -37,11 +37,24 @@ const FEED: readonly FeedItem[] = [
   { who: "ember-yak", place: "Paris", what: "Paid $15", kind: "purchase", brand: "claude" },
 ];
 
-const KIND_STYLE: Record<FeedItem["kind"], string> = {
-  view: "text-ink",
-  event: "text-[var(--tone-purple)]",
-  purchase: "text-good font-semibold",
+const KIND: Record<FeedItem["kind"], { label: string; tone: string }> = {
+  view: { label: "Pageview", tone: "var(--tone-blue)" },
+  event: { label: "Event", tone: "var(--tone-purple)" },
+  purchase: { label: "Purchase", tone: "var(--tone-green)" },
 };
+
+/** A status pill with a dot, as the stage column of a CRM shows it. */
+export function DotPill({ label, tone }: { label: string; tone: string }) {
+  return (
+    <span
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium"
+      style={{ color: tone, background: `color-mix(in srgb, ${tone} 12%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${tone} 22%, transparent)` }}
+    >
+      <span className="size-1.5 rounded-full" style={{ background: tone }} aria-hidden />
+      {label}
+    </span>
+  );
+}
 
 /** A realtime feed: a new visitor action springs in at the top every couple of seconds while on screen, and a per-minute bar strip scrolls along. */
 export function RealtimeVisual() {
@@ -90,9 +103,12 @@ export function RealtimeVisual() {
             >
               <Avatar seed={item.who} size={26} />
               <div className="min-w-0 flex-1">
-                <div className={`truncate ${KIND_STYLE[item.kind]}`}>{item.what}</div>
+                <div className={`truncate ${item.kind === "purchase" ? "font-semibold" : ""}`}>{item.what}</div>
                 <div className="truncate text-xs text-muted">{item.place}</div>
               </div>
+              <span className="hidden sm:inline-flex">
+                <DotPill {...KIND[item.kind]} />
+              </span>
               <SourceGlyph brand={item.brand} />
               <span className="tabular w-12 shrink-0 text-right text-xs text-muted">{i === 0 ? "now" : `${i * 9}s ago`}</span>
             </motion.li>
