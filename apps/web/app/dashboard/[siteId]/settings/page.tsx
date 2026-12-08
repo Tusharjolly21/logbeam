@@ -19,7 +19,7 @@ import { crawlerKeys } from "@/lib/crawler-keys";
 import { ShareForm } from "./share-form";
 import { DeleteSiteForm, SiteSettingsForm } from "./settings-forms";
 import { BrandMark } from "@/components/brand-chip";
-import { BotIcon, CardIcon, CodeIcon, CoinIcon, SettingsIcon, ShareIcon, SparkleIcon, TrashIcon } from "@/components/icons";
+import { BotIcon, CardIcon, CodeIcon, CoinIcon, InboxIcon, SettingsIcon, ShareIcon, SparkleIcon, TrashIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
 
 export const dynamic = "force-dynamic";
@@ -197,6 +197,16 @@ export default async function SiteSettingsPage({
         <p className="mt-3 text-xs leading-relaxed text-muted">
           Send up to 500 requests per call. Add <code className="text-ink">ts</code> (ISO time) when you report requests later than they happened; retries of the same request are counted once.
         </p>
+      </section>
+
+      <section id="import" className={`${section} flex scroll-mt-24 flex-wrap items-center justify-between gap-4`}>
+        <div className="max-w-xl">
+          <SectionTitle icon={<InboxIcon />} tone="teal">Import data</SectionTitle>
+          <p className="mt-1 text-sm leading-relaxed text-muted">Bring your history over from Umami or PostHog, so reports start before LogBeam did.</p>
+        </div>
+        <Link href={`/dashboard/${site.id}/settings/import`} className="btn btn-sm">
+          Import data
+        </Link>
       </section>
 
       <section className={section}>
