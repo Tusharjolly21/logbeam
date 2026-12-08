@@ -3,7 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { createFunnel, type FunnelFormState } from "@/app/dashboard/[siteId]/funnels/actions";
+import { ClockIcon } from "@/components/icons";
+import { IconField } from "@/components/icon-field";
 import { hrefWith, type SearchParams } from "@/lib/dashboard/href";
+import { DEFAULT_WINDOW_DAYS, WINDOW_CHOICES, windowLabel } from "@/lib/funnels/types";
 
 const field = "field";
 
@@ -61,6 +64,19 @@ export function FunnelForm({
           </li>
         ))}
       </ol>
+      <label className="block">
+        <span className="text-sm font-medium">Time to finish</span>
+        <IconField icon={<ClockIcon />}>
+          <select name="window" defaultValue={DEFAULT_WINDOW_DAYS} className={field}>
+            {WINDOW_CHOICES.map((d) => (
+              <option key={d} value={d}>
+                {windowLabel(d)}
+              </option>
+            ))}
+          </select>
+        </IconField>
+        <span className="mt-1 block text-xs text-muted">How long a visitor has from step 1 to the last step. More than a day only works on Product mode sites, where visitors keep one id.</span>
+      </label>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => setCount((c) => Math.min(maxSteps, c + 1))} disabled={count >= maxSteps} className="btn btn-sm">
           Add step

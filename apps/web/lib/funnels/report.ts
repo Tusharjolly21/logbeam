@@ -15,14 +15,16 @@ export interface FunnelReport {
   steps: FunnelReportStep[];
   /** Overall conversion: last step / first step. */
   conversion: number | null;
+  /** Mean time from the first step to the last among visitors who finished, in ms. */
+  avgCompletionMs: number | null;
 }
 
 export async function loadFunnelReport(stats: FunnelStats, funnel: Funnel, siteId: string, range: DateRange): Promise<FunnelReport> {
-  const reached = await stats.funnel(siteId, range, funnel.steps);
+  const { reached, avgCompletionMs } = await stats.funnel(siteId, range, funnel.steps, funnel.windowDays);
   const first = reached[0] ?? 0;
   const steps = funnel.steps.map((s, i) => {
     const visitors = reached[i] ?? 0;
     return { ...s, visitors, ofFirst: first > 0 ? visitors / first : null, dropped: i === 0 ? 0 : (reached[i - 1] ?? 0) - visitors };
   });
-  return { funnel, steps, conversion: first > 0 ? (reached.at(-1) ?? 0) / first : null };
+  return { funnel, steps, conversion: first > 0 ? (reached.at(-1) ?? 0) / first : null, avgCompletionMs };
 }

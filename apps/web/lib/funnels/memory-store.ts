@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { MAX_FUNNELS_PER_SITE, type CreateFunnelResult, type Funnel, type FunnelStore, type NewFunnel } from "./types";
+import { DEFAULT_WINDOW_DAYS, MAX_FUNNELS_PER_SITE, type CreateFunnelResult, type Funnel, type FunnelStore, type NewFunnel } from "./types";
 
 const copy = (f: Funnel): Funnel => ({ ...f, steps: f.steps.map((s) => ({ ...s })) });
 
@@ -23,7 +23,7 @@ export class MemoryFunnelStore implements FunnelStore {
     const mine = this.funnels.filter((f) => f.siteId === siteId);
     if (mine.some((f) => f.name === input.name)) return { ok: false, error: "duplicate" };
     if (mine.length >= MAX_FUNNELS_PER_SITE) return { ok: false, error: "limit" };
-    const funnel: Funnel = { id: this.newId(), siteId, name: input.name, steps: input.steps.map((s) => ({ ...s })), createdAt: this.now() };
+    const funnel: Funnel = { id: this.newId(), siteId, name: input.name, steps: input.steps.map((s) => ({ ...s })), windowDays: input.windowDays ?? DEFAULT_WINDOW_DAYS, createdAt: this.now() };
     this.funnels.push(funnel);
     return { ok: true, funnel: copy(funnel) };
   }

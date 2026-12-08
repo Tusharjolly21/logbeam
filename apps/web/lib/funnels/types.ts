@@ -13,12 +13,16 @@ export interface Funnel {
   siteId: string;
   name: string;
   steps: FunnelStep[];
+  /** How long a visitor has from the first step to each later one, in days. 1 means the same UTC day. */
+  windowDays: number;
   createdAt: Date;
 }
 
 export interface NewFunnel {
   name: string;
   steps: FunnelStep[];
+  /** Defaults to DEFAULT_WINDOW_DAYS. */
+  windowDays?: number;
 }
 
 export type CreateFunnelResult = { ok: true; funnel: Funnel } | { ok: false; error: "duplicate" | "limit" };
@@ -35,3 +39,13 @@ export interface FunnelStore {
 export const MIN_STEPS = 2;
 export const MAX_STEPS = 8;
 export const MAX_FUNNELS_PER_SITE = 20;
+
+/** Completion windows offered in the form. Longer windows need Product mode to mean anything. */
+export const WINDOW_CHOICES = [1, 2, 3, 7, 14, 30] as const;
+export const DEFAULT_WINDOW_DAYS = 1;
+export const MAX_WINDOW_DAYS = 30;
+
+/** "Same day" for 1, otherwise "Within 7 days". */
+export function windowLabel(days: number): string {
+  return days <= 1 ? "Same day" : `Within ${days} days`;
+}

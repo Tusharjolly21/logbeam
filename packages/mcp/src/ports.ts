@@ -129,14 +129,18 @@ export interface FunnelStepResult {
   name: string;
   kind: "page" | "event";
   match: string;
-  /** Visitors who completed this step and every one before it, in order, on the same day. */
+  /** Visitors who completed this step and every one before it, in order, within the funnel's window. */
   visitors: number;
 }
 
 export interface FunnelResult {
   id: string;
   name: string;
+  /** Days a visitor has from the first step to each later one; 1 means the same UTC day. */
+  windowDays: number;
   steps: FunnelStepResult[];
+  /** Mean time from the first step to the last among visitors who finished, in ms; null when nobody did. */
+  avgCompletionMs: number | null;
 }
 
 export interface FunnelsReport {
@@ -259,11 +263,14 @@ export interface FunnelInput {
   name: string;
   /** In order. Each step matches like a goal; it does not need to be a saved goal. */
   steps: GoalInput[];
+  /** 1 to 30 days; default 1 (same UTC day). */
+  windowDays?: number;
 }
 
 export interface FunnelSummary {
   id: string;
   name: string;
+  windowDays: number;
   steps: { name: string; kind: "page" | "event"; match: string }[];
 }
 

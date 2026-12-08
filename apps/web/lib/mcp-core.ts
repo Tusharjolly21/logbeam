@@ -113,10 +113,16 @@ export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, 
     async funnels(siteId, period) {
       const range = toDateRange(period, now());
       const list = await funnels.list(siteId);
-      const reached = await Promise.all(list.map((f) => stats.funnel(siteId, range, f.steps)));
+      const counts = await Promise.all(list.map((f) => stats.funnel(siteId, range, f.steps, f.windowDays)));
       return {
         period: resolved(range),
-        funnels: list.map((f, i) => ({ id: f.id, name: f.name, steps: f.steps.map((s, j) => ({ name: s.name, kind: s.kind, match: s.match, visitors: reached[i]![j] ?? 0 })) })),
+        funnels: list.map((f, i) => ({
+          id: f.id,
+          name: f.name,
+          windowDays: f.windowDays,
+          avgCompletionMs: counts[i]!.avgCompletionMs,
+          steps: f.steps.map((s, j) => ({ name: s.name, kind: s.kind, match: s.match, visitors: counts[i]!.reached[j] ?? 0 })),
+        })),
       };
     },
     async events(siteId, period, limit) {
@@ -176,8 +182,8 @@ export function createAnalyticsWriter({ goals, funnels, notes, now = () => new D
       if (!parsed.ok) return parsed;
       const r = await funnels.create(siteId, parsed.value);
       if (!r.ok) return { ok: false, error: FUNNEL_CREATE_ERRORS[r.error] };
-      const { id, name, steps } = r.funnel;
-      return { ok: true, value: { id, name, steps: steps.map(({ name, kind, match }) => ({ name, kind, match })) } };
+      const { id, name, steps, windowDays } = r.funnel;
+      return { ok: true, value: { id, name, windowDays, steps: steps.map(({ name, kind, match }) => ({ name, kind, match })) } };
     },
     async addNote(siteId, input) {
       const parsed = parseNoteInput({ day: input.day ?? utcDay(now().getTime()), text: input.text });

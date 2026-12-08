@@ -64,36 +64,62 @@ describe("MemoryStats.funnel", () => {
   ]);
 
   it("counts visitors reaching each step in order, per visitor-day", async () => {
-    expect(await stats.funnel("s1", range, steps)).toEqual([4, 2, 1]);
+    expect((await stats.funnel("s1", range, steps)).reached).toEqual([4, 2, 1]);
+  });
+
+  it("reports the mean time from the first step to the last among visitors who finished", async () => {
+    // a: 10:00 -> 10:03 = 3 minutes; nobody else finished on one day.
+    expect((await stats.funnel("s1", range, steps)).avgCompletionMs).toBe(180_000);
+  });
+
+  it("follows a visitor across days with a longer window", async () => {
+    const counts = await stats.funnel("s1", range, steps, 2);
+    // d now finishes across midnight (3 minutes): a and d complete; c's later pricing still only counts step 1.
+    expect(counts.reached).toEqual([4, 3, 2]);
+    expect(counts.avgCompletionMs).toBe(180_000);
+  });
+
+  it("drops a step that comes after the window closes", async () => {
+    const slow = new MemoryStats([at("2026-11-28T10:00:00Z", "x", "/pricing"), at("2026-11-30T10:00:01Z", "x", "/signup"), signup("2026-11-30T10:00:02Z", "x")]);
+    expect((await slow.funnel("s1", range, steps, 2)).reached).toEqual([1, 0, 0]);
+    expect((await slow.funnel("s1", range, steps, 3)).reached).toEqual([1, 1, 1]);
+    expect((await slow.funnel("s1", range, steps, 3)).avgCompletionMs).toBe(2 * 86_400_000 + 2_000);
   });
 
   it("returns nothing for no steps and zeros for an empty range", async () => {
-    expect(await stats.funnel("s1", range, [])).toEqual([]);
-    expect(await stats.funnel("s1", resolveRange({ range: "custom", from: "2026-10-01", to: "2026-10-02" }, now), steps)).toEqual([0, 0, 0]);
+    expect((await stats.funnel("s1", range, [])).reached).toEqual([]);
+    expect((await stats.funnel("s1", resolveRange({ range: "custom", from: "2026-10-01", to: "2026-10-02" }, now), steps)).reached).toEqual([0, 0, 0]);
   });
 
   it("does not let one event complete two consecutive identical steps", async () => {
     const twice: FunnelStep[] = [steps[0]!, steps[0]!];
     const s = new MemoryStats([at("2026-12-03T10:00:00Z", "a", "/pricing"), at("2026-12-03T10:00:00Z", "b", "/pricing"), at("2026-12-03T10:05:00Z", "b", "/pricing")]);
-    expect(await s.funnel("s1", range, twice)).toEqual([2, 1]);
+    expect((await s.funnel("s1", range, twice)).reached).toEqual([2, 1]);
   });
 });
 
 describe("loadFunnelReport", () => {
-  const funnel: Funnel = { id: "f1", siteId: "s1", name: "Signup", steps, createdAt: now };
+  const funnel: Funnel = { id: "f1", siteId: "s1", name: "Signup", steps, windowDays: 1, createdAt: now };
 
   it("adds share of first step, drop-off and overall conversion", async () => {
-    const report = await loadFunnelReport({ funnel: async () => [10, 4, 1] }, funnel, "s1", range);
+    const report = await loadFunnelReport({ funnel: async () => ({ reached: [10, 4, 1], avgCompletionMs: 90_000 }) }, funnel, "s1", range);
     expect(report.steps.map(({ visitors, ofFirst, dropped }) => ({ visitors, ofFirst, dropped }))).toEqual([
       { visitors: 10, ofFirst: 1, dropped: 0 },
       { visitors: 4, ofFirst: 0.4, dropped: 6 },
       { visitors: 1, ofFirst: 0.1, dropped: 3 },
     ]);
     expect(report.conversion).toBe(0.1);
+    expect(report.avgCompletionMs).toBe(90_000);
+  });
+
+  it("asks for the funnel's own window", async () => {
+    let asked: number | undefined;
+    await loadFunnelReport({ funnel: async (_s, _r, _st, w) => ((asked = w), { reached: [1, 1, 1], avgCompletionMs: 1 }) }, { ...funnel, windowDays: 7 }, "s1", range);
+    expect(asked).toBe(7);
   });
 
   it("has no rates when nobody entered", async () => {
-    const report = await loadFunnelReport({ funnel: async () => [0, 0, 0] }, funnel, "s1", range);
+    const report = await loadFunnelReport({ funnel: async () => ({ reached: [0, 0, 0], avgCompletionMs: null }) }, funnel, "s1", range);
     expect(report.conversion).toBeNull();
     expect(report.steps[1]!.ofFirst).toBeNull();
   });
@@ -112,8 +138,19 @@ describe("parseFunnelInput", () => {
           { kind: "page", match: "/pricing", name: "Goal g1" },
           { kind: "event", match: "signup", name: "Goal g2" },
         ],
+        windowDays: 1,
       },
     });
+  });
+
+  it.each([
+    [undefined, 1],
+    ["", 1],
+    ["7", 7],
+    [30, 30],
+  ])("reads the window %j as %i days", (windowDays, days) => {
+    const r = parseFunnelInput({ name: "F", goalIds: ["g1", "g2"], windowDays }, goals);
+    expect(r.ok && r.value.windowDays).toBe(days);
   });
 
   it.each([
@@ -123,6 +160,10 @@ describe("parseFunnelInput", () => {
     [{ name: "F", goalIds: ["g1", "g2", "g1", "g2", "g1", "g2", "g1", "g2", "g1"] }, "at most 8"],
     [{ name: "F", goalIds: ["g1", "other-site"] }, "no longer a goal"],
     [{ name: "F", goalIds: ["g1", "g1"] }, "two steps in a row"],
+    [{ name: "F", goalIds: ["g1", "g2"], windowDays: "0" }, "1 to 30 days"],
+    [{ name: "F", goalIds: ["g1", "g2"], windowDays: 31 }, "1 to 30 days"],
+    [{ name: "F", goalIds: ["g1", "g2"], windowDays: "2.5" }, "1 to 30 days"],
+    [{ name: "F", goalIds: ["g1", "g2"], windowDays: "week" }, "1 to 30 days"],
   ])("rejects %j", (input, message) => {
     const r = parseFunnelInput(input, goals);
     expect(r.ok).toBe(false);
@@ -135,7 +176,9 @@ describe("funnel stores", () => {
     let id = 0;
     const s = new MemoryFunnelStore([], () => now, () => `f${++id}`);
     const created = await s.create("s1", { name: "A", steps });
-    expect(created).toMatchObject({ ok: true, funnel: { id: "f1", siteId: "s1", name: "A" } });
+    expect(created).toMatchObject({ ok: true, funnel: { id: "f1", siteId: "s1", name: "A", windowDays: 1 } });
+    expect(await s.create("s1", { name: "Week", steps, windowDays: 7 })).toMatchObject({ ok: true, funnel: { windowDays: 7 } });
+    await s.delete("s1", "f2");
     expect(await s.create("s1", { name: "A", steps })).toEqual({ ok: false, error: "duplicate" });
     for (let i = 1; i < MAX_FUNNELS_PER_SITE; i++) await s.create("s1", { name: `F${i}`, steps });
     expect(await s.create("s1", { name: "one more", steps })).toEqual({ ok: false, error: "limit" });
@@ -149,15 +192,16 @@ describe("funnel stores", () => {
 
   it("postgres: stores steps as one jsonb parameter and maps rows", async () => {
     const calls: { text: string; values?: unknown[] }[] = [];
-    const row = { id: "f1", site_id: "s1", name: "A", steps, created_at: now };
+    const row = { id: "f1", site_id: "s1", name: "A", steps, window_days: 7, created_at: now };
     const db: SqlClient = {
       query: async <R extends object>(text: string, values?: unknown[]) => {
         calls.push({ text, values });
         return { rows: [row] as unknown as R[], rowCount: 1 };
       },
     };
-    const r = await new PostgresFunnelStore(db, () => "f1").create("s1", { name: "A", steps });
-    expect(r).toEqual({ ok: true, funnel: { id: "f1", siteId: "s1", name: "A", steps, createdAt: now } });
+    const r = await new PostgresFunnelStore(db, () => "f1").create("s1", { name: "A", steps, windowDays: 7 });
+    expect(r).toEqual({ ok: true, funnel: { id: "f1", siteId: "s1", name: "A", steps, windowDays: 7, createdAt: now } });
+    expect(calls[0]!.values![5]).toBe(7);
     expect(calls[0]!.text).toContain("$4::jsonb");
     expect(JSON.parse(calls[0]!.values![3] as string)).toEqual(steps);
     expect(calls[0]!.values![4]).toBe(MAX_FUNNELS_PER_SITE);

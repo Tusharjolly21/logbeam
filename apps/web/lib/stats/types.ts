@@ -115,13 +115,22 @@ export interface GoalStats {
   goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]>;
 }
 
+export interface FunnelCounts {
+  /** Visitors who reached each step, one number per step, non-increasing. */
+  reached: number[];
+  /** Mean time from the first step to the last among visitors who completed it, in ms; null when nobody did. */
+  avgCompletionMs: number | null;
+}
+
 export interface FunnelStats {
   /**
-   * Visitors who reached each step, in order. A visitor reaches step N when they completed
-   * steps 1..N in that order on the same UTC day (private-mode ids rotate daily), with any
-   * other page views or events in between. Result has one number per step, non-increasing.
+   * A visitor reaches step N when they completed steps 1..N in that order, each within
+   * `windowDays` of step 1, with any other page views or events in between. With a 1 day window
+   * the steps must also fall on one UTC day (private-mode ids rotate daily, so that is all a
+   * private-mode visitor can have); longer windows follow one visitor across days, which needs
+   * Product mode ids to mean anything.
    */
-  funnel(siteId: string, range: DateRange, steps: readonly GoalMatcher[]): Promise<number[]>;
+  funnel(siteId: string, range: DateRange, steps: readonly GoalMatcher[], windowDays?: number): Promise<FunnelCounts>;
 }
 
 export interface EngagementStats {
