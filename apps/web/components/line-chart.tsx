@@ -27,6 +27,7 @@ export function LineChart({
   markers = [],
   height = 300,
   description = "",
+  names = { visitors: "Visitors", pageviews: "Pageviews" },
 }: {
   series: readonly ChartPoint[];
   metric: ChartMetric;
@@ -39,6 +40,8 @@ export function LineChart({
   height?: number;
   /** Added to the accessible name, e.g. ", sample data". */
   description?: string;
+  /** Tooltip names of the two values, for charts that plot something else (a goal's visitors and conversions). */
+  names?: Record<ChartMetric, string>;
 }) {
   const HEIGHT = height;
   const fillId = `chart-fill-${useId().replace(/:/g, "")}`;
@@ -80,7 +83,7 @@ export function LineChart({
 
   const hp = hover !== null ? series[hover] : undefined;
   const tipLeft = hover !== null ? Math.min(Math.max(x(hover), 96), width - 96) : 0;
-  const metricLabel = metric === "visitors" ? "Unique visitors" : "Pageviews";
+  const metricLabel = names[metric];
 
   return (
     <div ref={wrap} className="relative">
@@ -178,14 +181,14 @@ export function LineChart({
           <div className="tabular mt-1.5 flex items-center justify-between gap-6">
             <span className="flex items-center gap-1.5 text-muted">
               <span className="size-1.5 rounded-full bg-accent" aria-hidden />
-              Visitors
+              {names.visitors}
             </span>
             <span className={metric === "visitors" ? "font-semibold" : ""}>{formatCount(hp.visitors)}</span>
           </div>
           <div className="tabular mt-0.5 flex items-center justify-between gap-6">
             <span className="flex items-center gap-1.5 text-muted">
               <span className="size-1.5 rounded-full bg-muted/50" aria-hidden />
-              Pageviews
+              {names.pageviews}
             </span>
             <span className={metric === "pageviews" ? "font-semibold" : ""}>{formatCount(hp.pageviews)}</span>
           </div>

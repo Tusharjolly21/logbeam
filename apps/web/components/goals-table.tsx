@@ -5,8 +5,8 @@ import type { GoalsReport } from "@/lib/goals/report";
 import { EmptyState } from "./card";
 import { FlagIcon } from "./icons";
 
-/** Goals with converting visitors, conversions and conversion rate. Each goal's name opens the visitors who completed it. */
-export function GoalsTable({ report, siteId, visitorsHref }: { report: GoalsReport; siteId: string; visitorsHref: (goalId: string) => string }) {
+/** Goals with converting visitors, conversions and conversion rate. Each goal's name opens its goal page. */
+export function GoalsTable({ report, siteId, detailHref }: { report: GoalsReport; siteId: string; detailHref: (goalId: string) => string }) {
   if (report.rows.length === 0) {
     return (
       <EmptyState icon={<FlagIcon />} title="No goals yet">
@@ -37,7 +37,7 @@ export function GoalsTable({ report, siteId, visitorsHref }: { report: GoalsRepo
                     style={{ width: `${Math.max(2, (g.visitors / max) * 100)}%`, background: "color-mix(in srgb, var(--tone-green) var(--bar-mix), transparent)" }}
                   />
                   <div className="relative px-2.5 py-1.5">
-                    <Link href={visitorsHref(g.id)} className="block truncate font-medium hover:underline" title={`See the visitors who completed ${g.name}`}>
+                    <Link href={detailHref(g.id)} className="block truncate font-medium hover:underline" title={`Open ${g.name}: trend, sources and rate`}>
                       {g.name}
                     </Link>
                     <div className="truncate font-mono text-xs text-muted">

@@ -4,7 +4,7 @@ import { activeTimesWindow, localWeekdayHour, toActiveTimes, type ActiveHourRow,
 import { isAiHost } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isNegated, matchesFilter, narrowsViews, PROP, type Filter } from "./filters";
-import { fillEventSeries, fillSeries } from "./series";
+import { fillEventSeries, fillGoalSeries, fillSeries } from "./series";
 import { pathPatternToRegex } from "../goals/pattern";
 import type { GoalMatcher } from "../goals/types";
 import { averageCompletion, funnelProgress, reachedPerStep } from "./funnel";
@@ -13,7 +13,7 @@ import { SESSION_GAP_SECONDS, sessionize, summarizeSessions, type Engagement } f
 import { paymentProps } from "../revenue/props";
 import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
 import { ATTRIBUTION_LOOKBACK_DAYS, BUYER_DIMENSIONS, type AttributionBy, type AttributionDetail, type AttributionRow, type BuyerDimension, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
-import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
+import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalDetail, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
 import { DEFAULT_VISITOR_SORT, type VisitorSort } from "./visitor-sort";
 import { bucketStart, localDayKey } from "../timezone";
 
@@ -334,6 +334,42 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
       const { pageviews, visitors } = count(events.filter(goalPredicate(goal)), range.timeZone);
       return { visitors, conversions: pageviews };
     });
+  }
+
+  async goalDetail(siteId: string, range: DateRange, goal: GoalMatcher, limit: number, now: Date = new Date()): Promise<GoalDetail> {
+    const tz = range.timeZone;
+    const views = this.select(siteId, range);
+    const hits = [...views, ...this.select(siteId, range, "event")].filter(goalPredicate(goal));
+    const totals = count(hits, tz);
+    const perBucket = groupBy(hits, (ev) => new Date(bucketStart(Date.parse(ev.ts), range.interval, tz)).toISOString());
+    const visitKeyOf = visitKey(tz);
+    // Visits (visitor-days) that converted, under the source of their first page view. Mirrors the ClickHouse query.
+    const visitViews = groupBy(views, visitKeyOf);
+    const sources = new Map<string, EventRow>();
+    for (const [key, evs] of groupBy(hits, visitKeyOf)) {
+      const first = visitViews.get(key);
+      const src = first ? READ.source(pickView(first, "first")) : "";
+      const row = sources.get(src) ?? { key: src, events: 0, visitors: 0 };
+      row.visitors += 1;
+      row.events += new Set(evs.map((e) => e.event_id)).size;
+      sources.set(src, row);
+    }
+    return {
+      visitors: totals.visitors,
+      conversions: totals.pageviews,
+      series: fillGoalSeries(
+        range,
+        [...perBucket].map(([t, evs]) => {
+          const c = count(evs, tz);
+          return { t, visitors: c.visitors, conversions: c.pageviews };
+        }),
+        now,
+      ),
+      pages: rankEvents(eventRows(hits, (ev) => ev.path, tz), limit),
+      sources: rankEvents([...sources.values()], limit),
+      devices: rankEvents(eventRows(hits, (ev) => ev.device, tz), limit),
+      countries: rankEvents(eventRows(hits, (ev) => ev.country, tz), limit),
+    };
   }
 
   async funnel(siteId: string, range: DateRange, steps: readonly GoalMatcher[], windowDays = 1): Promise<FunnelCounts> {
