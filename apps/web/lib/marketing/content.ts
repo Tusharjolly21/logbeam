@@ -12,13 +12,14 @@ export const SOURCE_URL = "https://github.com/Tusharjolly21/logbeam";
 export type IconName =
   | "globe" | "code" | "pulse" | "tag" | "link" | "route" | "filter" | "note" | "share" | "layers" | "server" | "bell"
   | "calendar" | "check" | "shield" | "coin" | "sparkle" | "people" | "clock" | "help" | "chart" | "eye" | "person"
-  | "target" | "funnel" | "bot" | "settings" | "branch" | "enter" | "arrow" | "card" | "external";
+  | "target" | "funnel" | "bot" | "settings" | "branch" | "enter" | "arrow" | "card" | "external"
+  | "mail" | "lock" | "key" | "file" | "trash" | "ban" | "inbox";
 
 export const NAV: readonly { href: string; label: string; icon: IconName }[] = [
-  { href: "#features", label: "Features", icon: "sparkle" },
-  { href: "#install", label: "Install", icon: "code" },
-  { href: "#pricing", label: "Pricing", icon: "card" },
-  { href: "#faq", label: "FAQ", icon: "help" },
+  { href: "/#features", label: "Features", icon: "sparkle" },
+  { href: "/#install", label: "Install", icon: "code" },
+  { href: "/#pricing", label: "Pricing", icon: "card" },
+  { href: "/#faq", label: "FAQ", icon: "help" },
 ];
 
 export const HERO = {

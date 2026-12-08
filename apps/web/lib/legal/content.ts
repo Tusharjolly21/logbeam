@@ -1,0 +1,368 @@
+import type { IconName } from "../marketing/content";
+
+/**
+ * LogBeam's Privacy Policy and Terms of Service, as data: components/legal renders them, and tests check
+ * them against the code (cookie names, plan retention, trial length), so a change in one shows up in the
+ * other. Text supports two inline marks only: **bold** and [label](href).
+ */
+
+/** The address in both documents. Cloudflare Email Routing forwards it to the owner's inbox. */
+export const LEGAL_EMAIL = "hello@logbeam.io";
+/** When either document last changed in substance. Shown at the top of both. */
+export const LEGAL_UPDATED = "2026-12-08";
+
+export type LegalBlock =
+  | { kind: "p"; text: string }
+  | { kind: "list"; items: readonly string[] }
+  | { kind: "table"; head: readonly string[]; rows: readonly (readonly string[])[] };
+
+export interface LegalSection {
+  /** Anchor, so other pages can link to a section (the footer links /privacy#cookies). */
+  id: string;
+  icon: IconName;
+  title: string;
+  blocks: readonly LegalBlock[];
+}
+
+export interface LegalDoc {
+  path: "/privacy" | "/terms";
+  title: string;
+  /** One line under the title, and the page's meta description. */
+  lead: string;
+  /** "The short version": a few plain lines before the full text. */
+  summary: readonly { icon: IconName; text: string }[];
+  sections: readonly LegalSection[];
+}
+
+const p = (text: string): LegalBlock => ({ kind: "p", text });
+const list = (...items: string[]): LegalBlock => ({ kind: "list", items });
+
+/** The service providers that handle data for LogBeam Cloud, in both documents' words. */
+export const SUBPROCESSORS: readonly { name: string; purpose: string; location: string }[] = [
+  { name: "Cloudflare", purpose: "Hosting, network, the tracking script's delivery, sign-up bot check", location: "Global network (USA company)" },
+  { name: "Neon", purpose: "Account database: users, workspaces, sites, settings", location: "Frankfurt, Germany (AWS), USA company" },
+  { name: "ClickHouse Cloud", purpose: "Analytics database: page views and events", location: "Frankfurt, Germany (AWS), USA company" },
+  { name: "Resend", purpose: "Sending account and report emails", location: "Ireland (AWS), USA company" },
+  { name: "Dodo Payments", purpose: "Checkout, invoices and taxes for LogBeam plans (merchant of record)", location: "USA and India" },
+];
+
+export const PRIVACY: LegalDoc = {
+  path: "/privacy",
+  title: "Privacy Policy",
+  lead: "What LogBeam collects, why, where it is kept, and the choices you have.",
+  summary: [
+    { icon: "ban", text: "The LogBeam script sets **no cookies** and, by default, stores nothing in your visitors' browsers." },
+    { icon: "eye", text: "Visitor IP addresses are never stored. Anonymous visitor counts reset every day." },
+    { icon: "server", text: "Analytics and account data are stored in **Frankfurt, Germany**." },
+    { icon: "coin", text: "We never sell data, never show ads and never combine one customer's data with another's." },
+  ],
+  sections: [
+    {
+      id: "who-we-are",
+      icon: "person",
+      title: "Who we are",
+      blocks: [
+        p("LogBeam (\"we\", \"us\") runs the analytics service at logbeam.io, called LogBeam Cloud. This policy covers two groups of people:"),
+        list(
+          "**Customers**: people who sign up for LogBeam Cloud to measure their own websites and apps. For their account data we decide how it is used (we are the controller).",
+          "**Visitors**: people who visit a website that uses LogBeam. Our customer decides what is measured on their site; we process that data only for them and on their instructions (we are their processor).",
+        ),
+        p("LogBeam is also open source. If you run LogBeam on your own servers, no data reaches us, and this policy does not apply to that copy."),
+      ],
+    },
+    {
+      id: "visitors",
+      icon: "eye",
+      title: "Visitors of websites that use LogBeam",
+      blocks: [
+        p("When you open a page with the LogBeam script, it sends us a small, anonymous record of the visit:"),
+        list(
+          "The page address, without the part after `#` and without query parameters, except campaign tags (`utm_*`, `ref`, `source`).",
+          "The website you came from (its domain only).",
+          "Your country, worked out from your connection by our hosting network. Your IP address is not stored.",
+          "Browser, operating system and device type (phone, tablet or desktop), read from your browser's user agent. The user agent itself is not stored.",
+          "Events the website chooses to send, such as a sign-up or a purchase, with the details the website attaches.",
+          "If the website turns them on: page speed measurements (web vitals) and how far you scrolled.",
+        ),
+        p("**How visitors are counted.** By default (private mode), LogBeam counts unique visitors with an anonymous identifier calculated from the site, your IP address, your user agent and the date, mixed with a secret key and cut short. The IP address is only an input to that calculation and is thrown away at once. The identifier changes every day, so you cannot be followed from one day to the next, and nothing is stored on your device."),
+        p("**Product mode.** A website may choose product mode, for example to understand how signed-in users use an app. The script then keeps a random identifier in your browser's local storage (not a cookie), and the website may link visits to its own user id and details it chooses to share, such as a plan name. The website is responsible for telling you about this and for asking your consent where the law requires it; the script supports waiting for consent and respects Do Not Track when the site turns that on."),
+        p("**Payments on those websites.** If a website connects its payment provider (Stripe, Dodo Payments or Polar), we receive the amount, currency and an anonymous reference for each payment, so the website can see which visits led to sales. We never receive card numbers."),
+        p("**Your rights as a visitor.** Because the website decides what is collected, please contact the website first. LogBeam gives every website tools to export or delete a visitor's data, and you can also write to us at " + LEGAL_EMAIL + ": we will pass your request to the right website and help it answer."),
+      ],
+    },
+    {
+      id: "customers",
+      icon: "person",
+      title: "Customers: your LogBeam account",
+      blocks: [
+        list(
+          "**Account**: your name, email address and password. Passwords are stored only as a salted scrypt hash; we cannot read them.",
+          "**Workspace**: your sites and their settings, team members and invitations, goals, funnels, notes, shared links, alerts and email report preferences.",
+          "**Billing**: your plan, its dates and usage. Payments are handled by Dodo Payments; we never see your full card number.",
+          "**Connections you set up**: access tokens for the API and for AI assistants (only a hash is stored), and payment provider or storage secrets (stored encrypted).",
+          "**Security records**: to stop password guessing we count recent attempts per sign-in; these records hold no email or IP address and are deleted after a day. Our hosting network keeps short-lived request logs to run and protect the service.",
+          "**Support**: emails you send us.",
+        ),
+      ],
+    },
+    {
+      id: "cookies",
+      icon: "ban",
+      title: "Cookies",
+      blocks: [
+        p("**On websites that use LogBeam:** the LogBeam script sets no cookies at all. In the default private mode it also stores nothing else in the browser, so a cookie banner is not needed for LogBeam. In product mode it keeps one random identifier in local storage (see above)."),
+        p("**On logbeam.io:** we use no advertising or tracking cookies. Only these, which the site needs to work:"),
+        {
+          kind: "table",
+          head: ["Name", "What it does", "When"],
+          rows: [
+            ["lb_session", "Keeps you signed in", "After you sign in, until you sign out or it expires"],
+            ["lb_share_unlock", "Remembers that you entered a shared dashboard's password", "Only on password-protected shared dashboards"],
+            ["logbeam-theme (local storage)", "Remembers light or dark mode", "When you change the theme"],
+          ],
+        },
+        p("The sign-up form uses Cloudflare Turnstile, a bot check without puzzles, to keep fake accounts out."),
+      ],
+    },
+    {
+      id: "use",
+      icon: "check",
+      title: "How we use data, and why we may",
+      blocks: [
+        list(
+          "To run LogBeam Cloud for you: show your reports, send the emails you ask for, and keep your account working (our contract with you).",
+          "To keep the service safe: block bots, spam and abuse, and find and fix faults (our legitimate interest in a secure, working service).",
+          "To bill you and keep the records tax law asks for (our contract with you, and legal obligations).",
+          "To tell you about important changes to the service or these documents.",
+        ),
+        p("We do **not** sell data, show ads, build profiles of visitors across websites, or use your analytics data to train AI models. AI assistants only see your data when you connect one yourself, and only the sites you allow."),
+      ],
+    },
+    {
+      id: "where",
+      icon: "server",
+      title: "Where data is kept, and who helps us",
+      blocks: [
+        p("Analytics and account data are stored in Frankfurt, Germany. These providers handle data for us, each under a data processing agreement:"),
+        { kind: "table", head: ["Provider", "What for", "Where"], rows: SUBPROCESSORS.map((s) => [s.name, s.purpose, s.location]) },
+        p("Where a provider handles data outside the European Economic Area, the transfer is covered by the European Commission's Standard Contractual Clauses or an adequacy decision. We will update this list before adding a new provider."),
+      ],
+    },
+    {
+      id: "retention",
+      icon: "clock",
+      title: "How long we keep data",
+      blocks: [
+        list(
+          "**Analytics data** is kept for the period your plan includes (12, 24 or 48 months), then deleted automatically.",
+          "**A deleted site's** analytics data is deleted within a day.",
+          "**Your account** is kept while you use LogBeam. When you delete it, we delete your account and workspace data within 30 days, apart from billing records we must keep for tax law.",
+          "**Backups** roll over and are gone within 30 days of a deletion.",
+        ),
+      ],
+    },
+    {
+      id: "rights",
+      icon: "people",
+      title: "Your rights",
+      blocks: [
+        p("Wherever you live, you can ask us to show you, correct, export or delete your personal data, or to stop using it for a purpose you object to. Most of this you can do yourself in **Settings → Account**. For anything else, write to " + LEGAL_EMAIL + " and we will answer within 30 days."),
+        p("If you are in the EU, the UK or another country with a data protection authority, you can also complain to that authority. We would be grateful for the chance to fix things first."),
+      ],
+    },
+    {
+      id: "security",
+      icon: "lock",
+      title: "Security",
+      blocks: [
+        list(
+          "All traffic is encrypted (HTTPS), with strict transport security on logbeam.io.",
+          "Passwords are hashed; payment provider and storage secrets are encrypted at rest.",
+          "Each part of LogBeam has its own database login with only the rights it needs.",
+          "Sign-in, sign-up and email sending are rate limited, and sign-up has a bot check.",
+        ),
+        p("If a breach ever affects your data, we will tell you without undue delay, and within 72 hours of learning of it where the law requires."),
+      ],
+    },
+    {
+      id: "children",
+      icon: "shield",
+      title: "Children",
+      blocks: [p("LogBeam Cloud is a tool for businesses and is not meant for anyone under 16. We do not knowingly hold accounts for children.")],
+    },
+    {
+      id: "changes",
+      icon: "note",
+      title: "Changes and contact",
+      blocks: [
+        p("If we change this policy in a way that matters, we will email customers at least 14 days before it takes effect. The date at the top shows the latest version."),
+        p("Questions or requests: " + LEGAL_EMAIL + "."),
+      ],
+    },
+  ],
+};
+
+export const TERMS: LegalDoc = {
+  path: "/terms",
+  title: "Terms of Service",
+  lead: "The agreement between you and LogBeam when you use LogBeam Cloud at logbeam.io.",
+  summary: [
+    { icon: "card", text: "Start with a free trial, no card needed. Paid plans renew monthly or yearly; cancel any time." },
+    { icon: "file", text: "Your data stays yours. We only process it to run LogBeam for you." },
+    { icon: "ban", text: "Don't use LogBeam to break the law, spy on people or send sensitive data." },
+    { icon: "branch", text: "The code is open source (MIT). These terms cover the hosted service only." },
+  ],
+  sections: [
+    {
+      id: "agreement",
+      icon: "file",
+      title: "The agreement",
+      blocks: [
+        p("These terms are an agreement between you and LogBeam (\"we\", \"us\"). By creating an account or using LogBeam Cloud, you accept them. If you accept them for a company, you confirm that you may bind it, and \"you\" means that company."),
+        p("Our [Privacy Policy](/privacy) explains how we handle personal data and is part of these terms."),
+      ],
+    },
+    {
+      id: "accounts",
+      icon: "person",
+      title: "Your account",
+      blocks: [
+        list(
+          "You must be at least 16 and give us a real email address.",
+          "Keep your password and access tokens safe. You are responsible for what happens in your workspace, including what your team members and connected AI assistants do there.",
+          "Tell us at " + LEGAL_EMAIL + " straight away if you think someone else got into your account.",
+        ),
+      ],
+    },
+    {
+      id: "plans",
+      icon: "card",
+      title: "Trial, plans and payment",
+      blocks: [
+        list(
+          "**Trial.** A new workspace gets a free trial once, with no card. When it ends, LogBeam stops recording new events until you choose a plan. Your data is kept for the trial plan's retention period, so you can pick up where you left off.",
+          "**Plans** are priced by the events your sites send each month, shown in US dollars on the pricing page. We email you at 80% and 100% of your plan; well past the limit, new events stop being recorded until you upgrade or the next month starts.",
+          "**Payment.** Dodo Payments sells LogBeam plans to you as our merchant of record: it takes the payment, issues the invoice and handles sales tax or VAT. Its own terms apply to the payment.",
+          "**Renewal.** Plans renew automatically each month or year until you cancel. You can cancel or change plans any time from the Billing page; a cancellation takes effect at the end of the period you paid for.",
+          "**Refunds.** Payments are not refunded for partly used periods, except where the law of your country gives you a right to one.",
+          "**Price changes** apply from your next renewal, and we will email you at least 30 days before.",
+        ),
+      ],
+    },
+    {
+      id: "your-data",
+      icon: "inbox",
+      title: "Your data",
+      blocks: [
+        p("You own the data your sites send to LogBeam. You give us permission to store and process it only to run the service for you: to show your reports, send your emails and alerts, and do what you ask through the API or a connected AI assistant. You can export it or delete it at any time."),
+        p("You are responsible for having a lawful basis to measure your visitors, for telling them about it in your own privacy notice, and for asking their consent where your law requires it (for example if you use product mode or send personal details with events)."),
+      ],
+    },
+    {
+      id: "processing",
+      icon: "shield",
+      title: "Data processing terms",
+      blocks: [
+        p("Where LogBeam processes personal data of your visitors for you, we act as your processor, and these terms are our data processing agreement (GDPR Article 28):"),
+        list(
+          "We process that data only on your documented instructions, which are these terms and how you set up LogBeam.",
+          "Everyone at LogBeam who can access it is bound to confidentiality.",
+          "We protect it with the measures described in the Privacy Policy's Security section.",
+          "We use the providers listed in the [Privacy Policy](/privacy#where), and will tell you before adding one, so you can object.",
+          "We help you answer your visitors' requests (the privacy tools in Site settings do most of this) and with security and impact assessments where needed.",
+          "We tell you without undue delay about a breach that affects your data.",
+          "When you delete a site or your account, we delete the data as set out in the Privacy Policy.",
+          "We give you the information you need to show compliance, and answer reasonable audit questions in writing.",
+        ),
+      ],
+    },
+    {
+      id: "acceptable-use",
+      icon: "ban",
+      title: "Acceptable use",
+      blocks: [
+        p("You agree not to:"),
+        list(
+          "Install LogBeam on websites or apps you don't own or aren't allowed to measure.",
+          "Send sensitive data in events or properties: card numbers, passwords, government ids, health data or other special categories of data.",
+          "Use LogBeam to break any law, or to track people in ways they would not reasonably expect.",
+          "Send fake traffic, try to get around plan limits, overload the service, or try to reach other customers' data.",
+        ),
+        p("If you do, we may block the traffic or suspend the workspace. We will tell you why, and give you a chance to fix it first unless the harm is serious or urgent."),
+      ],
+    },
+    {
+      id: "open-source",
+      icon: "branch",
+      title: "Open source",
+      blocks: [
+        p("LogBeam's code is published under the MIT License. You may run it yourself under that license; these terms do not apply to copies you run yourself, and we give no support or promises for them."),
+      ],
+    },
+    {
+      id: "service",
+      icon: "pulse",
+      title: "The service",
+      blocks: [
+        p("We work to keep LogBeam Cloud fast and available, but we do not promise it will never be interrupted. We may improve, change or remove features; if we remove something important to your plan, we will tell you in advance."),
+      ],
+    },
+    {
+      id: "ending",
+      icon: "trash",
+      title: "Ending the agreement",
+      blocks: [
+        list(
+          "You can stop any time by cancelling your plan and deleting your account in **Settings → Account**.",
+          "We may suspend or close a workspace that has not paid, or that breaks these terms, after telling you (or at once for serious or urgent harm).",
+          "After the account is deleted, its data is deleted as described in the Privacy Policy.",
+        ),
+      ],
+    },
+    {
+      id: "liability",
+      icon: "help",
+      title: "Warranty and liability",
+      blocks: [
+        p("LogBeam Cloud is provided \"as is\". To the extent the law allows, we give no warranties beyond what these terms say, and we are not liable for indirect or consequential losses, or for lost profits or data."),
+        p("To the extent the law allows, our total liability under these terms is limited to the amount you paid us in the 12 months before the claim. Nothing in these terms limits liability that cannot be limited by law, or your rights as a consumer where they apply."),
+      ],
+    },
+    {
+      id: "changes",
+      icon: "note",
+      title: "Changes, law and contact",
+      blocks: [
+        p("If we change these terms in a way that matters, we will email you at least 14 days before the change takes effect. Using LogBeam after that date means you accept the new terms; if you don't, you can cancel before then."),
+        p("These terms are governed by the laws of the country where LogBeam's operator is established, without affecting any consumer protection your own country gives you. Questions: " + LEGAL_EMAIL + "."),
+      ],
+    },
+  ],
+};
+
+export const LEGAL_DOCS: readonly LegalDoc[] = [PRIVACY, TERMS];
+
+/** A run of text: plain, bold, inline code, or a link. */
+export type Inline = { kind: "text" | "bold" | "code"; text: string } | { kind: "link"; text: string; href: string };
+
+const INLINE = /\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)/g;
+
+/** Splits text with **bold**, `code` and [label](href) marks into runs. Anything else stays plain text. */
+export function parseInline(text: string): Inline[] {
+  const out: Inline[] = [];
+  let last = 0;
+  for (const m of text.matchAll(INLINE)) {
+    if (m.index > last) out.push({ kind: "text", text: text.slice(last, m.index) });
+    if (m[1] !== undefined) out.push({ kind: "bold", text: m[1] });
+    else if (m[2] !== undefined) out.push({ kind: "code", text: m[2] });
+    else out.push({ kind: "link", text: m[3]!, href: m[4]! });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push({ kind: "text", text: text.slice(last) });
+  return out;
+}
+
+/** "8 December 2026" for an ISO date, in UTC so it never shifts a day. */
+export function formatLegalDate(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}

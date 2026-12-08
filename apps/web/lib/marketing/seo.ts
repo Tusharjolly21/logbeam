@@ -1,5 +1,6 @@
 import type { Metadata, MetadataRoute } from "next";
 import type { PlanCatalog } from "@logbeam/billing";
+import type { LegalDoc } from "../legal/content";
 import { siteUrl } from "../site-metadata";
 
 type Env = Record<string, string | undefined>;
@@ -9,8 +10,8 @@ export const HOME_DESCRIPTION =
   "Open source analytics with a script under 2 KB and no cookies. Realtime, goals, funnels, revenue attribution for Stripe, Dodo Payments and Polar, AI crawler tracking and an MCP server for your AI assistant.";
 
 /**
- * The home page is the only page search engines should index: everything else is behind a sign-in
- * (the layout sets `index: false` for those).
+ * The home page and the legal pages are the only pages search engines should index: everything else is
+ * behind a sign-in (the layout sets `index: false` for those).
  */
 export function homeMetadata(): Metadata {
   return {
@@ -20,6 +21,18 @@ export function homeMetadata(): Metadata {
     robots: { index: true, follow: true },
     openGraph: { type: "website", siteName: "LogBeam", title: HOME_TITLE, description: HOME_DESCRIPTION, url: "/" },
     twitter: { card: "summary_large_image", title: HOME_TITLE, description: HOME_DESCRIPTION },
+  };
+}
+
+/** The Privacy Policy and Terms: public, indexed, each its own canonical address. */
+export function legalMetadata(doc: Pick<LegalDoc, "path" | "title" | "lead">): Metadata {
+  const title = `${doc.title} · LogBeam`;
+  return {
+    title: { absolute: title },
+    description: doc.lead,
+    alternates: { canonical: doc.path },
+    robots: { index: true, follow: true },
+    openGraph: { type: "article", siteName: "LogBeam", title, description: doc.lead, url: doc.path },
   };
 }
 
@@ -69,6 +82,10 @@ export function robots(env: Env): MetadataRoute.Robots {
 
 export function sitemap(env: Env): MetadataRoute.Sitemap {
   const base = siteUrl(env).origin;
-  // Only the home page: sign-in and sign-up pages are not indexed (see homeMetadata).
-  return [{ url: `${base}/`, changeFrequency: "weekly", priority: 1 }];
+  // The home page and the legal pages: sign-in and sign-up pages are not indexed (see homeMetadata).
+  return [
+    { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
+    { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${base}/terms`, changeFrequency: "yearly", priority: 0.3 },
+  ];
 }

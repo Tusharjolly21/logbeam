@@ -42,10 +42,18 @@ export function SiteFooter() {
       ],
     },
     { title: "Open source", links: [{ href: SOURCE_URL, label: "Source code", icon: "branch" }] },
+    {
+      title: "Legal",
+      links: [
+        { href: "/privacy", label: "Privacy", icon: "shield" },
+        { href: "/terms", label: "Terms", icon: "file" },
+        { href: "/privacy#cookies", label: "No cookies", icon: "ban" },
+      ],
+    },
   ];
   return (
     <footer className="border-t border-line">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.5fr_repeat(3,1fr)]">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 sm:grid-cols-2 md:grid-cols-[1.5fr_repeat(4,1fr)]">
         <div>
           <Logo href="/" />
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">Privacy-friendly web and product analytics. Open source, or hosted by us.</p>
@@ -75,7 +83,13 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="border-t border-line">
-        <p className="mx-auto max-w-6xl px-4 py-6 text-xs text-muted sm:px-6">© 2026 LogBeam. MIT licensed.</p>
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p>© 2026 LogBeam. MIT licensed.</p>
+          <Link href="/privacy#cookies" className="inline-flex items-center gap-1.5 transition-colors hover:text-ink">
+            <Icon name="ban" width={13} height={13} aria-hidden />
+            The LogBeam script sets no cookies.
+          </Link>
+        </div>
       </div>
     </footer>
   );
