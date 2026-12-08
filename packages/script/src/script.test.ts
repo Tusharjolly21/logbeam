@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoTrack, createLogBeam, SESSION_IDLE_MS } from "./index";
+import { autoTrack, createLogBeam, linkEvent, SESSION_IDLE_MS, trackLinks } from "./index";
 import { fakeEnv, fakeWindow } from "./testing";
 
 describe("tracker", () => {
@@ -169,5 +169,66 @@ describe("autoTrack (single-page apps)", () => {
     fire("visibilitychange");
     expect(sent).toHaveLength(1);
     expect(sent[0]!.unloading).toBe(true);
+  });
+});
+
+describe("linkEvent", () => {
+  const host = "example.com";
+  it("records links to other hosts as outbound, without query or fragment", () => {
+    expect(linkEvent("https://github.com/acme/app?token=secret#readme", host)).toEqual(["outbound_click", "https://github.com/acme/app"]);
+    expect(linkEvent("http://blog.example.com/post", host)).toEqual(["outbound_click", "http://blog.example.com/post"]);
+  });
+  it("records file links as downloads, on any host, by extension or download attribute", () => {
+    expect(linkEvent("https://example.com/files/Price-List.PDF?v=2", host)).toEqual(["file_download", "https://example.com/files/Price-List.PDF"]);
+    expect(linkEvent("https://cdn.other.com/app.dmg", host)).toEqual(["file_download", "https://cdn.other.com/app.dmg"]);
+    expect(linkEvent("https://example.com/export", host, true)).toEqual(["file_download", "https://example.com/export"]);
+    expect(linkEvent("https://example.com/song.mp3", host)?.[0]).toBe("file_download");
+  });
+  it("ignores same-host pages, other schemes and junk", () => {
+    expect(linkEvent("https://example.com/pricing", host)).toBeUndefined();
+    expect(linkEvent("https://example.com/pdf-guide", host)).toBeUndefined();
+    expect(linkEvent("mailto:hi@example.org", host)).toBeUndefined();
+    expect(linkEvent("javascript:void(0)", host)).toBeUndefined();
+    expect(linkEvent("http://[", host)).toBeUndefined();
+  });
+});
+
+describe("trackLinks", () => {
+  function setup() {
+    const fake = fakeEnv();
+    const lb = createLogBeam({ projectKey: "k", env: fake.env });
+    const listeners: Record<string, ((e: { button?: number; target: unknown }) => void)[]> = {};
+    const doc = { addEventListener: (t: string, fn: (e: { button?: number; target: unknown }) => void) => void (listeners[t] ??= []).push(fn) };
+    trackLinks(lb, doc, { host: "example.com" });
+    const link = (href: string, attrs: string[] = []) => ({ closest: (s: string) => (s === "a[href]" ? { href, hasAttribute: (a: string) => attrs.includes(a) } : null) });
+    const fire = (type: string, target: unknown, button = type === "click" ? 0 : 1) => listeners[type]?.forEach((fn) => fn({ button, target }));
+    return { ...fake, fire, link };
+  }
+
+  it("sends an outbound click at once, as the page may be left", () => {
+    const { fire, link, sent, events } = setup();
+    fire("click", link("https://github.com/acme?ref=x"));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.unloading).toBe(true);
+    expect(events()[0]).toMatchObject({ type: "event", name: "outbound_click", props: { url: "https://github.com/acme" } });
+  });
+
+  it("counts middle clicks and file links, but not right clicks or plain page links", () => {
+    const { fire, link, events } = setup();
+    fire("auxclick", link("https://example.com/guide.pdf"));
+    fire("auxclick", link("https://github.com/"), 2);
+    fire("click", link("https://example.com/pricing"));
+    fire("click", { closest: () => null });
+    fire("click", null);
+    expect(events().map((e: any) => [e.name, e.props.url])).toEqual([["file_download", "https://example.com/guide.pdf"]]);
+  });
+
+  it("sends nothing without consent", () => {
+    const fake = fakeEnv();
+    const lb = createLogBeam({ projectKey: "k", env: fake.env, consent: "required" });
+    let handler: ((e: { button?: number; target: unknown }) => void) | undefined;
+    trackLinks(lb, { addEventListener: (_t, fn) => void (handler ??= fn) }, { host: "example.com" });
+    handler!({ button: 0, target: { closest: () => ({ href: "https://github.com/", hasAttribute: () => false }) } });
+    expect(fake.sent).toHaveLength(0);
   });
 });

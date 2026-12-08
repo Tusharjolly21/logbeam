@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { eventLabel } from "@/lib/dashboard/auto-events";
 import { dimensionLabel } from "@/lib/dashboard/labels";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import { bucketLabel, bucketTitle, formatCount, formatDateTime } from "@/lib/format";
@@ -10,7 +11,7 @@ import { BarList } from "./bar-list";
 import { dimensionMark } from "./dimension-mark";
 import { Drawer } from "./drawer";
 import { VisitorAvatar } from "./visitor-avatar";
-import { BoltIcon, ChartIcon, ClockIcon, FileIcon, GlobeIcon, LinkIcon, MonitorIcon } from "./icons";
+import { BoltIcon, ChartIcon, ClockIcon, DownloadIcon, ExternalIcon, FileIcon, GlobeIcon, LinkIcon, MonitorIcon } from "./icons";
 import { SectionTitle } from "./section-title";
 
 const toBars = (rows: EventRow[]) => rows.map((r) => ({ key: r.key, visitors: r.visitors, count: r.events }));
@@ -89,8 +90,8 @@ export function EventDrawer({
       closeHref={closeHref}
       header={
         <>
-          <SectionTitle icon={<BoltIcon />} tone="green" className="[&>span]:truncate">
-            {name}
+          <SectionTitle icon={name === "file_download" ? <DownloadIcon /> : name === "outbound_click" ? <ExternalIcon /> : <BoltIcon />} tone="green" className="[&>span]:truncate">
+            {eventLabel(name) ?? name}
           </SectionTitle>
           <p className="text-xs text-muted">
             {formatCount(detail.events)} {detail.events === 1 ? "event" : "events"} · {formatCount(detail.visitors)} {detail.visitors === 1 ? "visitor" : "visitors"}

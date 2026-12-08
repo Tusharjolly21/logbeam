@@ -2,6 +2,11 @@
 
 All notable changes to `@logbeam/script`. The package follows [semantic versioning](https://semver.org): while it is 0.x, a minor version can include breaking changes, and each one is listed here.
 
+## Unreleased
+
+- Outbound link clicks (`outbound_click`) and file downloads (`file_download`) are recorded automatically, with the link as `url` (no query string or fragment). Turn off with `trackLinks: false` or `data-links="false"`. Also exported: `trackLinks()` and `linkEvent()`.
+- The script-tag build now targets ES2020 (every browser released since 2020), which keeps it under 2 KB gzipped.
+
 ## 0.1.0
 
 First public release.

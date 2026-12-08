@@ -44,6 +44,7 @@ Step-by-step setup for [React](https://github.com/Tusharjolly21/logbeam/blob/mai
 | `respectDoNotTrack` | `true` | Sends nothing when the browser has Do Not Track on. |
 | `endpoint` | `https://collect.logbeam.io/v1/events` | Where events go: your self-hosted collector or a proxy on your own domain. |
 | `autoTrack` | `true` | Set to `false` to record page views yourself with `page()`. |
+| `trackLinks` | `true` | Records `outbound_click` (a link to another site) and `file_download` (a link to a PDF, ZIP or other file) with the link as `url`, without its query string. Set to `false` to stop. |
 | `flushDelay` | `1000` | Milliseconds to wait before sending queued events. |
 
 ## API
@@ -59,7 +60,7 @@ Step-by-step setup for [React](https://github.com/Tusharjolly21/logbeam/blob/mai
 | `page()` | Records a page view for the current URL. Only needed with `autoTrack: false`. |
 | `flush()` | Sends queued events now. |
 
-For full control, `createLogBeam(options)` returns an instance without starting anything, and `autoTrack(instance)` hooks it to the History API.
+For full control, `createLogBeam(options)` returns an instance without starting anything, `autoTrack(instance)` hooks it to the History API, and `trackLinks(instance)` records outbound link and file download clicks.
 
 ## Serving the script yourself
 

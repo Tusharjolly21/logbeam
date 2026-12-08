@@ -4,7 +4,8 @@
  *   <script defer src="https://cdn.logbeam.io/script.js" data-key="lb_live_..."></script>
  *
  * Optional attributes: data-mode="product", data-consent="required",
- * data-endpoint="https://your-proxy/v1/events", data-dnt="false".
+ * data-endpoint="https://your-proxy/v1/events", data-dnt="false", and data-links="false" to stop
+ * recording clicks on outbound links and file downloads.
  *
  * Calls made before the script loads are queued by this stub and replayed:
  *   window.logbeam = window.logbeam || function () { (logbeam.q = logbeam.q || []).push(arguments) };
@@ -13,7 +14,7 @@
  * In Product mode, logbeam("visitorId") returns the visitor's anonymous id once the script has
  * loaded. Send it to your server with an order so the payment is tied to the visits before it.
  */
-import { autoTrack, createLogBeam, type CollectionMode, type Consent } from "./core.js";
+import { autoTrack, createLogBeam, trackLinks, type CollectionMode, type Consent } from "./core.js";
 
 type Command = [string, ...unknown[]];
 type Stub = ((...args: unknown[]) => void) & { q?: ArrayLike<unknown>[] };
@@ -53,5 +54,6 @@ if (d.key) {
   const pending = w.logbeam?.q ?? [];
   w.logbeam = (...args: unknown[]) => run(args as Command);
   autoTrack(lb);
+  if (d.links !== "false") trackLinks(lb);
   for (const args of Array.from(pending)) run(Array.from(args) as Command);
 }

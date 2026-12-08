@@ -10,7 +10,7 @@
  * `createLogBeam()` and `autoTrack()` are the lower-level building blocks, for apps that manage
  * their own instance.
  */
-export { autoTrack, createLogBeam, SESSION_IDLE_MS } from "./core.js";
-export type { BrowserLike, CollectionMode, Consent, KeyValueStore, LogBeam, LogBeamOptions, WindowLike } from "./core.js";
+export { autoTrack, createLogBeam, linkEvent, SESSION_IDLE_MS, trackLinks } from "./core.js";
+export type { BrowserLike, CollectionMode, Consent, DocumentLike, KeyValueStore, LogBeam, LogBeamOptions, WindowLike } from "./core.js";
 export { flush, getLogBeam, identify, init, page, reset, setConsent, track, visitorId } from "./init.js";
 export type { InitOptions } from "./init.js";

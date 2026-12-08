@@ -17,6 +17,11 @@ Page views are counted on load and on every client-side navigation (`history.pus
 | `data-consent="required"` | Sends and stores nothing until `logbeam("consent", "granted")`. |
 | `data-endpoint` | Where events go. See [Serve the script from your own domain](./self-hosting-the-script.md). |
 | `data-dnt="false"` | Ignore the browser's Do Not Track setting. |
+| `data-links="false"` | Stop recording clicks on outbound links and file downloads (see below). |
+
+## Outbound links and file downloads
+
+The script records two events on its own, with no code: `outbound_click` when a visitor clicks a link to another site, and `file_download` when they click a link to a file (PDF, Word, Excel, PowerPoint, CSV, text, ZIP and other archives, installers, audio and video, or any link with a `download` attribute). Each carries the link as its `url` property, without the query string or `#fragment`, since those can hold tokens. Middle clicks count too. They show under Custom events on the dashboard, where "Break down by property" lists the links. Add `data-links="false"` to turn this off.
 
 ## Custom events
 

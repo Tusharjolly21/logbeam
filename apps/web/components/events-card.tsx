@@ -4,7 +4,20 @@ import type { EventsReport } from "@/lib/dashboard/events";
 import type { EventRow } from "@/lib/stats";
 import { BarList } from "./bar-list";
 import { Card } from "./card";
-import { BoltIcon, TagIcon } from "./icons";
+import { eventLabel, isAutoEvent, type AutoEvent } from "@/lib/dashboard/auto-events";
+import { BoltIcon, DownloadIcon, ExternalIcon, TagIcon } from "./icons";
+import { IconTile } from "./icon-tile";
+import type { ReactNode } from "react";
+
+const AUTO_ICON: Record<AutoEvent, ReactNode> = { outbound_click: <ExternalIcon />, file_download: <DownloadIcon /> };
+
+/** Icon of an event the script records on its own; other events have none. */
+const eventMark = (name: string) =>
+  isAutoEvent(name) ? (
+    <IconTile tone="green" size="sm" className="!size-5 !rounded-md [&>svg]:!size-3">
+      {AUTO_ICON[name]}
+    </IconTile>
+  ) : null;
 
 const toBars = (rows: EventRow[]) => rows.map((r) => ({ key: r.key, visitors: r.visitors, count: r.events }));
 
@@ -20,6 +33,8 @@ export function EventsCard({ report, params, basePath }: { report: EventsReport;
           countLabel="Events"
           countIcon={<BoltIcon />}
           tone="green"
+          label={eventLabel}
+          mark={eventMark}
           href={(key) => hrefWith(basePath, params, { event_detail: key })}
         />
       </Card>
@@ -32,7 +47,7 @@ export function EventsCard({ report, params, basePath }: { report: EventsReport;
     active: k === report.prop,
   }));
   return (
-    <Card title={`Custom events / ${report.name}`} tabs={tabs.length > 1 ? tabs : []} icon={<TagIcon />} tone="green">
+    <Card title={`Custom events / ${eventLabel(report.name) ?? report.name}`} tabs={tabs.length > 1 ? tabs : []} icon={<TagIcon />} tone="green">
       <Link href={hrefWith(basePath, params, { event: null, prop: null })} scroll={false} className="mt-1 inline-block text-xs text-muted hover:text-ink">
         ← All events
       </Link>

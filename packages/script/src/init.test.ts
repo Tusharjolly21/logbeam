@@ -6,14 +6,22 @@ beforeEach(() => resetForTests());
 afterEach(() => vi.unstubAllGlobals());
 
 /** init() with fakes, so no real window is needed. */
-function start(extra: { autoTrack?: boolean; collectionMode?: "private" | "product"; consent?: "granted" | "required" } = {}) {
+function start(extra: { autoTrack?: boolean; trackLinks?: boolean; collectionMode?: "private" | "product"; consent?: "granted" | "required" } = {}) {
   const fake = fakeEnv();
   const { win } = fakeWindow(fake.env);
-  const lb = init({ projectKey: "lb_live_x", env: fake.env, window: win, ...extra });
-  return { ...fake, lb };
+  const clicks: string[] = [];
+  const document = { addEventListener: (type: string) => void clicks.push(type) };
+  const lb = init({ projectKey: "lb_live_x", env: fake.env, window: win, document, location: { host: "example.com" }, ...extra });
+  return { ...fake, lb, clicks };
 }
 
 describe("init", () => {
+  it("records outbound links and downloads unless trackLinks is false", () => {
+    expect(start().clicks).toEqual(["click", "auxclick"]);
+    resetForTests();
+    expect(start({ trackLinks: false }).clicks).toEqual([]);
+  });
+
   it("records the first page view and returns the instance", () => {
     const { lb, events } = start();
     lb!.flush();

@@ -46,7 +46,8 @@ const EVENTS: Record<string, [number, string, Record<string, [string[], number[]
   "/pricing": [[0.18, "cta_click", { location: [["pricing_table", "nav"], [8, 2]] }]],
   "/signup": [[0.45, "signup", { plan: [["free", "pro", "team"], [14, 5, 1]], method: [["email", "google"], [6, 4]] }]],
   "/docs/install": [[0.25, "copy_snippet", { framework: [["nextjs", "react", "html", "vue", "astro"], [9, 5, 3, 2, 1]] }]],
-  "/blog/utm-guide": [[0.06, "outbound_click", { url: [["github.com/logbeam/logbeam"], [1]] }]],
+  "/blog/utm-guide": [[0.06, "outbound_click", { url: [["https://github.com/logbeam/logbeam"], [1]] }]],
+  "/docs": [[0.08, "file_download", { url: [["https://example.com/files/setup-guide.pdf", "https://example.com/files/logbeam-brand.zip"], [3, 1]] }]],
 };
 
 function pick<T>(items: T[], weights: number[], r: number): T {

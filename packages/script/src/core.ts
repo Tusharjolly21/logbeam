@@ -211,6 +211,47 @@ export function autoTrack(lb: LogBeam, win: WindowLike = window as unknown as Wi
   onChange();
 }
 
+/** Link paths that count as a file download, by extension. */
+const DOWNLOAD_RE = /\.(pdf|docx?|xlsx?|pptx?|csv|txt|zip|rar|7z|gz|dmg|exe|msi|pkg|apk|iso|epub|mp[34]|mov|wav)$/i;
+
+/**
+ * The event a click on a link records, as [name, url], or undefined: `file_download` for a file (by
+ * extension, or a `download` attribute), else `outbound_click` for a link to another host. The url
+ * keeps no query string or fragment, since those can carry tokens. Only http(s) links count.
+ */
+export function linkEvent(href: string, pageHost: string, download = false): ["file_download" | "outbound_click", string] | undefined {
+  try {
+    const u = new URL(href);
+    const url = u.origin + u.pathname;
+    if (/^https?:$/.test(u.protocol)) return download || DOWNLOAD_RE.test(u.pathname) ? ["file_download", url] : u.host != pageHost ? ["outbound_click", url] : undefined;
+  } catch {
+    // Not a URL: nothing to record.
+  }
+}
+
+export interface DocumentLike {
+  addEventListener(type: string, fn: (e: { button?: number; target: unknown }) => void, capture?: boolean): void;
+}
+
+interface AnchorLike {
+  href: string;
+  hasAttribute(name: string): boolean;
+}
+
+/**
+ * Records clicks on links to other sites and on file links (see linkEvent), with the link as the
+ * `url` property, and sends them at once, since the click may leave the page. Middle clicks count;
+ * right clicks (button 2, which only open a menu) do not.
+ */
+export function trackLinks(lb: LogBeam, doc: DocumentLike = document as unknown as DocumentLike, location: { host: string } = window.location) {
+  const onClick = (e: { button?: number; target: unknown }) => {
+    const a = !(e.button! > 1) && (e.target as { closest?(s: string): AnchorLike | null } | null)?.closest?.("a[href]");
+    const event = a && linkEvent(a.href, location.host, a.hasAttribute("download"));
+    if (event && lb.track(event[0], { url: event[1] })) lb.flush(true);
+  };
+  for (const type of ["click", "auxclick"]) doc.addEventListener(type, onClick, true);
+}
+
 function browserEnv(): BrowserLike {
   let storage: KeyValueStore | null = null;
   try {
