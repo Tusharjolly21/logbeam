@@ -43,9 +43,13 @@ describe.skipIf(!url)("ClickHouseCrawlerStats matches MemoryCrawlerStats", () =>
     ["provider OpenAI", { provider: "OpenAI" }],
     ["fetches by Anthropic", { purpose: "fetch", provider: "Anthropic" }],
   ];
-  const ranges = ["today", "yesterday", "7d", "30d", "90d"].map((range) => resolveRange({ range }, now));
+  const ranges = [
+    ...["today", "yesterday", "7d", "30d", "90d"].map((range) => [range, resolveRange({ range }, now)] as const),
+    // Days and hours in a site's own time zone, including a half-hour one.
+    ...["today", "7d"].flatMap((range) => ["Asia/Kolkata", "America/New_York"].map((zone) => [`${range} in ${zone}`, resolveRange({ range }, now, zone)] as const)),
+  ];
 
-  it.each(ranges.flatMap((r) => filters.map(([name, f]) => [r.preset, name, r, f] as const)))("report over %s with %s", async (_r, _f, range, filter) => {
+  it.each(ranges.flatMap(([label, r]) => filters.map(([name, f]) => [label, name, r, f] as const)))("report over %s with %s", async (_r, _f, range, filter) => {
     const previous = previousRange(range, now);
     const expected = await memory.report(SITE, range, previous, filter, now);
     expect(expected.series.length).toBeGreaterThan(0);

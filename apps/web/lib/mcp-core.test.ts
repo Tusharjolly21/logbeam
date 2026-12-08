@@ -50,10 +50,18 @@ describe("analytics reader", () => {
 
   it("returns the same totals the dashboard computes, with the previous period", async () => {
     const r = await reader.overview("s1", { preset: "7d" });
-    expect(r.period).toEqual({ start: "2026-11-28T00:00:00.000Z", end: "2026-12-05T00:00:00.000Z", interval: "day" });
+    expect(r.period).toEqual({ start: "2026-11-28T00:00:00.000Z", end: "2026-12-05T00:00:00.000Z", interval: "day", time_zone: "UTC" });
     expect(r.current).toEqual({ pageviews: 3, visitors: 2 });
     expect(r.previous).toEqual({ pageviews: 1, visitors: 1 });
     expect(r.series).toHaveLength(7);
+  });
+
+  it("counts the site's own days when the site has a time zone", async () => {
+    const asked: string[] = [];
+    const zoned = createAnalyticsReader({ stats: new MemoryStats(EVENTS), goals: { list: async () => [] }, funnels: { list: async () => [] }, notes: { list: async () => [] }, timeZoneOf: async (id) => (asked.push(id), "Asia/Kolkata"), now: () => now });
+    const r = await zoned.overview("s1", { preset: "today" });
+    expect(asked).toEqual(["s1"]);
+    expect(r.period).toEqual({ start: "2026-12-03T18:30:00.000Z", end: "2026-12-04T18:30:00.000Z", interval: "hour", time_zone: "Asia/Kolkata" });
   });
 
   it("breaks down pages and entry sources", async () => {

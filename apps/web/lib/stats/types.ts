@@ -126,7 +126,7 @@ export interface FunnelStats {
   /**
    * A visitor reaches step N when they completed steps 1..N in that order, each within
    * `windowDays` of step 1, with any other page views or events in between. With a 1 day window
-   * the steps must also fall on one UTC day (private-mode ids rotate daily, so that is all a
+   * the steps must also fall on one day in the site's time zone (private-mode ids rotate daily, so that is all a
    * private-mode visitor can have); longer windows follow one visitor across days, which needs
    * Product mode ids to mean anything.
    */
@@ -159,7 +159,7 @@ export interface VisitorStats {
   visitorEvents(siteId: string, visitorId: string, from: Date, to: Date, limit: number): Promise<JourneyEvent[]>;
 }
 
-/** One session (see sessions.ts): a visitor's events with no gap over 30 minutes, within one UTC day. */
+/** One session (see sessions.ts): a visitor's events with no gap over 30 minutes, within one day in the site's time zone. */
 export interface SessionRow {
   visitorId: string;
   /** ISO timestamps of the first and last event, UTC. */

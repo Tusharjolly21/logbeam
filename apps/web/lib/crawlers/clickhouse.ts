@@ -30,10 +30,11 @@ export class ClickHouseCrawlerStats implements CrawlerStats {
       site: siteId,
       from: ts(r.start),
       to: ts(r.end),
+      tz: r.timeZone,
       ...(filter.purpose ? { purpose: filter.purpose } : {}),
       ...(filter.provider ? { provider: filter.provider } : {}),
     });
-    const bucket = range.interval === "hour" ? "toStartOfHour(ts)" : "toStartOfDay(ts)";
+    const bucket = range.interval === "hour" ? "toStartOfHour(ts, {tz:String})" : "toStartOfDay(ts, {tz:String})";
 
     const [[totals], [before], seriesRows, rows, providerRows] = await Promise.all([
       this.rows<{ requests: string; pages: string; providers: string }>(

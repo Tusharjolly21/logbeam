@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBot, parseUserAgent, privateVisitorId, sanitizeUrl, validateBatch, validateEvent } from "./index";
+import { dayIn, isBot, parseUserAgent, privateVisitorId, sanitizeUrl, validateBatch, validateEvent } from "./index";
 
 const id = "123e4567-e89b-42d3-a456-426614174000";
 const base = { event_id: id, type: "pageview", url: "https://example.com/a?utm_source=x&token=secret#frag" };
@@ -41,6 +41,14 @@ describe("privacy", () => {
     expect(await privateVisitorId("s", "site1", "1.2.3.4", "UA", d1b)).toBe(a);
     expect(await privateVisitorId("s", "site1", "1.2.3.4", "UA", d2)).not.toBe(a);
     expect(await privateVisitorId("s", "site2", "1.2.3.4", "UA", d1)).not.toBe(a);
+  });
+  it("rotates the visitor id at the site's own midnight", async () => {
+    const before = new Date("2026-12-04T18:29:00Z"); // 23:59 in Kolkata
+    const after = new Date("2026-12-04T18:31:00Z"); // 00:01 in Kolkata
+    expect(await privateVisitorId("s", "site1", "1.2.3.4", "UA", before, "Asia/Kolkata")).not.toBe(await privateVisitorId("s", "site1", "1.2.3.4", "UA", after, "Asia/Kolkata"));
+    expect(await privateVisitorId("s", "site1", "1.2.3.4", "UA", before, "UTC")).toBe(await privateVisitorId("s", "site1", "1.2.3.4", "UA", after, "UTC"));
+    expect(dayIn(after, "Asia/Kolkata")).toBe("2026-12-05");
+    expect(dayIn(after, "Not/AZone")).toBe("2026-12-04");
   });
   it("detects bots", () => {
     expect(isBot("Mozilla/5.0 (compatible; GPTBot/1.0)")).toBe(true);

@@ -23,7 +23,7 @@ export const ALL_METRICS: readonly MetricDef[] = [
   {
     key: "visitors",
     label: "Unique visitors",
-    hint: "Visitors, counted once per UTC day.",
+    hint: "Visitors, counted once per day.",
     at: (p) => p.visitors,
     of: (s) => s.visitors,
     format: (v) => new Intl.NumberFormat("en").format(Math.round(v)),

@@ -18,6 +18,8 @@ export interface Site {
   mode: CollectionMode;
   /** Exact origins allowed to send events, e.g. "https://example.com". */
   allowedOrigins: string[];
+  /** The site's time zone (IANA). Private mode visitor ids rotate at its midnight. UTC when left out. */
+  timezone?: string;
 }
 
 /** One row as stored in the analytics database. Never contains the IP address. */
@@ -152,7 +154,7 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
     if (`${new URL(e.url).origin}` !== origin) return json(400, { error: "url_origin_mismatch" }, headers);
     const visitor =
       site.mode === "private"
-        ? await privateVisitorId(deps.hashSecret, site.id, ip, ua, now)
+        ? await privateVisitorId(deps.hashSecret, site.id, ip, ua, now, site.timezone)
         : (e.anonymous_id ?? "");
     if (site.mode === "product" && !visitor) return json(400, { error: "anonymous_id_required" }, headers);
     rows.push({

@@ -6,7 +6,7 @@
 export type PeriodPreset = "today" | "yesterday" | "7d" | "30d" | "90d";
 export const PERIOD_PRESETS: readonly PeriodPreset[] = ["today", "yesterday", "7d", "30d", "90d"];
 
-/** A preset, or inclusive UTC days `YYYY-MM-DD`. */
+/** A preset, or inclusive days `YYYY-MM-DD` in the site's time zone. */
 export type Period = { preset: PeriodPreset } | { from: string; to: string };
 
 /** The exact window a report covers, after clamping (ISO timestamps, end exclusive). */
@@ -14,12 +14,14 @@ export interface ResolvedPeriod {
   start: string;
   end: string;
   interval: "hour" | "day";
+  /** IANA zone the days and buckets follow: the site's own. */
+  time_zone: string;
 }
 
 export interface Totals {
   /** Distinct pageview events. */
   pageviews: number;
-  /** Unique visitors, counted per UTC day and summed. */
+  /** Unique visitors, counted per day (site time zone) and summed. */
   visitors: number;
 }
 
@@ -33,7 +35,7 @@ export interface BreakdownRow extends Totals {
   key: string;
 }
 
-/** Visit-level numbers. Sessions are a visitor's events with no gap over 30 minutes, within one UTC day. */
+/** Visit-level numbers. Sessions are a visitor's events with no gap over 30 minutes, within one day in the site's time zone. */
 export interface Engagement {
   sessions: number;
   /** Sessions with one pageview and no custom event. */
@@ -136,7 +138,7 @@ export interface FunnelStepResult {
 export interface FunnelResult {
   id: string;
   name: string;
-  /** Days a visitor has from the first step to each later one; 1 means the same UTC day. */
+  /** Days a visitor has from the first step to each later one; 1 means the same day in the site's time zone. */
   windowDays: number;
   steps: FunnelStepResult[];
   /** Mean time from the first step to the last among visitors who finished, in ms; null when nobody did. */
@@ -222,10 +224,10 @@ export interface VisitorReader {
   visitors(siteId: string, period: Period, limit: number): Promise<{ period: ResolvedPeriod; visitors: VisitorSummary[] }>;
 }
 
-/** A note pinned to one UTC day of a site's charts, like "Launched on Product Hunt". */
+/** A note pinned to one day of a site's charts, like "Launched on Product Hunt". */
 export interface NoteSummary {
   id: string;
-  /** YYYY-MM-DD, UTC. */
+  /** YYYY-MM-DD in the site's time zone. */
   day: string;
   text: string;
 }
@@ -263,7 +265,7 @@ export interface FunnelInput {
   name: string;
   /** In order. Each step matches like a goal; it does not need to be a saved goal. */
   steps: GoalInput[];
-  /** 1 to 30 days; default 1 (same UTC day). */
+  /** 1 to 30 days; default 1 (same day). */
   windowDays?: number;
 }
 
@@ -275,7 +277,7 @@ export interface FunnelSummary {
 }
 
 export interface NoteInput {
-  /** YYYY-MM-DD, UTC. Defaults to today. */
+  /** YYYY-MM-DD in the site's time zone. Defaults to today there. */
   day?: string;
   text: string;
 }

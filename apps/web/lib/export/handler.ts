@@ -7,9 +7,10 @@ export interface ExportRequest {
   userId: string | null;
   siteId: string;
   /** The site's domain when the signed-in user can read it, else null. */
-  findSite: (siteId: string) => Promise<{ id: string; domain: string } | null>;
+  findSite: (siteId: string) => Promise<{ id: string; domain: string; timezone: string } | null>;
   stats: () => ExportStats;
-  range: DateRange;
+  /** The range in the site's time zone, once the site is known. */
+  range: (timeZone: string) => DateRange;
   filters: readonly Filter[];
   now: Date;
 }
@@ -19,9 +20,10 @@ export async function handleExport(req: ExportRequest): Promise<Response> {
   if (!req.userId) return Response.json({ error: "unauthorized" }, { status: 401 });
   const site = await req.findSite(req.siteId);
   if (!site) return Response.json({ error: "not_found" }, { status: 404 });
+  const range = req.range(site.timezone);
   let files;
   try {
-    files = await buildExport(req.stats(), { siteId: site.id, domain: site.domain, range: req.range, filters: req.filters, now: req.now });
+    files = await buildExport(req.stats(), { siteId: site.id, domain: site.domain, range, filters: req.filters, now: req.now });
   } catch (err) {
     console.error("export failed", err);
     return Response.json({ error: "unavailable" }, { status: 503 });
@@ -30,7 +32,7 @@ export async function handleExport(req: ExportRequest): Promise<Response> {
   return new Response(body, {
     headers: {
       "content-type": "application/zip",
-      "content-disposition": `attachment; filename="${exportFileName(site.domain, req.range)}"`,
+      "content-disposition": `attachment; filename="${exportFileName(site.domain, range)}"`,
       "cache-control": "no-store",
     },
   });

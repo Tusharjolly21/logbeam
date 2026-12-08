@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buckets, PRESETS, previousRange, resolveRange } from "./range";
+import { buckets, endOfLocalDay, PRESETS, previousRange, rangeDays, resolveRange, spanRange } from "./range";
 
 const now = new Date("2026-12-04T15:30:00Z");
 const iso = (d: Date) => d.toISOString();
@@ -67,5 +67,48 @@ describe("resolveRange", () => {
     const p = previousRange(resolveRange({ range: "today" }, now), now);
     expect(iso(p.start)).toBe("2026-12-03T00:00:00.000Z");
     expect(iso(p.end)).toBe("2026-12-03T15:30:00.000Z");
+  });
+});
+
+describe("ranges in a site's time zone", () => {
+  const now = new Date("2026-12-04T20:00:00Z"); // Saturday 01:30 in Kolkata, Friday 12:00 in Los Angeles
+
+  it("starts today at local midnight", () => {
+    const k = resolveRange({ range: "today" }, now, "Asia/Kolkata");
+    expect([iso(k.start), iso(k.end), k.interval, k.timeZone]).toEqual(["2026-12-04T18:30:00.000Z", "2026-12-05T18:30:00.000Z", "hour", "Asia/Kolkata"]);
+    const la = resolveRange({ range: "yesterday" }, now, "America/Los_Angeles");
+    expect([iso(la.start), iso(la.end)]).toEqual(["2026-12-03T08:00:00.000Z", "2026-12-04T08:00:00.000Z"]);
+  });
+
+  it("counts the last N local days, today included, and custom local days", () => {
+    const week = resolveRange({ range: "7d" }, now, "Asia/Kolkata");
+    expect([iso(week.start), iso(week.end)]).toEqual(["2026-11-28T18:30:00.000Z", "2026-12-05T18:30:00.000Z"]);
+    const custom = resolveRange({ range: "custom", from: "2026-11-01", to: "2026-12-31" }, now, "America/Los_Angeles");
+    // Clamped to today in Los Angeles (Dec 4), which ends at 08:00 UTC on Dec 5.
+    expect([iso(custom.start), iso(custom.end)]).toEqual(["2026-11-01T07:00:00.000Z", "2026-12-05T08:00:00.000Z"]);
+  });
+
+  it("gives one bucket per local day across a daylight saving change", () => {
+    const r = resolveRange({ range: "custom", from: "2026-11-01", to: "2026-11-02" }, now, "America/New_York");
+    expect(r.interval).toBe("hour"); // 49 hours: the day the clocks go back has 25
+    const days = resolveRange({ range: "custom", from: "2026-10-31", to: "2026-11-03" }, now, "America/New_York");
+    expect(buckets(days, now).map(iso)).toEqual(["2026-10-31T04:00:00.000Z", "2026-11-01T04:00:00.000Z", "2026-11-02T05:00:00.000Z", "2026-11-03T05:00:00.000Z"]);
+  });
+
+  it("names the first and last local day for the date inputs", () => {
+    expect(rangeDays(resolveRange({ range: "7d" }, now, "Asia/Kolkata"))).toEqual({ first: "2026-11-29", last: "2026-12-05" });
+    expect(rangeDays(resolveRange({ range: "yesterday" }, now))).toEqual({ first: "2026-12-03", last: "2026-12-03" });
+  });
+
+  it("puts hour buckets on local hours, also in half-hour zones", () => {
+    const k = resolveRange({ range: "today" }, now, "Asia/Kolkata");
+    expect(buckets(k, now).map(iso)).toEqual(["2026-12-04T18:30:00.000Z", "2026-12-04T19:30:00.000Z"]);
+  });
+});
+
+describe("spanRange and endOfLocalDay", () => {
+  it("builds an exact range and finds the end of a local day", () => {
+    expect(spanRange(new Date(0), new Date(1), "Asia/Kolkata")).toEqual({ preset: "custom", start: new Date(0), end: new Date(1), interval: "day", timeZone: "Asia/Kolkata" });
+    expect(iso(endOfLocalDay(new Date("2026-12-04T20:00:00Z"), "Asia/Kolkata"))).toBe("2026-12-05T18:30:00.000Z");
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Sessions are derived from events, because private mode has no session ids: one visitor on
- * one UTC day (their id rotates at midnight), split wherever two events are more than 30
+ * one day in the site's time zone (their id rotates at its midnight), split wherever two events are more than 30
  * minutes apart. Both adapters follow these rules (the ClickHouse query mirrors `sessionize`).
  */
 

@@ -1,8 +1,8 @@
-/** A note pinned to one UTC day of the site's charts, like "Launched on Product Hunt". */
+/** A note pinned to one day (in the site's time zone) of the site's charts, like "Launched on Product Hunt". */
 export interface ChartNote {
   id: string;
   siteId: string;
-  /** "YYYY-MM-DD", the UTC day the note is about. */
+  /** "YYYY-MM-DD", the day the note is about, in the site's time zone. */
   day: string;
   text: string;
   createdAt: Date;

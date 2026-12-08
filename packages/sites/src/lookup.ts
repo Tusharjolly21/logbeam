@@ -5,11 +5,13 @@ export interface CollectorSite {
   id: string;
   mode: CollectionMode;
   allowedOrigins: string[];
+  /** IANA zone whose midnight rotates Private mode visitor ids, so a "day" matches the dashboard's. */
+  timezone: string;
 }
 
 /** Whatever can find a site by the key it was sent: the public project key, or a hashed secret key. */
 export interface SiteByKey {
-  getByPublicKey(key: string): Promise<Pick<Site, "id" | "mode" | "allowedOrigins"> | null>;
+  getByPublicKey(key: string): Promise<(Pick<Site, "id" | "mode" | "allowedOrigins"> & { timezone?: string }) | null>;
 }
 
 export interface SiteLookupOptions {
@@ -51,7 +53,7 @@ export function createSiteLookup(store: SiteByKey, opts: SiteLookupOptions = {})
   async function load(key: string): Promise<CollectorSite | null> {
     try {
       const s = await store.getByPublicKey(key);
-      const site = s ? { id: s.id, mode: s.mode, allowedOrigins: [...s.allowedOrigins] } : null;
+      const site = s ? { id: s.id, mode: s.mode, allowedOrigins: [...s.allowedOrigins], timezone: s.timezone ?? "UTC" } : null;
       remember(key, site);
       return site;
     } catch (err) {

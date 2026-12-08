@@ -1,6 +1,7 @@
 import type { Mailer } from "@logbeam/mailer";
 import { hasTraffic, loadReportData, type ReportData, type ReportStats } from "./data";
 import { reportEmail, type ReportEmail } from "./email";
+import { formatLocalDate, localDate } from "../timezone";
 import { isDue, lastFullPeriod, type ReportPeriod } from "./period";
 import { REPORT_FREQUENCIES, type ReportFrequency, type ReportRecipient, type ReportStore } from "./types";
 
@@ -58,7 +59,7 @@ export function createReportRunner(deps: ReportRunnerDeps) {
       html: email.html,
       text: email.text,
       category: "email_report",
-      idempotencyKey: `email-report/${r.frequency}/${r.site.id}/${period.range.start.toISOString().slice(0, 10)}/${r.userId}`,
+      idempotencyKey: `email-report/${r.frequency}/${r.site.id}/${formatLocalDate(localDate(period.range.start, r.site.timezone))}/${r.userId}`,
       ...(email.unsubscribeUrl ? { unsubscribeUrl: email.unsubscribeUrl } : {}),
       ...(deps.replyTo ? { replyTo: deps.replyTo } : {}),
     });
@@ -66,10 +67,11 @@ export function createReportRunner(deps: ReportRunnerDeps) {
   }
 
   async function runFrequency(frequency: ReportFrequency, at: Date, tally: RunTally): Promise<void> {
-    const period = lastFullPeriod(frequency, at);
-    const due = (await deps.store.recipients(frequency)).filter((r) => isDue(period, r.site.timezone, r.createdAt, at));
+    // Each site's period follows its own calendar, so the same run can close Sunday in Sydney but not yet in New York.
+    const due = (await deps.store.recipients(frequency)).filter((r) => isDue(lastFullPeriod(frequency, at, r.site.timezone), r.site.timezone, r.createdAt, at));
     tally.due += due.length;
     for (const [siteId, group] of bySite(due)) {
+      const period = lastFullPeriod(frequency, at, group[0]!.site.timezone);
       const claimed: ReportRecipient[] = [];
       for (const r of group) {
         if (await deps.store.claim(r.userId, siteId, frequency, period.range.start)) claimed.push(r);
@@ -120,12 +122,12 @@ export type ReportRunner = ReturnType<typeof createReportRunner>;
 /** The email someone would get for the last full period, for the preview on the settings page. No unsubscribe link. */
 export async function previewReport(
   stats: ReportStats,
-  site: { id: string; name: string; domain: string },
+  site: { id: string; name: string; domain: string; timezone: string },
   frequency: ReportFrequency,
   baseUrl: string,
   now: Date = new Date(),
 ): Promise<ReportEmail> {
-  const period = lastFullPeriod(frequency, now);
+  const period = lastFullPeriod(frequency, now, site.timezone);
   const data = await loadReportData(stats, site.id, period);
   return reportEmail({ site, period, data, baseUrl, unsubscribeToken: null });
 }

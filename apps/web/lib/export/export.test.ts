@@ -103,21 +103,27 @@ describe("buildExport", () => {
 });
 
 describe("handleExport", () => {
-  const base = { siteId: "s1", stats: () => fakeStats(), range, filters: [], now: NOW };
+  const base = { siteId: "s1", stats: () => fakeStats(), range: (timeZone: string) => resolveRange({ range: "custom", from: "2026-11-01", to: "2026-11-30" }, NOW, timeZone), filters: [], now: NOW };
   it("needs a signed-in member of the site's workspace", async () => {
-    expect((await handleExport({ ...base, userId: null, findSite: async () => ({ id: "s1", domain: "acme.dev" }) })).status).toBe(401);
+    expect((await handleExport({ ...base, userId: null, findSite: async () => ({ id: "s1", domain: "acme.dev", timezone: "UTC" }) })).status).toBe(401);
     expect((await handleExport({ ...base, userId: "u1", findSite: async () => null })).status).toBe(404);
   });
   it("sends a ZIP download", async () => {
-    const res = await handleExport({ ...base, userId: "u1", findSite: async () => ({ id: "s1", domain: "acme.dev" }) });
+    const res = await handleExport({ ...base, userId: "u1", findSite: async () => ({ id: "s1", domain: "acme.dev", timezone: "UTC" }) });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/zip");
     expect(res.headers.get("content-disposition")).toBe('attachment; filename="logbeam-acme.dev-2026-11-01-to-2026-11-30.zip"');
     expect(Object.keys(unzip(new Uint8Array(await res.arrayBuffer())))).toContain("pages.csv");
   });
+  it("counts days in the site's time zone", async () => {
+    let asked: { start: Date; timeZone: string } | null = null;
+    const stats = () => ({ ...fakeStats(), summary: async (_s: string, r: { start: Date; timeZone: string }) => ((asked = r), { visitors: 0, pageviews: 0 }) });
+    await handleExport({ ...base, userId: "u1", findSite: async () => ({ id: "s1", domain: "acme.dev", timezone: "Asia/Kolkata" }), stats });
+    expect(asked).toMatchObject({ start: new Date("2026-10-31T18:30:00Z"), timeZone: "Asia/Kolkata" });
+  });
   it("answers 503 when the analytics store fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const res = await handleExport({ ...base, userId: "u1", findSite: async () => ({ id: "s1", domain: "acme.dev" }), stats: () => ({ ...fakeStats(), summary: async () => Promise.reject(new Error("down")) }) });
+    const res = await handleExport({ ...base, userId: "u1", findSite: async () => ({ id: "s1", domain: "acme.dev", timezone: "UTC" }), stats: () => ({ ...fakeStats(), summary: async () => Promise.reject(new Error("down")) }) });
     expect(res.status).toBe(503);
   });
 });

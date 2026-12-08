@@ -15,6 +15,7 @@ import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
 import { ATTRIBUTION_LOOKBACK_DAYS, BUYER_DIMENSIONS, type AttributionBy, type AttributionDetail, type AttributionRow, type BuyerDimension, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
 import type { ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
 import { DEFAULT_VISITOR_SORT, type VisitorSort } from "./visitor-sort";
+import { bucketStart, localDayKey } from "../timezone";
 
 /** The columns the dashboard reads. A subset of the ClickHouse events table. */
 export interface StoredEvent {
@@ -70,13 +71,13 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
 
 /**
  * In-memory implementation with the same counting rules as ClickHouseStats:
- * distinct event_id for pageviews, distinct visitors per UTC day summed over the range.
+ * distinct event_id for pageviews, distinct visitors per day (in the range's time zone) summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
 export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats {
   constructor(private readonly events: StoredEvent[]) {}
 
-  private select(siteId: string, range: DateRange, type = "pageview"): StoredEvent[] {
+  private select(siteId: string, range: Pick<DateRange, "start" | "end">, type = "pageview"): StoredEvent[] {
     const s = range.start.getTime();
     const e = range.end.getTime();
     return this.events.filter((ev) => {
@@ -93,8 +94,9 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
     const all = this.select(siteId, range);
     if (filters.length === 0) return { visits: all, views: all, keep: () => true };
     const chosen = new Set<string>();
-    for (const [key, evs] of groupBy(all, visitKey)) if (filters.every((f) => visitMatches(evs, f))) chosen.add(key);
-    const keep = (ev: StoredEvent) => chosen.has(visitKey(ev));
+    const visit = visitKey(range.timeZone);
+    for (const [key, evs] of groupBy(all, visit)) if (filters.every((f) => visitMatches(evs, f))) chosen.add(key);
+    const keep = (ev: StoredEvent) => chosen.has(visit(ev));
     const visits = all.filter(keep);
     const narrow = filters.filter(narrowsViews);
     return { visits, views: visits.filter((ev) => narrow.every((f) => READ[f.dimension](ev) === f.value)), keep };
@@ -105,16 +107,12 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
   }
 
   async summary(siteId: string, range: DateRange, filters: readonly Filter[] = []): Promise<Summary> {
-    return count(this.filtered(siteId, range, filters).views);
+    return count(this.filtered(siteId, range, filters).views, range.timeZone);
   }
 
   async series(siteId: string, range: DateRange, now: Date = new Date(), filters: readonly Filter[] = []): Promise<Point[]> {
-    const step = range.interval === "hour" ? 3_600_000 : 86_400_000;
-    const groups = groupBy(this.filtered(siteId, range, filters).views, (ev) => {
-      const t = Date.parse(ev.ts);
-      return new Date(t - (t % step)).toISOString();
-    });
-    const points = [...groups].map(([t, evs]) => ({ t, ...count(evs) }));
+    const groups = groupBy(this.filtered(siteId, range, filters).views, (ev) => new Date(bucketStart(Date.parse(ev.ts), range.interval, range.timeZone)).toISOString());
+    const points = [...groups].map(([t, evs]) => ({ t, ...count(evs, range.timeZone) }));
     return fillSeries(range, points, now);
   }
 
@@ -122,15 +120,15 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
     const read = READ[dimension];
     const { visits, views } = this.filtered(siteId, range, filters);
     const attribution = ATTRIBUTION[dimension];
-    if (attribution === "event") return rank(byEvent(views, read), limit);
-    const rows = byVisitDay(visits, read, attribution === "entry" ? "first" : "last");
+    if (attribution === "event") return rank(byEvent(views, read, range.timeZone), limit);
+    const rows = byVisitDay(visits, read, attribution === "entry" ? "first" : "last", range.timeZone);
     return rank(dimension === "ai_source" ? rows.filter((r) => isAiHost(r.key)) : rows, limit);
   }
 
   async engagement(siteId: string, range: DateRange, filters: readonly Filter[] = []): Promise<Engagement> {
     const { keep } = this.filtered(siteId, range, filters);
     const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")].filter(keep);
-    const sessions = [...groupBy(events, (ev) => `${ev.ts.slice(0, 10)}|${ev.visitor_id}`).values()].flatMap((day) =>
+    const sessions = [...groupBy(events, visitKey(range.timeZone)).values()].flatMap((day) =>
       sessionize(day.map((ev) => ({ id: ev.event_id, t: Date.parse(ev.ts), kind: ev.type === "event" ? "event" : "pageview" }))),
     );
     return summarizeSessions(sessions);
@@ -187,7 +185,7 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
 
   async sessions(siteId: string, range: DateRange, limit: number, offset: number, visitorId?: string): Promise<SessionRow[]> {
     const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")].filter((e) => visitorId === undefined || e.visitor_id === visitorId);
-    const rows = [...groupBy(events, visitKey).values()].flatMap((visit) => splitSessions(visit).map(sessionRow));
+    const rows = [...groupBy(events, visitKey(range.timeZone)).values()].flatMap((visit) => splitSessions(visit).map(sessionRow));
     rows.sort((a, b) => compare(b.start, a.start) || compare(a.visitorId, b.visitorId));
     return rows.slice(offset, offset + limit);
   }
@@ -326,7 +324,7 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
   async goalConversions(siteId: string, range: DateRange, goals: readonly GoalMatcher[]): Promise<GoalResult[]> {
     const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
     return goals.map((goal) => {
-      const { pageviews, visitors } = count(events.filter(goalPredicate(goal)));
+      const { pageviews, visitors } = count(events.filter(goalPredicate(goal)), range.timeZone);
       return { visitors, conversions: pageviews };
     });
   }
@@ -338,7 +336,7 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
     const levels = new Map<number, number>();
     const times: number[] = [];
     // One day keeps the old per-visitor-day rule; longer windows follow a visitor across days.
-    const key = windowDays <= 1 ? (ev: StoredEvent) => `${ev.ts.slice(0, 10)}|${ev.visitor_id}` : (ev: StoredEvent) => ev.visitor_id;
+    const key = windowDays <= 1 ? visitKey(range.timeZone) : (ev: StoredEvent) => ev.visitor_id;
     for (const group of groupBy(events, key).values()) {
       // Same order as the SQL: time, then event id, so ties break the same way in both adapters.
       const timeline = group.map((ev) => ({ ev, t: Date.parse(ev.ts) })).sort((a, b) => a.t - b.t || compare(a.ev.event_id, b.ev.event_id));
@@ -350,7 +348,7 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
   }
 
   async eventNames(siteId: string, range: DateRange, limit: number): Promise<EventRow[]> {
-    return rankEvents(eventRows(this.select(siteId, range, "event"), (ev) => ev.name), limit);
+    return rankEvents(eventRows(this.select(siteId, range, "event"), (ev) => ev.name, range.timeZone), limit);
   }
 
   async eventPropertyKeys(siteId: string, range: DateRange, name: string, limit: number): Promise<string[]> {
@@ -363,21 +361,19 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
   }
 
   async eventProperty(siteId: string, range: DateRange, name: string, prop: string, limit: number): Promise<EventRow[]> {
-    return rankEvents(eventRows(this.customEvents(siteId, range, name), (ev) => propValue(ev.props, prop)), limit);
+    return rankEvents(eventRows(this.customEvents(siteId, range, name), (ev) => propValue(ev.props, prop), range.timeZone), limit);
   }
 
   async eventDetail(siteId: string, range: DateRange, name: string, limit: number, recentLimit: number, now: Date = new Date()): Promise<EventDetail> {
     const events = this.customEvents(siteId, range, name);
-    const totals = count(events);
-    const step = range.interval === "hour" ? 3_600_000 : 86_400_000;
-    const perBucket = groupBy(events, (ev) => {
-      const t = Date.parse(ev.ts);
-      return new Date(t - (t % step)).toISOString();
-    });
+    const tz = range.timeZone;
+    const totals = count(events, tz);
+    const perBucket = groupBy(events, (ev) => new Date(bucketStart(Date.parse(ev.ts), range.interval, tz)).toISOString());
+    const visitKeyOf = visitKey(tz);
     // Visits (visitor-days) with the event, under the source of their first page view. Mirrors the ClickHouse query.
-    const views = groupBy(this.select(siteId, range), visitKey);
+    const views = groupBy(this.select(siteId, range), visitKeyOf);
     const sources = new Map<string, EventRow>();
-    for (const [key, evs] of groupBy(events, visitKey)) {
+    for (const [key, evs] of groupBy(events, visitKeyOf)) {
       const visitViews = views.get(key);
       const src = visitViews ? READ.source(pickView(visitViews, "first")) : "";
       const row = sources.get(src) ?? { key: src, events: 0, visitors: 0 };
@@ -395,17 +391,17 @@ export class MemoryStats implements StatsSource, EventStats, GoalStats, FunnelSt
       events: totals.pageviews,
       visitors: totals.visitors,
       series: fillEventSeries(range, [...perBucket].map(([t, evs]) => ({ t, events: new Set(evs.map((e) => e.event_id)).size })), now),
-      pages: rankEvents(eventRows(events, (ev) => ev.path), limit),
+      pages: rankEvents(eventRows(events, (ev) => ev.path, tz), limit),
       sources: rankEvents([...sources.values()], limit),
-      devices: rankEvents(eventRows(events, (ev) => ev.device), limit),
-      countries: rankEvents(eventRows(events, (ev) => ev.country), limit),
+      devices: rankEvents(eventRows(events, (ev) => ev.device, tz), limit),
+      countries: rankEvents(eventRows(events, (ev) => ev.country, tz), limit),
       recent,
     };
   }
 }
 
-/** A visit: one visitor's events on one UTC day. */
-const visitKey = (ev: StoredEvent) => `${ev.ts.slice(0, 10)}|${ev.visitor_id}`;
+/** A visit: one visitor's events on one calendar day in `tz`. */
+const visitKey = (tz: string) => (ev: StoredEvent) => `${localDayKey(ev.ts, tz)}|${ev.visitor_id}`;
 
 /** Earliest or latest page view of a visit; on equal times the first one in the list wins. */
 function pickView(evs: StoredEvent[], which: "first" | "last"): StoredEvent {
@@ -468,14 +464,14 @@ function sessionRow(evs: StoredEvent[]): SessionRow {
 }
 
 /** Each page view grouped by its own value. */
-function byEvent(events: StoredEvent[], read: (ev: StoredEvent) => string): Row[] {
-  return [...groupBy(events, read)].map(([key, evs]) => ({ key, ...count(evs) }));
+function byEvent(events: StoredEvent[], read: (ev: StoredEvent) => string, tz: string): Row[] {
+  return [...groupBy(events, read)].map(([key, evs]) => ({ key, ...count(evs, tz) }));
 }
 
 /** Each visitor-day grouped by the value on its first or last page view. */
-function byVisitDay(events: StoredEvent[], read: (ev: StoredEvent) => string, which: "first" | "last"): Row[] {
+function byVisitDay(events: StoredEvent[], read: (ev: StoredEvent) => string, which: "first" | "last", tz: string): Row[] {
   const totals = new Map<string, Row>();
-  for (const evs of groupBy(events, visitKey).values()) {
+  for (const evs of groupBy(events, visitKey(tz)).values()) {
     const key = read(pickView(evs, which));
     const row = totals.get(key) ?? { key, pageviews: 0, visitors: 0 };
     row.visitors += 1;
@@ -545,9 +541,9 @@ function rankEvents(rows: EventRow[], limit: number): EventRow[] {
   return rows.slice(0, limit);
 }
 
-function eventRows(events: StoredEvent[], key: (ev: StoredEvent) => string): EventRow[] {
+function eventRows(events: StoredEvent[], key: (ev: StoredEvent) => string, tz: string): EventRow[] {
   return [...groupBy(events, key)].map(([k, evs]) => {
-    const { pageviews, visitors } = count(evs);
+    const { pageviews, visitors } = count(evs, tz);
     return { key: k, events: pageviews, visitors };
   });
 }
@@ -578,9 +574,10 @@ function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   return m;
 }
 
-function count(evs: StoredEvent[]): Summary {
+/** Distinct events, and distinct visitors per calendar day in `tz` summed over the days. */
+function count(evs: StoredEvent[], tz: string): Summary {
   const ids = new Set(evs.map((e) => e.event_id));
-  const perDay = groupBy(evs, (e) => e.ts.slice(0, 10));
+  const perDay = groupBy(evs, (e) => localDayKey(e.ts, tz));
   let visitors = 0;
   for (const dayEvs of perDay.values()) visitors += new Set(dayEvs.map((e) => e.visitor_id)).size;
   return { pageviews: ids.size, visitors };

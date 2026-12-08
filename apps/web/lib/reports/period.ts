@@ -1,56 +1,51 @@
-import { localFields, startOfLocalDay } from "../timezone";
+import { addDays, localDate, startOfLocalDay, type LocalDate } from "../timezone";
 import type { DateRange } from "../range";
 import type { ReportFrequency } from "./types";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 
-/** Reports go out at this hour of the site's time zone, unless the period closes later in the day. */
+/** Reports go out at this hour of the site's time zone, the morning after the period closes. */
 export const SEND_HOUR = 8;
 /** A report that could not go out in this long after its send time is skipped: it would be stale news. */
 export const SEND_WINDOW_MS = 3 * DAY;
 
-/** The period a report covers and the one before it, for the changes. Both are whole UTC days, like the dashboard. */
+/** The period a report covers and the one before it, for the changes. Both are whole days in the site's time zone, like the dashboard. */
 export interface ReportPeriod {
   frequency: ReportFrequency;
   range: DateRange;
   previous: DateRange;
 }
 
-const utcMidnight = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-const days = (preset: DateRange["preset"], start: Date, end: Date): DateRange => ({ preset, start, end, interval: "day" });
-
-/**
- * The last full week (Monday to Sunday) or calendar month that ended at or before `now`. Days are UTC
- * days, the same as the dashboard's, so the numbers match what the "Open dashboard" link shows.
- */
-export function lastFullPeriod(frequency: ReportFrequency, now: Date): ReportPeriod {
+/** The first day of the week (Monday) or month that `day` falls in, moved `n` weeks or months. */
+function periodStart(frequency: ReportFrequency, day: LocalDate, n: number): LocalDate {
   if (frequency === "weekly") {
-    const today = utcMidnight(now);
-    const sinceMonday = (today.getUTCDay() + 6) % 7;
-    const end = new Date(today.getTime() - sinceMonday * DAY);
-    const start = new Date(end.getTime() - 7 * DAY);
-    return { frequency, range: days("custom", start, end), previous: days("custom", new Date(start.getTime() - 7 * DAY), start) };
+    const sinceMonday = (new Date(Date.UTC(day.year, day.month - 1, day.day)).getUTCDay() + 6) % 7;
+    return addDays(day, n * 7 - sinceMonday);
   }
-  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 1, 1));
-  const before = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() - 1, 1));
-  return { frequency, range: days("custom", start, end), previous: days("custom", before, start) };
+  const d = new Date(Date.UTC(day.year, day.month - 1 + n, 1));
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: 1 };
 }
 
 /**
- * When the report for a period goes out: as soon as the period closes, but not before 8 AM in the
- * site's time zone. So Kolkata gets Monday's report at 8:00 local (02:30 UTC), Sydney at once
- * (10:00 local), and New York on Monday 8:00 local rather than Sunday evening.
+ * The last full week (Monday to Sunday) or calendar month that ended at or before `now`, in the
+ * site's time zone, so the numbers match what the "Open dashboard" link shows.
+ */
+export function lastFullPeriod(frequency: ReportFrequency, now: Date, timeZone = "UTC"): ReportPeriod {
+  const today = localDate(now, timeZone);
+  const at = (n: number) => startOfLocalDay(periodStart(frequency, today, n), timeZone);
+  const range = (start: Date, end: Date): DateRange => ({ preset: "custom", start, end, interval: "day", timeZone });
+  return { frequency, range: range(at(-1), at(0)), previous: range(at(-2), at(-1)) };
+}
+
+/**
+ * When the report for a period goes out: 8 AM in the site's time zone on the morning the period
+ * closes (it closes at that local midnight). So Kolkata gets Monday's report at 8:00 local (02:30 UTC)
+ * and New York at 8:00 local (13:00 UTC).
  */
 export function sendTime(periodEnd: Date, timeZone: string): Date {
-  let local = localFields(periodEnd, timeZone);
-  // West of UTC the period closes on the local day before: the report waits for that next morning.
-  const nextLocalDay = local.day !== periodEnd.getUTCDate();
-  if (!nextLocalDay && local.hour >= SEND_HOUR) return periodEnd;
-  if (nextLocalDay) local = localFields(new Date(periodEnd.getTime() + DAY), timeZone);
   // Daylight saving can make this an hour off on a switch night, which is fine for an email.
-  const at = new Date(startOfLocalDay(local, timeZone).getTime() + SEND_HOUR * HOUR);
+  const at = new Date(startOfLocalDay(localDate(periodEnd, timeZone), timeZone).getTime() + SEND_HOUR * HOUR);
   return at < periodEnd ? periodEnd : at;
 }
 
@@ -66,10 +61,9 @@ export function isDue(period: ReportPeriod, timeZone: string, subscribedAt: Date
 
 /** The next time a report of this kind is sent for a site, for the settings page ("Next: Mon, Dec 14"). */
 export function nextSendTime(frequency: ReportFrequency, timeZone: string, now: Date): Date {
-  const current = lastFullPeriod(frequency, now);
+  const current = lastFullPeriod(frequency, now, timeZone);
   const at = sendTime(current.range.end, timeZone);
   if (at > now) return at;
   // The current period's report is already out: the next one closes a week or a month later.
-  const nextEnd = frequency === "weekly" ? new Date(current.range.end.getTime() + 7 * DAY) : new Date(Date.UTC(current.range.end.getUTCFullYear(), current.range.end.getUTCMonth() + 1, 1));
-  return sendTime(nextEnd, timeZone);
+  return sendTime(startOfLocalDay(periodStart(frequency, localDate(now, timeZone), 1), timeZone), timeZone);
 }

@@ -39,7 +39,7 @@ export function registerNoteWriteTools(server: McpServer, deps: ToolDeps): void 
       inputSchema: {
         site_id: siteId,
         text: z.string().min(1).max(MAX_NOTE_TEXT).describe(`What happened, at most ${MAX_NOTE_TEXT} characters.`),
-        day: z.string().regex(DAY_RE).optional().describe("Day the note is about, YYYY-MM-DD (UTC). Default today."),
+        day: z.string().regex(DAY_RE).optional().describe("Day the note is about, YYYY-MM-DD in the site's time zone. Default today."),
       },
       annotations: ADDS,
     },

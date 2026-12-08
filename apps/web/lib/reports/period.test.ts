@@ -22,23 +22,29 @@ describe("lastFullPeriod", () => {
   });
 });
 
+describe("lastFullPeriod in a site's time zone", () => {
+  it("runs from local Monday midnight to local Monday midnight", () => {
+    // Tuesday morning in Kolkata is still Monday evening UTC; the week is the Kolkata week.
+    const p = lastFullPeriod("weekly", at("2026-12-07T20:00:00Z"), "Asia/Kolkata");
+    expect([iso(p.range.start), iso(p.range.end)]).toEqual(["2026-11-29T18:30:00.000Z", "2026-12-06T18:30:00.000Z"]);
+    expect(p.range.timeZone).toBe("Asia/Kolkata");
+    // Sunday evening in New York is Monday UTC, but the New York week is not over yet.
+    const ny = lastFullPeriod("weekly", at("2026-12-07T02:00:00Z"), "America/New_York");
+    expect([iso(ny.range.start), iso(ny.range.end)]).toEqual(["2026-11-23T05:00:00.000Z", "2026-11-30T05:00:00.000Z"]);
+  });
+
+  it("follows daylight saving: a March month in New York starts at -5 and ends at -4", () => {
+    const p = lastFullPeriod("monthly", at("2027-04-02T12:00:00Z"), "America/New_York");
+    expect([iso(p.range.start), iso(p.range.end)]).toEqual(["2027-03-01T05:00:00.000Z", "2027-04-01T04:00:00.000Z"]);
+  });
+});
+
 describe("sendTime", () => {
-  const monday = at("2026-12-07T00:00:00Z");
-
-  it("waits for 8 AM local where the period closes before it (Kolkata, London)", () => {
-    expect(iso(sendTime(monday, "Asia/Kolkata"))).toBe("2026-12-07T02:30:00.000Z");
-    expect(iso(sendTime(monday, "Europe/London"))).toBe("2026-12-07T08:00:00.000Z");
-    expect(iso(sendTime(monday, "UTC"))).toBe("2026-12-07T08:00:00.000Z");
-  });
-
-  it("sends at once where it is already morning when the period closes (Sydney)", () => {
-    expect(iso(sendTime(monday, "Australia/Sydney"))).toBe("2026-12-07T00:00:00.000Z");
-  });
-
-  it("waits for the next local morning west of UTC, not Sunday evening (New York, Honolulu)", () => {
-    expect(iso(sendTime(monday, "America/New_York"))).toBe("2026-12-07T13:00:00.000Z");
-    expect(iso(sendTime(monday, "Pacific/Honolulu"))).toBe("2026-12-07T18:00:00.000Z");
-    expect(iso(sendTime(at("2026-12-01T00:00:00Z"), "America/Los_Angeles"))).toBe("2026-12-01T16:00:00.000Z");
+  it("is 8 AM local on the morning the period closes", () => {
+    expect(iso(sendTime(at("2026-12-07T00:00:00Z"), "UTC"))).toBe("2026-12-07T08:00:00.000Z");
+    expect(iso(sendTime(at("2026-12-06T18:30:00Z"), "Asia/Kolkata"))).toBe("2026-12-07T02:30:00.000Z");
+    expect(iso(sendTime(at("2026-12-07T05:00:00Z"), "America/New_York"))).toBe("2026-12-07T13:00:00.000Z");
+    expect(iso(sendTime(at("2026-12-06T13:00:00Z"), "Australia/Sydney"))).toBe("2026-12-06T21:00:00.000Z");
   });
 });
 
@@ -64,6 +70,8 @@ describe("nextSendTime", () => {
     expect(iso(nextSendTime("weekly", "UTC", at("2026-12-07T07:00:00Z")))).toBe("2026-12-07T08:00:00.000Z");
     expect(iso(nextSendTime("weekly", "UTC", at("2026-12-07T09:00:00Z")))).toBe("2026-12-14T08:00:00.000Z");
     expect(iso(nextSendTime("weekly", "America/New_York", at("2026-12-10T00:00:00Z")))).toBe("2026-12-14T13:00:00.000Z");
+    // Monday 09:00 UTC is still before Monday 8 AM in New York: this week's report has not gone out yet.
+    expect(iso(nextSendTime("weekly", "America/New_York", at("2026-12-07T09:00:00Z")))).toBe("2026-12-07T13:00:00.000Z");
   });
 
   it("is the 1st of next month for monthly reports", () => {

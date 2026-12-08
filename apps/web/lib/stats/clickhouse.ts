@@ -26,7 +26,7 @@ import { DEFAULT_VISITOR_SORT, type VisitorSort } from "./visitor-sort";
  * - Filter pageviews on type = 'pageview' (name is 'page_view' but type is the contract).
  * - Count pageviews with uniqExact(event_id): retried batches get a new ts, so rows with the
  *   same event_id can survive merges. We never use FINAL.
- * - Visitors are counted per UTC day and then summed, because private-mode visitor ids rotate daily.
+ * - Visitors are counted per day in the range's time zone ({tz:String}) and then summed, because private-mode visitor ids rotate daily.
  * - ts is DateTime64(3, 'UTC'); range bounds are passed as UTC strings.
  */
 
@@ -89,7 +89,7 @@ const COLUMN: Record<Dimension, string> = {
 };
 
 function params(siteId: string, range: DateRange, extra: Record<string, unknown> = {}) {
-  return { site: siteId, start: ts(range.start), end: ts(range.end), ...extra };
+  return { site: siteId, start: ts(range.start), end: ts(range.end), tz: range.timeZone, ...extra };
 }
 
 /** Leading ORDER BY keys per visitor sort; only these constants go into the SQL text. Ties fall to last activity, then id. */
@@ -147,8 +147,8 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
   /** `AND ...` that keeps rows of the visits the filters pick (see filters.ts). Empty without filters. */
   private inVisits(filters: readonly Filter[]): string {
     if (filters.length === 0) return "";
-    return ` AND (toDate(ts), visitor_id) IN (
-         SELECT toDate(ts) AS d, visitor_id FROM ${this.table} WHERE ${WHERE}
+    return ` AND (toDate(ts, {tz:String}), visitor_id) IN (
+         SELECT toDate(ts, {tz:String}) AS d, visitor_id FROM ${this.table} WHERE ${WHERE}
          GROUP BY d, visitor_id HAVING ${filters.map(visitCondition).join(" AND ")})`;
   }
 
@@ -169,7 +169,7 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
          uniqExact(event_id) AS pageviews,
          (SELECT sum(v) FROM (
             SELECT uniqExact(visitor_id) AS v FROM ${this.table}
-            WHERE ${where} GROUP BY toDate(ts)
+            WHERE ${where} GROUP BY toDate(ts, {tz:String})
          )) AS visitors
        FROM ${this.table} WHERE ${where}`,
       params(siteId, range, filterValues(filters)),
@@ -179,7 +179,7 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
 
   async series(siteId: string, range: DateRange, now: Date = new Date(), filters: readonly Filter[] = []): Promise<Point[]> {
     // Hour buckets sit inside one day, so per-bucket uniq is already per day.
-    const bucket = range.interval === "hour" ? "toStartOfHour(ts)" : "toStartOfDay(ts)";
+    const bucket = range.interval === "hour" ? "toStartOfHour(ts, {tz:String})" : "toStartOfDay(ts, {tz:String})";
     const rows = await this.rows<{ t: string; pageviews: string; visitors: string }>(
       `SELECT formatDateTime(${bucket}, '%Y-%m-%dT%H:%i:%SZ', 'UTC') AS t,
               uniqExact(event_id) AS pageviews,
@@ -207,7 +207,7 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
   /** Each page view grouped by its own value. Visitors summed per day like everywhere else. */
   private eventQuery(expr: string, where: string): string {
     return `SELECT key, sum(pv) AS pageviews, sum(v) AS visitors FROM (
-         SELECT ${expr} AS key, toDate(ts) AS d, uniqExact(event_id) AS pv, uniqExact(visitor_id) AS v
+         SELECT ${expr} AS key, toDate(ts, {tz:String}) AS d, uniqExact(event_id) AS pv, uniqExact(visitor_id) AS v
          FROM ${this.table} WHERE ${where}
          GROUP BY key, d
        )
@@ -223,7 +223,7 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
   private visitDayQuery(expr: string, pick: "argMin" | "argMax", aiOnly: boolean, where: string): string {
     const keep = aiOnly ? `WHERE arrayExists(h -> key = h OR endsWith(key, concat('.', h)), {ai:Array(String)})` : "";
     return `SELECT key, count() AS visitors, sum(pv) AS pageviews FROM (
-         SELECT toDate(ts) AS d, visitor_id,
+         SELECT toDate(ts, {tz:String}) AS d, visitor_id,
                 ${pick}(${expr}, ts) AS key,
                 uniqExact(event_id) AS pv
          FROM ${this.table} WHERE ${where}
@@ -256,7 +256,7 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
 
   async eventDetail(siteId: string, range: DateRange, name: string, limit: number, recentLimit: number, now: Date = new Date()): Promise<EventDetail> {
     const p = params(siteId, range, { name, limit, recent: recentLimit });
-    const bucket = range.interval === "hour" ? "toStartOfHour(ts)" : "toStartOfDay(ts)";
+    const bucket = range.interval === "hour" ? "toStartOfHour(ts, {tz:String})" : "toStartOfDay(ts, {tz:String})";
     const [totals, series, pages, sources, devices, countries, recent] = await Promise.all([
       this.eventRows("name", EVENT_WHERE, p),
       this.rows<{ t: string; events: string }>(
@@ -268,7 +268,7 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
       // Visits (visitor-days) with the event, grouped by the source of their first page view.
       this.rows<{ key: string; events: string; visitors: string }>(
         `SELECT src AS key, sum(c) AS events, count() AS visitors FROM (
-           SELECT toDate(ts) AS d, visitor_id,
+           SELECT toDate(ts, {tz:String}) AS d, visitor_id,
                   uniqExactIf(event_id, type = 'event') AS c,
                   argMinIf(${SOURCE}, ts, type = 'pageview') AS src
            FROM ${this.table}
@@ -569,7 +569,7 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
     // Inner query: per-day uniques, so visitors follow the same daily rule as everywhere else.
     const [r] = await this.rows<Record<string, string>>(
       `SELECT ${sums.join(", ")} FROM (
-         SELECT toDate(ts) AS d, ${columns.join(", ")}
+         SELECT toDate(ts, {tz:String}) AS d, ${columns.join(", ")}
          FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
          GROUP BY d
        )`,
@@ -591,7 +591,7 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
     const conds = goalConditions(steps, values);
     const n = steps.length;
     const starts = `arrayMap(i -> if(e.3[i] = 1, if(i = 1, e.1, if(acc.1[i - 1] != -1 AND e.1 - acc.1[i - 1] <= {window_ms:Int64}, acc.1[i - 1], acc.1[i])), acc.1[i]), range(1, ${n + 1}))`;
-    const group = windowDays <= 1 ? "visitor_id, toDate(ts)" : "visitor_id";
+    const group = windowDays <= 1 ? "visitor_id, toDate(ts, {tz:String})" : "visitor_id";
     const rows = await this.rows<{ level: string; visitors: string; done_ms: string; done_n: string }>(
       `SELECT level, count() AS visitors, sumIf(done, done >= 0) AS done_ms, countIf(done >= 0) AS done_n FROM (
          SELECT r.2 AS done, arrayMax(arrayMap(i -> if(r.1[i] != -1, i, 0), range(1, ${n + 1}))) AS level
@@ -619,7 +619,7 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
   private async eventRows(expr: string, where: string, query_params: Record<string, unknown>): Promise<EventRow[]> {
     const rows = await this.rows<{ key: string; events: string; visitors: string }>(
       `SELECT key, sum(c) AS events, sum(v) AS visitors FROM (
-         SELECT ${expr} AS key, toDate(ts) AS d, uniqExact(event_id) AS c, uniqExact(visitor_id) AS v
+         SELECT ${expr} AS key, toDate(ts, {tz:String}) AS d, uniqExact(event_id) AS c, uniqExact(visitor_id) AS v
          FROM ${this.table} WHERE ${where}
          GROUP BY key, d
        )

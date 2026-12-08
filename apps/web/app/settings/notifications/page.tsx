@@ -152,7 +152,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             <SectionTitle id="inside-title" icon={<FileIcon />}>
               What is in a report
             </SectionTitle>
-            <p className="mt-1 text-xs leading-relaxed text-muted">Days are counted in UTC, like the dashboard, so the numbers match it.</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">Days follow each site's time zone, like the dashboard, so the numbers match it.</p>
             <div className="mt-4">
               <ReportSample />
             </div>

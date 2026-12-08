@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isValidTimeZone, localFields, startOfLocalDay, weekdayMonday0 } from "./timezone";
+import { addDays, bucketStart, formatLocalDate, isValidTimeZone, localDate, localDayKey, localFields, startOfLocalDay, weekdayMonday0 } from "./timezone";
 
 describe("timezone", () => {
   it("validates IANA names", () => {
@@ -35,5 +35,29 @@ describe("timezone", () => {
   it("numbers weekdays from Monday", () => {
     expect(weekdayMonday0({ year: 2026, month: 12, day: 7 })).toBe(0); // Monday
     expect(weekdayMonday0({ year: 2026, month: 12, day: 6 })).toBe(6); // Sunday
+  });
+});
+
+describe("local days and buckets", () => {
+  it("keys an instant by its local day", () => {
+    expect(localDayKey("2026-12-04T20:00:00.000Z", "UTC")).toBe("2026-12-04");
+    expect(localDayKey("2026-12-04T20:00:00.000Z", "Asia/Kolkata")).toBe("2026-12-05");
+    expect(localDayKey("2026-12-04T05:00:00.000Z", "America/Los_Angeles")).toBe("2026-12-03");
+    // The hour the clocks go back in New York: 05:30 UTC is 01:30 EDT... then EST; still Nov 1.
+    expect(localDayKey("2026-11-01T05:30:00.000Z", "America/New_York")).toBe("2026-11-01");
+    expect(localDayKey("2026-11-01T03:59:59.999Z", "America/New_York")).toBe("2026-10-31");
+  });
+
+  it("finds the start of the local hour and day", () => {
+    const t = Date.parse("2026-12-04T20:10:00Z");
+    expect(new Date(bucketStart(t, "hour", "Asia/Kolkata")).toISOString()).toBe("2026-12-04T19:30:00.000Z");
+    expect(new Date(bucketStart(t, "day", "Asia/Kolkata")).toISOString()).toBe("2026-12-04T18:30:00.000Z");
+    expect(new Date(bucketStart(t, "hour", "UTC")).toISOString()).toBe("2026-12-04T20:00:00.000Z");
+    expect(new Date(bucketStart(t, "day", "America/Los_Angeles")).toISOString()).toBe("2026-12-04T08:00:00.000Z");
+  });
+
+  it("does calendar arithmetic on local dates", () => {
+    expect(addDays({ year: 2026, month: 12, day: 30 }, 3)).toEqual({ year: 2027, month: 1, day: 2 });
+    expect(formatLocalDate(localDate(new Date("2026-12-04T20:00:00Z"), "Asia/Kolkata"))).toBe("2026-12-05");
   });
 });

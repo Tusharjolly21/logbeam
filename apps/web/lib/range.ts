@@ -1,6 +1,8 @@
+import { addDays, formatLocalDate, localDate, startOfLocalDay, type LocalDate } from "./timezone";
+
 /**
- * Date ranges for the dashboard. All days are UTC days for now; a per-site time zone
- * comes later with the sites table.
+ * Date ranges for the dashboard. Days are the site's own calendar days: "today" starts at
+ * midnight in the site's time zone (UTC by default), and so does every day bucket.
  */
 
 export type Preset = "today" | "yesterday" | "7d" | "30d" | "90d" | "12m" | "24m" | "custom";
@@ -13,6 +15,8 @@ export interface DateRange {
   /** Exclusive end. */
   end: Date;
   interval: Interval;
+  /** IANA zone whose calendar days the range and its buckets follow. */
+  timeZone: string;
 }
 
 export const PRESETS: { value: Exclude<Preset, "custom">; label: string }[] = [
@@ -31,10 +35,6 @@ const HOUR = 3_600_000;
 export const MAX_RANGE_DAYS = 731;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function startOfUtcDay(d: Date): Date {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-}
-
 /** "2026-12-04" -> Date at 00:00 UTC, or null if not a real date. */
 export function parseDay(s: string | undefined): Date | null {
   if (!s || !DATE_RE.test(s)) return null;
@@ -46,47 +46,55 @@ export function formatDay(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+// 50 hours, so two local days still get hours on the day the clocks go back (25 hours long).
 function intervalFor(start: Date, end: Date): Interval {
-  return end.getTime() - start.getTime() <= 2 * DAY ? "hour" : "day";
+  return end.getTime() - start.getTime() <= 2 * DAY + 2 * HOUR ? "hour" : "day";
 }
+
+const asLocal = (d: Date): LocalDate => ({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() });
 
 /**
  * Builds a range from URL search params: ?range=7d, or ?range=custom&from=YYYY-MM-DD&to=YYYY-MM-DD
  * (both days inclusive). Anything invalid falls back to the last 7 days.
  */
-export function resolveRange(params: { range?: string; from?: string; to?: string }, now: Date = new Date()): DateRange {
-  const today = startOfUtcDay(now);
-  const tomorrow = new Date(today.getTime() + DAY);
-  const make = (preset: Preset, start: Date, end: Date): DateRange => ({ preset, start, end, interval: intervalFor(start, end) });
+export function resolveRange(params: { range?: string; from?: string; to?: string }, now: Date = new Date(), timeZone = "UTC"): DateRange {
+  const today = localDate(now, timeZone);
+  const day = (n: number) => startOfLocalDay(addDays(today, n), timeZone);
+  const make = (preset: Preset, start: Date, end: Date): DateRange => ({ preset, start, end, interval: intervalFor(start, end), timeZone });
+  /** The last `n` days, today included. */
+  const last = (preset: Preset, n: number) => make(preset, day(1 - n), day(1));
 
   switch (params.range) {
     case "today":
-      return make("today", today, tomorrow);
+      return make("today", day(0), day(1));
     case "yesterday":
-      return make("yesterday", new Date(today.getTime() - DAY), today);
+      return make("yesterday", day(-1), day(0));
     case "30d":
-      return make("30d", new Date(tomorrow.getTime() - 30 * DAY), tomorrow);
+      return last("30d", 30);
     case "90d":
-      return make("90d", new Date(tomorrow.getTime() - 90 * DAY), tomorrow);
+      return last("90d", 90);
     case "12m":
-      return make("12m", new Date(tomorrow.getTime() - 365 * DAY), tomorrow);
+      return last("12m", 365);
     case "24m":
-      return make("24m", new Date(tomorrow.getTime() - 730 * DAY), tomorrow);
+      return last("24m", 730);
     case "custom": {
-      let from = parseDay(params.from);
-      let to = parseDay(params.to);
-      if (from && to) {
-        if (from > to) [from, to] = [to, from];
-        if (to > today) to = today;
-        if (from > to) from = to;
-        const end = new Date(to.getTime() + DAY);
-        const earliest = new Date(end.getTime() - MAX_RANGE_DAYS * DAY);
-        return make("custom", from < earliest ? earliest : from, end);
+      const fromDay = parseDay(params.from);
+      const toDay = parseDay(params.to);
+      if (fromDay && toDay) {
+        let from = asLocal(fromDay);
+        let to = asLocal(toDay);
+        const key = (d: LocalDate) => Date.UTC(d.year, d.month - 1, d.day);
+        if (key(from) > key(to)) [from, to] = [to, from];
+        if (key(to) > key(today)) to = today;
+        if (key(from) > key(to)) from = to;
+        const earliest = addDays(to, 1 - MAX_RANGE_DAYS);
+        if (key(from) < key(earliest)) from = earliest;
+        return make("custom", startOfLocalDay(from, timeZone), startOfLocalDay(addDays(to, 1), timeZone));
       }
       break;
     }
   }
-  return make("7d", new Date(tomorrow.getTime() - 7 * DAY), tomorrow);
+  return last("7d", 7);
 }
 
 /**
@@ -94,10 +102,15 @@ export function resolveRange(params: { range?: string; from?: string; to?: strin
  * for empty buckets but do not draw a flat line into the future.
  */
 export function buckets(range: DateRange, now: Date = new Date()): Date[] {
-  const step = range.interval === "hour" ? HOUR : DAY;
   const stop = Math.min(range.end.getTime(), now.getTime());
   const out: Date[] = [];
-  for (let t = range.start.getTime(); t < stop; t += step) out.push(new Date(t));
+  if (range.interval === "hour") {
+    for (let t = range.start.getTime(); t < stop; t += HOUR) out.push(new Date(t));
+    return out;
+  }
+  // Local days are 23 to 25 hours long around daylight saving changes, so step by calendar day.
+  const first = localDate(range.start, range.timeZone);
+  for (let i = 0, t = range.start; t.getTime() < stop; t = startOfLocalDay(addDays(first, ++i), range.timeZone)) out.push(t);
   return out;
 }
 
@@ -111,4 +124,19 @@ export function previousRange(range: DateRange, now: Date = new Date()): DateRan
   const elapsed = Math.max(0, Math.min(now.getTime(), range.end.getTime()) - range.start.getTime());
   const start = range.start.getTime() - len;
   return { ...range, start: new Date(start), end: new Date(start + elapsed) };
+}
+
+/** A custom range over exact instants, counted in `timeZone` (for lookups that are not a picker range). */
+export function spanRange(start: Date, end: Date, timeZone = "UTC"): DateRange {
+  return { preset: "custom", start, end, interval: "day", timeZone };
+}
+
+/** The instant the local day after the one `instant` falls on starts. */
+export function endOfLocalDay(instant: Date, timeZone: string): Date {
+  return startOfLocalDay(addDays(localDate(instant, timeZone), 1), timeZone);
+}
+
+/** First and last day of the range ("YYYY-MM-DD", both inclusive) in its own time zone, for the date inputs. */
+export function rangeDays(range: DateRange): { first: string; last: string } {
+  return { first: formatLocalDate(localDate(range.start, range.timeZone)), last: formatLocalDate(localDate(new Date(range.end.getTime() - 1), range.timeZone)) };
 }

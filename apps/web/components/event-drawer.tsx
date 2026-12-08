@@ -27,21 +27,21 @@ function Section({ title, icon, children }: { title: string; icon: ReactNode; ch
 }
 
 /** Events per bucket as small bars, with the first and last bucket labelled. Each bar has its count as a tooltip. */
-function MiniBars({ series, interval }: { series: EventDetail["series"]; interval: Interval }) {
+function MiniBars({ series, interval, timeZone }: { series: EventDetail["series"]; interval: Interval; timeZone: string }) {
   const max = Math.max(1, ...series.map((p) => p.events));
   return (
     <div className="mt-3">
       <div className="flex h-20 items-end gap-[2px]" role="img" aria-label="Events over time">
         {series.map((p) => (
-          <div key={p.t} title={`${bucketTitle(p.t, interval)}: ${formatCount(p.events)}`} className="flex h-full min-w-0 flex-1 items-end">
+          <div key={p.t} title={`${bucketTitle(p.t, interval, timeZone)}: ${formatCount(p.events)}`} className="flex h-full min-w-0 flex-1 items-end">
             <div className="w-full rounded-sm" style={{ height: `${p.events ? Math.max(4, (p.events / max) * 100) : 2}%`, background: p.events ? "var(--tone-green)" : "var(--border)" }} />
           </div>
         ))}
       </div>
       {series.length > 1 && (
         <div className="mt-1 flex justify-between text-[11px] text-muted">
-          <span>{bucketLabel(series[0]!.t, interval)}</span>
-          <span>{bucketLabel(series.at(-1)!.t, interval)}</span>
+          <span>{bucketLabel(series[0]!.t, interval, timeZone)}</span>
+          <span>{bucketLabel(series.at(-1)!.t, interval, timeZone)}</span>
         </div>
       )}
     </div>
@@ -99,7 +99,7 @@ export function EventDrawer({
       }
     >
       <Section title="Over time" icon={<ChartIcon />}>
-        <MiniBars series={detail.series} interval={interval} />
+        <MiniBars series={detail.series} interval={interval} timeZone={timeZone} />
       </Section>
       <Section title="Pages" icon={<FileIcon />}>
         <BarList rows={toBars(detail.pages)} keyLabel="Page" emptyLabel="(unknown)" countLabel="Events" tone="green" />

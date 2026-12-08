@@ -20,7 +20,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ site
     // Only reached with a valid session, so getCurrentWorkspace does not redirect.
     findSite: async (id) => sites().get((await getCurrentWorkspace()).id, id),
     stats: getStatsSource,
-    range: resolveRange(query),
+    range: (timeZone) => resolveRange(query, new Date(), timeZone),
     filters: parseFilters(query),
     now: new Date(),
   });

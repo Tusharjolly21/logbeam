@@ -1,3 +1,4 @@
+import { localDayKey } from "../timezone";
 import type { Point } from "../stats/types";
 import type { ChartNote } from "./types";
 
@@ -8,13 +9,13 @@ export interface NoteMarker {
 }
 
 /**
- * Places notes on the chart: each lands on the first bucket of its UTC day, so on an hourly chart
- * it sits at midnight. Notes for days outside the series are left out. Markers are ordered by position.
+ * Places notes on the chart: each lands on the first bucket of its day in the site's time zone, so on
+ * an hourly chart it sits at midnight. Notes for days outside the series are left out. Markers are ordered by position.
  */
-export function noteMarkers(series: readonly Point[], notes: readonly ChartNote[]): NoteMarker[] {
+export function noteMarkers(series: readonly Point[], notes: readonly ChartNote[], timeZone = "UTC"): NoteMarker[] {
   const firstOfDay = new Map<string, number>();
   series.forEach((p, i) => {
-    const day = p.t.slice(0, 10);
+    const day = localDayKey(p.t, timeZone);
     if (!firstOfDay.has(day)) firstOfDay.set(day, i);
   });
   const byIndex = new Map<number, ChartNote[]>();

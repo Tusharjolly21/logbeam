@@ -25,7 +25,7 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
   const { siteId } = await route;
   const { site } = await getSiteForPage(siteId);
   const params = firstValues(await searchParams);
-  const range = resolveRange(params);
+  const range = resolveRange(params, new Date(), site.timezone);
   const BASE_PATH = `/dashboard/${site.id}/funnels`;
   const [funnels, goals] = await Promise.all([getFunnelStore().list(site.id), getGoalStore().list(site.id)]);
   const selected = funnels.find((f) => f.id === params.funnel) ?? funnels[0] ?? null;

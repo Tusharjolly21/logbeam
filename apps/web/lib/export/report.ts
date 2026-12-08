@@ -1,3 +1,4 @@
+import { formatLocalDate, localDayKey, localFields } from "../timezone";
 import type { DateRange } from "../range";
 import { DIMENSIONS, type Dimension } from "../stats/dimensions";
 import type { Filter } from "../stats/filters";
@@ -27,9 +28,18 @@ const FILE: Record<Dimension, { file: string; column: string }> = {
   country: { file: "countries", column: "country" },
 };
 
-const day = (d: Date) => d.toISOString().slice(0, 10);
+/** "YYYY-MM-DD" of the day an instant falls on, in the range's time zone. */
+const dayIn = (range: DateRange, d: Date) => localDayKey(d.toISOString(), range.timeZone);
+const firstDay = (range: DateRange) => dayIn(range, range.start);
 /** The last day inside the range: `end` is exclusive. */
-export const lastDay = (range: DateRange) => day(new Date(range.end.getTime() - 1));
+export const lastDay = (range: DateRange) => dayIn(range, new Date(range.end.getTime() - 1));
+
+/** A bucket's start as local wall time: "2026-12-04" for days, "2026-12-04 15:00" for hours. */
+function bucketCell(range: DateRange, iso: string): string {
+  if (range.interval === "day") return localDayKey(iso, range.timeZone);
+  const f = localFields(new Date(iso), range.timeZone);
+  return `${formatLocalDate(f)} ${String(f.hour).padStart(2, "0")}:${String(f.minute).padStart(2, "0")}`;
+}
 
 export interface ExportInput {
   siteId: string;
@@ -58,12 +68,12 @@ export async function buildExport(stats: ExportStats, input: ExportInput): Promi
       name: "summary.csv",
       csv: toCsv(
         ["site", "from", "to", "filters", "visitors", "pageviews", "visits", "bounce rate (%)", "visit duration (s)"],
-        [[input.domain, day(range.start), lastDay(range), filters.map((f) => `${f.dimension}=${f.value || "(none)"}`).join("; "), summary.visitors, summary.pageviews, engagement.sessions, bounceRate, engagement.medianDurationSeconds]],
+        [[input.domain, firstDay(range), lastDay(range), filters.map((f) => `${f.dimension}=${f.value || "(none)"}`).join("; "), summary.visitors, summary.pageviews, engagement.sessions, bounceRate, engagement.medianDurationSeconds]],
       ),
     },
     {
       name: "visitors.csv",
-      csv: toCsv([range.interval === "hour" ? "hour (UTC)" : "date (UTC)", "visitors", "pageviews"], series.map((p) => [range.interval === "hour" ? p.t : p.t.slice(0, 10), p.visitors, p.pageviews])),
+      csv: toCsv([`${range.interval === "hour" ? "hour" : "date"} (${range.timeZone})`, "visitors", "pageviews"], series.map((p) => [bucketCell(range, p.t), p.visitors, p.pageviews])),
     },
     ...DIMENSIONS.map((d, i) => ({
       name: `${FILE[d].file}.csv`,
@@ -77,5 +87,5 @@ export async function buildExport(stats: ExportStats, input: ExportInput): Promi
 /** "logbeam-example.com-2026-11-01-to-2026-11-30.zip", safe in a Content-Disposition header. */
 export function exportFileName(domain: string, range: DateRange): string {
   const safe = domain.replace(/[^A-Za-z0-9.-]/g, "_");
-  return `logbeam-${safe}-${day(range.start)}-to-${lastDay(range)}.zip`;
+  return `logbeam-${safe}-${firstDay(range)}-to-${lastDay(range)}.zip`;
 }
