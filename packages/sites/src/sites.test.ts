@@ -269,6 +269,8 @@ describe.skipIf(!url)("postgres site store", () => {
     const made = await svc.create("w1", { domain: "shared.example.com" }, { maxSites: 2 });
     if (!made.ok) throw new Error("setup");
     await pool.query(sql("010_share_links.sql"));
+    await pool.query(sql("033_share_options.sql"));
+    await pool.query(sql("033_share_options.sql")); // runs twice without error
     let n = 0;
     const share = createShareLinkService(sites, createPostgresShareLinkStore(pool), () => `lb_share_token${++n}`.padEnd(41, "x"));
     const first = await share.enable("w1", made.value.id);
@@ -279,6 +281,17 @@ describe.skipIf(!url)("postgres site store", () => {
     const next = await share.regenerate("w1", made.value.id);
     if (!next.ok) throw new Error("regenerate");
     expect(await share.resolve(first.value.token)).toBeNull();
+    expect(next.value).toMatchObject({ cards: ["chart", "pages", "sources", "devices", "countries", "events", "active_times"], passwordHash: null, embed: false });
+    const set = await share.configure("w1", made.value.id, { cards: ["sources", "chart", "nope"], embed: true });
+    expect(set).toMatchObject({ ok: true, value: { cards: ["chart", "sources"], embed: true } });
+    const locked = await share.configure("w1", made.value.id, { passwordHash: "scrypt:x" });
+    expect(locked).toMatchObject({ ok: true, value: { passwordHash: "scrypt:x", embed: false } });
+    const renewed = await share.regenerate("w1", made.value.id);
+    expect(renewed).toMatchObject({ ok: true, value: { cards: ["chart", "sources"], passwordHash: "scrypt:x" } });
+    if (!renewed.ok) throw new Error("regenerate");
+    expect((await share.open(renewed.value.token))?.link.cards).toEqual(["chart", "sources"]);
+    await expect(pool.query("UPDATE site_share_links SET embed = true")).rejects.toThrow();
+    await expect(pool.query("UPDATE site_share_links SET cards = '{}'")).rejects.toThrow();
     expect((await pool.query("SELECT 1 FROM site_share_links")).rows).toHaveLength(1);
     await svc.remove("w1", made.value.id);
     expect((await pool.query("SELECT 1 FROM site_share_links")).rows).toHaveLength(0);

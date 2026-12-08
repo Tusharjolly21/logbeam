@@ -67,6 +67,10 @@ logbeam("reset");                                       // forget ids, for examp
 Calls made before the script loads are queued if you add this stub first:
 `window.logbeam = window.logbeam || function () { (logbeam.q = logbeam.q || []).push(arguments) };`
 
+## Public dashboards
+
+Settings > Public link makes a read-only page at `/share/<token>` with the site's icon, name and a turning globe of its countries, and the LogBeam name at the foot. The owner chooses which cards it shows (only those are queried), can put a password on it (scrypt hash; a wrong guess is limited to 10 per address and 100 per link in 15 minutes; the unlock cookie is scoped to the link and stops working when the password or link changes), and can allow embedding at `/share/<token>/embed?theme=light|dark`. That one path may be framed by other sites; a password turns embedding off. Options live on the share link (Postgres 033).
+
 ## Collector contract
 
 `POST /v1/events` with the public project key in header `x-logbeam-key` or in `?key=` (the browser script uses `?key=` with a `text/plain` body, which needs no CORS preflight and works with `sendBeacon`), and body `{ "schema_version": 1, "events": [...] }`. Responds `202 { accepted, receipt_version }` once rows are queued. The request origin must be in the site's allowed origins. Private mode sites reject `identify` and client-supplied ids. IP addresses are used only as hash input (and passed to the optional `allowRequest` rate-limit hook) and are never stored. The user agent is reduced to device, browser and OS. Referrers are stored as a hostname, blank for internal navigation.

@@ -1,4 +1,4 @@
-import { installSnippet, REVENUE_PROVIDERS } from "@logbeam/sites";
+import { installSnippet, REVENUE_PROVIDERS, SHARE_CARDS } from "@logbeam/sites";
 import Link from "next/link";
 import { Notice } from "@/components/card";
 import { CodeBlock } from "@/components/code-block";
@@ -17,6 +17,7 @@ import { revenueWebhooks } from "@/lib/revenue-webhooks";
 import { CrawlerKeyForm } from "./crawler-key-form";
 import { crawlerKeys } from "@/lib/crawler-keys";
 import { ShareForm } from "./share-form";
+import { ShareOptionsForm } from "./share-options-form";
 import { DeleteSiteForm, SiteSettingsForm } from "./settings-forms";
 import { BrandMark } from "@/components/brand-chip";
 import { BellIcon, BotIcon, CardIcon, CodeIcon, CoinIcon, InboxIcon, LockIcon, ServerIcon, SettingsIcon, ShareIcon, ShieldIcon, SparkleIcon, TrashIcon } from "@/components/icons";
@@ -51,7 +52,8 @@ export default async function SiteSettingsPage({
     return hit ? { url: `${collectorUrl}/v1/webhooks/${provider}/${hit.webhookId}`, hasSecret: hit.hasSecret } : null;
   };
   const share = await shareLinks().status(workspace.id, site.id);
-  const shareToken = share.ok && share.value ? share.value.token : null;
+  const shareLink = share.ok ? share.value : null;
+  const shareToken = shareLink?.token ?? null;
   const installStatus = await readInstallStatus(site.id);
 
   const section = "card p-5 sm:p-6";
@@ -260,9 +262,12 @@ export default async function SiteSettingsPage({
       <section className={section}>
         <SectionTitle icon={<ShareIcon />}>Public link</SectionTitle>
         <p className="mt-1 text-sm leading-relaxed text-muted">
-          Anyone with the link can see this site&apos;s overview: visitors, pages, sources, countries, events and active times. They cannot see individual visitors, goals, funnels or settings, and cannot change anything.
+          A page with this site&apos;s numbers and the LogBeam name on it, for your team, investors or a public &ldquo;open startup&rdquo; page. Choose what it shows, add a password, or embed it on your own site. It never shows individual visitors, goals, funnels or settings, and nobody can change anything.
         </p>
         {canEdit ? <ShareForm siteId={site.id} token={shareToken} /> : <p className="mt-2 text-sm text-muted">Viewers cannot manage the public link.</p>}
+        {canEdit && shareLink && (
+          <ShareOptionsForm siteId={site.id} view={{ token: shareLink.token, all: SHARE_CARDS, cards: shareLink.cards, hasPassword: shareLink.passwordHash !== null, embed: shareLink.embed }} />
+        )}
       </section>
 
       <section className={`${section} flex flex-wrap items-center justify-between gap-4`}>

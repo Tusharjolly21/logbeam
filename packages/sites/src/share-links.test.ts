@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMemoryShareLinkStore, createMemorySiteStore, createShareLinkService, createSiteService, looksLikeShareToken, newShareToken } from "./index";
+import { createMemoryShareLinkStore, createMemorySiteStore, createShareLinkService, createSiteService, looksLikeShareToken, newShareToken, normalizeCards, SHARE_CARDS } from "./index";
 
 async function setup() {
   const sites = createMemorySiteStore();
@@ -69,5 +69,46 @@ describe("share link service", () => {
   it("does not look up junk tokens", async () => {
     const { share } = await setup();
     expect(await share.resolve("nope")).toBeNull();
+  });
+});
+
+describe("share link options", () => {
+  it("start with every card, no password and no embed", async () => {
+    const { share, site } = await setup();
+    const a = await share.enable("w1", site.id);
+    expect(a).toMatchObject({ ok: true, value: { cards: [...SHARE_CARDS], passwordHash: null, embed: false } });
+  });
+
+  it("keep known cards in page order, and refuse an empty set", async () => {
+    const { share, site } = await setup();
+    await share.enable("w1", site.id);
+    expect(await share.configure("w1", site.id, { cards: ["events", "chart", "chart", "visitors"] })).toMatchObject({ ok: true, value: { cards: ["chart", "events"] } });
+    expect(await share.configure("w1", site.id, { cards: ["visitors"] })).toEqual({ ok: false, error: "no_cards" });
+    expect(normalizeCards([])).toBeNull();
+  });
+
+  it("never embed a page that has a password", async () => {
+    const { share, site } = await setup();
+    await share.enable("w1", site.id);
+    expect(await share.configure("w1", site.id, { embed: true })).toMatchObject({ ok: true, value: { embed: true } });
+    expect(await share.configure("w1", site.id, { passwordHash: "scrypt:h" })).toMatchObject({ ok: true, value: { passwordHash: "scrypt:h", embed: false } });
+    expect(await share.configure("w1", site.id, { embed: true })).toMatchObject({ ok: true, value: { embed: false } });
+    expect(await share.configure("w1", site.id, { passwordHash: null, embed: true })).toMatchObject({ ok: true, value: { passwordHash: null, embed: true } });
+  });
+
+  it("survive a new link, and open with the link", async () => {
+    const { share, site } = await setup();
+    await share.enable("w1", site.id);
+    await share.configure("w1", site.id, { cards: ["chart"], passwordHash: "scrypt:h" });
+    const b = await share.regenerate("w1", site.id);
+    if (!b.ok) throw new Error("regenerate");
+    expect(await share.open(b.value.token)).toMatchObject({ site: { id: site.id }, link: { cards: ["chart"], passwordHash: "scrypt:h" } });
+  });
+
+  it("can only be changed by the owner, on a link that exists", async () => {
+    const { share, site } = await setup();
+    expect(await share.configure("w1", site.id, { embed: true })).toEqual({ ok: false, error: "not_found" });
+    await share.enable("w1", site.id);
+    expect(await share.configure("other", site.id, { embed: true })).toEqual({ ok: false, error: "not_found" });
   });
 });
