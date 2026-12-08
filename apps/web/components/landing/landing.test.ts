@@ -24,11 +24,13 @@ describe("Landing (server render)", () => {
   });
 
   it("has a section for every header link", () => {
-    for (const n of NAV) expect(html).toContain(`id="${n.href.slice(1)}"`);
+    // "/#features": the header and footer also work from the legal pages.
+    for (const n of NAV) expect(html).toContain(`id="${n.href.slice(2)}"`);
   });
 
   it("only links to pages that exist, to sections on the page, or to the source", () => {
-    const allowed = ["/", "/signup", "/login", "#main", SOURCE_URL, ...NAV.map((n) => n.href)];
+    const legal = ["/privacy", "/terms", "/privacy#cookies"];
+    const allowed = ["/", "/signup", "/login", "#main", "#features", SOURCE_URL, ...legal, ...NAV.map((n) => n.href)];
     const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!);
     expect(hrefs.length).toBeGreaterThan(10);
     for (const h of hrefs) expect(allowed).toContain(h);

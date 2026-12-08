@@ -70,7 +70,8 @@ export function createWorker(makePool: (connectionString: string) => Pool = (cs)
       if (new URL(request.url).pathname === "/healthz") return new Response("ok", { headers: { "content-type": "text/plain" } });
       try {
         if (!deps) {
-          const cfg = readConfig(strings(env));
+          // With Hyperdrive and the queue bound, the Worker needs no Postgres address or ClickHouse login of its own.
+          const cfg = readConfig(strings(env), { database: Boolean(env.HYPERDRIVE), eventsQueue: Boolean(env.EVENTS_QUEUE) });
           databaseUrl = cfg.databaseUrl;
           deps = { ...buildDeps(cfg, db), allowRequest: rateLimit(env.EVENTS_LIMITER) };
           // With the queue bound, a 202 means the rows are on the queue; apps/ingestd-worker writes them to ClickHouse.

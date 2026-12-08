@@ -115,13 +115,13 @@ describe("SEO", () => {
     expect(r.sitemap).toBe("https://logbeam.io/sitemap.xml");
     expect(r.rules).toEqual([{ userAgent: "*", allow: "/", disallow: [...PRIVATE_PATHS] }]);
     expect(PRIVATE_PATHS).toContain("/dashboard");
-    expect(sitemap(env).map((e) => e.url)).toEqual(["https://logbeam.io/"]);
+    expect(sitemap(env).map((e) => e.url)).toEqual(["https://logbeam.io/", "https://logbeam.io/privacy", "https://logbeam.io/terms"]);
   });
 });
 
 describe("content", () => {
   it("links the header only to sections on the page", () => {
-    for (const n of NAV) expect(n.href).toMatch(/^#[a-z]+$/);
+    for (const n of NAV) expect(n.href).toMatch(/^\/#[a-z]+$/);
   });
 
   it("has distinct FAQ questions", () => {

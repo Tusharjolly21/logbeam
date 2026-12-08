@@ -1,6 +1,6 @@
 # Deploys LogBeam Cloud to Cloudflare: database migrations, then the website, the events queues and the
-# ingestion service that drains them, then the collector, the cron Worker (its service binding needs the
-# website) and the AI crawler and import service containers.
+# ingestion service that drains them, then the collector, the tracking script (cdn.logbeam.io), the cron
+# Worker (its service binding needs the website) and the AI crawler and import service containers.
 # Runs after CI passes on main, or by hand from the Actions tab. Nothing runs until the repository
 # variable DEPLOY_ENABLED is "true".
 #
@@ -89,6 +89,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy collector
         run: pnpm --filter @logbeam/collector cf:deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # cdn.logbeam.io: script.js and its add-ons, the files every install snippet loads.
+      - name: Deploy tracking script
+        run: pnpm --filter @logbeam/cdn cf:deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

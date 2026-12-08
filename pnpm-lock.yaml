@@ -15,6 +15,22 @@ importers:
         specifier: ^2.1.0
         version: 2.1.9(@types/node@22.20.7)(lightningcss@1.33.0)(terser@5.46.0)
 
+  apps/cdn:
+    dependencies:
+      '@logbeam/script':
+        specifier: workspace:*
+        version: link:../../packages/script
+    devDependencies:
+      '@logbeam/sites':
+        specifier: workspace:*
+        version: link:../../packages/sites
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
+      wrangler:
+        specifier: ^4.171.1
+        version: 4.171.1(@types/node@22.20.7)(vitest@2.1.9(@types/node@22.20.7)(lightningcss@1.33.0)(terser@5.46.0))
+
   apps/collector:
     dependencies:
       '@logbeam/billing':

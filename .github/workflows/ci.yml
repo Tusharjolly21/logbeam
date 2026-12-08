@@ -108,3 +108,28 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       - run: go build ./cmd/importd
+  # Every Cloudflare Worker is packaged exactly as the deploy does it, without uploading (wrangler --dry-run):
+  # a config Cloudflare would refuse, or a website that OpenNext cannot bundle, fails here instead of on deploy
+  # day. Container Workers build their Docker images too.
+  cloudflare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Website (OpenNext bundle)
+        working-directory: apps/web
+        run: pnpm cf:build && pnpm exec wrangler deploy --dry-run --outdir "$RUNNER_TEMP/web"
+      - name: Tracking script files
+        run: pnpm --filter @logbeam/script build && pnpm --filter @logbeam/cdn build
+      - name: Every other Worker
+        run: |
+          for app in collector cron cdn ingestd-worker crawlerd-worker importd-worker; do
+            echo "::group::$app"
+            (cd "apps/$app" && pnpm exec wrangler deploy --dry-run --outdir "$RUNNER_TEMP/$app")
+            echo "::endgroup::"
+          done

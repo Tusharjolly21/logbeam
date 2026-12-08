@@ -77,6 +77,15 @@ describe("collector Worker", () => {
     const broken = await createWorker(makePool).fetch(event("lb_live_x"), { DATABASE_URL: "postgres://x" }, ctx());
     expect(broken.status).toBe(500);
   });
+
+  it("needs only the hash secret when Hyperdrive and the events queue are bound", async () => {
+    const { made, makePool } = fakePools();
+    const queue = { send: async () => {}, sendBatch: async () => {} };
+    const slim = { LOGBEAM_HASH_SECRET: "x".repeat(32), HYPERDRIVE: env.HYPERDRIVE, EVENTS_QUEUE: queue };
+    const res = await createWorker(makePool).fetch(event("lb_live_eeeeeeeeeeeeeeeeeeeeeeee"), slim, ctx());
+    expect(res.status).toBe(401);
+    expect(made[0]!.connectionString).toBe("postgres://hyperdrive/db");
+  });
 });
 
 describe("rateLimit", () => {

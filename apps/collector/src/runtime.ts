@@ -39,9 +39,21 @@ export interface RuntimeConfig {
   ingestd: IngestdConfig | null;
 }
 
+/**
+ * What the host already provides, so the matching settings may be left out. On Cloudflare the Hyperdrive
+ * binding is the Postgres address and the events queue replaces the ClickHouse writes (ingestd writes them).
+ */
+export interface ProvidedByHost {
+  /** Postgres comes from a binding (Hyperdrive): DATABASE_URL is optional. */
+  database?: boolean;
+  /** Rows go on a queue, never straight to ClickHouse: the CLICKHOUSE_* settings are optional. */
+  eventsQueue?: boolean;
+}
+
 /** Reads and checks env once at startup, so a misconfigured collector fails fast instead of per request. */
-export function readConfig(env: Env = process.env): RuntimeConfig {
-  const missing = ["DATABASE_URL", "CLICKHOUSE_URL", "LOGBEAM_HASH_SECRET"].filter((k) => !env[k]);
+export function readConfig(env: Env = process.env, provided: ProvidedByHost = {}): RuntimeConfig {
+  const required = [provided.database ? null : "DATABASE_URL", provided.eventsQueue ? null : "CLICKHOUSE_URL", "LOGBEAM_HASH_SECRET"];
+  const missing = required.filter((k): k is string => k !== null && !env[k]);
   if (missing.length) throw new Error(`collector: missing ${missing.join(", ")}`);
   if (env.LOGBEAM_HASH_SECRET!.length < 32) throw new Error("collector: LOGBEAM_HASH_SECRET must be at least 32 characters");
   const cache = Number(env.LOGBEAM_SITE_CACHE_MS ?? 60_000);
@@ -50,9 +62,9 @@ export function readConfig(env: Env = process.env): RuntimeConfig {
   if (env.INGESTD_URL && (env.INGESTD_TOKEN ?? "").length < 32) throw new Error("collector: INGESTD_URL needs INGESTD_TOKEN, the same value as ingestd's (at least 32 characters)");
   return {
     port: Number(env.PORT ?? 8787),
-    databaseUrl: env.DATABASE_URL!,
+    databaseUrl: env.DATABASE_URL ?? "",
     clickhouse: {
-      url: env.CLICKHOUSE_URL!,
+      url: env.CLICKHOUSE_URL ?? "",
       user: env.CLICKHOUSE_USER ?? "default",
       password: env.CLICKHOUSE_PASSWORD ?? "",
       database: env.CLICKHOUSE_DATABASE ?? "logbeam",
