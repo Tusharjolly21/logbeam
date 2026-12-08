@@ -41,6 +41,10 @@ Deleting a site deletes its Postgres rows (goals, funnels, notes, keys, share li
 
 `/dashboard` shows every site of the workspace on one screen once there are two or more (with one site it goes straight to it, with none to Add a site). Each card has the site's visitors, the change against the previous period and a visitor trend; the totals at the top add every site up. Search, sort (visitors, pageviews, change, name) and the grid or list layout are in the URL (`?q=`, `?sort=`, `?view=list`), and opening a site keeps the chosen range. Each site is counted over the picked range in its own time zone, so its card matches its own dashboard. Sites are queried four at a time (`lib/all-sites/load.ts`); a site whose query fails shows "could not be loaded" and is left out of the totals. The site switcher links here.
 
+## Command palette (Cmd+K)
+
+Cmd+K (Ctrl+K on Windows and Linux), or the Search button in the header, opens a palette on every signed-in page: the current site's sections and Import data, All websites and every site, the workspace pages (Account, Members, Email reports, Billing, AI access), Add a site (not for viewers) and the light/dark switch. Typing ranks by label, then by keywords ("team" finds Members, "claude" finds AI access), then letters in order; every word has to match. Items and ranking are in `lib/command-palette/items.ts`; the dialog (`components/command-palette.tsx`) renders in a portal on `document.body`, because the header's backdrop blur would otherwise trap a fixed overlay inside it.
+
 ## Data retention
 
 `GET` or `POST /api/cron/retention` with `Authorization: Bearer $CRON_SECRET` runs one retention pass (`lib/retention`). Schedule it once a day: Vercel Cron sends exactly that request when `CRON_SECRET` is set; any other scheduler can `curl -X POST`. Without `CRON_SECRET` the route answers 404. A pass:

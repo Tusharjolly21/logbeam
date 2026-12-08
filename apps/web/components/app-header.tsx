@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 import { auth, currentSession } from "@/lib/auth";
+import { remoteIconsEnabled } from "@/lib/icons/fetch";
+import { sites } from "@/lib/sites";
+import { CommandPalette } from "./command-palette";
 import { Logo } from "./logo";
 import { Skeleton } from "./skeleton";
 import { ThemeToggle } from "./theme-toggle";
@@ -12,7 +15,8 @@ import { IconTile } from "./icon-tile";
  */
 export async function AppHeader({ email, children }: { email: string; children?: ReactNode }) {
   const session = await currentSession();
-  const workspaces = session ? await auth().service.workspacesFor(session.user.id) : [];
+  const [workspaces, siteList] = session ? await Promise.all([auth().service.workspacesFor(session.user.id), sites().list(session.workspace.id)]) : [[], []];
+  const paletteSites = siteList.map((s) => ({ id: s.id, name: s.name, domain: s.domain }));
   return (
     <header className="sticky top-0 z-30 border-b border-line/70 bg-[var(--header-bg)] backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
@@ -28,6 +32,7 @@ export async function AppHeader({ email, children }: { email: string; children?:
           )}
         </div>
         <div className="flex items-center gap-2">
+          {session && <CommandPalette sites={paletteSites} canEdit={session.workspace.role !== "viewer"} remoteIcons={remoteIconsEnabled()} />}
           <ThemeToggle />
           <UserMenu email={email} userId={session?.user.id} name={session?.user.name} workspaces={workspaces} currentWorkspaceId={session?.workspace.id} />
         </div>
