@@ -12,6 +12,7 @@ import {
   createRevenueWebhookLookup,
   createSecretBox,
   parseSecretKey,
+  createPostgresExclusionStore,
   createPostgresSiteStore,
   createSiteLookup,
   looksLikeRevenueKey,
@@ -70,7 +71,8 @@ export function readConfig(env: Env = process.env): RuntimeConfig {
  */
 export function buildDeps(cfg: RuntimeConfig, pool: SitePool, log: (msg: string, err?: unknown) => void = console.error): CollectorDeps {
   const sites = createPostgresSiteStore(pool);
-  const lookup = createSiteLookup(sites, { ttlMs: cfg.siteCacheMs, onError: (e) => log("site lookup failed", e) });
+  // Each site's exclusion rules load with it and share its cache, so a new rule applies within siteCacheMs.
+  const lookup = createSiteLookup(sites, { ttlMs: cfg.siteCacheMs, exclusions: createPostgresExclusionStore(pool), onError: (e) => log("site lookup failed", e) });
 
   // Revenue keys are cached the same way, so a revoked key stops working within the cache time.
   const revenueLookup = createSiteLookup(revenueKeyLookupSource(createPostgresRevenueKeyStore(pool)), {
