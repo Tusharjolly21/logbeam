@@ -16,7 +16,7 @@ import { ATTRIBUTION_BYS } from "../revenue/types";
  *
  *   CLICKHOUSE_PARITY_URL=http://localhost:8123 pnpm --filter @logbeam/web test
  *
- * Skipped when the variable is not set, so CI does not need ClickHouse.
+ * CI sets it (a ClickHouse service in .github/workflows/ci.yml); skipped locally when it is not set.
  */
 const url = process.env.CLICKHOUSE_PARITY_URL;
 const now = new Date("2026-12-04T15:30:00Z");
