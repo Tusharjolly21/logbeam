@@ -19,7 +19,7 @@ import { crawlerKeys } from "@/lib/crawler-keys";
 import { ShareForm } from "./share-form";
 import { DeleteSiteForm, SiteSettingsForm } from "./settings-forms";
 import { BrandMark } from "@/components/brand-chip";
-import { BellIcon, BotIcon, CardIcon, CodeIcon, CoinIcon, InboxIcon, ServerIcon, SettingsIcon, ShareIcon, ShieldIcon, SparkleIcon, TrashIcon } from "@/components/icons";
+import { BellIcon, BotIcon, CardIcon, CodeIcon, CoinIcon, InboxIcon, LockIcon, ServerIcon, SettingsIcon, ShareIcon, ShieldIcon, SparkleIcon, TrashIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
 
 export const dynamic = "force-dynamic";
@@ -236,6 +236,16 @@ export default async function SiteSettingsPage({
         </div>
         <Link href={`/dashboard/${site.id}/settings/warehouse`} className="btn btn-sm">
           Set up export
+        </Link>
+      </section>
+
+      <section id="privacy" className={`${section} flex scroll-mt-24 flex-wrap items-center justify-between gap-4`}>
+        <div className="max-w-xl">
+          <SectionTitle icon={<LockIcon />} tone="purple">Privacy requests</SectionTitle>
+          <p className="mt-1 text-sm leading-relaxed text-muted">Download or delete everything stored about one person, for GDPR and CCPA requests.</p>
+        </div>
+        <Link href={`/dashboard/${site.id}/settings/privacy`} className="btn btn-sm">
+          Handle a request
         </Link>
       </section>
 
