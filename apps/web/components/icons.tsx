@@ -252,3 +252,17 @@ export const GridIcon = icon(
   </>,
 );
 export const ListIcon = icon(<path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" />);
+export const RocketIcon = icon(
+  <>
+    <path d="M9.6 2.6c1.7-.9 3.3-.9 3.9-.5.4.6.4 2.2-.5 3.9L9.4 9.6 6.4 6.6l3.2-4Z" />
+    <path d="M6.4 6.6 4 6.3 2.5 7.8l2.6 1M9.4 9.6l.3 2.4-1.5 1.5-1-2.6" />
+    <path d="M5.1 10.9c-.9.2-1.9 1.2-2 2.6 1.4-.1 2.4-1.1 2.6-2" />
+    <circle cx="10.6" cy="5.4" r="1" />
+  </>,
+);
+export const TimerIcon = icon(
+  <>
+    <circle cx="8" cy="9" r="5" />
+    <path d="M8 6.5V9l1.6 1.2M6.5 2h3M8 2v2" />
+  </>,
+);

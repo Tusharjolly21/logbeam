@@ -5,11 +5,13 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ComponentType, SVGProps } from "react";
 import { BoltIcon, BotIcon, ChartIcon, CoinIcon, FunnelIcon, PeopleIcon, PersonIcon, PulseIcon, RouteIcon, SettingsIcon, TargetIcon } from "./icons";
+import { RocketIcon } from "./icons";
 
 /** Tabs under a site. Add a tab here for a new section at /dashboard/<siteId>/<path>. */
 export const TABS: { path: string; label: string; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
   { path: "", label: "Overview", icon: ChartIcon },
   { path: "realtime", label: "Realtime", icon: PulseIcon },
+  { path: "launch", label: "Launch", icon: RocketIcon },
   { path: "visitors", label: "Visitors", icon: PeopleIcon },
   { path: "people", label: "People", icon: PersonIcon },
   { path: "revenue", label: "Revenue", icon: CoinIcon },
