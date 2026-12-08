@@ -102,6 +102,10 @@ Tokens are 32 random bytes; only their SHA-256 hash is stored (`auth_tokens`).
 
 Not yet: Google sign-in, magic links, invitations.
 
+## Changing or cancelling a plan
+
+On `/billing`, owners and admins of a paying workspace switch plans in place (`changePlan` in `app/billing/actions.ts`): an upgrade starts at once and Dodo charges the prorated difference; a downgrade waits for the renewal and costs nothing now. Picking the current plan again, or "Keep current plan", drops a waiting downgrade. "Cancel plan" asks once more, then cancels at the end of the paid period; "Resume plan" takes that back. "Payment method and invoices" opens Dodo's customer portal. The page never shows a change as done before Dodo's webhook confirms it, so a declined card cannot leave a plan nobody paid for. Workspaces without a running subscription still buy through checkout.
+
 ## Overview metrics
 
 - **Sessions** are derived, not stored: one visitor on one UTC day, split at gaps over 30 minutes (`lib/stats/sessions.ts`, mirrored in `sessions-sql.ts`). **Bounce rate** = sessions with one page view and no custom event / all sessions. **Visit duration** = median first-to-last event time over sessions with at least two events.
@@ -173,6 +177,10 @@ Clicking a custom event on the overview opens its drawer (`?event_detail=<name>`
 Site settings has an **Import data** page (`/dashboard/<site>/settings/import`). It creates an import (`site_imports`, `db/postgres/024_site_imports.sql`) and a one-hour upload token, and the browser sends the export file straight to the Go import service (`services/importd`), which stores the events tagged with the import's id. The list refreshes while an import runs and shows what was imported, what was left out because LogBeam already had those days, and what was skipped. **Remove** deletes an import's events from ClickHouse (needs the same `ALTER DELETE` grant as the retention job). Viewers see the list but cannot import or remove.
 
 Settings: `LOGBEAM_IMPORT_SECRET` (at least 32 characters, the same value as importd's) turns the page on; `LOGBEAM_IMPORT_URL` is importd's address (default `https://import.logbeam.io`). In demo mode the page works against an in-memory list, but uploads need a running importd. Imported events follow the plan's data retention like any others: history older than the plan keeps is removed by the daily retention job.
+
+## Export to CSV
+
+**Export** next to the range picker on the overview downloads a ZIP of CSV files for the selected range and filters (`GET /api/sites/<siteId>/export`, any member of the workspace, viewers included): `summary.csv` (visitors, pageviews, visits, bounce rate, visit duration), `visitors.csv` (per day, or per hour for short ranges, in UTC), one file per breakdown (pages, entry and exit pages, hostnames, sources, AI sources, UTM tags, devices, browsers, operating systems, countries; up to 1,000 rows each) and `custom_events.csv`. Custom events cannot be filtered yet, so a filtered export leaves that file out. Text cells that a spreadsheet would run as a formula get a leading apostrophe. The ZIP is written in `lib/export/zip.ts` (stored, no compression), so it needs no extra dependency on Workers.
 
 ## Connect Claude by signing in (MCP OAuth)
 
