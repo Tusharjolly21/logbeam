@@ -1,7 +1,7 @@
 import type { DateRange } from "../range";
 import { fillCrawlerSeries } from "./series";
 import { bucketStart } from "../timezone";
-import { ROW_LIMIT, type CrawlerFilter, type CrawlerReport, type CrawlerRow, type CrawlerStats, type Purpose } from "./types";
+import { ROW_LIMIT, type CrawlerFilter, type CrawlerPageRow, type CrawlerReport, type CrawlerRow, type CrawlerStats, type Purpose } from "./types";
 
 /** One stored crawler request, as in the crawler_requests table. */
 export interface CrawlerEvent {
@@ -71,5 +71,17 @@ export class MemoryCrawlerStats implements CrawlerStats {
       series: fillCrawlerSeries(range, [...buckets.values()], now),
       rows,
     };
+  }
+
+  async pages(siteId: string, range: DateRange, limit: number): Promise<CrawlerPageRow[]> {
+    const groups = new Map<string, CrawlerPageRow>();
+    for (const e of this.select(siteId, range, {})) {
+      const key = [e.path, e.provider, e.purpose].join("\u0000");
+      const g = groups.get(key);
+      if (g) g.requests += 1;
+      else groups.set(key, { path: e.path, provider: e.provider, purpose: e.purpose, requests: 1 });
+    }
+    const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+    return [...groups.values()].sort((a, b) => b.requests - a.requests || cmp(a.path, b.path) || cmp(a.provider, b.provider) || cmp(a.purpose, b.purpose)).slice(0, limit);
   }
 }

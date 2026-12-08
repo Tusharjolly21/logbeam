@@ -58,7 +58,17 @@ export interface CrawlerReport {
 
 export const ROW_LIMIT = 100;
 
+/** Requests to one page path by one provider for one purpose, whatever the host and crawler: the AI search report's read side. */
+export interface CrawlerPageRow {
+  path: string;
+  provider: string;
+  purpose: Purpose;
+  requests: number;
+}
+
 /** Read side for the AI crawlers report. ClickHouse in production, memory in tests and demo mode. */
 export interface CrawlerStats {
   report(siteId: string, range: DateRange, previous: DateRange, filter: CrawlerFilter, now?: Date): Promise<CrawlerReport>;
+  /** Requests per path, provider and purpose, busiest first (then path, provider, purpose), at most `limit` rows. */
+  pages(siteId: string, range: DateRange, limit: number): Promise<CrawlerPageRow[]>;
 }
