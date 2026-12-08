@@ -68,7 +68,7 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     ch = ClickHouseStats.fromEnv({ ...process.env, CLICKHOUSE_URL: url, CLICKHOUSE_DATABASE: "logbeam" });
   }, 120_000);
 
-  const ranges = ["today", "yesterday", "7d", "30d", "90d"].map((range) => resolveRange({ range }, now));
+  const ranges = ["24h", "today", "yesterday", "7d", "30d", "90d"].map((range) => resolveRange({ range }, now));
 
   it.each(ranges.map((r) => [r.preset, r] as const))("summary and engagement over %s", async (_name, range) => {
     expect(await ch.summary(SITE, range)).toEqual(await memory.summary(SITE, range));
@@ -80,7 +80,7 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
   });
 
   describe.each(["Asia/Kolkata", "America/Los_Angeles", "Australia/Adelaide"])("days in %s", (zone) => {
-    const zoned = ["today", "yesterday", "7d", "30d"].map((range) => resolveRange({ range }, now, zone));
+    const zoned = ["24h", "today", "yesterday", "7d", "30d"].map((range) => resolveRange({ range }, now, zone));
 
     it.each(zoned.map((r) => [r.preset, r] as const))("overview, sessions and conversions over %s", async (_name, range) => {
       expect(range.timeZone).toBe(zone);

@@ -3,8 +3,8 @@
  * its existing query layer and stores, so this package holds no SQL and no database clients.
  */
 
-export type PeriodPreset = "today" | "yesterday" | "7d" | "30d" | "90d";
-export const PERIOD_PRESETS: readonly PeriodPreset[] = ["today", "yesterday", "7d", "30d", "90d"];
+export type PeriodPreset = "24h" | "today" | "yesterday" | "7d" | "30d" | "90d";
+export const PERIOD_PRESETS: readonly PeriodPreset[] = ["24h", "today", "yesterday", "7d", "30d", "90d"];
 
 /** A preset, or inclusive days `YYYY-MM-DD` in the site's time zone. */
 export type Period = { preset: PeriodPreset } | { from: string; to: string };

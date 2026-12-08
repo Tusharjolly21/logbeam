@@ -1,11 +1,12 @@
-import { addDays, formatLocalDate, localDate, startOfLocalDay, type LocalDate } from "./timezone";
+import { addDays, bucketStart, formatLocalDate, localDate, startOfLocalDay, type LocalDate } from "./timezone";
 
 /**
  * Date ranges for the dashboard. Days are the site's own calendar days: "today" starts at
- * midnight in the site's time zone (UTC by default), and so does every day bucket.
+ * midnight in the site's time zone (UTC by default), and so does every day bucket. "Last 24
+ * hours" is the only preset that is not whole days: it ends with the current local hour.
  */
 
-export type Preset = "today" | "yesterday" | "7d" | "30d" | "90d" | "12m" | "24m" | "custom";
+export type Preset = "24h" | "today" | "yesterday" | "7d" | "30d" | "90d" | "12m" | "24m" | "custom";
 export type Interval = "hour" | "day";
 
 export interface DateRange {
@@ -20,6 +21,7 @@ export interface DateRange {
 }
 
 export const PRESETS: { value: Exclude<Preset, "custom">; label: string }[] = [
+  { value: "24h", label: "Last 24 hours" },
   { value: "today", label: "Today" },
   { value: "yesterday", label: "Yesterday" },
   { value: "7d", label: "Last 7 days" },
@@ -56,6 +58,10 @@ const asLocal = (d: Date): LocalDate => ({ year: d.getUTCFullYear(), month: d.ge
 /**
  * Builds a range from URL search params: ?range=7d, or ?range=custom&from=YYYY-MM-DD&to=YYYY-MM-DD
  * (both days inclusive). Anything invalid falls back to the last 7 days.
+ *
+ * ?range=24h is the 24 local hours ending with the current one (so 24 hourly buckets, the last
+ * still in progress). Hours follow the site's time zone, so in a zone like UTC+05:30 they start
+ * at half past the UTC hour, the same as the hourly buckets of "today".
  */
 export function resolveRange(params: { range?: string; from?: string; to?: string }, now: Date = new Date(), timeZone = "UTC"): DateRange {
   const today = localDate(now, timeZone);
@@ -65,6 +71,10 @@ export function resolveRange(params: { range?: string; from?: string; to?: strin
   const last = (preset: Preset, n: number) => make(preset, day(1 - n), day(1));
 
   switch (params.range) {
+    case "24h": {
+      const hourStart = bucketStart(now.getTime(), "hour", timeZone);
+      return make("24h", new Date(hourStart - 23 * HOUR), new Date(hourStart + HOUR));
+    }
     case "today":
       return make("today", day(0), day(1));
     case "yesterday":

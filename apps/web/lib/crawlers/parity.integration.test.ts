@@ -44,7 +44,7 @@ describe.skipIf(!url)("ClickHouseCrawlerStats matches MemoryCrawlerStats", () =>
     ["fetches by Anthropic", { purpose: "fetch", provider: "Anthropic" }],
   ];
   const ranges = [
-    ...["today", "yesterday", "7d", "30d", "90d"].map((range) => [range, resolveRange({ range }, now)] as const),
+    ...["24h", "today", "yesterday", "7d", "30d", "90d"].map((range) => [range, resolveRange({ range }, now)] as const),
     // Days and hours in a site's own time zone, including a half-hour one.
     ...["today", "7d"].flatMap((range) => ["Asia/Kolkata", "America/New_York"].map((zone) => [`${range} in ${zone}`, resolveRange({ range }, now, zone)] as const)),
   ];

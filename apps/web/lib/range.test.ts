@@ -24,6 +24,41 @@ describe("resolveRange", () => {
     expect(iso(y.end)).toBe("2026-12-04T00:00:00.000Z");
   });
 
+  it("resolves the last 24 hours as 24 hourly buckets ending with the current hour", () => {
+    const r = resolveRange({ range: "24h" }, now); // 15:30 UTC
+    expect(r.preset).toBe("24h");
+    expect(iso(r.start)).toBe("2026-12-03T16:00:00.000Z");
+    expect(iso(r.end)).toBe("2026-12-04T16:00:00.000Z");
+    expect(r.interval).toBe("hour");
+    const b = buckets(r, now);
+    expect(b).toHaveLength(24);
+    expect(iso(b[23]!)).toBe("2026-12-04T15:00:00.000Z");
+  });
+
+  it("follows local hours for the last 24 hours, including half-hour zones", () => {
+    const at = new Date("2026-12-04T15:31:00Z"); // 21:01 in India (UTC+05:30)
+    const r = resolveRange({ range: "24h" }, at, "Asia/Kolkata");
+    expect(iso(r.start)).toBe("2026-12-03T16:30:00.000Z");
+    expect(iso(r.end)).toBe("2026-12-04T16:30:00.000Z");
+    expect(buckets(r, at)).toHaveLength(24);
+    const ny = resolveRange({ range: "24h" }, now, "America/New_York"); // 10:30 local
+    expect(iso(ny.end)).toBe("2026-12-04T16:00:00.000Z");
+  });
+
+  it("compares the last 24 hours with the 24 hours before, up to the same minute", () => {
+    const r = resolveRange({ range: "24h" }, now);
+    const p = previousRange(r, now);
+    expect(iso(p.start)).toBe("2026-12-02T16:00:00.000Z");
+    expect(iso(p.end)).toBe("2026-12-03T15:30:00.000Z");
+  });
+
+  it("keeps 24 hours across a daylight saving change", () => {
+    const fallBack = new Date("2026-11-01T12:10:00Z"); // 07:10 EST, clocks went back at 06:00 UTC
+    const r = resolveRange({ range: "24h" }, fallBack, "America/New_York");
+    expect(iso(r.end)).toBe("2026-11-01T13:00:00.000Z");
+    expect(buckets(r, fallBack)).toHaveLength(24);
+  });
+
   it("parses custom ranges with inclusive days, swapping and clamping", () => {
     const r = resolveRange({ range: "custom", from: "2026-12-10", to: "2026-11-01" }, now);
     expect(iso(r.start)).toBe("2026-11-01T00:00:00.000Z");
@@ -53,7 +88,8 @@ describe("resolveRange", () => {
   });
 
   it("offers the new presets in the picker menu", () => {
-    expect(PRESETS.map((p) => p.value)).toEqual(["today", "yesterday", "7d", "30d", "90d", "12m", "24m"]);
+    expect(PRESETS.map((p) => p.value)).toEqual(["24h", "today", "yesterday", "7d", "30d", "90d", "12m", "24m"]);
+    expect(PRESETS[0]!.label).toBe("Last 24 hours");
   });
 
   it("builds the previous period of equal length", () => {
