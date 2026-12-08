@@ -1,15 +1,26 @@
 import Link from "next/link";
 import { negatedOp } from "@/lib/dashboard/add-filter";
-import { filterText, FILTER_OP_LABELS } from "@/lib/dashboard/labels";
+import { filtersSummary, filterText, FILTER_OP_LABELS } from "@/lib/dashboard/labels";
 import { hrefWith, type SearchParams } from "@/lib/dashboard/href";
+import { filtersToQuery, sameFilters, withFiltersHref } from "@/lib/segments/query";
+import type { Segment } from "@/lib/segments/types";
 import { filterKey, filterPatch, type Filter, type FilterDimension } from "@/lib/stats/filters";
 import { AddFilter, type FilterSuggestion } from "./add-filter";
 import { FilterIcon } from "./icons";
+import { SegmentMenu } from "./segment-menu";
+
+/** Saved segments to offer in the bar; left out where segments do not apply (such as a public share link). */
+export interface FilterBarSegments {
+  siteId: string;
+  list: readonly Segment[];
+  canEdit: boolean;
+}
 
 /**
  * Active report filters as chips, plus "Add filter". A chip's operator ("is", "contains"...) is a
  * link that flips it to its opposite, and its × removes it. They are plain links, so the bar works
- * without JavaScript and a filtered view can be bookmarked or shared.
+ * without JavaScript and a filtered view can be bookmarked or shared. Saved segments apply a whole
+ * set of filters at once.
  */
 export function FilterBar({
   filters,
@@ -17,12 +28,14 @@ export function FilterBar({
   params,
   note,
   suggestions = {},
+  segments,
 }: {
   filters: readonly Filter[];
   basePath: string;
   params: SearchParams;
   note?: string;
   suggestions?: Partial<Record<FilterDimension, FilterSuggestion[]>>;
+  segments?: FilterBarSegments;
 }) {
   const clearAll = Object.fromEntries(filters.map((f) => [filterKey(f), null]));
   return (
@@ -61,6 +74,20 @@ export function FilterBar({
         );
       })}
       <AddFilter basePath={basePath} params={params} suggestions={suggestions} />
+      {segments && (
+        <SegmentMenu
+          siteId={segments.siteId}
+          canEdit={segments.canEdit}
+          filtersQuery={filters.length > 0 ? filtersToQuery(filters) : null}
+          segments={segments.list.map((s) => ({
+            id: s.id,
+            name: s.name,
+            summary: filtersSummary(s.filters),
+            href: withFiltersHref(basePath, params, s.filters),
+            active: sameFilters(s.filters, filters),
+          }))}
+        />
+      )}
       {filters.length > 1 && (
         <Link href={hrefWith(basePath, params, clearAll)} scroll={false} className="text-xs font-medium text-accent hover:underline">
           Clear all
