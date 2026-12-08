@@ -58,6 +58,12 @@ importers:
         specifier: ^4.171.1
         version: 4.171.1(@types/node@22.20.7)(vitest@2.1.9(@types/node@22.20.7)(lightningcss@1.33.0)(terser@5.46.0))
 
+  apps/importd-worker:
+    devDependencies:
+      wrangler:
+        specifier: ^4.171.1
+        version: 4.171.1(@types/node@22.20.7)(vitest@2.1.9(@types/node@22.20.7)(lightningcss@1.33.0)(terser@5.46.0))
+
   apps/web:
     dependencies:
       '@clickhouse/client-web':

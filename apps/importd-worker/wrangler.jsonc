@@ -1,0 +1,28 @@
+// The Go import service (services/importd) on Cloudflare Containers, behind this small Worker.
+// `pnpm cf:deploy` builds the image with Docker and deploys both. Settings are Worker secrets
+// (`wrangler secret put NAME`), handed to the container when it starts: DATABASE_URL (direct
+// Postgres address), CLICKHOUSE_URL, CLICKHOUSE_USER, CLICKHOUSE_PASSWORD, LOGBEAM_IMPORT_SECRET
+// (same value as on the website), LOGBEAM_APP_ORIGINS, and optionally CLICKHOUSE_DATABASE and
+// LOGBEAM_IMPORT_MAX_MB. See README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "logbeam-importd",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // The address the import page uploads files to (LOGBEAM_IMPORT_URL on the website).
+  "routes": [{ "pattern": "import.logbeam.io", "custom_domain": true }],
+  "containers": [
+    {
+      "class_name": "Importd",
+      "scheduling_policy": "durable_object",
+      "max_instances": 1,
+      "images": {
+        // Built from the repository root, like `docker build -f services/importd/Dockerfile .`
+        "base": { "dockerfile": "../../services/importd/Dockerfile", "build_context": "../.." }
+      }
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "IMPORTD", "class_name": "Importd" }] },
+  "exports": { "Importd": { "type": "durable-object", "storage": "sqlite" } },
+  "observability": { "enabled": true }
+}
