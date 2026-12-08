@@ -4,7 +4,7 @@ import { activeTimesWindow, toActiveTimes, type ActiveTimes } from "./active-tim
 import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import { AI_HOSTS } from "./ai-sources";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
-import { filterParam, narrowsViews, type Filter } from "./filters";
+import { filterKey, narrowsViews, type Filter } from "./filters";
 import { reachedPerStep } from "./funnel";
 import { fillEventSeries, fillSeries } from "./series";
 import type { GoalMatcher } from "../goals/types";
@@ -116,22 +116,39 @@ function goalConditions(goals: readonly GoalMatcher[], values: Record<string, st
   });
 }
 
-/** Binds each filter value as {f_<dimension>:String}. Only parameter names and constant column expressions go into the SQL text. */
+/**
+ * Binds each filter value under its query parameter name ({f_source:String}, {fn_country:String}...).
+ * Only parameter names and constant column expressions go into the SQL text.
+ */
 function filterValues(filters: readonly Filter[]): Record<string, string> {
-  return Object.fromEntries(filters.map((f) => [filterParam(f.dimension), f.value]));
+  return Object.fromEntries(filters.map((f) => [filterKey(f), f.value]));
+}
+
+/** SQL condition that `expr` meets the filter. Mirrors `matchesFilter` in filters.ts. */
+function filterPredicate(expr: string, f: Filter): string {
+  const value = `{${filterKey(f)}:String}`;
+  switch (f.op ?? "is") {
+    case "is":
+      return `${expr} = ${value}`;
+    case "is_not":
+      return `${expr} != ${value}`;
+    case "contains":
+      return `positionCaseInsensitiveUTF8(${expr}, ${value}) > 0`;
+    case "not_contains":
+      return `positionCaseInsensitiveUTF8(${expr}, ${value}) = 0`;
+  }
 }
 
 /** Condition a visit (visitor-day) must meet for one filter, as a HAVING clause over its page views. */
 function visitCondition(f: Filter): string {
   const expr = COLUMN[f.dimension];
-  const value = `{${filterParam(f.dimension)}:String}`;
   switch (ATTRIBUTION[f.dimension]) {
     case "entry":
-      return `argMin(${expr}, ts) = ${value}`;
+      return filterPredicate(`argMin(${expr}, ts)`, f);
     case "exit":
-      return `argMax(${expr}, ts) = ${value}`;
+      return filterPredicate(`argMax(${expr}, ts)`, f);
     default:
-      return `countIf(${expr} = ${value}) > 0`;
+      return `countIf(${filterPredicate(expr, f)}) > 0`;
   }
 }
 
@@ -154,7 +171,7 @@ export class ClickHouseStats implements StatsSource, EventStats, GoalStats, Funn
 
   /** `AND ...` for page views: the visits, narrowed by the event-dimension filters. */
   private inViews(filters: readonly Filter[]): string {
-    return this.inVisits(filters) + filters.filter(narrowsViews).map((f) => ` AND ${COLUMN[f.dimension]} = {${filterParam(f.dimension)}:String}`).join("");
+    return this.inVisits(filters) + filters.filter(narrowsViews).map((f) => ` AND ${filterPredicate(COLUMN[f.dimension], f)}`).join("");
   }
 
   private async rows<T>(query: string, query_params: Record<string, unknown>): Promise<T[]> {

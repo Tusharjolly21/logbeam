@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolveRange } from "../range";
-import { filterFor, parseFilters } from "./filters";
+import { filterFor, FILTER_PARAMS, filterPatch, matchesFilter, MAX_FILTERS, parseFilters, type Filter } from "./filters";
 import { MemoryStats, type StoredEvent } from "./memory";
 
 const now = new Date("2026-12-04T15:30:00Z");
@@ -27,9 +27,9 @@ const pv = (ts: string, visitor: string, path: string, referrer = "", extra: Par
 describe("parseFilters", () => {
   it("reads f_<dimension> params in dimension order and maps (none) to the empty value", () => {
     expect(parseFilters({ f_country: "IN", f_page: "/pricing", f_source: "(none)", range: "7d" })).toEqual([
-      { dimension: "page", value: "/pricing" },
-      { dimension: "source", value: "" },
-      { dimension: "country", value: "IN" },
+      { dimension: "page", op: "is", value: "/pricing" },
+      { dimension: "source", op: "is", value: "" },
+      { dimension: "country", op: "is", value: "IN" },
     ]);
   });
 
@@ -38,8 +38,50 @@ describe("parseFilters", () => {
   });
 
   it("turns an AI assistant row into a source filter", () => {
-    expect(filterFor("ai_source", "chatgpt.com")).toEqual({ dimension: "source", value: "chatgpt.com" });
-    expect(filterFor("browser", "Safari")).toEqual({ dimension: "browser", value: "Safari" });
+    expect(filterFor("ai_source", "chatgpt.com")).toEqual({ dimension: "source", op: "is", value: "chatgpt.com" });
+    expect(filterFor("browser", "Safari", "is_not")).toEqual({ dimension: "browser", op: "is_not", value: "Safari" });
+  });
+
+  it("reads the operator from the parameter prefix, several per dimension", () => {
+    expect(parseFilters({ fn_country: "IN", fc_page: "/blog", fnc_page: "draft", f_page: "/", fn_source: "(none)" })).toEqual([
+      { dimension: "page", op: "is", value: "/" },
+      { dimension: "page", op: "contains", value: "/blog" },
+      { dimension: "page", op: "not_contains", value: "draft" },
+      { dimension: "source", op: "is_not", value: "" },
+      { dimension: "country", op: "is_not", value: "IN" },
+    ]);
+  });
+
+  it("takes contains text as typed and ignores blank text", () => {
+    expect(parseFilters({ fc_source: "(none)", fnc_page: "   " })).toEqual([{ dimension: "source", op: "contains", value: "(none)" }]);
+  });
+
+  it("stops at MAX_FILTERS", () => {
+    const query = Object.fromEntries(FILTER_PARAMS.map((p) => [p, "x"]));
+    expect(FILTER_PARAMS.length).toBeGreaterThan(MAX_FILTERS);
+    expect(parseFilters(query)).toHaveLength(MAX_FILTERS);
+  });
+
+  it("builds the query patch of a filter, round-tripping through parseFilters", () => {
+    const filters: Filter[] = [
+      { dimension: "source", op: "is", value: "" },
+      { dimension: "page", op: "contains", value: "/Blog" },
+      { dimension: "country", op: "is_not", value: "DE" },
+    ];
+    const query = Object.assign({}, ...filters.map(filterPatch));
+    expect(query).toEqual({ f_source: "(none)", fc_page: "/Blog", fn_country: "DE" });
+    expect(parseFilters(query)).toEqual([filters[1], filters[0], filters[2]]);
+  });
+});
+
+describe("matchesFilter", () => {
+  it("compares exactly for is and is not, and ignoring case for contains", () => {
+    expect(matchesFilter("/pricing", { dimension: "page", value: "/pricing" })).toBe(true);
+    expect(matchesFilter("/pricing", { dimension: "page", op: "is_not", value: "/pricing" })).toBe(false);
+    expect(matchesFilter("/Pricing", { dimension: "page", op: "is", value: "/pricing" })).toBe(false);
+    expect(matchesFilter("/Blog/Hello", { dimension: "page", op: "contains", value: "blog/h" })).toBe(true);
+    expect(matchesFilter("/Blog/Hello", { dimension: "page", op: "not_contains", value: "BLOG" })).toBe(false);
+    expect(matchesFilter("", { dimension: "source", op: "not_contains", value: "google" })).toBe(true);
   });
 });
 
@@ -101,6 +143,37 @@ describe("MemoryStats with filters", () => {
     const series = await stats.series("s1", range, now, f);
     expect(series.at(-1)).toEqual({ t: "2026-12-04T00:00:00.000Z", pageviews: 1, visitors: 1 });
     expect(series.at(-2)).toMatchObject({ pageviews: 0 });
+  });
+
+  it("is not on an entry dimension keeps every other visit, direct traffic included", async () => {
+    const f = [{ dimension: "source", op: "is_not", value: "www.google.com" }] as const;
+    expect(await stats.summary("s1", range, f)).toEqual({ pageviews: 3, visitors: 2 });
+    expect((await stats.breakdown("s1", range, "source", 10, f)).map((r) => r.key).sort()).toEqual(["", "x.com"]);
+  });
+
+  it("contains on an entry dimension ignores case", async () => {
+    expect(await stats.summary("s1", range, [{ dimension: "source", op: "contains", value: "GOOGLE" }])).toEqual({ pageviews: 2, visitors: 1 });
+  });
+
+  it("is not on a page keeps visits with another page and counts only those views", async () => {
+    const f = [{ dimension: "page", op: "is_not", value: "/pricing" }] as const;
+    // a: / (not /pricing); b: /docs; c: /docs. Visit a's /pricing view is not counted.
+    expect(await stats.summary("s1", range, f)).toEqual({ pageviews: 3, visitors: 3 });
+    expect(await stats.breakdown("s1", range, "page", 10, f)).toEqual([
+      { key: "/docs", pageviews: 2, visitors: 2 },
+      { key: "/", pageviews: 1, visitors: 1 },
+    ]);
+  });
+
+  it("does not contain on a page, combined with contains on the same dimension", async () => {
+    const f = [
+      { dimension: "page", op: "contains", value: "/" },
+      { dimension: "page", op: "not_contains", value: "docs" },
+    ] as const;
+    expect(await stats.breakdown("s1", range, "page", 10, f)).toEqual([
+      { key: "/pricing", pageviews: 2, visitors: 2 },
+      { key: "/", pageviews: 1, visitors: 1 },
+    ]);
   });
 
   it("a filter nothing matches gives zeros", async () => {

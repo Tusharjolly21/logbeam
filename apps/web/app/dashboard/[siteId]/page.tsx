@@ -5,6 +5,7 @@ import { BreakdownCard } from "@/components/breakdown-card";
 import { EventDrawer } from "@/components/event-drawer";
 import { EventsCard } from "@/components/events-card";
 import { FilterBar } from "@/components/filter-bar";
+import { filterSuggestions } from "@/lib/dashboard/add-filter";
 import { OverviewChart } from "@/components/overview-chart";
 import { RangePicker } from "@/components/range-picker";
 import { RefreshButton } from "@/components/refresh-button";
@@ -95,7 +96,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         </div>
       </div>
 
-      <FilterBar filters={filters} basePath={basePath} params={query} note="Custom events, active times and revenue are not filtered yet." />
+      <FilterBar filters={filters} basePath={basePath} params={query} suggestions={overview ? filterSuggestions(overview.breakdowns) : {}} note="Custom events, active times and revenue are not filtered yet." />
 
       {empty && (
         <div className="mb-5">

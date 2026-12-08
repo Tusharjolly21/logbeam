@@ -1,5 +1,5 @@
 import type { Dimension } from "../stats/dimensions";
-import type { Filter, FilterDimension } from "../stats/filters";
+import { isContains, type Filter, type FilterDimension, type FilterOp } from "../stats/filters";
 
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 
@@ -37,7 +37,7 @@ export function dimensionLabel(dimension: Dimension, value: string): string | nu
   }
 }
 
-const FILTER_NAMES: Record<FilterDimension, string> = {
+export const FILTER_NAMES: Record<FilterDimension, string> = {
   page: "Page",
   entry_page: "Entry page",
   exit_page: "Exit page",
@@ -52,8 +52,16 @@ const FILTER_NAMES: Record<FilterDimension, string> = {
   country: "Country",
 };
 
-/** "Source is Direct / none", "Country is 🇮🇳 India": how an active filter reads in the filter bar. */
-export function filterText(f: Filter): { name: string; value: string } {
+/** How each operator reads between the dimension and the value. */
+export const FILTER_OP_LABELS: Record<FilterOp, string> = { is: "is", is_not: "is not", contains: "contains", not_contains: "does not contain" };
+
+/**
+ * "Source is Direct / none", "Country is not 🇮🇳 India", "Page contains “blog”": how an active
+ * filter reads in the filter bar. Text searched for is shown as typed, in quotes.
+ */
+export function filterText(f: Filter): { name: string; op: string; value: string } {
+  const op = FILTER_OP_LABELS[f.op ?? "is"];
+  if (isContains(f.op)) return { name: FILTER_NAMES[f.dimension], op, value: `“${f.value}”` };
   const empty = f.dimension === "source" ? "Direct / none" : f.dimension.startsWith("utm_") ? "(none)" : "(unknown)";
-  return { name: FILTER_NAMES[f.dimension], value: dimensionLabel(f.dimension, f.value) ?? empty };
+  return { name: FILTER_NAMES[f.dimension], op, value: dimensionLabel(f.dimension, f.value) ?? empty };
 }
