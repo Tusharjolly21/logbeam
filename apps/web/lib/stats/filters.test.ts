@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolveRange } from "../range";
-import { filterFor, FILTER_PARAMS, filterPatch, matchesFilter, MAX_FILTERS, parseFilters, type Filter } from "./filters";
+import { filterFor, filterKey, FILTER_PARAMS, filterPatch, isFilterParam, matchesFilter, MAX_FILTERS, parseFilters, PROP, type Filter } from "./filters";
 import { MemoryStats, type StoredEvent } from "./memory";
 
 const now = new Date("2026-12-04T15:30:00Z");
@@ -181,5 +181,72 @@ describe("MemoryStats with filters", () => {
     expect(await stats.summary("s1", range, f)).toEqual({ pageviews: 0, visitors: 0 });
     expect(await stats.breakdown("s1", range, "source", 10, f)).toEqual([]);
     expect((await stats.engagement("s1", range, f)).sessions).toBe(0);
+  });
+});
+
+describe("custom property filters", () => {
+  it("parse from f_prop.<name> params after the dimensions, sorted by property and operator", () => {
+    const q = { "fn_prop.plan": "free", "f_prop.method": "email", f_country: "IN", "fc_prop.plan": "te", "f_prop.bad name": "x", "f_prop.": "x", "f_prop.ok": "" };
+    expect(parseFilters(q)).toEqual([
+      { dimension: "country", op: "is", value: "IN" },
+      { dimension: PROP, op: "is", property: "method", value: "email" },
+      { dimension: PROP, op: "is_not", property: "plan", value: "free" },
+      { dimension: PROP, op: "contains", property: "plan", value: "te" },
+    ]);
+    expect(parseFilters({ "f_prop.plan": "(none)" })).toEqual([{ dimension: PROP, op: "is", property: "plan", value: "" }]);
+  });
+
+  it("round-trip through their query patch and are recognized as filter params", () => {
+    const f: Filter = { dimension: PROP, op: "not_contains", property: "plan", value: "pro" };
+    expect(filterKey(f)).toBe("fnc_prop.plan");
+    expect(parseFilters(filterPatch(f))).toEqual([f]);
+    expect(isFilterParam("f_prop.plan")).toBe(true);
+    expect(isFilterParam("f_prop.no spaces")).toBe(false);
+    expect(isFilterParam("f_country")).toBe(true);
+    expect(isFilterParam("f_props")).toBe(false);
+  });
+
+  it("count toward MAX_FILTERS", () => {
+    const q = Object.fromEntries(Array.from({ length: MAX_FILTERS + 5 }, (_, i) => [`f_prop.p${String(i).padStart(2, "0")}`, "x"]));
+    expect(parseFilters(q)).toHaveLength(MAX_FILTERS);
+  });
+
+  describe("on MemoryStats", () => {
+    const ev = (ts: string, visitor: string, props: Record<string, unknown>) => pv(ts, visitor, "/signup", "", { type: "event", name: "signup", props: JSON.stringify(props) });
+    const events = [
+      pv("2026-12-03T10:00:00Z", "a", "/signup", "www.google.com"),
+      ev("2026-12-03T10:01:00Z", "a", { plan: "pro", seats: 3 }),
+      pv("2026-12-03T11:00:00Z", "b", "/signup", "x.com"),
+      ev("2026-12-03T11:01:00Z", "b", { plan: "free" }),
+      pv("2026-12-04T09:00:00Z", "c", "/pricing"),
+      // A page view can carry props too.
+      pv("2026-12-04T10:00:00Z", "d", "/", "", { props: JSON.stringify({ plan: "team" }) }),
+    ];
+    const stats = new MemoryStats(events);
+    const range = resolveRange({ range: "7d" }, now);
+    const prop = (property: string, op: Filter["op"], value: string): Filter[] => [{ dimension: PROP, property, op, value }];
+    const sources = async (f: Filter[]) => (await stats.breakdown("s1", range, "source", 10, f)).map((r) => r.key);
+
+    it("keep visits with an event that has the value, and count their page views", async () => {
+      expect(await sources(prop("plan", "is", "pro"))).toEqual(["www.google.com"]);
+      expect(await stats.summary("s1", range, prop("plan", "is", "pro"))).toEqual({ pageviews: 1, visitors: 1 });
+      expect(await sources(prop("plan", "contains", "E"))).toEqual(["", "x.com"].sort());
+    });
+
+    it("read numbers as their JSON text, and page view props too", async () => {
+      expect(await sources(prop("seats", "is", "3"))).toEqual(["www.google.com"]);
+      expect((await stats.summary("s1", range, prop("plan", "is", "team"))).visitors).toBe(1);
+    });
+
+    it("negated operators keep visits with no matching event, also visits without the property", async () => {
+      expect((await stats.summary("s1", range, prop("plan", "is_not", "pro"))).visitors).toBe(3);
+      expect((await stats.summary("s1", range, prop("plan", "not_contains", "e"))).visitors).toBe(2);
+    });
+
+    it("combine with dimension filters, never narrowing page views by themselves", async () => {
+      const f: Filter[] = [{ dimension: "source", op: "is", value: "x.com" }, ...prop("plan", "is", "free")];
+      expect(await stats.summary("s1", range, f)).toEqual({ pageviews: 1, visitors: 1 });
+      expect(await stats.summary("s1", range, [{ dimension: "source", op: "is", value: "x.com" }, ...prop("plan", "is", "pro")])).toEqual({ pageviews: 0, visitors: 0 });
+    });
   });
 });

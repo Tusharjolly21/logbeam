@@ -10,7 +10,8 @@
     "build": "esbuild src/server.ts --bundle --platform=node --target=node22 --format=esm --external:pg --outfile=dist/server.js",
     "start": "node dist/server.js",
     "cf:dev": "wrangler dev",
-    "cf:deploy": "wrangler deploy"
+    "cf:deploy": "wrangler deploy",
+    "shield:update": "node scripts/update-shield-lists.mjs"
   },
   "dependencies": {
     "@logbeam/billing": "workspace:*",

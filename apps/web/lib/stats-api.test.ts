@@ -90,6 +90,10 @@ describe("Stats API", () => {
     expect(typo.body.error).toMatch(/Unknown filter f_countries/);
     expect((await get("stats/overview?fc_page=%20")).status).toBe(400);
     expect((await get("stats/goals?f_country=IN")).status).toBe(400);
+    // Custom event properties are filters too; a bad property name is still refused.
+    expect((await get("stats/overview?f_prop.plan=pro")).status).toBe(200);
+    expect((await get("stats/overview?fnc_prop.plan=free")).status).toBe(200);
+    expect((await get("stats/overview?f_prop.bad%20name=x")).status).toBe(400);
   });
 
   it("breaks down by any dimension, with a limit", async () => {

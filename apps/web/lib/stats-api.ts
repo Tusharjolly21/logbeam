@@ -1,6 +1,6 @@
 import { ATTRIBUTIONS, DIMENSIONS, MAX_LIMIT, permissions, toPeriod, type Attribution, type Authenticator, type BreakdownDimension, type Logger, type Period, type RateLimiter, type SiteCatalog } from "@logbeam/mcp";
 import type { FilteredAnalyticsReader } from "./mcp-core";
-import { FILTER_DIMENSIONS, FILTER_PARAMS, MAX_FILTERS, parseFilters } from "./stats/filters";
+import { FILTER_DIMENSIONS, isFilterParam, MAX_FILTERS, parseFilters } from "./stats/filters";
 
 /**
  * The public Stats API: read-only JSON reports for scripts, internal dashboards and spreadsheets, like
@@ -56,8 +56,8 @@ const rate = (part: number, whole: number) => (whole === 0 ? null : Math.round((
  */
 function checkFilters(q: Record<string, string>): string | null {
   const keys = Object.keys(q).filter((k) => /^(f|fn|fc|fnc)_/.test(k));
-  const unknown = keys.find((k) => !FILTER_PARAMS.includes(k));
-  if (unknown) return `Unknown filter ${unknown}. Filters are f_, fn_, fc_ or fnc_ followed by one of: ${FILTER_DIMENSIONS.join(", ")}.`;
+  const unknown = keys.find((k) => !isFilterParam(k));
+  if (unknown) return `Unknown filter ${unknown}. Filters are f_, fn_, fc_ or fnc_ followed by one of: ${FILTER_DIMENSIONS.join(", ")}, or prop.<property name> for a custom event property.`;
   if (keys.length > MAX_FILTERS) return `Use at most ${MAX_FILTERS} filters.`;
   const bad = keys.find((k) => !q[k]!.trim() || q[k]!.length > 512);
   return bad ? `Filter ${bad} needs a value of 1 to 512 characters ((none) matches an empty value).` : null;
