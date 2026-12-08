@@ -8,6 +8,7 @@ import {
   type RevenueEventType,
 } from "@logbeam/shared";
 import { handleRevenue } from "./revenue";
+import { handleServerEvents } from "./server-events";
 import { handleWebhook, isWebhookPath } from "./webhooks";
 
 export type CollectionMode = "private" | "product";
@@ -44,8 +45,8 @@ export interface CollectorDeps {
   /** Looks up a site by its public project key. Throwing answers 503 so the client retries. */
   getSite(projectKey: string): Promise<Site | null>;
   /**
-   * Looks up a site by its secret revenue key (the raw key from the Authorization header).
-   * Leave it out to turn POST /v1/revenue off. Throwing answers 503 so the caller retries.
+   * Looks up a site by its secret server key, shown as the revenue key (the raw key from the Authorization
+   * header). Leave it out to turn POST /v1/revenue and /v1/server-events off. Throwing answers 503 so the caller retries.
    */
   getRevenueSite?(revenueKey: string): Promise<Pick<Site, "id" | "mode"> | null>;
   /**
@@ -92,6 +93,7 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   const origin = request.headers.get("origin");
   const url = new URL(request.url);
   if (url.pathname === "/v1/revenue") return handleRevenue(request, deps);
+  if (url.pathname === "/v1/server-events") return handleServerEvents(request, deps);
   if (isWebhookPath(url.pathname)) return handleWebhook(request, deps);
   if (url.pathname !== "/v1/events") return json(404, { error: "not_found" });
 

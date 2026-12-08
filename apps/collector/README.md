@@ -1,6 +1,6 @@
 # @logbeam/collector
 
-Receives events at `POST /v1/events`, purchases at `POST /v1/revenue` and payment provider webhooks at `POST /v1/webhooks/<provider>/<webhook id>` (see the root README). The handler (`src/collect.ts`) is fetch-style, so it can run on a Worker; `src/server.ts` runs it on plain Node.
+Receives events at `POST /v1/events`, purchases at `POST /v1/revenue`, backend custom events at `POST /v1/server-events` and payment provider webhooks at `POST /v1/webhooks/<provider>/<webhook id>` (see the root README). The handler (`src/collect.ts`) is fetch-style, so it can run on a Worker; `src/server.ts` runs it on plain Node.
 
 ## Run
 
@@ -38,7 +38,7 @@ The project key in each request is resolved through a cache (`createSiteLookup` 
 - Unknown keys are cached for 30 seconds, and malformed keys never reach the database.
 - If Postgres is down, cached sites keep working; an uncached key gets `503` with `retry-after` so the browser retries.
 
-Revenue keys go through the same kind of cache (`revenueKeyLookupSource`). Revenue is never held back by plan limits, so a paid order is always recorded.
+Revenue keys go through the same kind of cache (`revenueKeyLookupSource`). Revenue is never held back by plan limits, so a paid order is always recorded. Server events (`src/server-events.ts`) use the same key and checks (`src/server-key.ts`) but do count toward the plan and the rate limit, like browser events.
 
 ## Payment provider webhooks
 
