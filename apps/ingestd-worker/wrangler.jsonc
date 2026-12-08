@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "logbeam-ingestd",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // No public address: events arrive through the queue only.
+  "workers_dev": false,
+  "containers": [
+    {
+      "class_name": "Ingestd",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "base": { "dockerfile": "../../services/ingestd/Dockerfile", "build_context": "../.." }
+      }
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "INGESTD", "class_name": "Ingestd" }] },
+  "exports": { "Ingestd": { "type": "durable-object", "storage": "sqlite" } },
+  "queues": {
+    // Messages ingestd refuses are copied here with the reason (src/consume.ts).
+    "producers": [{ "binding": "EVENTS_DLQ", "queue": "logbeam-events-dlq" }],
+    "consumers": [
+      {
+        "queue": "logbeam-events",
+        // Up to 100 messages or 5 seconds, whichever comes first, go to ClickHouse in one insert.
+        "max_batch_size": 100,
+        "max_batch_timeout": 5,
+        // With delays doubling from 10 s to 15 min (src/consume.ts), 30 retries cover about 6 hours of ClickHouse being down.
+        "max_retries": 30,
+        "dead_letter_queue": "logbeam-events-dlq"
+      }
+    ]
+  },
+  "observability": { "enabled": true }
+}

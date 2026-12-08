@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { Pool as SitePool } from "@logbeam/sites";
 import { Pool } from "pg";
 import { handleCollect, type CollectorDeps } from "./collect";
+import { queueEnqueue, type QueueProducer } from "./queue";
 import { buildDeps, readConfig } from "./runtime";
 
 /** Hyperdrive, Cloudflare's connection pooler in front of Postgres (wrangler.jsonc). */
@@ -15,7 +16,7 @@ export interface RateLimitBinding {
 }
 
 /** Worker settings: plain-text vars and secrets (the same names as the Node server), plus bindings. */
-export type WorkerEnv = Record<string, unknown> & { HYPERDRIVE?: Hyperdrive; EVENTS_LIMITER?: RateLimitBinding };
+export type WorkerEnv = Record<string, unknown> & { HYPERDRIVE?: Hyperdrive; EVENTS_LIMITER?: RateLimitBinding; EVENTS_QUEUE?: QueueProducer };
 
 /**
  * Caps events per site and visitor address with the EVENTS_LIMITER binding. The address is only a
@@ -72,6 +73,8 @@ export function createWorker(makePool: (connectionString: string) => Pool = (cs)
           const cfg = readConfig(strings(env));
           databaseUrl = cfg.databaseUrl;
           deps = { ...buildDeps(cfg, db), allowRequest: rateLimit(env.EVENTS_LIMITER) };
+          // With the queue bound, a 202 means the rows are on the queue; apps/ingestd-worker writes them to ClickHouse.
+          if (env.EVENTS_QUEUE) deps.enqueue = queueEnqueue(env.EVENTS_QUEUE);
         }
         const pool = makePool(env.HYPERDRIVE?.connectionString ?? databaseUrl);
         try {

@@ -1,7 +1,10 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Pool } from "pg";
-import { handleCollect, type CollectorDeps } from "./collect";
+import { insertEvents } from "./clickhouse";
+import { handleCollect, type CollectorDeps, type EventRow } from "./collect";
+import { ingestdInsert } from "./ingestd";
 import { buildDeps, readConfig } from "./runtime";
+import { WriteBuffer } from "./write-buffer";
 
 /** Read cap slightly above the handler's 256 KB limit, so oversized bodies still get a clean 413. */
 const MAX_READ = 256 * 1024 + 1;
@@ -54,9 +57,14 @@ export function createHandler(deps: CollectorDeps, opts: { trustProxy?: boolean 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const cfg = readConfig();
   const pool = new Pool({ connectionString: cfg.databaseUrl, max: 5 });
-  const server = createServer(createHandler(buildDeps(cfg, pool), { trustProxy: process.env.LOGBEAM_TRUST_PROXY === "1" }));
+  // Rows are batched in memory and retried while ClickHouse is unreachable (write-buffer.ts), through the Go
+  // ingestion service when INGESTD_URL is set, else straight into ClickHouse.
+  const insert = cfg.ingestd ? ingestdInsert(cfg.ingestd) : (rows: EventRow[]) => insertEvents(cfg.clickhouse, rows);
+  const buffer = new WriteBuffer({ insert });
+  const server = createServer(createHandler({ ...buildDeps(cfg, pool), enqueue: buffer.enqueue }, { trustProxy: process.env.LOGBEAM_TRUST_PROXY === "1" }));
   server.listen(cfg.port, () => console.log(`collector listening on :${cfg.port}${cfg.billing ? " (plan limits on)" : ""}`));
-  const stop = () => server.close(() => void pool.end().then(() => process.exit(0)));
+  // Stop taking requests, write out the buffered rows, then close the database pool.
+  const stop = () => server.close(() => void buffer.close().then(() => pool.end()).then(() => process.exit(0)));
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
 }

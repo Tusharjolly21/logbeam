@@ -1,5 +1,6 @@
-# Deploys LogBeam Cloud to Cloudflare: database migrations, then the website, then the collector,
-# the cron Worker (its service binding needs the website) and the AI crawler service container.
+# Deploys LogBeam Cloud to Cloudflare: database migrations, then the website, the events queues and the
+# ingestion service that drains them, then the collector, the cron Worker (its service binding needs the
+# website) and the AI crawler and import service containers.
 # Runs after CI passes on main, or by hand from the Actions tab. Nothing runs until the repository
 # variable DEPLOY_ENABLED is "true".
 #
@@ -65,6 +66,24 @@ jobs:
 
       - name: Deploy website
         run: pnpm --filter @logbeam/web cf:deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # The collector puts events on logbeam-events; ingestd-worker drains it into ClickHouse. Both queues
+      # must exist before either Worker is deployed. Creating them is skipped when they already exist.
+      - name: Create the events queues
+        working-directory: apps/ingestd-worker
+        run: |
+          for q in logbeam-events logbeam-events-dlq; do
+            pnpm exec wrangler queues info "$q" >/dev/null 2>&1 || pnpm exec wrangler queues create "$q"
+          done
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Builds services/ingestd/Dockerfile with the runner's Docker. Deployed before the collector, so events
+      # the new collector queues are drained at once.
+      - name: Deploy ingestion service
+        run: pnpm --filter @logbeam/ingestd-worker cf:deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -28,14 +28,42 @@ export interface ClickHouseConfig {
  */
 const INSERT_SETTINGS = { async_insert: "1", wait_for_async_insert: "1" } as const;
 
-/** Inserts rows over the ClickHouse HTTP interface. Throws on any non-2xx so the queue retries. */
+/**
+ * A failed insert. `rejected` means ClickHouse answered and refused the rows themselves (a 4xx other than
+ * auth or rate limits): sending the same rows again will fail again, so a batch writer should split the
+ * batch to find the bad rows. Anything else (network errors, 5xx, 401/403/429) is worth retrying as is.
+ */
+export class InsertError extends Error {
+  constructor(
+    message: string,
+    readonly status: number | null,
+  ) {
+    super(message);
+    this.name = "InsertError";
+  }
+
+  get rejected(): boolean {
+    return this.status !== null && this.status >= 400 && this.status < 500 && ![401, 403, 408, 429].includes(this.status);
+  }
+}
+
+/** Inserts rows over the ClickHouse HTTP interface. Throws an InsertError on a network error or any non-2xx. */
 export async function insertEvents(cfg: ClickHouseConfig, rows: EventRow[], fetchImpl: typeof fetch = fetch): Promise<void> {
   if (rows.length === 0) return;
   const qs = new URLSearchParams({ query: "INSERT INTO logbeam.events FORMAT JSONEachRow", ...INSERT_SETTINGS });
-  const res = await fetchImpl(`${cfg.url}/?${qs}`, {
-    method: "POST",
-    headers: { authorization: `Basic ${btoa(`${cfg.user}:${cfg.password}`)}`, "content-type": "text/plain" },
-    body: toJsonEachRow(rows),
-  });
-  if (!res.ok) throw new Error(`clickhouse insert failed: ${res.status}`);
+  let res: Response;
+  try {
+    res = await fetchImpl(`${cfg.url}/?${qs}`, {
+      method: "POST",
+      headers: { authorization: `Basic ${btoa(`${cfg.user}:${cfg.password}`)}`, "content-type": "text/plain" },
+      body: toJsonEachRow(rows),
+    });
+  } catch (err) {
+    throw new InsertError(`clickhouse insert failed: ${err instanceof Error ? err.message : String(err)}`, null);
+  }
+  if (!res.ok) {
+    // The first line of ClickHouse's error names the problem (for example a bad column value) without echoing rows.
+    const detail = (await res.text().catch(() => "")).split("\n", 1)[0]!.slice(0, 300);
+    throw new InsertError(`clickhouse insert failed: ${res.status}${detail ? ` ${detail}` : ""}`, res.status);
+  }
 }

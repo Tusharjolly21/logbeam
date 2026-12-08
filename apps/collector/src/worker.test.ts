@@ -96,3 +96,28 @@ describe("rateLimit", () => {
     expect(await allow("site1", "9.9.9.9")).toBe(true);
   });
 });
+
+describe("collector Worker with the events queue", () => {
+  const key = "lb_live_qqqqqqqqqqqqqqqqqqqqqqqq";
+  const site = { id: "s1", workspace_id: "w1", domain: "shop.example.com", name: "Shop", public_key: key, mode: "private", allowed_origins: ["https://shop.example.com"], timezone: "UTC", created_at: new Date() };
+  const makePool = () =>
+    ({ query: async (text: string) => ({ rows: text.includes("public_key") ? [site] : [] }), connect: async () => Promise.reject(new Error("no")), end: async () => {} }) as unknown as Pool;
+  const pageview = () =>
+    new Request("https://collect.logbeam.io/v1/events", {
+      method: "POST",
+      headers: { origin: "https://shop.example.com", "x-logbeam-key": key, "cf-connecting-ip": "9.9.9.9", "user-agent": "Mozilla/5.0 (Macintosh) Chrome/131.0 Safari/537.36" },
+      body: JSON.stringify({ schema_version: 1, events: [{ event_id: "123e4567-e89b-42d3-a456-426614174000", type: "pageview", url: "https://shop.example.com/pricing" }] }),
+    });
+
+  it("puts accepted rows on the queue instead of writing to ClickHouse", async () => {
+    const sent: unknown[] = [];
+    const res = await createWorker(makePool).fetch(pageview(), { ...env, EVENTS_QUEUE: { send: async (body) => void sent.push(body) } }, ctx());
+    expect(res.status).toBe(202);
+    expect(sent).toEqual([{ v: 1, rows: [expect.objectContaining({ site_id: "s1", path: "/pricing", type: "pageview" })] }]);
+  });
+
+  it("answers 503 when the queue refuses, so the client can retry", async () => {
+    const res = await createWorker(makePool).fetch(pageview(), { ...env, EVENTS_QUEUE: { send: async () => Promise.reject(new Error("queue down")) } }, ctx());
+    expect(res.status).toBe(503);
+  });
+});

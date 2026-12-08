@@ -33,6 +33,12 @@ describe("readConfig", () => {
     expect(readConfig({ ...base, LOGBEAM_SECRETS_KEY: key.toString("base64") }).secretsKey?.equals(key)).toBe(true);
     expect(() => readConfig({ ...base, LOGBEAM_SECRETS_KEY: "too-short" })).toThrow(/LOGBEAM_SECRETS_KEY/);
   });
+  it("writes through ingestd only when INGESTD_URL is set, with its token", () => {
+    expect(readConfig(base).ingestd).toBeNull();
+    expect(readConfig({ ...base, INGESTD_URL: "http://ingestd:8790", INGESTD_TOKEN: "t".repeat(32) }).ingestd).toEqual({ url: "http://ingestd:8790", token: "t".repeat(32) });
+    expect(() => readConfig({ ...base, INGESTD_URL: "http://ingestd:8790" })).toThrow(/INGESTD_TOKEN/);
+    expect(() => readConfig({ ...base, INGESTD_URL: "http://ingestd:8790", INGESTD_TOKEN: "short" })).toThrow(/INGESTD_TOKEN/);
+  });
 });
 
 // End to end over HTTP: real Postgres (own schema, so it can run beside other packages' tests),
@@ -93,6 +99,7 @@ describe.skipIf(!url)("collector server", () => {
       billing: false,
       siteCacheMs: 60_000,
       secretsKey: null,
+      ingestd: null,
       ...cfg,
     };
     const logs: string[] = [];

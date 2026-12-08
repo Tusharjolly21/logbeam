@@ -28,5 +28,7 @@
       "simple": { "limit": 600, "period": 60 }
     }
   ],
+  // Accepted rows go on this queue; apps/ingestd-worker consumes it and writes them to ClickHouse.
+  "queues": { "producers": [{ "binding": "EVENTS_QUEUE", "queue": "logbeam-events" }] },
   "observability": { "enabled": true }
 }
