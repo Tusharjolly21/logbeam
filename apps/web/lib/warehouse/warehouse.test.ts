@@ -9,9 +9,11 @@ import { checkKey, dayKey, objectUrl, parseDestination } from "./destination";
 import { createWarehouseEngine, daysDue } from "./engine";
 import { createMemoryWarehouseStore } from "./memory-store";
 import { createPostgresWarehouseStore } from "./postgres-store";
+import { setUpExport } from "./setup";
 import { checkSql, dayBounds, dayExportSql, literal } from "./sql";
 import type { Destination } from "./types";
 import { cleanError, type FileWriter } from "./writer";
+import { exportFormError, exportStatus, toExportView } from "./view";
 
 const KEY_ID = "AKIAIOSFODNN7EXAMPLE";
 const SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
@@ -221,7 +223,47 @@ describe.skipIf(!url)("postgres warehouse store", () => {
     expect(await store.save("s1", { ...r2, accessKeyId: "AKIAIOSFODNN7OTHER1" }, "sealed2")).toMatchObject({ lastExportedDay: "2026-12-07", lastError: null, secretSealed: "sealed2" });
     expect(await store.save("s1", { ...r2, prefix: "" }, "sealed3")).toMatchObject({ lastExportedDay: null, prefix: "" });
     await expect(pool.query("INSERT INTO site_warehouse_exports (site_id, provider, bucket, format, access_key_id, secret_sealed) VALUES ('s1', 'ftp', 'b', 'parquet', 'k', 's')")).rejects.toThrow();
+    expect(await store.remove("s1")).toBe(true);
+    expect(await store.get("s1")).toBeNull();
+    await store.save("s1", r2, "sealed4");
     await pool.query("DELETE FROM sites WHERE id = 's1'");
     expect(await store.listAll()).toEqual([]);
+  });
+});
+
+describe("export settings view", () => {
+  const row = { ...r2, siteId: "s1", secretSealed: "sealed", createdAt: new Date(), lastExportedDay: null, lastRunAt: null, lastError: null };
+  it("shows status and where files go, never the secret", () => {
+    expect(toExportView(row)).toMatchObject({ status: "waiting", keyHint: "…MPLE", destination: `https://${ACCOUNT}.r2.cloudflarestorage.com/analytics/logbeam/` });
+    expect(exportStatus({ lastExportedDay: "2026-12-07", lastError: null })).toBe("exporting");
+    expect(exportStatus({ lastExportedDay: "2026-12-07", lastError: "403" })).toBe("failing");
+    expect(JSON.stringify(toExportView(row))).not.toContain("sealed");
+  });
+  it("names form labels in errors", () => {
+    const err = (over: Record<string, unknown>) => {
+      const p = parseDestination(body(over));
+      return p.ok ? "" : exportFormError(p.error);
+    };
+    expect(err({ bucket: "Bad_Bucket" })).toBe("Bucket must be 3 to 63 lowercase letters, digits or dashes.");
+    expect(err({ secret_access_key: "short" })).toMatch(/^Secret access key must be/);
+    expect(err({ account_id: "nope" })).toMatch(/^Account ID must be your Cloudflare account id/);
+  });
+});
+
+describe("setUpExport", () => {
+  it("checks the keys before saving and seals the secret", async () => {
+    const box = createSecretBox(randomBytes(32));
+    const store = createMemoryWarehouseStore();
+    const failing = { check: vi.fn(async () => { throw new Error(`denied for ${SECRET}`); }) };
+    const bad = await setUpExport({ store, writer: failing, box }, "s1", body());
+    expect(bad).toMatchObject({ ok: false, reason: "keys" });
+    expect(JSON.stringify(bad)).not.toContain(SECRET);
+    expect(await store.get("s1")).toBeNull();
+    const good = await setUpExport({ store, writer: { check: vi.fn(async () => {}) }, box }, "s1", body());
+    if (!good.ok) throw new Error(good.error);
+    expect(box.open(good.export.secretSealed)).toBe(SECRET);
+    expect(await setUpExport({ store, writer: { check: vi.fn(async () => {}) }, box: null }, "s1", body())).toMatchObject({ ok: false, reason: "no_secrets_key" });
+    expect(await store.remove("s1")).toBe(true);
+    expect(await store.remove("s1")).toBe(false);
   });
 });

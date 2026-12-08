@@ -1,8 +1,9 @@
 import { permissions, type Authenticator, type Logger, type RateLimiter } from "@logbeam/mcp";
 import type { SecretBox } from "@logbeam/sites";
-import { describe, parseDestination } from "./destination";
+import { describe } from "./destination";
+import { setUpExport } from "./setup";
 import type { WarehouseExport, WarehouseStore } from "./types";
-import { cleanError, type FileWriter } from "./writer";
+import type { FileWriter } from "./writer";
 
 export const MAX_EXPORT_BODY_BYTES = 4 * 1024;
 
@@ -86,17 +87,9 @@ export function createWarehouseApi({ auth, store, writer, box, limiter, logger =
       }
     }
 
-    const parsed = parseDestination(body);
-    if (!parsed.ok) return json(400, { error: parsed.error });
-    if (!box) return json(400, { error: "Warehouse export needs LOGBEAM_SECRETS_KEY on this server." });
-    const { secretAccessKey, ...destination } = parsed.value;
     try {
-      await writer.check(destination, secretAccessKey);
-    } catch (err) {
-      return json(400, { error: `LogBeam could not write to ${describe(destination)} with these keys: ${cleanError(err, secretAccessKey, destination.accessKeyId)}` });
-    }
-    try {
-      return json(200, { export: view(await store.save(siteId, destination, box.seal(secretAccessKey))) });
+      const r = await setUpExport({ store, writer, box }, siteId, body);
+      return r.ok ? json(200, { export: view(r.export) }) : json(400, { error: r.error });
     } catch (err) {
       logger.error("warehouse api failed", { tokenId: principal.tokenId, siteId, error: String(err) });
       return json(500, { error: "LogBeam could not save the export right now. Try again in a moment." });

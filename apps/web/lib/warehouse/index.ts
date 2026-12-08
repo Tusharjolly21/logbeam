@@ -9,6 +9,7 @@ import { createWarehouseApi } from "./api";
 import { createWarehouseEngine } from "./engine";
 import { createMemoryWarehouseStore } from "./memory-store";
 import { createPostgresWarehouseStore } from "./postgres-store";
+import { setUpExport } from "./setup";
 import type { WarehouseStore } from "./types";
 import { ClickHouseFileWriter, type FileWriter } from "./writer";
 
@@ -51,4 +52,16 @@ export function warehouseApi(): Handler {
     g.__logbeamWarehouseApi = createWarehouseApi({ auth: createAuthenticator(accessTokens()), store, writer, box, limiter: createMemoryRateLimiter(30, 3_600_000) });
   }
   return g.__logbeamWarehouseApi;
+}
+
+/** For the site's Warehouse export settings screen: callers check the site and the person's role first. */
+export function siteWarehouse() {
+  const { store, box, writer } = warehouse();
+  return {
+    /** Exports need LOGBEAM_SECRETS_KEY to seal the secret key. */
+    ready: box !== null,
+    get: (siteId: string) => store.get(siteId),
+    setUp: (siteId: string, body: Record<string, unknown>) => setUpExport({ store, writer, box }, siteId, body),
+    remove: (siteId: string) => store.remove(siteId),
+  };
 }

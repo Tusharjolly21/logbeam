@@ -19,7 +19,7 @@ import { crawlerKeys } from "@/lib/crawler-keys";
 import { ShareForm } from "./share-form";
 import { DeleteSiteForm, SiteSettingsForm } from "./settings-forms";
 import { BrandMark } from "@/components/brand-chip";
-import { BellIcon, BotIcon, CardIcon, CodeIcon, CoinIcon, InboxIcon, SettingsIcon, ShareIcon, ShieldIcon, SparkleIcon, TrashIcon } from "@/components/icons";
+import { BellIcon, BotIcon, CardIcon, CodeIcon, CoinIcon, InboxIcon, ServerIcon, SettingsIcon, ShareIcon, ShieldIcon, SparkleIcon, TrashIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
 
 export const dynamic = "force-dynamic";
@@ -226,6 +226,16 @@ export default async function SiteSettingsPage({
         </div>
         <Link href={`/dashboard/${site.id}/settings/alerts`} className="btn btn-sm">
           Manage alerts
+        </Link>
+      </section>
+
+      <section id="warehouse" className={`${section} flex scroll-mt-24 flex-wrap items-center justify-between gap-4`}>
+        <div className="max-w-xl">
+          <SectionTitle icon={<ServerIcon />} tone="blue">Warehouse export</SectionTitle>
+          <p className="mt-1 text-sm leading-relaxed text-muted">Copy every event to your own Cloudflare R2, Amazon S3 or Google Cloud bucket each night, ready for BigQuery or Snowflake.</p>
+        </div>
+        <Link href={`/dashboard/${site.id}/settings/warehouse`} className="btn btn-sm">
+          Set up export
         </Link>
       </section>
 
