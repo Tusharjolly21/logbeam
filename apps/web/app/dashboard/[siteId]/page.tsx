@@ -8,6 +8,7 @@ import { EventDrawer } from "@/components/event-drawer";
 import { EventsCard } from "@/components/events-card";
 import { FilterBar } from "@/components/filter-bar";
 import { filterSuggestions } from "@/lib/dashboard/add-filter";
+import { getSegmentStore, type Segment } from "@/lib/segments";
 import { OverviewChart } from "@/components/overview-chart";
 import { RangePicker } from "@/components/range-picker";
 import { RefreshButton } from "@/components/refresh-button";
@@ -86,7 +87,15 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   } catch (e) {
     console.error("notes query failed", e);
   }
-  const canEditNotes = (await getCurrentWorkspace()).role !== "viewer";
+  // Owners, admins and members can add notes and save segments; viewers only read them.
+  const canEdit = (await getCurrentWorkspace()).role !== "viewer";
+  let segments: Segment[] = [];
+  try {
+    // Segments are a bonus too: without them (for example before the migration) the report still works.
+    segments = await getSegmentStore().list(site.id);
+  } catch (e) {
+    console.error("segments query failed", e);
+  }
   const empty = filters.length === 0 && overview && overview.summary.pageviews === 0 && overview.previous.pageviews === 0;
 
   return (
@@ -103,7 +112,14 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         </div>
       </div>
 
-      <FilterBar filters={filters} basePath={basePath} params={query} suggestions={overview ? filterSuggestions(overview.breakdowns) : {}} note="Custom events, active times and revenue are not filtered yet." />
+      <FilterBar
+        filters={filters}
+        basePath={basePath}
+        params={query}
+        suggestions={overview ? filterSuggestions(overview.breakdowns) : {}}
+        segments={{ siteId: site.id, list: segments, canEdit }}
+        note="Custom events, active times and revenue are not filtered yet."
+      />
 
       {empty && (
         <div className="mb-5">
@@ -130,7 +146,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             interval={range.interval}
             siteId={site.id}
             notes={notes.map((n) => ({ id: n.id, day: n.day, text: n.text }))}
-            canEditNotes={canEditNotes}
+            canEditNotes={canEdit}
             today={localDayKey(new Date().toISOString(), site.timezone)}
             timeZone={site.timezone}
           />

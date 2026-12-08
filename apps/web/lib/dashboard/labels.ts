@@ -65,3 +65,13 @@ export function filterText(f: Filter): { name: string; op: string; value: string
   const empty = f.dimension === "source" ? "Direct / none" : f.dimension.startsWith("utm_") ? "(none)" : "(unknown)";
   return { name: FILTER_NAMES[f.dimension], op, value: dimensionLabel(f.dimension, f.value) ?? empty };
 }
+
+/** "Page contains “blog” · Country is not 🇮🇳 India": a set of filters in one line. */
+export function filtersSummary(filters: readonly Filter[]): string {
+  return filters
+    .map((f) => {
+      const { name, op, value } = filterText(f);
+      return `${name} ${op} ${value}`;
+    })
+    .join(" · ");
+}
