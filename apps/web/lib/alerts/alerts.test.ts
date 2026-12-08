@@ -7,8 +7,9 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAlertsApi } from "./api";
 import { createAlert } from "./create";
-import { createAlertDelivery, signature, type DeliveryDeps } from "./deliver";
-import { createAlertEngine, type AlertEvent } from "./engine";
+import { createAlertDelivery, signature, why, type DeliveryDeps } from "./deliver";
+import { explainChange } from "../insights/explain";
+import { createAlertEngine, explainSpans, type AlertEvent } from "./engine";
 import { createMemoryAlertStore } from "./memory-store";
 import { createPostgresAlertStore } from "./postgres-store";
 import { DROP_COOLDOWN_MS, SPIKE_COOLDOWN_MS, type AlertStore, type NewAlert, type TrafficAlert } from "./types";
@@ -19,6 +20,11 @@ const box = createSecretBox(randomBytes(32));
 const now = new Date("2026-12-08T12:00:00Z");
 const HOUR = 3_600_000;
 const SITE = { id: "s1", domain: "example.com", workspaceId: "w1" };
+const hn = explainChange({
+  current: 1234,
+  previous: 200,
+  breakdowns: { source: { current: [{ key: "news.ycombinator.com", visitors: 1034, pageviews: 0 }, { key: "", visitors: 200, pageviews: 0 }], previous: [{ key: "", visitors: 200, pageviews: 0 }] } },
+});
 const email: NewAlert = { kind: "spike", threshold: 100, channel: "email", targetSealed: null, targetHint: "", secretSealed: null };
 
 describe("parseAlertInput", () => {
@@ -149,11 +155,36 @@ describe("alert engine", () => {
     await t.store.add("gone", email);
     expect(await t.engine.run()).toEqual({ checked: 1, fired: 0, failed: 0 });
   });
+
+  it("compares a spike with the same window a day earlier and a drop with the day before", () => {
+    const spike = explainSpans("spike", 30, now);
+    expect(spike.current).toEqual({ start: new Date(now.getTime() - 30 * 60_000), end: now });
+    expect(spike.previous).toEqual({ start: new Date(now.getTime() - 30 * 60_000 - 24 * HOUR), end: new Date(now.getTime() - 24 * HOUR) });
+    const drop = explainSpans("drop", 24 * 60, now);
+    expect(drop.previous).toEqual({ start: new Date(now.getTime() - 48 * HOUR), end: new Date(now.getTime() - 24 * HOUR) });
+  });
+
+  it("attaches the explanation, and still sends when it cannot be worked out", async () => {
+    const store = createMemoryAlertStore();
+    await store.add("s1", email);
+    const delivered: AlertEvent[] = [];
+    const base = { store, visitors: async () => 500, site: async () => SITE, deliver: async (e: AlertEvent) => void delivered.push(e), now: () => now, onError: () => {} };
+    const spans: unknown[] = [];
+    await createAlertEngine({ ...base, explain: async (_s, c, p) => (spans.push([c, p]), hn) }).run();
+    expect(delivered[0]!.explanation).toBe(hn);
+    expect(spans).toEqual([[explainSpans("spike", 30, now).current, explainSpans("spike", 30, now).previous]]);
+
+    const again = createMemoryAlertStore();
+    await again.add("s1", email);
+    const r = await createAlertEngine({ ...base, store: again, explain: async () => Promise.reject(new Error("clickhouse down")) }).run();
+    expect(r).toEqual({ checked: 1, fired: 1, failed: 0 });
+    expect(delivered[1]!.explanation).toBeNull();
+  });
 });
 
 describe("alert delivery", () => {
   const alert = (a: Partial<TrafficAlert>): TrafficAlert => ({ id: "a1", siteId: "s1", ...email, createdAt: now, lastFiredAt: null, ...a });
-  const event = (a: Partial<TrafficAlert>): AlertEvent => ({ alert: alert(a), site: SITE, visitors: 1234, previousVisitors: null, windowMinutes: 30, at: now });
+  const event = (a: Partial<TrafficAlert>, explanation: AlertEvent["explanation"] = null): AlertEvent => ({ alert: alert(a), site: SITE, visitors: 1234, previousVisitors: null, windowMinutes: 30, at: now, explanation });
   function setup(over: Partial<DeliveryDeps> = {}) {
     const mailer = createMemoryMailer();
     const calls: { url: string; init: RequestInit }[] = [];
@@ -176,6 +207,23 @@ describe("alert delivery", () => {
     expect(mailer.outbox[0]).toMatchObject({ subject: "Traffic spike on example.com", category: "traffic_alert" });
     expect(mailer.outbox[0]!.text).toContain("1,234 visitors in the last 30 minutes");
     expect(mailer.outbox[0]!.text).toContain("https://app.logbeam.io/dashboard/s1/realtime");
+  });
+
+  it("says why in every channel when it knows", async () => {
+    expect(why(event({}, hn))).toBe("Why: most of the rise came from news.ycombinator.com, a new source.");
+    expect(why(event({}))).toBeNull();
+    const { mailer, calls, deliver } = setup();
+    await deliver(event({}, hn));
+    expect(mailer.outbox[0]!.text).toContain("Why: most of the rise came from news.ycombinator.com");
+    await deliver(event({ channel: "slack", targetSealed: box.seal("https://hooks.slack.com/services/T/B/x") }, hn));
+    expect(JSON.parse(String(calls[0]!.init.body)).text).toContain("Why: most of the rise came from news.ycombinator.com");
+    await deliver(event({ channel: "webhook", targetSealed: box.seal("https://hooks.example.com/in"), secretSealed: box.seal("whsec_test") }, hn));
+    expect(JSON.parse(String(calls[1]!.init.body)).explanation).toEqual({
+      text: "Why: most of the rise came from news.ycombinator.com, a new source.",
+      compared_visitors: 200,
+      drivers: [{ dimension: "source", value: "news.ycombinator.com", visitors: 1034, previous_visitors: 0, change: 1034, new: true }],
+      landing_page: null,
+    });
   });
 
   it("posts to Slack with the sealed URL", async () => {

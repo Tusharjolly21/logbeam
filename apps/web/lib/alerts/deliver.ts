@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { renderEmail, type Mailer } from "@logbeam/mailer";
 import type { SecretBox } from "@logbeam/sites";
 import { emailLogo } from "../brand/files";
+import { reason } from "../insights/text";
 import type { AlertEvent } from "./engine";
 
 export interface DeliveryDeps {
@@ -25,6 +26,12 @@ export function headline(e: AlertEvent): string {
     : `Traffic drop on ${e.site.domain}: ${num(e.visitors)} visitors in the last 24 hours, down from ${num(e.previousVisitors ?? 0)} the day before (alert below ${num(e.alert.threshold)}).`;
 }
 
+/** "Why: most of the rise came from …", or null when there is no clear reason. */
+export function why(e: AlertEvent): string | null {
+  const r = e.explanation ? reason(e.explanation) : null;
+  return r ? `Why: ${r.charAt(0).toLowerCase()}${r.slice(1)}` : null;
+}
+
 /** The JSON body of a webhook alert. */
 export function webhookPayload(e: AlertEvent, dashboardUrl: string) {
   return {
@@ -38,6 +45,14 @@ export function webhookPayload(e: AlertEvent, dashboardUrl: string) {
     at: e.at.toISOString(),
     dashboard_url: dashboardUrl,
     text: headline(e),
+    explanation: e.explanation
+      ? {
+          text: why(e),
+          compared_visitors: e.explanation.previous,
+          drivers: e.explanation.drivers.map((d) => ({ dimension: d.dimension, value: d.key, visitors: d.current, previous_visitors: d.previous, change: d.delta, new: d.isNew })),
+          landing_page: e.explanation.landing?.key ?? null,
+        }
+      : null,
   };
 }
 
@@ -81,6 +96,7 @@ export function createAlertDelivery(deps: DeliveryDeps): (e: AlertEvent) => Prom
           heading: spike ? `Traffic spike on ${e.site.domain}` : `Traffic drop on ${e.site.domain}`,
           paragraphs: [
             headline(e),
+            ...(why(e) ? [why(e)!] : []),
             spike
               ? "Someone may be linking to you right now. The live view shows where the visitors come from."
               : "A sudden drop often means the tracking script was removed or the site is down. Check that pages still load and send events.",
@@ -103,7 +119,7 @@ export function createAlertDelivery(deps: DeliveryDeps): (e: AlertEvent) => Prom
         return;
       }
       case "slack":
-        return post(open(e.alert.targetSealed, "Slack URL"), JSON.stringify({ text: `${headline(e)} <${dashboard}|Open the dashboard>` }), {});
+        return post(open(e.alert.targetSealed, "Slack URL"), JSON.stringify({ text: [headline(e), why(e), `<${dashboard}|Open the dashboard>`].filter(Boolean).join(" ") }), {});
       case "webhook": {
         const body = JSON.stringify(webhookPayload(e, dashboard));
         return post(open(e.alert.targetSealed, "webhook URL"), body, { "x-logbeam-event": `traffic.${e.alert.kind}`, "x-logbeam-signature": signature(open(e.alert.secretSealed, "signing secret"), body, e.at) });

@@ -12,6 +12,9 @@ import { FilterBar } from "@/components/filter-bar";
 import { filterSuggestions } from "@/lib/dashboard/add-filter";
 import { getSegmentStore, type Segment } from "@/lib/segments";
 import { OverviewChart } from "@/components/overview-chart";
+import { ChangeInsight } from "@/components/change-insight";
+import { loadExplanation } from "@/lib/insights/load";
+import type { Explanation } from "@/lib/insights/explain";
 import { RangePicker } from "@/components/range-picker";
 import { RefreshButton } from "@/components/refresh-button";
 import { DownloadIcon } from "@/components/icons";
@@ -21,7 +24,7 @@ import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { selectTabs } from "@/lib/dashboard/panels";
 import { revenueKpis } from "@/lib/revenue/kpis";
 import { loadRevenueComparison } from "@/lib/revenue/load";
-import { resolveRange } from "@/lib/range";
+import { previousRange, resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { localDayKey } from "@/lib/timezone";
 import { getNoteStore } from "@/lib/notes";
@@ -55,12 +58,13 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   let eventDetail: EventDetail | null = null;
   let detailRows: Row[] | null = null;
   let scroll: ScrollReport | null = null;
+  let explanation: Explanation | null = null;
   let error: string | null = null;
   try {
     const store = getStatsSource();
     const now = new Date();
     let revenueSummaries;
-    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll] = await Promise.all([
+    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll, explanation] = await Promise.all([
       loadOverview(
         store,
         site.id,
@@ -77,6 +81,11 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
       eventName ? store.eventDetail(site.id, range, eventName, 10, 20, now) : null,
       details ? store.breakdown(site.id, range, details.tab.dimension, DETAILS_LIMIT, filters) : null,
       store.scrollDepth(site.id, range, CARD_LIMIT),
+      // "Why did it change?" is a bonus: if it fails, the rest of the overview still shows.
+      loadExplanation(store, site.id, range, previousRange(range, now), filters).catch((e) => {
+        console.error("explanation query failed", e);
+        return null;
+      }),
     ]);
     // Revenue is not filtered yet, so its tiles would not add up against filtered visitors: hide them while filtering.
     revenue = filters.length > 0 ? null : revenueKpis(revenueSummaries.current, revenueSummaries.previous, overview.summary.visitors, overview.previous.visitors);
@@ -154,6 +163,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             today={localDayKey(new Date().toISOString(), site.timezone)}
             timeZone={site.timezone}
           />
+          {explanation && <ChangeInsight explanation={explanation} previous={previousRange(range, new Date())} basePath={basePath} params={query} />}
           <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
             {panels.map(({ panel, tab }) => (
               <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} filterable viewAll />
