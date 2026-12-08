@@ -138,6 +138,17 @@ It is skipped when the variable is not set.
 - **Journey** (`/dashboard/<siteId>/visitors/<visitorId>`): the visitor's page views and custom events over the 30 days up to now (or `?until=<ISO time>`), grouped into visits (30 minute gap) with time on page, and custom event properties on expand. If the site has goals, the journey ends at the first goal the visitor completed, which is shown as the conversion with "came from", "landed on", "converted on", client and country, first seen and time to convert. Pure logic: `lib/journeys/build.ts`.
 - In Private mode ids rotate daily, so a journey is one day. Product mode keeps ids across days, so the 30 day lookback and "first seen" are real there.
 
+## Traffic alerts
+
+A site can have up to 20 alerts (`lib/alerts`, table `db/postgres/030_traffic_alerts.sql`), checked every 10 minutes by `/api/cron/traffic-alerts`:
+
+- **spike**: visitors in the last 30 minutes reach the threshold ("someone is linking to us"). At most one every 12 hours per alert.
+- **drop**: visitors in the last 24 hours fall below the threshold while the 24 hours before reached it, which usually means the tracking script was removed or the site is down. A site that was always quiet never fires one. At most one a day.
+
+Each alert goes to one channel: **email** (the workspace's owners and admins), **Slack** (an incoming webhook URL) or a **webhook** (a JSON `POST` with `type` `traffic.spike` or `traffic.drop`, the site, `visitors`, `previous_visitors`, `threshold`, `window_minutes`, `at`, `dashboard_url` and a ready-made `text`). Webhooks are signed like Stripe's: `X-LogBeam-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">` with the alert's own `whsec_` secret. Slack and webhook URLs must be public `https://` addresses (no private, loopback or link-local hosts, no redirects followed), and they and the signing secret are sealed with `LOGBEAM_SECRETS_KEY`; without that key only email alerts can be added. A run claims an alert before sending it (compare-and-set on `last_fired_at`), so overlapping runs never send it twice, and a failed send is retried on the next run.
+
+Scripts manage them with an access token: `GET /api/v1/alerts?site_id=...` lists them (URLs shown only by host), and `POST /api/v1/alerts` with `{"kind": "spike", "threshold": 500, "channel": "webhook", "target": "https://..."}` adds one ("Read and add" tokens), answering a webhook alert's `signing_secret` once. Like every token API it cannot delete. 60 requests a minute per token.
+
 ## Chart notes
 
 A note pins a sentence to one day (in the site's time zone) ("Launched on Product Hunt"). Notes show as markers on the overview chart (a number when several share a day) and in a list under it, where owners, admins and members can add and delete them; viewers only read. Up to 500 per site, 280 characters each. Stored in Postgres (`db/postgres/008_chart_notes.sql`), or in memory with sample notes in demo mode. If the notes cannot be read, the charts still load.
