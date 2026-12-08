@@ -1,5 +1,6 @@
 import { previousRange, type DateRange } from "../range";
 import { ClickHouseStats } from "./clickhouse";
+import { demoProductHuntVisits } from "../launches/demo";
 import { demoEvents } from "./demo";
 import { demoAiVisits } from "../ai-search/demo";
 import { MemoryStats } from "./memory";
@@ -22,7 +23,7 @@ let source: AnalyticsStore | null = null;
 export function getStatsSource(env: NodeJS.ProcessEnv = process.env): AnalyticsStore {
   if (source) return source;
   if (env.CLICKHOUSE_URL) source = withImported(ClickHouseStats.fromEnv(env), ClickHouseImported.fromEnv(env));
-  else if (env.LOGBEAM_DEMO_DATA === "1") source = everySiteIsDemo(new MemoryStats([...demoEvents("demo"), ...demoAiVisits("demo")]));
+  else if (env.LOGBEAM_DEMO_DATA === "1") source = everySiteIsDemo(new MemoryStats([...demoEvents("demo"), ...demoAiVisits("demo"), ...demoProductHuntVisits("demo")]));
   else throw new Error("No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data");
   return source;
 }

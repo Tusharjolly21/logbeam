@@ -13,13 +13,21 @@ export const DEMO_GOALS: readonly NewGoal[] = [
  * only: sites are created at runtime, so their goals cannot be seeded up front.
  */
 export function withDemoGoals(store: GoalStore, seed: readonly NewGoal[] = DEMO_GOALS): GoalStore {
-  const seeded = new Set<string>();
+  // One promise per site, so lists that arrive together all wait for the whole seed.
+  const seeded = new Map<string, Promise<void>>();
+  const seedSite = (siteId: string): Promise<void> => {
+    let p = seeded.get(siteId);
+    if (!p) {
+      p = (async () => {
+        for (const g of seed) await store.create(siteId, g);
+      })();
+      seeded.set(siteId, p);
+    }
+    return p;
+  };
   return {
     async list(siteId) {
-      if (!seeded.has(siteId)) {
-        seeded.add(siteId);
-        for (const g of seed) await store.create(siteId, g);
-      }
+      await seedSite(siteId);
       return store.list(siteId);
     },
     create: (siteId, input) => store.create(siteId, input),
