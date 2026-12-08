@@ -16,6 +16,13 @@ describe("Landing (server render)", () => {
     expect(text).toContain("See which visits");
   });
 
+  it("shows the world maps on labelled sample data", () => {
+    expect(html).toContain('id="world"');
+    expect(text).toContain("Sample data");
+    expect(html).toContain("Dotted world map of sample visitors by country.");
+    expect(text).toContain("IP addresses are never stored");
+  });
+
   it("has a section for every header link", () => {
     for (const n of NAV) expect(html).toContain(`id="${n.href.slice(1)}"`);
   });

@@ -235,3 +235,10 @@ export const ServerIcon = icon(
     <path d="M4.8 4.8h.01M4.8 11.2h.01" />
   </>,
 );
+export const PinIcon = icon(
+  <>
+    <path d="M8 14s4.5-4.1 4.5-7.6a4.5 4.5 0 0 0-9 0C3.5 9.9 8 14 8 14Z" />
+    <circle cx="8" cy="6.4" r="1.6" />
+  </>,
+);
+export const MapIcon = icon(<path d="M6 2.8 2.5 4.2v9l3.5-1.4 4 1.4 3.5-1.4v-9L10 4.2 6 2.8ZM6 2.8v9M10 4.2v9" />);

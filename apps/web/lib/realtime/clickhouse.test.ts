@@ -23,7 +23,7 @@ describe("ClickHouseRealtime", () => {
   it("binds site and window as parameters and stays on the primary key", async () => {
     const { client, calls } = fakeClient([]);
     await new ClickHouseRealtime(client).snapshot("s'; DROP TABLE x", now);
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(5);
     for (const c of calls) {
       expect(c.query).not.toContain("DROP");
       expect(c.query).not.toMatch(/\bFINAL\b/);
@@ -42,6 +42,7 @@ describe("ClickHouseRealtime", () => {
   it("maps rows to a snapshot", async () => {
     const { client } = fakeClient([
       [/argMax\(path, ts\)/, [{ path: "/pricing", visitors: "3" }]],
+      [/argMax\(country, ts\)/, [{ country: "DE", visitors: "2" }, { country: "US", visitors: "1" }]],
       [/toStartOfMinute/, [{ t: "2026-12-04T10:29:00Z", visitors: "4", pageviews: "6" }]],
       [
         /LIMIT 1 BY event_id/,
@@ -56,6 +57,10 @@ describe("ClickHouseRealtime", () => {
     expect(s.visitors).toBe(5);
     expect(s.pageviews).toBe(9);
     expect(s.pages).toEqual([{ path: "/pricing", visitors: 3 }]);
+    expect(s.countries).toEqual([
+      { country: "DE", visitors: 2 },
+      { country: "US", visitors: 1 },
+    ]);
     expect(s.minutes.at(-2)).toEqual({ t: "2026-12-04T10:29:00.000Z", visitors: 4, pageviews: 6 });
     expect(s.feed).toEqual([
       { id: "e1", ts: "2026-12-04T10:30:01.250Z", type: "event", name: "signup", path: "/signup", referrer: "", country: "US", device: "mobile", browser: "Safari", visitor: "01234567" },
@@ -67,7 +72,8 @@ describe("ClickHouseRealtime", () => {
     const { client, calls } = fakeClient([]);
     await new ClickHouseRealtime(client).snapshot("s1", now, { feedLimit: 10_000, pageLimit: -3 });
     expect(calls.find((c) => c.query.includes("LIMIT 1 BY"))!.query_params.limit).toBe(200);
-    expect(calls.find((c) => c.query.includes("argMax"))!.query_params.limit).toBe(1);
+    expect(calls.find((c) => c.query.includes("argMax(path"))!.query_params.limit).toBe(1);
+    expect(calls.find((c) => c.query.includes("argMax(country"))!.query_params.limit).toBe(50);
   });
 
   it("parses ClickHouse DateTime64 strings as UTC", () => {

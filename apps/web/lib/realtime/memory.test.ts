@@ -65,6 +65,21 @@ describe("MemoryRealtime", () => {
     ]);
   });
 
+  it("places each active visitor in the country of their latest event, leaving unknown ones out", async () => {
+    const s = await MemoryRealtime.of([
+      ev({ visitor_id: "a", ts: ago(100), country: "FR" }),
+      ev({ visitor_id: "a", ts: ago(10), country: "US" }),
+      ev({ visitor_id: "b", ts: ago(50), country: "US" }),
+      ev({ visitor_id: "c", ts: ago(5), type: "event", name: "copy", country: "IN" }),
+      ev({ visitor_id: "d", ts: ago(5), country: "" }),
+      ev({ visitor_id: "e", ts: ago(60 * 10), country: "BR" }), // outside the active window
+    ]).snapshot("s1", now);
+    expect(s.countries).toEqual([
+      { country: "US", visitors: 2 },
+      { country: "IN", visitors: 1 },
+    ]);
+  });
+
   it("returns the feed newest first, capped, with short visitor labels and self-referrals as direct", async () => {
     const events = Array.from({ length: 5 }, (_, i) => ev({ ts: ago(60 * i + 1), referrer: i === 0 ? "example.com" : "www.google.com" }));
     events.push(ev({ ts: ago(60 * 31) })); // older than the feed history
@@ -97,6 +112,6 @@ describe("MemoryRealtime", () => {
 
   it("returns an empty snapshot for a quiet site", async () => {
     const s = await MemoryRealtime.of([]).snapshot("s1", now);
-    expect(s).toMatchObject({ visitors: 0, pageviews: 0, pages: [], feed: [], now: now.toISOString() });
+    expect(s).toMatchObject({ visitors: 0, pageviews: 0, pages: [], countries: [], feed: [], now: now.toISOString() });
   });
 });

@@ -4,7 +4,8 @@ import { formatCount, formatDateTime, formatGap, formatSpan, formatTime } from "
 import type { Journey, JourneyStep, JourneyVisit } from "@/lib/journeys/types";
 import { gapBetween, longestStay, stayRatio } from "@/lib/journeys/view";
 import { IconTile } from "./icon-tile";
-import { CalendarIcon, ClockIcon, CodeIcon, CursorIcon, EnterIcon, FlagIcon, GlobeIcon, MonitorIcon } from "./icons";
+import { CalendarIcon, ClockIcon, CodeIcon, CursorIcon, EnterIcon, FlagIcon, GlobeIcon, MonitorIcon, PinIcon } from "./icons";
+import { WorldMap } from "./world-map";
 import { SourceMark } from "./source-mark";
 import { TechMarks } from "./tech-marks";
 
@@ -63,12 +64,13 @@ function Facts({ journey, timeZone }: { journey: Journey; timeZone: string }) {
       )}
       <Fact icon={<MonitorIcon />} label="Using">
         {system || journey.device ? <TechMarks browser={journey.browser} os={journey.os} device={journey.device} labels /> : "Unknown browser"}
-        {journey.country && (
-          <span className="mt-0.5 block font-normal">
-            {flag} {countryName(journey.country)}
-          </span>
-        )}
       </Fact>
+      {journey.country && (
+        <Fact icon={<PinIcon />} label="Located in">
+          {flag} {countryName(journey.country)}
+          <WorldMap pin={journey.country} values={[{ country: journey.country, value: 1 }]} unit="visitor" label={`World map with a pin on ${countryName(journey.country)}`} className="mt-2.5 w-60 max-w-full" />
+        </Fact>
+      )}
       <Fact icon={<CalendarIcon />} label="First seen">
         {formatDateTime(journey.firstSeen, timeZone)}
       </Fact>

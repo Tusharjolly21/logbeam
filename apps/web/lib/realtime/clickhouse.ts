@@ -1,6 +1,7 @@
 import type { ClickHouseClient } from "../clickhouse-client";
 import {
   DEFAULT_FEED_LIMIT,
+  COUNTRY_LIMIT,
   DEFAULT_PAGE_LIMIT,
   MAX_FEED_LIMIT,
   type LiveEvent,
@@ -57,7 +58,7 @@ export class ClickHouseRealtime implements RealtimeSource {
     const active = { site: siteId, since: chTs(win.activeSince), now: chTs(now) };
     const history = { site: siteId, since: chTs(win.historySince), now: chTs(now) };
 
-    const [totals, pages, minutes, feed] = await Promise.all([
+    const [totals, pages, countries, minutes, feed] = await Promise.all([
       this.rows<{ visitors: string; pageviews: string }>(
         `SELECT uniqExact(visitor_id) AS visitors, uniqExactIf(event_id, type = 'pageview') AS pageviews
          FROM ${this.table} WHERE ${LIVE}`,
@@ -72,6 +73,17 @@ export class ClickHouseRealtime implements RealtimeSource {
          GROUP BY path ORDER BY visitors DESC, path ASC
          LIMIT {limit:UInt32}`,
         { ...active, limit: pageLimit },
+      ),
+      this.rows<{ country: string; visitors: string }>(
+        `SELECT country, count() AS visitors FROM (
+           SELECT visitor_id, argMax(country, ts) AS country
+           FROM ${this.table} WHERE ${LIVE}
+           GROUP BY visitor_id
+         )
+         WHERE country != ''
+         GROUP BY country ORDER BY visitors DESC, country ASC
+         LIMIT {limit:UInt32}`,
+        { ...active, limit: COUNTRY_LIMIT },
       ),
       this.rows<{ t: string; visitors: string; pageviews: string }>(
         `SELECT formatDateTime(toStartOfMinute(ts), '%Y-%m-%dT%H:%i:00Z', 'UTC') AS t,
@@ -97,6 +109,7 @@ export class ClickHouseRealtime implements RealtimeSource {
       visitors: Number(totals[0]?.visitors ?? 0),
       pageviews: Number(totals[0]?.pageviews ?? 0),
       pages: pages.map((r) => ({ path: r.path, visitors: Number(r.visitors) })),
+      countries: countries.map((r) => ({ country: r.country, visitors: Number(r.visitors) })),
       minutes: fillMinutes(now, minutes.map((r) => ({ t: r.t, visitors: Number(r.visitors), pageviews: Number(r.pageviews) }))),
       feed: feed.map(toLiveEvent),
     };
