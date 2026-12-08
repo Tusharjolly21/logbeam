@@ -62,7 +62,15 @@ export interface PersonStore {
   events(siteId: string, personId: string, limit: number, offset: number): Promise<PersonEvent[]>;
   /** The person an anonymous id belongs to, or null when it was never identified. */
   personOf(siteId: string, visitorId: string): Promise<string | null>;
+  /**
+   * The current value of a few traits for several people at once (the people list shows names and emails).
+   * People without any of the keys are left out.
+   */
+  traitsOf(siteId: string, personIds: readonly string[], keys: readonly string[]): Promise<Record<string, Record<string, unknown>>>;
 }
+
+/** Traits the people list reads to name each row. */
+export const LABEL_TRAITS = ["name", "full_name", "first_name", "last_name", "email"] as const;
 
 export const MAX_PERSON_LIST = 100;
 export const MAX_PERSON_EVENTS = 500;
