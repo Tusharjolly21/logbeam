@@ -1,5 +1,5 @@
 import type { BillingInterval } from "./plans";
-import type { Subscription, SubscriptionStatus } from "./subscription";
+import type { ScheduledChange, Subscription, SubscriptionStatus } from "./subscription";
 
 /** Persistence port. Postgres in production, in-memory in tests. */
 export interface BillingStore {
@@ -44,16 +44,52 @@ export type ProviderEvent =
       interval: BillingInterval;
       status: Exclude<SubscriptionStatus, "trialing">;
       currentPeriodEnd: Date | null;
+      /** True while a cancellation waits for the end of the period; the plan stays usable until then. */
+      cancelAtPeriodEnd: boolean;
+      /** A plan change the provider will apply later (a downgrade waits for the next renewal). */
+      scheduledChange: ScheduledChange | null;
     }
   | { kind: "ignored"; eventId: string; type: string };
 
 export type WebhookError = "invalid_signature" | "invalid_payload" | "unknown_product";
 export type ParseResult = { ok: true; event: ProviderEvent } | { ok: false; error: WebhookError };
 
+/**
+ * When a plan change takes effect.
+ * - now: at once, charging the prorated difference (upgrades: the customer gets the bigger limits right away).
+ * - period_end: at the next renewal, charging nothing now (downgrades: the customer keeps what they paid for).
+ */
+export type ChangeTiming = "now" | "period_end";
+
+export interface ChangePlanRequest {
+  providerSubscriptionId: string;
+  planId: string;
+  interval: BillingInterval;
+  timing: ChangeTiming;
+}
+
+/**
+ * The provider answered that the request conflicts with the subscription's state (another change is
+ * still being paid for, or the subscription is not active). The customer can retry later; nothing changed.
+ */
+export class ProviderConflictError extends Error {}
+
 /** Payment provider adapter (Dodo today). The billing service depends on this, never on a vendor SDK. */
 export interface PaymentProvider {
   readonly name: string;
   createCheckout(req: CheckoutRequest): Promise<{ url: string }>;
+  /**
+   * Asks the provider to move the subscription to another plan. Resolves once the provider accepted the
+   * request; the new state arrives later as a webhook, which is the only thing that changes stored state.
+   * Replaces any change already scheduled. Throws ProviderConflictError on a state conflict.
+   */
+  changePlan(req: ChangePlanRequest): Promise<void>;
+  /** Drops a scheduled plan change, so the subscription renews on its current plan. No-op when none is scheduled. */
+  cancelScheduledChange(providerSubscriptionId: string): Promise<void>;
+  /** Cancels at the end of the paid period (true) or takes that back (false). */
+  setCancelAtPeriodEnd(providerSubscriptionId: string, cancel: boolean): Promise<void>;
+  /** A short-lived link to the provider's portal, where the customer updates their card and downloads invoices. */
+  createPortalSession(req: { providerCustomerId: string; returnUrl: string }): Promise<{ url: string }>;
   /** Verifies the signature over the raw body and parses the event. Must not trust the body before verifying. */
   parseWebhook(headers: Headers, rawBody: string): Promise<ParseResult>;
 }

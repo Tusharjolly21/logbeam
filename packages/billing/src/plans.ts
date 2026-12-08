@@ -49,6 +49,28 @@ export function findPlan(catalog: PlanCatalog, id: string): Plan | undefined {
   return catalog.plans.find((p) => p.id === id) ?? (catalog.free?.id === id ? catalog.free : undefined);
 }
 
+/** A plan and how often it is billed: what one provider product stands for. */
+export interface PlanChoice {
+  planId: string;
+  interval: BillingInterval;
+}
+
+export type PlanChangeKind = "upgrade" | "downgrade" | "same";
+
+/**
+ * Whether moving between two paid plans gives the customer more or less. More monthly events is an upgrade;
+ * at equal events, yearly billing is an upgrade over monthly (a longer commitment paid up front).
+ * Returns null when either plan is not in the catalog.
+ */
+export function classifyPlanChange(catalog: PlanCatalog, from: PlanChoice, to: PlanChoice): PlanChangeKind | null {
+  const a = catalog.plans.find((p) => p.id === from.planId);
+  const b = catalog.plans.find((p) => p.id === to.planId);
+  if (!a || !b) return null;
+  if (b.monthlyEvents !== a.monthlyEvents) return b.monthlyEvents > a.monthlyEvents ? "upgrade" : "downgrade";
+  if (from.interval === to.interval) return "same";
+  return to.interval === "year" ? "upgrade" : "downgrade";
+}
+
 const tier = (id: string, name: string, monthlyEvents: number, month: number, sites: number, seats: number, retentionMonths: number): Plan => ({
   id, name, monthlyEvents, sites, seats, retentionMonths, priceCents: { month, year: month * 10 },
 });

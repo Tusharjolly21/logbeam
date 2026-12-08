@@ -1,5 +1,5 @@
-import { findPlan, type BillingInterval, type PlanCatalog } from "./plans";
-import type { BillingStore, PaymentProvider, UsageSource, WebhookError } from "./ports";
+import { classifyPlanChange, findPlan, type BillingInterval, type PlanCatalog } from "./plans";
+import { ProviderConflictError, type BillingStore, type ChangeTiming, type PaymentProvider, type UsageSource, type WebhookError } from "./ports";
 import { resolveEntitlement, retentionMonthsFor, stillBilling, type Entitlement, type Subscription } from "./subscription";
 import { evaluateUsage, usagePeriod, type LimitPolicy, type UsageReport } from "./usage";
 
@@ -8,6 +8,31 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export type Result<T, E extends string> = { ok: true; value: T } | { ok: false; error: E };
 
 export type CheckoutError = "unknown_plan" | "already_subscribed" | "billing_disabled";
+/**
+ * Why a change to a running subscription was refused.
+ * - not_subscribed: no paid subscription to change (trial, lapsed or never paid): use checkout instead.
+ * - payment_issue: a renewal failed; the card must be fixed in the portal first.
+ * - cancelling: the plan is set to cancel; resume it before changing plans.
+ * - same_plan: already on that plan and interval.
+ * - provider_conflict: the provider refused for now (another change is still being paid for). Retry later.
+ */
+export type SubscriptionChangeError =
+  | "billing_disabled"
+  | "unknown_plan"
+  | "not_subscribed"
+  | "payment_issue"
+  | "cancelling"
+  | "same_plan"
+  | "nothing_scheduled"
+  | "no_customer"
+  | "provider_conflict";
+
+export interface PlanChangeAccepted {
+  timing: ChangeTiming;
+  /** When the new plan starts: now for upgrades, the renewal date for downgrades. */
+  effectiveAt: Date;
+}
+
 export type WebhookOutcome = "applied" | "stale" | "superseded" | "ignored" | "unmatched";
 
 export interface BillingStatus {
@@ -43,6 +68,32 @@ export function createBillingService(deps: BillingDeps) {
     return { subscription, entitlement, usage: evaluateUsage(used, entitlement.monthlyEvents, deps.policy), period };
   }
 
+  type Changeable = { provider: PaymentProvider; sub: Subscription & { providerSubscriptionId: string } };
+
+  /**
+   * The workspace's running paid subscription, if it can be changed. Stored state is never written here:
+   * the provider's webhook that follows each accepted request is what updates it, so a request that the
+   * provider later reverses (a declined card) can never leave LogBeam showing a plan nobody paid for.
+   */
+  async function changeable(workspaceId: string): Promise<Result<Changeable, SubscriptionChangeError>> {
+    if (!deps.provider) return { ok: false, error: "billing_disabled" };
+    const sub = await store.getSubscription(workspaceId);
+    if (!sub || sub.provider !== deps.provider.name || !sub.providerSubscriptionId) return { ok: false, error: "not_subscribed" };
+    if (sub.status === "past_due" || sub.status === "on_hold") return { ok: false, error: "payment_issue" };
+    if (sub.status !== "active") return { ok: false, error: "not_subscribed" };
+    return { ok: true, value: { provider: deps.provider, sub: { ...sub, providerSubscriptionId: sub.providerSubscriptionId } } };
+  }
+
+  /** Runs a provider call, turning a provider-side state conflict into a typed error. Other failures throw. */
+  async function guarded<T>(fn: () => Promise<T>): Promise<Result<T, SubscriptionChangeError>> {
+    try {
+      return { ok: true, value: await fn() };
+    } catch (e) {
+      if (e instanceof ProviderConflictError) return { ok: false, error: "provider_conflict" };
+      throw e;
+    }
+  }
+
   return {
     getStatus,
 
@@ -74,6 +125,8 @@ export function createBillingService(deps: BillingDeps) {
         providerCustomerId: null,
         trialEndsAt: new Date(at.getTime() + catalog.trial.days * DAY_MS),
         currentPeriodEnd: null,
+        cancelAtPeriodEnd: false,
+        scheduledChange: null,
         lastEventAt: at,
       };
       if (await store.insertIfAbsent(trial)) return trial;
@@ -92,6 +145,71 @@ export function createBillingService(deps: BillingDeps) {
       // A workspace still paying must change plans, not buy a second subscription.
       if (stillBilling(await store.getSubscription(input.workspaceId))) return { ok: false, error: "already_subscribed" };
       return { ok: true, value: await deps.provider.createCheckout(input) };
+    },
+
+    /**
+     * Moves a paying workspace to another plan. Upgrades apply now with a prorated charge; downgrades wait
+     * for the renewal, so the customer keeps the limits they already paid for. A new request replaces a
+     * change that was scheduled before.
+     */
+    async changePlan(input: { workspaceId: string; planId: string; interval: BillingInterval }): Promise<Result<PlanChangeAccepted, SubscriptionChangeError>> {
+      if (!catalog.plans.some((p) => p.id === input.planId)) return { ok: false, error: "unknown_plan" };
+      const found = await changeable(input.workspaceId);
+      if (!found.ok) return found;
+      const { provider, sub } = found.value;
+      if (sub.cancelAtPeriodEnd) return { ok: false, error: "cancelling" };
+      const kind = classifyPlanChange(catalog, sub, input);
+      if (kind === "same") {
+        if (!sub.scheduledChange) return { ok: false, error: "same_plan" };
+        // Choosing the current plan again while a downgrade waits means "stay": drop the scheduled change.
+        const dropped = await guarded(() => provider.cancelScheduledChange(sub.providerSubscriptionId));
+        return dropped.ok ? { ok: true, value: { timing: "now", effectiveAt: now() } } : dropped;
+      }
+      // Only a known downgrade waits. Leaving a plan retired from the catalog (kind null) starts now.
+      const timing: ChangeTiming = kind === "downgrade" && sub.currentPeriodEnd ? "period_end" : "now";
+      const accepted = await guarded(() =>
+        provider.changePlan({ providerSubscriptionId: sub.providerSubscriptionId, planId: input.planId, interval: input.interval, timing }),
+      );
+      if (!accepted.ok) return accepted;
+      return { ok: true, value: { timing, effectiveAt: timing === "period_end" ? sub.currentPeriodEnd! : now() } };
+    },
+
+    /** Drops a downgrade that waits for the renewal, so the plan renews unchanged. */
+    async cancelScheduledChange(workspaceId: string): Promise<Result<null, SubscriptionChangeError>> {
+      const found = await changeable(workspaceId);
+      if (!found.ok) return found;
+      const { provider, sub } = found.value;
+      if (!sub.scheduledChange) return { ok: false, error: "nothing_scheduled" };
+      const r = await guarded(() => provider.cancelScheduledChange(sub.providerSubscriptionId));
+      return r.ok ? { ok: true, value: null } : r;
+    },
+
+    /**
+     * Cancels at the end of the paid period (cancel = true), or takes a pending cancellation back.
+     * Access continues until currentPeriodEnd either way. Idempotent.
+     */
+    async setCancelAtPeriodEnd(workspaceId: string, cancel: boolean): Promise<Result<{ endsAt: Date | null }, SubscriptionChangeError>> {
+      const found = await changeable(workspaceId);
+      if (!found.ok) return found;
+      const { provider, sub } = found.value;
+      if (sub.cancelAtPeriodEnd !== cancel) {
+        const r = await guarded(() => provider.setCancelAtPeriodEnd(sub.providerSubscriptionId, cancel));
+        if (!r.ok) return r;
+      }
+      return { ok: true, value: { endsAt: cancel ? sub.currentPeriodEnd : null } };
+    },
+
+    /**
+     * A link to the provider's customer portal (card, invoices, billing address). Works in any paid
+     * state, including past_due and on_hold, because that is where a failed card gets fixed.
+     */
+    async openPortal(workspaceId: string, returnUrl: string): Promise<Result<{ url: string }, SubscriptionChangeError>> {
+      if (!deps.provider) return { ok: false, error: "billing_disabled" };
+      const provider = deps.provider;
+      const sub = await store.getSubscription(workspaceId);
+      const customerId = sub?.provider === provider.name ? sub.providerCustomerId : null;
+      if (!customerId) return { ok: false, error: "no_customer" };
+      return guarded(() => provider.createPortalSession({ providerCustomerId: customerId, returnUrl }));
     },
 
     /**
@@ -137,6 +255,8 @@ export function createBillingService(deps: BillingDeps) {
         providerCustomerId: event.providerCustomerId ?? previous?.providerCustomerId ?? null,
         trialEndsAt: previous?.trialEndsAt ?? null,
         currentPeriodEnd: event.currentPeriodEnd,
+        cancelAtPeriodEnd: event.cancelAtPeriodEnd,
+        scheduledChange: event.scheduledChange,
         lastEventAt: event.occurredAt,
       };
       // Apply before recording the id, so a crash in between leads to a harmless re-apply rather than a lost event.

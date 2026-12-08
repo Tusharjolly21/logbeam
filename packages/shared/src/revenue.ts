@@ -1,4 +1,5 @@
 import { validateProps, type Validation } from "./event";
+import { stableUuid } from "./ids";
 
 export type RevenueEventType = "purchase" | "refund";
 
@@ -93,11 +94,6 @@ export function revenueProps(e: IncomingRevenueEvent): Record<string, unknown> {
  * A UUID derived from the site, type, order and refund ids. The same payment sent twice gets
  * the same id, so ClickHouse and the dashboard count it once.
  */
-export async function revenueEventId(siteId: string, e: Pick<IncomingRevenueEvent, "type" | "order_id" | "refund_id">): Promise<string> {
-  const data = new TextEncoder().encode(JSON.stringify(["revenue", siteId, e.type, e.order_id, e.refund_id ?? ""]));
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data)).slice(0, 16);
-  hash[6] = (hash[6]! & 0x0f) | 0x40; // version 4 layout, so it passes the same UUID check as client ids
-  hash[8] = (hash[8]! & 0x3f) | 0x80;
-  const hex = [...hash].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+export function revenueEventId(siteId: string, e: Pick<IncomingRevenueEvent, "type" | "order_id" | "refund_id">): Promise<string> {
+  return stableUuid(["revenue", siteId, e.type, e.order_id, e.refund_id ?? ""]);
 }
