@@ -200,4 +200,14 @@ describe("withDemoGoals", () => {
     expect((await store.list("s1")).map((g) => g.name)).toEqual(["Signup"]); // not re-seeded
     expect(await store.list("s2")).toHaveLength(2);
   });
+
+  it("gives lists that arrive together the whole seed", async () => {
+    const store = withDemoGoals(new MemoryGoalStore(), [
+      { kind: "page", match: "/pricing", name: "Pricing" },
+      { kind: "event", match: "signup", name: "Signup" },
+    ]);
+    const [a, b] = await Promise.all([store.list("s1"), store.list("s1")]);
+    expect(a).toHaveLength(2);
+    expect(b).toHaveLength(2);
+  });
 });
