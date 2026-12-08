@@ -4,20 +4,20 @@ import { LOCKUP, MARK, WORDMARK } from "@/lib/brand/brand";
 
 /**
  * Sizes of the mark next to live text, in em of that text, from the lockup's proportions
- * (lib/brand/brand.ts): the text's caps are 38 of the mark's 60 units tall.
+ * (lib/brand/brand.ts): the text's caps are 42 of the mark's 48 units tall.
  */
 const CAP = WORDMARK.capHeight / 100; // Inter's cap height, in em
 const UNIT = CAP / LOCKUP.capHeight; // one mark unit, in em
 export const MARK_EM = {
   height: MARK.height * UNIT,
   gap: LOCKUP.gap * UNIT,
-  /** Drops the mark so that bar 1's foot sits on the text baseline. */
+  /** Drops the mark so that the sun's foot sits on the text baseline (zero today: the foot is the mark's bottom). */
   baselineShift: -(MARK.height - MARK.baseline) * UNIT,
 } as const;
 
 const em = (n: number) => `${Math.round(n * 10_000) / 10_000}em`;
 
-/** The LogBeam mark, two stepped bars, in the current text colour (ink in light mode, white in dark). */
+/** The LogBeam mark, a half-sun sliced into beams, in the current text colour (ink in light mode, white in dark). */
 export function LogoMark({ height = em(MARK_EM.height), title, style }: { /** Any CSS length; the width follows. */ height?: string; title?: string; style?: CSSProperties }) {
   return (
     <svg

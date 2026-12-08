@@ -10,7 +10,7 @@ export const BRAND_FILES = {
   /** Android crops maskable icons to a circle of 80% of the side: keep the mark well inside it. */
   maskableTile: { radius: 0, markWidth: 0.5 },
   /** The mark at the top of every email: a PNG (email clients do not show SVG), drawn at 3x. */
-  emailMark: { file: "public/brand/email-mark.png", url: "/brand/email-mark.png", width: 32, height: 17 },
+  emailMark: { file: "public/brand/email-mark.png", url: "/brand/email-mark.png", width: 35, height: 16 },
 } as const;
 
 /** The web app manifest's icons, in public/icons. */

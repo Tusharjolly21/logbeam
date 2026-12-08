@@ -15,55 +15,79 @@ function pngSize(bytes: Uint8Array): { width: number; height: number } {
   return { width: v.getUint32(16), height: v.getUint32(20) };
 }
 
-/** The corners of each bar, from MARK.path ("M x y H x L x y H x Z" twice). */
-type Point = [number, number];
-type Bar = [Point, Point, Point, Point];
+/** The path as commands with their numbers, e.g. ["A", [48, 48, 0, 0, 1, 70.4, 5.55]]. */
+type Command = [string, number[]];
 
-function bars(): Bar[] {
-  return MARK.path
-    .split("Z")
-    .filter(Boolean)
-    .map((d) => {
-      const [x0, y0, x1, x2, y2, x3] = d.match(/\d+/g)!.map(Number);
-      return [[x0, y0], [x1, y0], [x2, y2], [x3, y2]] as Bar;
-    });
+function commands(): Command[] {
+  return [...MARK.path.matchAll(/([A-Za-z])([^A-Za-z]*)/g)].map(([, c, args]) => [c!, (args!.match(/-?\d*\.?\d+/g) ?? []).map(Number)]);
+}
+
+/** Every point the pen moves to, with the command that moved it there (and the arc's radius). */
+function endpoints(): { cmd: string; x: number; y: number; r?: number }[] {
+  const out: { cmd: string; x: number; y: number; r?: number }[] = [];
+  let y = 0;
+  for (const [c, n] of commands()) {
+    if (c === "M") out.push({ cmd: c, x: n[0]!, y: (y = n[1]!) });
+    if (c === "C") out.push({ cmd: c, x: n[4]!, y: (y = n[5]!) });
+    if (c === "A") out.push({ cmd: c, x: n[5]!, y: (y = n[6]!), r: n[0]! });
+    if (c === "H") out.push({ cmd: c, x: n[0]!, y });
+  }
+  return out;
 }
 
 describe("the mark", () => {
-  it("is two parallelograms with 45-degree sides, same width, filling the 112 x 60 box", () => {
-    const [a, b] = bars();
-    for (const bar of [a!, b!]) {
-      const [tl, tr, br, bl] = bar;
-      expect(tr[0] - tl[0]).toBe(40); // top edge
-      expect(br[0] - bl[0]).toBe(40); // bottom edge
-      expect(tl[0] - bl[0]).toBe(bl[1] - tl[1]); // left side at 45 degrees
-      expect(tr[0] - br[0]).toBe(br[1] - tr[1]); // right side at 45 degrees
-    }
-    const xs = [...a!, ...b!].map(([x]) => x);
-    const ys = [...a!, ...b!].map(([, y]) => y);
-    expect([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]).toEqual([0, MARK.width, 0, MARK.height]);
+  it("is drawn with absolute moves, arcs, curves and one horizontal line only", () => {
+    expect(new Set(commands().map(([c]) => c))).toEqual(new Set(["M", "A", "C", "H", "Z"]));
+    expect(commands().filter(([c]) => c === "H")).toHaveLength(1);
   });
 
-  it("puts bar 1's foot on the baseline and keeps the bars 12 apart", () => {
-    const [a, b] = bars();
-    expect(a![2]![1]).toBe(MARK.baseline);
-    // Bar 2's left side, against bar 1's right side at the same height (y of bar 2's top).
-    const y = b![0]![1];
-    const bar1RightAtY = a![1]![0] - y;
-    expect(b![0]![0] - bar1RightAtY).toBe(12);
+  it("is three bands: a cap, a middle band and the foot", () => {
+    expect(MARK.path.split("Z").filter(Boolean)).toHaveLength(3);
+  });
+
+  it("stays inside its box and reaches its right edge with the longest tail", () => {
+    const pts = endpoints();
+    for (const { x, y } of pts) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThanOrEqual(MARK.width);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y).toBeLessThanOrEqual(MARK.height);
+    }
+    expect(Math.max(...pts.map((p) => p.x))).toBe(MARK.width);
+  });
+
+  it("rests on the baseline: the sun's foot runs from x 0 to twice its radius", () => {
+    expect(MARK.baseline).toBe(MARK.height);
+    expect(MARK.sunRadius).toBe(MARK.height);
+    expect(MARK.path).toContain(`${2 * MARK.sunRadius} ${MARK.baseline}H0`);
+  });
+
+  it("puts every point of the sun's outline on one circle", () => {
+    const sunArcs = endpoints().filter((p) => p.r === MARK.sunRadius);
+    expect(sunArcs.length).toBeGreaterThanOrEqual(5);
+    for (const { x, y } of sunArcs) {
+      expect(Math.hypot(x - MARK.sunRadius, y - MARK.baseline)).toBeCloseTo(MARK.sunRadius, 1);
+    }
+  });
+
+  it("cuts two beams of the same width", () => {
+    const beamRadii = [...new Set(endpoints().filter((p) => p.r !== undefined && p.r !== MARK.sunRadius).map((p) => p.r!))].sort();
+    expect(beamRadii).toHaveLength(2);
+    expect(beamRadii[1]! - beamRadii[0]!).toBeCloseTo(4.6, 5);
   });
 });
 
 describe("the lockup", () => {
   it("is as wide as the mark, the gap and the scaled wordmark", () => {
     const k = LOCKUP.capHeight / WORDMARK.capHeight;
-    expect(lockupSize()).toEqual({ width: Math.ceil(MARK.width + LOCKUP.gap + (WORDMARK.inkRight - WORDMARK.inkLeft) * k), height: MARK.height });
-    expect(lockupSize().width).toBe(358);
+    expect(lockupSize().width).toBe(Math.ceil(MARK.width + LOCKUP.gap + (WORDMARK.inkRight - WORDMARK.inkLeft) * k));
+    expect(lockupSize().width).toBe(361);
   });
 
-  it("keeps the g's tail inside the mark's height", () => {
+  it("is tall enough for the g's tail below the baseline", () => {
     const k = LOCKUP.capHeight / WORDMARK.capHeight;
-    expect(MARK.baseline + WORDMARK.descent * k).toBeLessThanOrEqual(MARK.height);
+    expect(lockupSize().height).toBeGreaterThanOrEqual(MARK.baseline + WORDMARK.descent * k);
+    expect(lockupSize().height).toBe(61);
   });
 
   it("has an accessible name and a background only when asked", () => {
@@ -150,6 +174,6 @@ describe("icoFile", () => {
 
 describe("emailLogo", () => {
   it("points at the email mark on the app, with its display size", () => {
-    expect(emailLogo("https://app.logbeam.io/")).toEqual({ url: "https://app.logbeam.io/brand/email-mark.png", width: 32, height: 17 });
+    expect(emailLogo("https://app.logbeam.io/")).toEqual({ url: "https://app.logbeam.io/brand/email-mark.png", width: 35, height: 16 });
   });
 });
