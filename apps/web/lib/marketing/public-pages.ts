@@ -4,6 +4,7 @@ import { COMPARE_HUB } from "../compare/seo";
 import { GUIDES, guidePath } from "../docs/guides";
 import { DOCS_HUB, guideTitle } from "../docs/seo";
 import { LEGAL_UPDATED } from "../legal/content";
+import { UTM_PAGE } from "../tools/utm-guide";
 
 /**
  * Every page that search engines should find, in one list: the sitemap and llms.txt are built from it, and a
@@ -45,6 +46,11 @@ export const COMPARE_PAGES: readonly PublicPage[] = [
 ];
 
 /** All public pages, in sitemap order. */
+/** Free tools: useful without an account, and the pages other sites link to. */
+export const TOOL_PAGES: readonly PublicPage[] = [
+  { path: UTM_PAGE.path, name: UTM_PAGE.title, summary: UTM_PAGE.description, changeFrequency: "monthly", priority: 0.7 },
+];
+
 export function publicPages(): readonly PublicPage[] {
-  return [...CORE_PAGES, ...DOC_PAGES, ...COMPARE_PAGES];
+  return [...CORE_PAGES, ...DOC_PAGES, ...COMPARE_PAGES, ...TOOL_PAGES];
 }
