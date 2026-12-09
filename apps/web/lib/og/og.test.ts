@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { landDots, orthographic } from "../geo/world";
 import { globeDotLayers } from "./globe-dots";
-import { longDate } from "./page-images";
+import { longDate, markBadge } from "./page-images";
 
 const base = { cx: 600, cy: 1030, radius: 720, lon: 5, lat: 5, width: 1200, height: 630 };
 const count = (d: string) => (d.match(/h0/g) ?? []).length;
@@ -41,5 +41,16 @@ describe("globeDotLayers", () => {
 describe("longDate", () => {
   it("spells the date out in UTC", () => {
     expect(longDate("2026-12-09")).toBe("December 9, 2026");
+  });
+});
+
+describe("markBadge", () => {
+  it("uses the brand colour, and white for a near-black mark on the dark card", () => {
+    expect(markBadge("vue", "Vue")).toMatchObject({ color: "#4fc08d", label: "Vue" });
+    expect(markBadge("nextjs", "Next.js")?.color).toBe("#ffffff");
+  });
+
+  it("shows no pill for a name without a bundled logo", () => {
+    expect(markBadge("polar", "Polar")).toBeNull();
   });
 });
