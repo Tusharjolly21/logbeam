@@ -3,7 +3,6 @@ import type { PlanCatalog } from "@logbeam/billing";
 import { LEGAL_EMAIL, type LegalDoc } from "../legal/content";
 import { MANIFEST_ICONS } from "../brand/files";
 import { siteUrl } from "../site-metadata";
-import { SOURCE_PUBLIC } from "./content";
 import { PRIVATE_PATHS, PUBLIC_UNDER_PRIVATE } from "./crawl-rules";
 import { publicPages } from "./public-pages";
 
@@ -11,10 +10,9 @@ export { PRIVATE_PATHS, PUBLIC_UNDER_PRIVATE };
 
 type Env = Record<string, string | undefined>;
 
-export const HOME_TITLE = "LogBeam: privacy-friendly web and product analytics";
+export const HOME_TITLE = "LogBeam: privacy-friendly Google Analytics alternative";
 export const HOME_DESCRIPTION =
-  (SOURCE_PUBLIC ? "Open source analytics" : "Privacy-friendly analytics") +
-  " with a script under 2 KB and no cookies. Realtime, goals, funnels, revenue attribution for Stripe, Dodo Payments and Polar, AI crawler tracking and an MCP server for your AI assistant.";
+  "Cookieless analytics with a script under 2 KB. See which visits turn into revenue, track ChatGPT and AI crawler traffic, and ask Claude about your numbers.";
 
 /**
  * The home page is indexed with its own title; every other public page is listed in public-pages.ts. The rest
