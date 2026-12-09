@@ -279,7 +279,7 @@ function ActivePages({
                     transition={SPRING}
                     style={{
                       background:
-                        "color-mix(in srgb, var(--tone-blue) var(--bar-mix), transparent)",
+                        "var(--bar-fill)",
                     }}
                   />
                   <span

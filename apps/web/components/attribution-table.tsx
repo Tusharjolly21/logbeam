@@ -73,7 +73,7 @@ export function AttributionTable({
                     className="anim-bar absolute inset-y-1.5 left-2 rounded-lg transition-[filter] group-hover:brightness-95"
                     style={{
                       width: `calc(${Math.max(0, r.revenueCents / max)} * (100% - 1rem))`,
-                      background: "color-mix(in srgb, var(--tone-blue) var(--bar-mix), transparent)",
+                      background: "var(--bar-fill)",
                     }}
                   />
                   {href ? (

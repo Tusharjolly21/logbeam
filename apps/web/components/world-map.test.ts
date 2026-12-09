@@ -22,7 +22,8 @@ describe("WorldMap", () => {
     expect(html).toContain("<title>United States: 1,200 visitors</title>");
     expect(html).toContain("<title>Germany: 300 visitors</title>");
     expect(html).toContain("<title>Singapore: 4 visitors</title>");
-    expect(html).toContain("var(--tone-teal)");
+    expect(html).toContain("var(--accent)");
+    expect(html).not.toContain("var(--tone-");
   });
 
   it("links each country when asked, for filtering", () => {

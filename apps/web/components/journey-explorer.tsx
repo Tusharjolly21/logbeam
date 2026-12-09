@@ -65,7 +65,7 @@ export function JourneyExplorer({ columns }: { columns: ExplorerColumnView[] }) 
                             <motion.span
                               aria-hidden
                               className="absolute inset-y-0 left-0 rounded-xl"
-                              style={{ background: "color-mix(in srgb, var(--tone-blue) var(--bar-mix), transparent)" }}
+                              style={{ background: "var(--bar-fill)" }}
                               initial={reduce ? false : { width: 0 }}
                               animate={{ width: `${Math.max(1, share * 100)}%` }}
                               transition={reduce ? { duration: 0 } : { ...SPRING, delay: Math.min(j, 8) * 0.02 }}

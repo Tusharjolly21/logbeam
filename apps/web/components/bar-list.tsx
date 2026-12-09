@@ -29,7 +29,6 @@ export function BarList({
   label = (key) => key || null,
   countLabel = "Views",
   href,
-  tone = "blue",
   mark,
   keyIcon,
   countIcon,
@@ -41,7 +40,7 @@ export function BarList({
   label?: (key: string) => string | null;
   countLabel?: string;
   href?: (key: string) => string;
-  /** Colour of the bars. Each overview panel has its own, so they are told apart at a glance. */
+  /** Ignored since the Dec 9 redesign: every bar is the same quiet fill (--bar-fill). */
   tone?: Tone;
   /** Small tile shown before a label. */
   mark?: (key: string) => ReactNode;
@@ -87,7 +86,7 @@ export function BarList({
                 <div className="relative h-8">
                   <div
                     className="anim-bar absolute inset-y-0 left-0 rounded-lg transition-[width,filter] duration-500 ease-out group-hover:brightness-95"
-                    style={{ width: `${Math.max(2, (r.visitors / max) * 100)}%`, background: `color-mix(in srgb, var(--tone-${tone}) var(--bar-mix), transparent)` }}
+                    style={{ width: `${Math.max(2, (r.visitors / max) * 100)}%`, background: "var(--bar-fill)" }}
                   />
                   <div className="relative flex h-8 items-center gap-2 px-2.5">
                     {mark?.(r.key)}
