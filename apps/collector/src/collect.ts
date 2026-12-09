@@ -1,7 +1,9 @@
 import {
   ADDON_EVENTS,
+  canonicalReferrerHost,
   parseUserAgent,
   privateVisitorId,
+  sameSiteHost,
   sanitizeUrl,
   validateBatch,
   type IncomingEvent,
@@ -163,9 +165,11 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
     // The event must belong to the origin that sent it.
     if (`${new URL(e.url).origin}` !== origin) return json(400, { error: "url_origin_mismatch" }, headers);
     if (exclusions && !exclusions.empty && exclusions.excludesPage({ path: clean.path, host: clean.host })) continue;
-    const referrer = e.referrer ? externalReferrerHost(e.referrer, clean.host) : "";
+    const referrerHost = e.referrer ? externalReferrerHost(e.referrer, clean.host) : "";
     // Referrer spam: fake visits that advertise a domain in the Sources report. Skipped quietly.
-    if (isSpamReferrer(referrer)) continue;
+    if (isSpamReferrer(referrerHost)) continue;
+    // One name per source ("www.google.co.in" -> "google.com", Android app ids -> their site).
+    const referrer = canonicalReferrerHost(referrerHost);
     const visitor =
       site.mode === "private"
         ? await privateVisitorId(deps.hashSecret, site.id, ip, ua, now, site.timezone)
@@ -203,8 +207,9 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
 /** Referrer hostname, or "" when it is missing, malformed or the site itself (internal navigation). */
 function externalReferrerHost(ref: string, siteHost: string): string {
   try {
+    // Apps send "android-app://<package id>", whose host is the app's id.
     const host = new URL(ref).hostname;
-    return host === siteHost ? "" : host;
+    return sameSiteHost(host, siteHost) ? "" : host;
   } catch {
     return "";
   }
