@@ -1,6 +1,7 @@
 import type { BillingInterval } from "../plans";
 import { ProviderConflictError, type ChangePlanRequest, type ChangeTiming, type CheckoutRequest, type ParseResult, type PaymentProvider, type ProviderEvent } from "../ports";
 import type { ScheduledChange, SubscriptionStatus } from "../subscription";
+import { checkoutBody, dodoErrorReason } from "./api-shapes";
 import { DEFAULT_TOLERANCE_SEC, verifyWebhookSignature } from "./signature";
 
 /** One Dodo product per plan and interval, created in the Dodo dashboard. */
@@ -117,9 +118,11 @@ export function createDodoProvider(cfg: DodoConfig): PaymentProvider {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
 
-  const fail = (res: Response, what: string): never => {
-    if (CONFLICT_STATUSES.has(res.status)) throw new ProviderConflictError(`Dodo refused ${what} (${res.status})`);
-    throw new DodoApiError(res.status, `Dodo ${what} failed with ${res.status}`);
+  /** Throws for a refused request, with Dodo's reason in the message so the server log says what to fix. */
+  const fail = async (res: Response, what: string): Promise<never> => {
+    const reason = await dodoErrorReason(res);
+    if (CONFLICT_STATUSES.has(res.status)) throw new ProviderConflictError(`Dodo refused ${what} (${res.status}: ${reason})`);
+    throw new DodoApiError(res.status, `Dodo ${what} failed with ${res.status}: ${reason}`);
   };
 
   const subPath = (id: string) => `/subscriptions/${encodeURIComponent(id)}`;
@@ -138,24 +141,24 @@ export function createDodoProvider(cfg: DodoConfig): PaymentProvider {
         on_payment_failure: "prevent_change",
         cancel_scheduled_change_plan: true,
       });
-      if (!res.ok) fail(res, "plan change");
+      if (!res.ok) await fail(res, "plan change");
     },
 
     async cancelScheduledChange(providerSubscriptionId) {
       const res = await call("DELETE", `${subPath(providerSubscriptionId)}/change-plan/scheduled`);
       // 404 means nothing was scheduled, which is the state the caller wants.
-      if (!res.ok && res.status !== 404) fail(res, "cancelling a scheduled change");
+      if (!res.ok && res.status !== 404) await fail(res, "cancelling a scheduled change");
     },
 
     async setCancelAtPeriodEnd(providerSubscriptionId, cancel) {
       const res = await call("PATCH", subPath(providerSubscriptionId), { cancel_at_next_billing_date: cancel });
-      if (!res.ok) fail(res, cancel ? "cancellation" : "resuming the subscription");
+      if (!res.ok) await fail(res, cancel ? "cancellation" : "resuming the subscription");
     },
 
     async createPortalSession({ providerCustomerId, returnUrl }) {
       const qs = new URLSearchParams({ return_url: returnUrl });
       const res = await call("POST", `/customers/${encodeURIComponent(providerCustomerId)}/customer-portal/session?${qs}`);
-      if (!res.ok) fail(res, "portal session");
+      if (!res.ok) await fail(res, "portal session");
       const body: unknown = await res.json();
       const url = isObj(body) ? str(body.link) : null;
       if (!url) throw new DodoApiError(res.status, "Dodo portal response had no link");
@@ -164,17 +167,18 @@ export function createDodoProvider(cfg: DodoConfig): PaymentProvider {
 
     async createCheckout(req: CheckoutRequest) {
       const product = productFor(req.planId, req.interval);
-      const res = await call("POST", "/checkouts", {
-        product_cart: [{ product_id: product.productId, quantity: 1 }],
-        customer: { email: req.customerEmail },
-        return_url: req.returnUrl,
-        // Explicit, so a product edited in the dashboard cannot hand out a trial twice or drop it. Dodo takes the
-        // card at checkout either way and charges it when the trial ends.
-        subscription_data: { trial_period_days: req.trialDays },
-        // Echoed back on subscription webhooks so we can tie the subscription to the workspace.
-        metadata: { workspace_id: req.workspaceId, plan_id: req.planId, interval: req.interval },
-      });
-      if (!res.ok) throw new DodoApiError(res.status, `Dodo checkout failed with ${res.status}`);
+      const res = await call(
+        "POST",
+        "/checkouts",
+        checkoutBody({
+          productId: product.productId,
+          customerEmail: req.customerEmail,
+          returnUrl: req.returnUrl,
+          trialDays: req.trialDays,
+          metadata: { workspace_id: req.workspaceId, plan_id: req.planId, interval: req.interval },
+        }),
+      );
+      if (!res.ok) throw new DodoApiError(res.status, `Dodo checkout failed with ${res.status}: ${await dodoErrorReason(res)}`);
       const body: unknown = await res.json();
       const url = isObj(body) ? str(body.checkout_url) : null;
       if (!url) throw new DodoApiError(res.status, "Dodo checkout response had no checkout_url");
