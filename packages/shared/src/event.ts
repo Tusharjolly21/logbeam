@@ -31,6 +31,11 @@ export const LIMITS = {
   maxKeyLength: 128,
   maxStringLength: 1024,
   maxEventBytes: 16 * 1024,
+  /**
+   * Page and referrer addresses. Generous on purpose: ad clicks add long ids (gclid, fbclid, msclkid) and the
+   * collector keeps only the path, the host and the utm values, so a long address must never cost the visit.
+   */
+  maxUrlLength: 8 * 1024,
 } as const;
 
 /** Valid custom event name: starts with a letter, then letters, digits, `.`, `_`, `:` or `-`, at most 100 chars. */
@@ -76,7 +81,7 @@ export function validateEvent(input: unknown): Validation<IncomingEvent> {
   const e = input as Record<string, unknown>;
   if (typeof e.event_id !== "string" || !UUID_RE.test(e.event_id)) return { ok: false, error: "invalid event_id" };
   if (e.type !== "pageview" && e.type !== "event" && e.type !== "identify") return { ok: false, error: "invalid type" };
-  if (typeof e.url !== "string" || e.url.length > 2048) return { ok: false, error: "invalid url" };
+  if (typeof e.url !== "string" || e.url.length > LIMITS.maxUrlLength) return { ok: false, error: "invalid url" };
   try {
     new URL(e.url);
   } catch {
@@ -88,7 +93,7 @@ export function validateEvent(input: unknown): Validation<IncomingEvent> {
     const addon = Object.hasOwn(ADDON_EVENTS, e.name) ? ADDON_EVENTS[e.name] : undefined;
     if (addon && !addon.valid(e.props)) return { ok: false, error: `invalid ${e.name}` };
   }
-  if (e.referrer !== undefined && (typeof e.referrer !== "string" || e.referrer.length > 2048))
+  if (e.referrer !== undefined && (typeof e.referrer !== "string" || e.referrer.length > LIMITS.maxUrlLength))
     return { ok: false, error: "invalid referrer" };
   for (const key of ["anonymous_id", "session_id", "user_id"] as const) {
     const val = e[key];
@@ -105,17 +110,49 @@ export function validateEvent(input: unknown): Validation<IncomingEvent> {
   return { ok: true, value: e as unknown as IncomingEvent };
 }
 
-export function validateBatch(input: unknown): Validation<IncomingBatch> {
-  if (typeof input !== "object" || input === null) return { ok: false, error: "body must be an object" };
+/** Checks the batch envelope (schema version, a non-empty events array within the size limit) and returns its events, or the reason it is refused. */
+function checkEnvelope(input: unknown): { error: string } | { events: unknown[] } {
+  if (typeof input !== "object" || input === null) return { error: "body must be an object" };
   const b = input as Record<string, unknown>;
-  if (b.schema_version !== 1) return { ok: false, error: "unsupported schema_version" };
-  if (!Array.isArray(b.events) || b.events.length === 0) return { ok: false, error: "events must be a non-empty array" };
-  if (b.events.length > LIMITS.maxEventsPerBatch) return { ok: false, error: "too many events" };
+  if (b.schema_version !== 1) return { error: "unsupported schema_version" };
+  if (!Array.isArray(b.events) || b.events.length === 0) return { error: "events must be a non-empty array" };
+  if (b.events.length > LIMITS.maxEventsPerBatch) return { error: "too many events" };
+  return { events: b.events };
+}
+
+/** Strict: the whole batch is refused when any event is invalid. */
+export function validateBatch(input: unknown): Validation<IncomingBatch> {
+  const env = checkEnvelope(input);
+  if ("error" in env) return { ok: false, error: env.error };
   const events: IncomingEvent[] = [];
-  for (const raw of b.events) {
+  for (const raw of env.events) {
     const r = validateEvent(raw);
     if (!r.ok) return r;
     events.push(r.value);
   }
   return { ok: true, value: { schema_version: 1, events } };
+}
+
+/** An event left out of a batch, by its position in the batch, and why. */
+export interface RejectedEvent {
+  index: number;
+  error: string;
+}
+
+/**
+ * Lenient, for the browser collector: one bad event (a custom event name with a space, a property too long)
+ * is left out and the rest of the batch is kept, so a mistake in one track() call never costs the page views
+ * sent with it. Only a broken envelope refuses the whole batch.
+ */
+export function partitionBatch(input: unknown): Validation<{ events: { index: number; event: IncomingEvent }[]; rejected: RejectedEvent[] }> {
+  const env = checkEnvelope(input);
+  if ("error" in env) return { ok: false, error: env.error };
+  const events: { index: number; event: IncomingEvent }[] = [];
+  const rejected: RejectedEvent[] = [];
+  env.events.forEach((raw, index) => {
+    const r = validateEvent(raw);
+    if (r.ok) events.push({ index, event: r.value });
+    else rejected.push({ index, error: r.error });
+  });
+  return { ok: true, value: { events, rejected } };
 }
