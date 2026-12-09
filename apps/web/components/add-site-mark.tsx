@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { countryCenter, orthographic } from "@/lib/geo/world";
 import { miniGlobe } from "@/lib/geo/mini-globe";
-import { LogoMark } from "./logo";
 
 /** Countries lit in the accent on the little globe: where a first visit might come from. */
 const LIT = new Set(["US", "CA", "MX", "BR"]);
@@ -10,7 +9,7 @@ const PIN = "US";
 
 /**
  * A dark app-icon tile, the same in light and dark mode (like the LogBeam app icon), with a hairline
- * rim and a faint top sheen. Holds the add-site marks below.
+ * rim and a faint top sheen. Holds the add-site and status marks.
  */
 export function AppTile({ size = 56, children, className = "" }: { size?: number; children: ReactNode; className?: string }) {
   return (
@@ -57,31 +56,11 @@ export function MiniGlobe({ size = 40 }: { size?: number }) {
   );
 }
 
-/** Option A: the little dotted globe on the dark tile. */
+/** The little dotted globe on the dark tile: the add-site mark before a domain is typed. */
 export function GlobeTileMark({ size = 60 }: { size?: number }) {
   return (
     <AppTile size={size}>
       <MiniGlobe size={Math.round(size * 0.8)} />
     </AppTile>
-  );
-}
-
-/** Option B: the LogBeam Horizon mark on the dark tile, with an accent "+" badge: a new site joining. */
-export function HorizonAddMark({ size = 60 }: { size?: number }) {
-  const badge = Math.round(size * 0.36);
-  return (
-    <span className="relative inline-flex" aria-hidden>
-      <AppTile size={size}>
-        <LogoMark height={`${Math.round(size * 0.3)}px`} />
-      </AppTile>
-      <span
-        className="absolute -bottom-1 -right-1 flex items-center justify-center rounded-full bg-accent text-white ring-[3px] ring-surface-1"
-        style={{ width: badge, height: badge }}
-      >
-        <svg viewBox="0 0 12 12" width={badge * 0.5} height={badge * 0.5} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
-          <path d="M6 2v8M2 6h8" />
-        </svg>
-      </span>
-    </span>
   );
 }

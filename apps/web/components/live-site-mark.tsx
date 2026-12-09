@@ -9,7 +9,7 @@ import { AppTile, MiniGlobe } from "./add-site-mark";
 const SWAP = { type: "spring", stiffness: 420, damping: 26 } as const;
 
 /**
- * Option C: the globe tile until the domain field holds a real domain, then that site's own logo
+ * The globe tile until the domain field holds a real domain, then that site's own logo
  * (a bundled brand mark, else its favicon) springs in on the same tile. A broken favicon falls back
  * to the globe.
  */
