@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { THEME_KEY } from "@/components/theme-toggle";
 import { SESSION_COOKIE } from "../auth-core";
 import { SHARE_UNLOCK_COOKIE } from "../share-access";
+import { SOURCE_PUBLIC } from "../marketing/content";
 import { formatLegalDate, LEGAL_DOCS, LEGAL_EMAIL, LEGAL_UPDATED, parseInline, PRIVACY, SUBPROCESSORS, TERMS, type LegalDoc } from "./content";
 
 /** Every piece of text in a document, flattened. */
@@ -85,6 +86,10 @@ describe("legal documents", () => {
     const where = section(PRIVACY, "where")!.blocks.find((b) => b.kind === "table");
     expect(where && where.kind === "table" && where.rows.map((r) => r[0])).toEqual(SUBPROCESSORS.map((s) => s.name));
     for (const doc of [PRIVACY, TERMS]) expect(texts(doc).join(" ")).toContain(LEGAL_EMAIL);
-    expect(texts(TERMS).join(" ")).toContain("MIT License");
+    for (const doc of [PRIVACY, TERMS]) {
+      const all = [...texts(doc), ...doc.summary.map((s) => s.text)].join(" ");
+      if (SOURCE_PUBLIC) expect(texts(TERMS).join(" ")).toContain("MIT License");
+      else expect(all).not.toMatch(/open source|\bMIT\b/i);
+    }
   });
 });

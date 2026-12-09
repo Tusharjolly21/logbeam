@@ -1,4 +1,4 @@
-import type { IconName } from "../marketing/content";
+import { SOURCE_PUBLIC, type IconName } from "../marketing/content";
 
 /**
  * LogBeam's Privacy Policy and Terms of Service, as data: components/legal renders them, and tests check
@@ -9,7 +9,7 @@ import type { IconName } from "../marketing/content";
 /** The address in both documents. Cloudflare Email Routing forwards it to the owner's inbox. */
 export const LEGAL_EMAIL = "hello@logbeam.io";
 /** When either document last changed in substance. Shown at the top of both. */
-export const LEGAL_UPDATED = "2026-12-08";
+export const LEGAL_UPDATED = "2026-12-09";
 
 export type LegalBlock =
   | { kind: "p"; text: string }
@@ -67,7 +67,7 @@ export const PRIVACY: LegalDoc = {
           "**Customers**: people who sign up for LogBeam Cloud to measure their own websites and apps. For their account data we decide how it is used (we are the controller).",
           "**Visitors**: people who visit a website that uses LogBeam. Our customer decides what is measured on their site; we process that data only for them and on their instructions (we are their processor).",
         ),
-        p("LogBeam is also open source. If you run LogBeam on your own servers, no data reaches us, and this policy does not apply to that copy."),
+        ...(SOURCE_PUBLIC ? [p("LogBeam is also open source. If you run LogBeam on your own servers, no data reaches us, and this policy does not apply to that copy.")] : []),
       ],
     },
     {
@@ -210,7 +210,9 @@ export const TERMS: LegalDoc = {
     { icon: "card", text: "Start with a free trial, no card needed. Paid plans renew monthly or yearly; cancel any time." },
     { icon: "file", text: "Your data stays yours. We only process it to run LogBeam for you." },
     { icon: "ban", text: "Don't use LogBeam to break the law, spy on people or send sensitive data." },
-    { icon: "branch", text: "The code is open source (MIT). These terms cover the hosted service only." },
+    SOURCE_PUBLIC
+      ? { icon: "branch", text: "The code is open source (MIT). These terms cover the hosted service only." }
+      : { icon: "mail", text: "If these terms change in a way that matters, we email you at least 14 days before." },
   ],
   sections: [
     {
@@ -291,14 +293,18 @@ export const TERMS: LegalDoc = {
         p("If you do, we may block the traffic or suspend the workspace. We will tell you why, and give you a chance to fix it first unless the harm is serious or urgent."),
       ],
     },
-    {
-      id: "open-source",
-      icon: "branch",
-      title: "Open source",
-      blocks: [
-        p("LogBeam's code is published under the MIT License. You may run it yourself under that license; these terms do not apply to copies you run yourself, and we give no support or promises for them."),
-      ],
-    },
+    ...(SOURCE_PUBLIC
+      ? [
+          {
+            id: "open-source",
+            icon: "branch",
+            title: "Open source",
+            blocks: [
+              p("LogBeam's code is published under the MIT License. You may run it yourself under that license; these terms do not apply to copies you run yourself, and we give no support or promises for them."),
+            ],
+          } satisfies LegalSection,
+        ]
+      : []),
     {
       id: "service",
       icon: "pulse",

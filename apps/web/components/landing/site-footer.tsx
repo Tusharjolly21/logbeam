@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { NAV, SOURCE_URL, type IconName } from "@/lib/marketing/content";
+import { NAV, SOURCE_PUBLIC, SOURCE_URL, type IconName } from "@/lib/marketing/content";
 import { Logo, LogoMark } from "../logo";
 import { Icon } from "./icon";
 import { Reveal } from "./reveal";
@@ -41,7 +41,7 @@ export function SiteFooter() {
         { href: "/login", label: "Sign in", icon: "enter" },
       ],
     },
-    { title: "Open source", links: [{ href: SOURCE_URL, label: "Source code", icon: "branch" }] },
+    ...(SOURCE_PUBLIC ? [{ title: "Open source", links: [{ href: SOURCE_URL, label: "Source code", icon: "branch" as const }] }] : []),
     {
       title: "Legal",
       links: [
@@ -53,10 +53,10 @@ export function SiteFooter() {
   ];
   return (
     <footer className="border-t border-line">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 sm:grid-cols-2 md:grid-cols-[1.5fr_repeat(4,1fr)]">
+      <div className={`mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 sm:grid-cols-2 ${SOURCE_PUBLIC ? "md:grid-cols-[1.5fr_repeat(4,1fr)]" : "md:grid-cols-[1.5fr_repeat(3,1fr)]"}`}>
         <div>
           <Logo href="/" />
-          <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">Privacy-friendly web and product analytics. Open source, or hosted by us.</p>
+          <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">Privacy-friendly web and product analytics.{SOURCE_PUBLIC && " Open source, or hosted by us."}</p>
         </div>
         {columns.map((c) => (
           <nav key={c.title} aria-label={c.title}>
@@ -84,7 +84,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>© 2026 LogBeam. MIT licensed.</p>
+          <p>© 2026 LogBeam.{SOURCE_PUBLIC && " MIT licensed."}</p>
           <Link href="/privacy#cookies" className="inline-flex items-center gap-1.5 transition-colors hover:text-ink">
             <Icon name="ban" width={13} height={13} aria-hidden />
             The LogBeam script sets no cookies.

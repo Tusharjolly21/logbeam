@@ -5,8 +5,14 @@
 
 import type { MarkId } from "@/lib/icons/brands";
 
-/** Where the source code lives. The repository must be public before launch for this link to work. */
+/** Where the source code lives. Linked only once SOURCE_PUBLIC is true. */
 export const SOURCE_URL = "https://github.com/Tusharjolly21/logbeam";
+
+/**
+ * Whether the repository is public. While it is private, no page says LogBeam is open source, offers to
+ * self-host it or links the code (the link would be a GitHub 404). Flip to true when the repository opens.
+ */
+export const SOURCE_PUBLIC = false;
 
 /** Names of the line icons the landing page uses; components/landing/icon.tsx draws them. */
 export type IconName =
@@ -23,7 +29,7 @@ export const NAV: readonly { href: string; label: string; icon: IconName }[] = [
 ];
 
 export const HERO = {
-  eyebrow: "Open source web and product analytics",
+  eyebrow: SOURCE_PUBLIC ? "Open source web and product analytics" : "Privacy-friendly web and product analytics",
   title: "See which visits turn into revenue.",
   lead: "LogBeam is privacy-friendly analytics with a script under 2 KB. Follow every visitor from the first click to the paid plan, without cookies.",
   proof: ["Script under 2 KB", "No cookies by default", "Free trial, no card"],
@@ -90,7 +96,7 @@ export const PRIVACY_POINTS: readonly string[] = [
   "Consent mode when you need it",
 ];
 
-export const FAQ: readonly { icon: IconName; q: string; a: string }[] = [
+const ALL_FAQ: readonly { icon: IconName; q: string; a: string; needsPublicSource?: true }[] = [
   {
     icon: "shield",
     q: "Do I need a cookie banner?",
@@ -110,6 +116,7 @@ export const FAQ: readonly { icon: IconName; q: string; a: string }[] = [
     icon: "server",
     q: "Can I host it myself?",
     a: "Yes. LogBeam is open source under the MIT license. The cloud version runs the same code, so you can move between them.",
+    needsPublicSource: true,
   },
   {
     icon: "coin",
@@ -127,6 +134,8 @@ export const FAQ: readonly { icon: IconName; q: string; a: string }[] = [
     a: "Yes. Plans differ only in monthly events, sites, team seats and how long data is kept.",
   },
 ];
+
+export const FAQ: readonly { icon: IconName; q: string; a: string }[] = ALL_FAQ.filter((f) => SOURCE_PUBLIC || !f.needsPublicSource).map(({ icon, q, a }) => ({ icon, q, a }));
 
 /** The long tail under the feature grid. Each one ships today. */
 /** Sample visitors by country for the landing page's maps. Labelled as sample data wherever it is shown. */
