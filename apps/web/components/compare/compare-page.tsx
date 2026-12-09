@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatLegalDate } from "@/lib/legal/content";
 import { ROW_KEYS, ROW_LABELS, type Competitor, type RowKey } from "@/lib/compare/competitors";
+import { alternativeTitle } from "@/lib/compare/seo";
 import type { IconName } from "@/lib/marketing/content";
 import { BrandMark } from "../brand-chip";
 import { Icon } from "../landing/icon";
@@ -82,7 +83,8 @@ export function ComparePage({ c, ours, title }: { c: Competitor; ours: Record<Ro
               <BrandMark id={c.mark} size={24} />
             </Tile>
           </div>
-          <h1 className="mt-6 font-display text-[clamp(2.1rem,4.6vw,3.25rem)] font-semibold leading-[1.05] tracking-[-0.035em]">{title}</h1>
+          <p className="mt-6 text-sm font-medium text-muted">{alternativeTitle(c)}</p>
+          <h1 className="mt-2 font-display text-[clamp(2.1rem,4.6vw,3.25rem)] font-semibold leading-[1.05] tracking-[-0.035em]">{title}</h1>
           <p className="mt-4 text-lg leading-relaxed text-muted">{c.lead}</p>
         </header>
 

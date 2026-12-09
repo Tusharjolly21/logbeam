@@ -4,7 +4,7 @@ import { comparePath, compareTitle, type Competitor } from "./competitors";
 export const COMPARE_HUB = {
   path: "/compare",
   title: "Compare LogBeam",
-  description: "How LogBeam compares with Google Analytics, Plausible and Fathom on cookies, script size, funnels, revenue attribution, AI assistants and price.",
+  description: "LogBeam next to Google Analytics, PostHog, Plausible, Fathom, Umami, Matomo and Simple Analytics on cookies, script size, revenue, AI and price.",
   lead: "Side by side with the tools people usually weigh it against. Facts about other products come from their own pages, with links.",
 } as const;
 
@@ -20,4 +20,6 @@ function pageMetadata(path: string, title: string, description: string): Metadat
 }
 
 export const compareHubMetadata = (): Metadata => pageMetadata(COMPARE_HUB.path, COMPARE_HUB.title, COMPARE_HUB.description);
-export const compareMetadata = (c: Competitor): Metadata => pageMetadata(comparePath(c), `${compareTitle(c)}: an honest comparison`, c.description);
+/** "<Product> alternative" leads: it is what people type when they are ready to switch. */
+export const alternativeTitle = (c: Pick<Competitor, "name">) => `${c.name} alternative`;
+export const compareMetadata = (c: Competitor): Metadata => pageMetadata(comparePath(c), `${alternativeTitle(c)}: ${compareTitle(c)}`, c.description);

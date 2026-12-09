@@ -82,6 +82,8 @@ const BRANDS = {
   // Analytics tools LogBeam imports from.
   umami: ["latest", "umami"],
   posthog: ["latest", "posthog"],
+  matomo: ["latest", "matomo"],
+  simpleanalytics: ["latest", "simpleanalytics"],
   plausible: ["latest", "plausibleanalytics"],
   // Storage LogBeam exports to.
   cloudflare: ["latest", "cloudflare"],
