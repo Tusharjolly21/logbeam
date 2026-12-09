@@ -3,7 +3,7 @@ import type { Site } from "@logbeam/sites";
 import type { InstallStatus } from "@/lib/install-status/types";
 import { DOCS_HUB } from "@/lib/docs/seo";
 import { siteUrl } from "@/lib/site-metadata";
-import { addonScriptUrl, scriptUrl } from "@/lib/sites-core";
+import { addonScriptUrl, collectorUrl, scriptUrl } from "@/lib/sites-core";
 import type { InstallAddon } from "./agent-prompt";
 
 type Env = Record<string, string | undefined>;
@@ -17,10 +17,12 @@ export interface InstallSiteProps {
   modeLabel: string;
   addonSrc: Record<InstallAddon, string>;
   docsUrl: string;
+  hosts: { script: string; events: string };
+  origins: string[];
   initialStatus: InstallStatus | null;
 }
 
-export function installSiteProps(site: Pick<Site, "id" | "domain" | "publicKey" | "mode">, initialStatus: InstallStatus | null, env: Env = process.env): InstallSiteProps {
+export function installSiteProps(site: Pick<Site, "id" | "domain" | "publicKey" | "mode" | "allowedOrigins">, initialStatus: InstallStatus | null, env: Env = process.env): InstallSiteProps {
   return {
     siteId: site.id,
     domain: site.domain,
@@ -29,6 +31,8 @@ export function installSiteProps(site: Pick<Site, "id" | "domain" | "publicKey" 
     modeLabel: site.mode === "product" ? "Product mode" : "Private mode, no cookies",
     addonSrc: { vitals: addonScriptUrl("vitals", env), scroll: addonScriptUrl("scroll", env) },
     docsUrl: new URL(DOCS_HUB.path, siteUrl(env)).toString(),
+    hosts: { script: new URL(scriptUrl(env)).origin, events: new URL(collectorUrl(env)).origin },
+    origins: site.allowedOrigins,
     initialStatus,
   };
 }
