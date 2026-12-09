@@ -105,9 +105,7 @@ export function BarList({
               <td className="tabular text-right font-medium">{formatCount(r.visitors)}</td>
               <td className="tabular text-right text-muted">{formatCount(r.count)}</td>
               {rateLabel && (
-                <td className="text-right">
-                  <span className="tabular inline-block rounded-full bg-good/10 px-2 py-0.5 text-xs font-semibold text-good">{formatRate(r.rate ?? null)}</span>
-                </td>
+                <td className="tabular text-right font-medium">{formatRate(r.rate ?? null)}</td>
               )}
             </tr>
           );

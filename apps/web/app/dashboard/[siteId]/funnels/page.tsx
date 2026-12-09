@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
-import { CalendarIcon, ClockIcon, FilterIcon, FunnelIcon, PlusIcon } from "@/components/icons";
+import { CalendarIcon, ClockIcon, FilterIcon, FunnelIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { FunnelChart } from "@/components/funnel-chart";
 import { FunnelForm } from "@/components/funnel-form";
 import { RangeMenu } from "@/components/range-menu";
@@ -52,7 +52,7 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
             <Segmented label="Funnels" items={funnels.map((f) => ({ key: f.id, label: f.name, href: linkTo(f.id) }))} value={selected?.id ?? ""} />
           )}
           {!selected ? (
-            <Card title="Funnels" icon={<FunnelIcon />} tone="blue">
+            <Card title="Funnels" icon={<FunnelIcon />}>
               <EmptyState icon={<FilterIcon />} title="No funnels yet">
                 A funnel shows where visitors drop off between goals. Build one from the form next to this card.
               </EmptyState>
@@ -63,21 +63,20 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
             <Card
               title={selected.name}
               icon={<FunnelIcon />}
-              tone="blue"
               hint={selected.windowDays <= 1 ? "Steps count in order, on the same day, per visitor." : `Steps count in order, per visitor, within ${selected.windowDays} days of step 1.`}
             >
               <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
                 <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
                   <div>
                     <div className="text-[0.8125rem] font-medium text-muted">Overall conversion</div>
-                    <div className="tabular font-display text-[2rem] font-semibold leading-none tracking-tight">{formatRate(report.conversion)}</div>
+                    <div className="tabular mt-1 text-[1.5rem] font-medium leading-none tracking-[-0.02em]">{formatRate(report.conversion)}</div>
                   </div>
                   <div>
                     <div className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-muted">
                       <ClockIcon className="size-3.5" aria-hidden />
                       Average time to finish
                     </div>
-                    <div className="tabular font-display text-[2rem] font-semibold leading-none tracking-tight">
+                    <div className="tabular mt-1 text-[1.5rem] font-medium leading-none tracking-[-0.02em]">
                       {report.avgCompletionMs === null ? "–" : formatSpan(report.avgCompletionMs / 1000)}
                     </div>
                   </div>
@@ -89,7 +88,8 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
                 <form action={deleteFunnel}>
                   <input type="hidden" name="siteId" value={site.id} />
                   <input type="hidden" name="id" value={selected.id} />
-                  <button type="submit" className="btn btn-danger btn-sm">
+                  <button type="submit" className="btn btn-sm gap-1.5 text-muted hover:!border-critical/40 hover:!text-critical">
+                    <TrashIcon width={14} height={14} aria-hidden />
                     Delete funnel
                   </button>
                 </form>

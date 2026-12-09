@@ -6,7 +6,7 @@ import { dimensionMark } from "@/components/dimension-mark";
 import { GoalOverview } from "@/components/goal-overview";
 import { BoltIcon, CheckIcon, FileIcon, GlobeIcon, LinkIcon, MonitorIcon, PeopleIcon, TagIcon, TargetIcon } from "@/components/icons";
 import { RangeMenu } from "@/components/range-menu";
-import { IconTile } from "@/components/icon-tile";
+import { PageHeader } from "@/components/shell/page-header";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { dimensionLabel } from "@/lib/dashboard/labels";
 import { formatCount } from "@/lib/format";
@@ -53,33 +53,26 @@ export default async function GoalPage({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <Link href={hrefWith(`/dashboard/${site.id}/goals`, keep, {})} className="mb-4 inline-flex items-center gap-1 rounded-lg text-sm text-muted transition-colors hover:text-ink">
+      <Link href={hrefWith(`/dashboard/${site.id}/goals`, keep, {})} className="mb-3 inline-flex items-center gap-1 rounded-lg text-sm text-muted transition-colors hover:text-ink">
         ← All goals
       </Link>
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-3">
-            <IconTile tone="green">{goal.kind === "page" ? <FileIcon /> : <BoltIcon />}</IconTile>
-            <div className="min-w-0">
-              <h1 className="truncate font-display text-[1.6rem] font-semibold leading-tight tracking-tight">{goal.name}</h1>
-              <p className="font-mono text-xs text-muted">
-                {goal.kind === "page" ? "Visits page " : "Sends event "}
-                {goal.match}
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={hrefWith(`/dashboard/${site.id}/visitors`, keep, { goal: goal.id })}
-            className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-sm font-medium transition-colors hover:bg-subtle [&>svg]:size-[14px]"
-          >
-            <PeopleIcon />
-            Converted visitors
-          </Link>
-          <RangeMenu range={range} basePath={basePath} params={query} />
-        </div>
-      </header>
+      <PageHeader
+        title={goal.name}
+        actions={
+          <>
+            <Link href={hrefWith(`/dashboard/${site.id}/visitors`, keep, { goal: goal.id })} className="btn h-9 gap-2 !px-3 [&>svg]:size-[15px] [&>svg]:text-muted">
+              <PeopleIcon />
+              Converted visitors
+            </Link>
+            <RangeMenu range={range} basePath={basePath} params={query} />
+          </>
+        }
+      >
+        <span className="inline-flex items-center gap-1.5 [&>svg]:size-[14px]">
+          {goal.kind === "page" ? <FileIcon /> : <BoltIcon />}
+          {goal.kind === "page" ? "Visits page" : "Sends event"} <code className="font-mono text-[0.8125rem] text-ink">{goal.match}</code>
+        </span>
+      </PageHeader>
       {error || !report ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : (
@@ -95,24 +88,24 @@ export default async function GoalPage({ params, searchParams }: { params: Promi
             timeZone={site.timezone}
           />
           <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
-            <Card title="Sources" icon={<LinkIcon />} tone="red" hint="Visits that converted, under the source of their first page view. Rate is out of all visits from that source.">
-              <BarList rows={rated(report.sources)} keyLabel="Source" emptyLabel="Direct / none" countLabel="Conv." rateLabel="Rate" tone="red" mark={(k) => dimensionMark("source", k, { remote })} />
+            <Card title="Sources" icon={<LinkIcon />} hint="Visits that converted, under the source of their first page view. Rate is out of all visits from that source.">
+              <BarList rows={rated(report.sources)} keyLabel="Source" emptyLabel="Direct / none" countLabel="Conv." rateLabel="Rate" mark={(k) => dimensionMark("source", k, { remote })} />
             </Card>
-            <Card title={goal.kind === "page" ? "Matching pages" : "Sent from"} icon={<FileIcon />} tone="blue" hint={goal.kind === "page" ? "The pages that matched the goal's pattern." : "The pages the event was sent from."}>
-              <BarList rows={bars(report.pages)} keyLabel="Page" emptyLabel="(unknown)" countLabel="Conv." tone="blue" />
+            <Card title={goal.kind === "page" ? "Matching pages" : "Sent from"} icon={<FileIcon />} hint={goal.kind === "page" ? "The pages that matched the goal's pattern." : "The pages the event was sent from."}>
+              <BarList rows={bars(report.pages)} keyLabel="Page" emptyLabel="(unknown)" countLabel="Conv." />
             </Card>
-            <Card title="Countries" icon={<GlobeIcon />} tone="teal" hint="Rate is out of all visitors from that country.">
-              <BarList rows={rated(report.countries)} keyLabel="Country" emptyLabel="(unknown)" countLabel="Conv." rateLabel="Rate" tone="teal" label={(k) => dimensionLabel("country", k)} mark={(k) => dimensionMark("country", k, { remote })} />
+            <Card title="Countries" icon={<GlobeIcon />} hint="Rate is out of all visitors from that country.">
+              <BarList rows={rated(report.countries)} keyLabel="Country" emptyLabel="(unknown)" countLabel="Conv." rateLabel="Rate" label={(k) => dimensionLabel("country", k)} mark={(k) => dimensionMark("country", k, { remote })} />
             </Card>
-            <Card title="Devices" icon={<MonitorIcon />} tone="purple" hint="Rate is out of all visitors on that device.">
-              <BarList rows={rated(report.devices)} keyLabel="Device" emptyLabel="(unknown)" countLabel="Conv." rateLabel="Rate" tone="purple" label={(k) => dimensionLabel("device", k)} mark={(k) => dimensionMark("device", k, { remote })} />
+            <Card title="Devices" icon={<MonitorIcon />} hint="Rate is out of all visitors on that device.">
+              <BarList rows={rated(report.devices)} keyLabel="Device" emptyLabel="(unknown)" countLabel="Conv." rateLabel="Rate" label={(k) => dimensionLabel("device", k)} mark={(k) => dimensionMark("device", k, { remote })} />
             </Card>
           </div>
           {report.properties && (
             <Card
               title="Properties"
               icon={<TagIcon />}
-              tone="orange"
+             
               hint={`Conversions by the value of one property sent with ${goal.match}.`}
               tabs={report.properties.keys.map((k) => ({ label: k, href: hrefWith(basePath, query, { prop: k }), active: k === report.properties!.selected }))}
             >
@@ -128,7 +121,7 @@ export default async function GoalPage({ params, searchParams }: { params: Promi
                       {report.properties.selected}
                     </p>
                   )}
-                  <BarList rows={bars(report.properties.rows)} keyLabel="Value" emptyLabel="(not set)" countLabel="Conv." tone="orange" />
+                  <BarList rows={bars(report.properties.rows)} keyLabel="Value" emptyLabel="(not set)" countLabel="Conv." />
                 </>
               )}
             </Card>
