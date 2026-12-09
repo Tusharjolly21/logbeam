@@ -170,11 +170,14 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
     if (isSpamReferrer(referrerHost)) continue;
     // One name per source ("www.google.co.in" -> "google.com", Android app ids -> their site).
     const referrer = canonicalReferrerHost(referrerHost);
+    // Product mode uses the id the script keeps in the browser. A tag still installed without data-mode="product"
+    // (the site was switched to Product mode later) sends none: those visits are counted with the cookieless daily
+    // id, as in Private mode, instead of being lost. An identify without an id has nothing to link, so it is skipped.
+    if (site.mode === "product" && !e.anonymous_id && e.type === "identify") continue;
     const visitor =
-      site.mode === "private"
-        ? await privateVisitorId(deps.hashSecret, site.id, ip, ua, now, site.timezone)
-        : (e.anonymous_id ?? "");
-    if (site.mode === "product" && !visitor) return json(400, { error: "anonymous_id_required" }, headers);
+      site.mode === "product" && e.anonymous_id
+        ? e.anonymous_id
+        : await privateVisitorId(deps.hashSecret, site.id, ip, ua, now, site.timezone);
     rows.push({
       event_id: e.event_id,
       site_id: site.id,
