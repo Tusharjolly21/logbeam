@@ -59,7 +59,7 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
           title="People"
           icon={<PersonIcon />}
           tone="teal"
-          hint={nobodyYet ? undefined : `Signed-in users of ${site.domain}, most recently active first, times in ${site.timezone}. Each person joins every device they signed in on, so visits before sign-in and on other devices count as theirs.`}
+          hint={nobodyYet ? undefined : `Most recently active first. Once someone signs in on a phone or laptop, their visits on it count as theirs, including the ones before they signed in. Times in ${site.timezone}.`}
         >
           {!nobodyYet && (
             <form action={basePath} className="mt-3 flex max-w-md items-center gap-2" role="search">

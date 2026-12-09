@@ -1,5 +1,6 @@
 "use client";
 
+import { pageLabel } from "@/lib/journeys/page-label";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { formatCount } from "@/lib/format";
@@ -286,7 +287,7 @@ function ActivePages({
                     className="relative block truncate px-2.5 leading-8"
                     title={p.path}
                   >
-                    {p.path || "/"}
+                    {pageLabel(p.path || "/")}
                   </span>
                 </div>
                 <span className="tabular w-10 text-right font-medium">
@@ -364,25 +365,25 @@ function Feed({
                     style={{
                       background: `hsl(${visitorHue(e.visitor)} 65% 55%)`,
                     }}
-                    title={`Visitor ${e.visitor}`}
+                    title={e.visitor}
                     aria-hidden
                   />
                   <div className="min-w-0 flex-1">
                     <p className="truncate">
                       <span className="text-muted">{verb} </span>
-                      {e.type === "event" ? (
-                        <span className="rounded bg-accent/10 px-1 py-px font-mono text-xs text-accent">
+                      {e.type === "event" && target ? (
+                        <span className="rounded bg-[var(--surface-0)] px-1.5 py-px font-mono text-xs text-ink">
                           {target}
                         </span>
                       ) : (
                         <span className="font-medium">{target}</span>
                       )}
                       {e.type === "event" && e.path && (
-                        <span className="text-muted"> on {e.path}</span>
+                        <span className="text-muted"> on {pageLabel(e.path)}</span>
                       )}
                     </p>
                     <p className="truncate text-xs text-muted">
-                      Visitor {e.visitor}
+                      {e.visitor}
                       {details && ` · ${details}`}
                       {e.referrer && ` · from ${e.referrer}`}
                     </p>

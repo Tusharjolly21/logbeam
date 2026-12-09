@@ -29,8 +29,8 @@ export function fillMinutes(now: Date, rows: MinuteBucket[]): MinuteBucket[] {
   });
 }
 
-/** Visitor ids are hashes; eight characters are enough to tell visitors apart on screen. */
-export const visitorLabel = (visitorId: string) => visitorId.slice(0, 8);
+/** The same "Visitor 1845" name the Visitors page shows, so one person reads the same everywhere. */
+export { visitorLabel } from "../journeys/label";
 
 export function clampLimit(value: number | undefined, fallback: number, max: number): number {
   if (value === undefined || !Number.isFinite(value)) return fallback;

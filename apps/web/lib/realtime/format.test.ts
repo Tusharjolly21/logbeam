@@ -16,12 +16,14 @@ describe("realtime formatting", () => {
 
   it("describes page views and custom events", () => {
     expect(describeEvent(base)).toEqual({ verb: "Viewed", target: "/pricing" });
-    expect(describeEvent({ ...base, path: "" })).toEqual({ verb: "Viewed", target: "/" });
-    expect(describeEvent({ ...base, type: "event", name: "signup_completed" })).toEqual({ verb: "Event", target: "signup_completed" });
+    expect(describeEvent({ ...base, path: "" })).toEqual({ verb: "Viewed", target: "Home page" });
+    expect(describeEvent({ ...base, type: "event", name: "signup_completed" })).toEqual({ verb: "Did", target: "signup_completed" });
+    expect(describeEvent({ ...base, type: "event", name: "outbound_click" })).toEqual({ verb: "Clicked a link to another site", target: "" });
+    expect(describeEvent({ ...base, type: "event", name: "file_download" })).toEqual({ verb: "Downloaded a file", target: "" });
   });
 
   it("joins known visitor details", () => {
-    expect(visitorDetails(base)).toBe("DE · Safari · mobile");
+    expect(visitorDetails(base)).toBe("Germany · Safari · Mobile");
     expect(visitorDetails({ country: "", browser: "Chrome", device: "" })).toBe("Chrome");
   });
 

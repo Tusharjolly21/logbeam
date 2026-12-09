@@ -18,7 +18,7 @@ export interface LiveEvent {
   country: string;
   device: string;
   browser: string;
-  /** Short stable label for the visitor (a prefix of the rotating, hashed visitor id). */
+  /** Short stable name for the visitor, like "Visitor 1845" (from the rotating, hashed visitor id). */
   visitor: string;
 }
 

@@ -31,7 +31,7 @@ export function RevenueSummaryCard({ summary, previous }: { summary: RevenueSumm
       </KpiStrip>
       {summary.otherCurrencyEvents > 0 && (
         <p className="mt-3 px-1 text-xs text-muted">
-          {formatCount(summary.otherCurrencyEvents)} purchases or refunds in other currencies are not in these numbers. LogBeam does not convert currencies.
+          {summary.otherCurrencyEvents === 1 ? "1 sale or refund" : `${formatCount(summary.otherCurrencyEvents)} sales or refunds`} in another currency {summary.otherCurrencyEvents === 1 ? "is" : "are"} left out of these totals, because LogBeam does not convert currencies.
         </p>
       )}
     </section>

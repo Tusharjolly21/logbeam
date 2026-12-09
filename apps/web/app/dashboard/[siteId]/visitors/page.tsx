@@ -88,8 +88,8 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
   ];
   const hint =
     view === "sessions"
-      ? `Newest first, times in ${site.timezone}. A session is a visitor's activity with no gap over 30 minutes, within one day. Open one to see its steps.`
-      : `${goal ? `Visitors who completed ${goal.name} in this period, with all of their activity. ` : ""}${VISITOR_SORT_HINTS[sort]}, times in ${site.timezone}. In Private mode a visitor is one person on one day, because ids rotate at midnight in the site's time zone; in Product mode a visitor keeps their id across days.`;
+      ? `Newest first. A session is one sitting: everything a visitor did until they left for more than 30 minutes. Open one to see each step. Times in ${site.timezone}.`
+      : `${goal ? `Visitors who completed ${goal.name} in this period, with all of their activity. ` : ""}${VISITOR_SORT_HINTS[sort]}. ${site.mode === "product" ? "A visitor who comes back on another day is the same visitor." : "To keep visitors anonymous, someone who comes back on another day counts as a new visitor."} Times in ${site.timezone}.`;
 
   return (
     <>
