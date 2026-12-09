@@ -39,6 +39,11 @@ export function scriptUrl(env: Env = process.env): string {
   return env.LOGBEAM_SCRIPT_URL || "https://cdn.logbeam.io/script.js";
 }
 
+/** Where the script sends events (its origin, without the /v1/events path); override for self-hosting. */
+export function collectorUrl(env: Env = process.env): string {
+  return env.LOGBEAM_COLLECTOR_URL || "https://collect.logbeam.io";
+}
+
 /** An optional add-on, served next to the script (vitals.js or scroll.js in the same folder). */
 export function addonScriptUrl(name: "vitals" | "scroll", env: Env = process.env): string {
   return scriptUrl(env).replace(/[^/]*$/, `${name}.js`);

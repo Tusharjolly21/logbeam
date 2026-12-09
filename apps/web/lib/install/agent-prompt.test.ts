@@ -7,6 +7,8 @@ const base = {
   snippet: installSnippet({ publicKey: "lb_live_abc", mode: "private" }, "https://cdn.logbeam.io/script.js"),
   addons: [],
   docsUrl: "https://logbeam.io/docs",
+  hosts: { script: "https://cdn.logbeam.io", events: "https://collect.logbeam.io" },
+  origins: ["https://nexus-ui.com", "https://www.nexus-ui.com"],
 } as const;
 
 describe("agentInstallPrompt", () => {
@@ -46,6 +48,30 @@ describe("agentInstallPrompt", () => {
     const prompt = agentInstallPrompt(base);
     expect(prompt).not.toMatch(/npm install|@logbeam\/script/);
     expect(prompt).toContain("Don't install a package");
+  });
+});
+
+describe("agentInstallPrompt, lessons from a real run", () => {
+  const prompt = agentInstallPrompt(base);
+
+  it("names both hosts a Content Security Policy must allow, so the agent need not guess the event host", () => {
+    expect(prompt).toContain("Content Security Policy");
+    expect(prompt).toContain("add https://cdn.logbeam.io to script-src and https://collect.logbeam.io to connect-src");
+  });
+
+  it("says localhost is refused on purpose and which origins are accepted", () => {
+    expect(prompt).toContain("only accepts events from https://nexus-ui.com and https://www.nexus-ui.com");
+    expect(prompt).toContain("localhost are refused on purpose");
+  });
+
+  it("asks the agent to decide and report instead of asking, and not to push on its own", () => {
+    expect(prompt).toContain("Don't ask me questions");
+    expect(prompt).toContain("don't commit or push unless I ask");
+  });
+
+  it("reads naturally with one origin or several", () => {
+    expect(agentInstallPrompt({ ...base, origins: ["https://a.com"] })).toContain("only accepts events from https://a.com,");
+    expect(agentInstallPrompt({ ...base, origins: ["https://a.com", "https://b.com", "https://c.com"] })).toContain("from https://a.com, https://b.com and https://c.com,");
   });
 });
 

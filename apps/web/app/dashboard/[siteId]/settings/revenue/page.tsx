@@ -1,4 +1,5 @@
 import { REVENUE_PROVIDERS } from "@logbeam/sites";
+import { collectorUrl } from "@/lib/sites-core";
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-chip";
 import { Notice } from "@/components/card";
@@ -25,12 +26,12 @@ export default async function RevenueSettingsPage({ params }: { params: Promise<
   const canEdit = workspace.role !== "viewer";
   const keyStatus = await revenueKeys().status(workspace.id, site.id);
   const revenueKey = keyStatus.ok && keyStatus.value ? { prefix: keyStatus.value.prefix, createdAt: keyStatus.value.createdAt.toISOString() } : null;
-  const collectorUrl = process.env.LOGBEAM_COLLECTOR_URL || "https://collect.logbeam.io";
+  const collector = collectorUrl();
   const webhookService = revenueWebhooks();
   const connections = webhookService ? await webhookService.list(workspace.id, site.id) : null;
   const endpointFor = (provider: (typeof REVENUE_PROVIDERS)[number]): WebhookEndpoint | null => {
     const hit = connections?.ok ? connections.value.find((c) => c.provider === provider) : undefined;
-    return hit ? { url: `${collectorUrl}/v1/webhooks/${provider}/${hit.webhookId}`, hasSecret: hit.hasSecret } : null;
+    return hit ? { url: `${collector}/v1/webhooks/${provider}/${hit.webhookId}`, hasSecret: hit.hasSecret } : null;
   };
 
   const section = "card p-5 sm:p-6";
@@ -51,7 +52,7 @@ export default async function RevenueSettingsPage({ params }: { params: Promise<
         <div className="mt-2">
           <CodeBlock
             label="curl"
-            text={`curl -X POST ${collectorUrl}/v1/revenue \\
+            text={`curl -X POST ${collector}/v1/revenue \\
   -H "Authorization: Bearer $LOGBEAM_REVENUE_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"events":[{

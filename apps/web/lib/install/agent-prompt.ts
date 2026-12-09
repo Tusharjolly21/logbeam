@@ -3,6 +3,10 @@
  * the tracking script in the right place for the project's framework. It is self-contained (the tag, where it goes,
  * what not to touch) so it works in any agent, with or without web access. The npm package is not published yet, so
  * it always uses the script tag from the CDN.
+ *
+ * Shaped by a real run in Claude Code: it names the hosts a Content Security Policy must allow (the agent otherwise
+ * has to break "change nothing else" and sniff the event host), says localhost is refused on purpose, and asks the
+ * agent to decide and report instead of asking questions.
  */
 
 export type InstallAddon = "vitals" | "scroll";
@@ -18,6 +22,10 @@ export interface AgentPromptInput {
   addons: readonly { name: InstallAddon; src: string }[];
   /** The public install guides, "https://logbeam.io/docs". */
   docsUrl: string;
+  /** Origins a Content Security Policy must allow: where the script loads from, and where it sends events. */
+  hosts: { script: string; events: string };
+  /** Origins the collector accepts events from, "https://example.com" (the site's allowed origins). */
+  origins: readonly string[];
 }
 
 /** Where the tag goes, by framework: the part an agent would otherwise have to guess. */
@@ -28,12 +36,18 @@ const PLACES = [
   "Anything else: the one layout or template every page uses.",
 ] as const;
 
+/** "https://a.com and https://www.a.com", or "https://a.com, https://b.com and https://c.com". */
+function listOrigins(origins: readonly string[]): string {
+  if (origins.length <= 1) return origins[0] ?? "your site's own domain";
+  return `${origins.slice(0, -1).join(", ")} and ${origins[origins.length - 1]}`;
+}
+
 export function addonTag(src: string): string {
   return `<script defer src="${src}"></script>`;
 }
 
 /** The prompt, as plain text with line breaks, ready to paste. */
-export function agentInstallPrompt({ domain, snippet, addons, docsUrl }: AgentPromptInput): string {
+export function agentInstallPrompt({ domain, snippet, addons, docsUrl, hosts, origins }: AgentPromptInput): string {
   const tags = [snippet, ...addons.map((a) => addonTag(a.src))];
   const lines = [
     `Add LogBeam analytics to this project (the website ${domain}).`,
@@ -45,12 +59,18 @@ export function agentInstallPrompt({ domain, snippet, addons, docsUrl }: AgentPr
     "Where it goes:",
     ...PLACES.map((p) => `- ${p}`),
     "",
+    `If the site sets a Content Security Policy (a header, middleware or <meta> tag), allow LogBeam there too: add ${hosts.script} to script-src and ${hosts.events} to connect-src. Leave the rest of the policy as it is.`,
+    "",
     "Rules:",
+    "- Don't ask me questions unless something truly blocks you. Pick the sensible option and tell me what you chose.",
     "- Keep every attribute exactly as written. Don't install a package for this.",
     "- Don't add cookies, a consent banner or router code: page views on client-side navigation are counted automatically.",
-    "- Don't change anything else.",
+    "- If the site already skips its other analytics for some visits (an opt-out), skip LogBeam the same way.",
+    "- Don't change anything else, and don't commit or push unless I ask.",
     "",
-    `When you're done, tell me which file you changed. Guides: ${docsUrl}`,
+    `Checking it: LogBeam only accepts events from ${listOrigins(origins)}, so events from localhost are refused on purpose. Locally, just check that the script loads without errors; visits count once the change is live on ${domain}.`,
+    "",
+    `When you're done, tell me which files you changed. Guides: ${docsUrl}`,
   ];
   return lines.join("\n");
 }

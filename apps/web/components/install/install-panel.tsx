@@ -248,6 +248,9 @@ export interface InstallPanelProps {
   addonSrc: Record<InstallAddon, string>;
   /** The public install guides, named at the end of the prompt. */
   docsUrl: string;
+  /** Origins a Content Security Policy must allow, and origins events are accepted from: both named in the prompt. */
+  hosts: { script: string; events: string };
+  origins: readonly string[];
   initialStatus: InstallStatus | null;
   compact?: boolean;
   moreHref?: string;
@@ -255,7 +258,7 @@ export interface InstallPanelProps {
 }
 
 /** The Install section with its state: chosen add-ons, the prompt they make, and the live first-event check. */
-export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, addonSrc, docsUrl, initialStatus, compact, moreHref, doneHref }: InstallPanelProps) {
+export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, addonSrc, docsUrl, hosts, origins, initialStatus, compact, moreHref, doneHref }: InstallPanelProps) {
   const [addons, setAddons] = useState<Record<InstallAddon, boolean>>({ vitals: false, scroll: false });
   const { vitals, scroll } = addons;
   const prompt = useMemo(
@@ -265,8 +268,10 @@ export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, ad
         snippet,
         addons: INSTALL_ADDONS.filter((a) => ({ vitals, scroll })[a]).map((name) => ({ name, src: addonSrc[name] })),
         docsUrl,
+        hosts,
+        origins,
       }),
-    [domain, snippet, docsUrl, addonSrc, vitals, scroll],
+    [domain, snippet, docsUrl, hosts, origins, addonSrc, vitals, scroll],
   );
   const tags = [snippet, ...INSTALL_ADDONS.filter((a) => addons[a]).map((a) => addonTag(addonSrc[a]))].join("\n");
   const status = useInstallStatus(siteId, initialStatus);

@@ -358,7 +358,7 @@ logbeam("reset");                                       // forget ids, for examp
     icon: "check",
     title: "Check that it works",
     blocks: [
-      p("Open the site's settings in LogBeam. Under the snippet, a live check says **Waiting for the first event**. Open your site in a browser: within a few seconds the check turns green and says **Receiving events**."),
+      p("Open the site's setup page in LogBeam (the **Finish setup** label at the top). Step 3 says **Waiting** until the first visit. Open your site in a browser: within a few seconds it turns green and says **Live**."),
       p("If it keeps waiting:"),
       {
         kind: "list",
@@ -367,6 +367,7 @@ logbeam("reset");                                       // forget ids, for examp
           "**Do Not Track is on** in your browser. The script sends nothing then. Turn it off to test, or add `data-dnt=\"false\"` if your policy allows it.",
           "**Consent is required** (`data-consent=\"required\"`) and has not been granted yet.",
           "**An ad blocker** blocks the script or the events. Serving them from your own domain with `data-endpoint` avoids most of these.",
+          "**A Content Security Policy blocks it.** If your site sends one, add `https://cdn.logbeam.io` to `script-src` and `https://collect.logbeam.io` to `connect-src`.",
         ],
       },
     ],
