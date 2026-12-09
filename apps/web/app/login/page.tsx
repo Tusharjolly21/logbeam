@@ -4,12 +4,13 @@ import { Notice } from "@/components/card";
 import { currentUser } from "@/lib/auth";
 import { signupEnabled } from "@/lib/auth-core";
 import { safeNextPath } from "@/lib/teams-core";
+import { authMetadata } from "@/lib/marketing/seo";
 import { AuthCard } from "../auth-card";
 import { AuthForm } from "./login-form";
 import { EnterIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Log in · LogBeam" };
+export const metadata = authMetadata({ path: "/login", title: "Log in", description: "Log in to LogBeam to see your web and product analytics." });
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; email?: string; deleted?: string }> }) {
   const { next: rawNext, email, deleted } = await searchParams;

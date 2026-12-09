@@ -1,8 +1,13 @@
 import type { Metadata, MetadataRoute } from "next";
 import type { PlanCatalog } from "@logbeam/billing";
-import type { LegalDoc } from "../legal/content";
+import { LEGAL_EMAIL, type LegalDoc } from "../legal/content";
+import { MANIFEST_ICONS } from "../brand/files";
 import { siteUrl } from "../site-metadata";
 import { SOURCE_PUBLIC } from "./content";
+import { PRIVATE_PATHS, PUBLIC_UNDER_PRIVATE } from "./crawl-rules";
+import { publicPages } from "./public-pages";
+
+export { PRIVATE_PATHS, PUBLIC_UNDER_PRIVATE };
 
 type Env = Record<string, string | undefined>;
 
@@ -12,8 +17,8 @@ export const HOME_DESCRIPTION =
   " with a script under 2 KB and no cookies. Realtime, goals, funnels, revenue attribution for Stripe, Dodo Payments and Polar, AI crawler tracking and an MCP server for your AI assistant.";
 
 /**
- * The home page and the legal pages are the only pages search engines should index: everything else is
- * behind a sign-in (the layout sets `index: false` for those).
+ * The home page is indexed with its own title; every other public page is listed in public-pages.ts. The rest
+ * of the app is behind a sign-in (the layout sets `index: false` for those).
  */
 export function homeMetadata(): Metadata {
   return {
@@ -38,24 +43,56 @@ export function legalMetadata(doc: Pick<LegalDoc, "path" | "title" | "lead">): M
   };
 }
 
-/** schema.org SoftwareApplication for rich results, with one Offer per monthly price. */
-export function homeJsonLd(env: Env, catalog: PlanCatalog): Record<string, unknown> {
-  const url = siteUrl(env).origin;
+/** Sign-up and log-in: indexed so a search for "LogBeam sign up" or "LogBeam login" lands on the right page. */
+export function authMetadata(page: { path: "/signup" | "/login"; title: string; description: string }): Metadata {
+  const title = `${page.title} · LogBeam`;
   return {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: "LogBeam",
-    url,
-    applicationCategory: "BusinessApplication",
-    operatingSystem: "Web",
-    description: HOME_DESCRIPTION,
-    offers: catalog.plans.map((p) => ({
-      "@type": "Offer",
-      name: `${p.name} events a month`,
-      price: (p.priceCents.month / 100).toFixed(2),
-      priceCurrency: "USD",
-    })),
+    title: { absolute: title },
+    description: page.description,
+    alternates: { canonical: page.path },
+    robots: { index: true, follow: true },
+    openGraph: { type: "website", siteName: "LogBeam", title, description: page.description, url: page.path },
   };
+}
+
+/**
+ * schema.org data for the home page, as one graph: the company behind the site, the site itself, the product
+ * with one Offer per monthly price, and the FAQ shown on the page (the questions must match what is visible).
+ */
+export function homeJsonLd(env: Env, catalog: PlanCatalog, faq: readonly { q: string; a: string }[] = []): Record<string, unknown> {
+  const url = siteUrl(env).origin;
+  const org = `${url}/#organization`;
+  const logo = MANIFEST_ICONS.find((i) => i.sizes === "512x512" && i.purpose === "any")!;
+  const graph: Record<string, unknown>[] = [
+    { "@type": "Organization", "@id": org, name: "LogBeam", url, email: LEGAL_EMAIL, logo: { "@type": "ImageObject", url: `${url}${logo.src}`, width: 512, height: 512 } },
+    { "@type": "WebSite", "@id": `${url}/#website`, name: "LogBeam", url, inLanguage: "en", publisher: { "@id": org } },
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${url}/#software`,
+      name: "LogBeam",
+      url,
+      applicationCategory: "BusinessApplication",
+      applicationSubCategory: "Web analytics",
+      operatingSystem: "Web",
+      description: HOME_DESCRIPTION,
+      publisher: { "@id": org },
+      offers: catalog.plans.map((p) => ({
+        "@type": "Offer",
+        name: `${p.name} events a month`,
+        price: (p.priceCents.month / 100).toFixed(2),
+        priceCurrency: "USD",
+        url: `${url}/#pricing`,
+      })),
+    },
+  ];
+  if (faq.length > 0) {
+    graph.push({
+      "@type": "FAQPage",
+      "@id": `${url}/#faq`,
+      mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    });
+  }
+  return { "@context": "https://schema.org", "@graph": graph };
 }
 
 /** JSON for a <script type="application/ld+json">, with "<" escaped so no value can close the tag. */
@@ -63,31 +100,17 @@ export function jsonLdScript(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
-/** Paths crawlers may not fetch: the app, its API and one-off links from emails. */
-export const PRIVATE_PATHS = [
-  "/api/",
-  "/dashboard",
-  "/settings",
-  "/billing",
-  "/sites",
-  "/share",
-  "/invite",
-  "/unsubscribe",
-  "/verify-email",
-  "/reset-password",
-] as const;
-
 export function robots(env: Env): MetadataRoute.Robots {
   const base = siteUrl(env).origin;
-  return { rules: [{ userAgent: "*", allow: "/", disallow: [...PRIVATE_PATHS] }], sitemap: `${base}/sitemap.xml`, host: base };
+  return { rules: [{ userAgent: "*", allow: [...PUBLIC_UNDER_PRIVATE], disallow: [...PRIVATE_PATHS] }], sitemap: `${base}/sitemap.xml`, host: base };
 }
 
 export function sitemap(env: Env): MetadataRoute.Sitemap {
   const base = siteUrl(env).origin;
-  // The home page and the legal pages: sign-in and sign-up pages are not indexed (see homeMetadata).
-  return [
-    { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
-    { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.3 },
-    { url: `${base}/terms`, changeFrequency: "yearly", priority: 0.3 },
-  ];
+  return publicPages().map((p) => ({
+    url: `${base}${p.path}`,
+    changeFrequency: p.changeFrequency,
+    priority: p.priority,
+    ...(p.lastModified ? { lastModified: p.lastModified } : {}),
+  }));
 }

@@ -3,12 +3,17 @@ import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { signupEnabled } from "@/lib/auth-core";
 import { turnstileConfig } from "@/lib/turnstile";
+import { authMetadata } from "@/lib/marketing/seo";
 import { AuthCard } from "../auth-card";
 import { AuthForm } from "../login/login-form";
 import { PersonIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Sign up · LogBeam" };
+export const metadata = authMetadata({
+  path: "/signup",
+  title: "Sign up",
+  description: "Create a LogBeam account: privacy-friendly analytics with a script under 2 KB. Free trial, no card needed.",
+});
 
 export default async function SignupPage() {
   if (!signupEnabled()) notFound();

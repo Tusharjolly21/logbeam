@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { FAQ, NAV } from "./content";
 import { HERO_RANGES, heroData, type HeroRange } from "./demo";
 import { pricingView, retentionLabel } from "./pricing";
-import { homeJsonLd, homeMetadata, jsonLdScript, PRIVATE_PATHS, robots, sitemap } from "./seo";
+import { NOINDEX_SOURCES } from "./crawl-rules";
+import { llmsTxt } from "./llms";
+import { CORE_PAGES, publicPages } from "./public-pages";
+import { authMetadata, homeJsonLd, homeMetadata, jsonLdScript, PRIVATE_PATHS, robots, sitemap } from "./seo";
 
 describe("pricingView", () => {
   const view = pricingView(DEFAULT_CATALOG);
@@ -100,22 +103,74 @@ describe("SEO", () => {
     expect(meta.description?.length).toBeLessThanOrEqual(220);
   });
 
-  it("describes the product and every plan as structured data", () => {
-    const ld = homeJsonLd(env, DEFAULT_CATALOG) as { url: string; offers: { price: string }[] };
-    expect(ld.url).toBe("https://logbeam.io");
-    expect(ld.offers.map((o) => o.price)).toEqual(["9.00", "15.00", "29.00", "49.00", "79.00", "149.00"]);
+  type Node = Record<string, unknown> & { "@type": string };
+  const graph = (faq = FAQ) => (homeJsonLd(env, DEFAULT_CATALOG, faq) as { "@graph": Node[] })["@graph"];
+  const node = (type: string) => graph().find((n) => n["@type"] === type)!;
+
+  it("describes the company, the site, the product with every plan, and the FAQ as one graph", () => {
+    expect(graph().map((n) => n["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication", "FAQPage"]);
+    const app = node("SoftwareApplication") as unknown as { url: string; offers: { price: string }[]; publisher: { "@id": string } };
+    expect(app.url).toBe("https://logbeam.io");
+    expect(app.offers.map((o) => o.price)).toEqual(["9.00", "15.00", "29.00", "49.00", "79.00", "149.00"]);
+    expect(app.publisher["@id"]).toBe(node("Organization")["@id"]);
+    expect(node("Organization")).toMatchObject({ url: "https://logbeam.io", email: "hello@logbeam.io", logo: { url: "https://logbeam.io/icons/icon-512.png" } });
+  });
+
+  it("puts exactly the visible FAQ in the FAQPage, and leaves it out when there is none", () => {
+    const faq = node("FAQPage") as unknown as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
+    expect(faq.mainEntity.map((q) => [q.name, q.acceptedAnswer.text])).toEqual(FAQ.map((f) => [f.q, f.a]));
+    expect(graph([]).some((n) => n["@type"] === "FAQPage")).toBe(false);
   });
 
   it("escapes < so data can never close its script tag", () => {
     expect(jsonLdScript({ a: "</script><script>alert(1)</script>" })).not.toContain("</script>");
   });
 
-  it("keeps crawlers out of the app and points them at the sitemap", () => {
+  it("keeps crawlers out of the app, lets them reach icons, and points them at the sitemap", () => {
     const r = robots(env);
     expect(r.sitemap).toBe("https://logbeam.io/sitemap.xml");
-    expect(r.rules).toEqual([{ userAgent: "*", allow: "/", disallow: [...PRIVATE_PATHS] }]);
+    expect(r.rules).toEqual([{ userAgent: "*", allow: ["/", "/api/icons/"], disallow: [...PRIVATE_PATHS] }]);
     expect(PRIVATE_PATHS).toContain("/dashboard");
-    expect(sitemap(env).map((e) => e.url)).toEqual(["https://logbeam.io/", "https://logbeam.io/privacy", "https://logbeam.io/terms"]);
+  });
+
+  it("lets link-preview bots fetch share links, which carry noindex instead", () => {
+    for (const p of ["/share", "/recap"]) {
+      expect(PRIVATE_PATHS.some((d) => p.startsWith(d.replace(/\/$/, "")))).toBe(false);
+      expect(NOINDEX_SOURCES).toContain(`${p}/:path*`);
+    }
+  });
+
+  it("lists every public page in the sitemap, none of them private", () => {
+    expect(sitemap(env).map((e) => e.url)).toEqual(publicPages().map((p) => `https://logbeam.io${p.path}`));
+    for (const p of publicPages()) expect(PRIVATE_PATHS.some((d) => p.path.startsWith(d))).toBe(false);
+    expect(new Set(publicPages().map((p) => p.path)).size).toBe(publicPages().length);
+    expect(sitemap(env).find((e) => e.url.endsWith("/privacy"))?.lastModified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("indexes sign-up and log-in with their own canonical address", () => {
+    for (const path of ["/signup", "/login"] as const) {
+      const m = authMetadata({ path, title: "T", description: "D" });
+      expect(m).toMatchObject({ robots: { index: true, follow: true }, alternates: { canonical: path }, title: { absolute: "T · LogBeam" } });
+      expect(CORE_PAGES.some((p) => p.path === path)).toBe(true);
+    }
+  });
+});
+
+describe("llms.txt", () => {
+  const txt = llmsTxt({ LOGBEAM_APP_URL: "https://logbeam.io" }, DEFAULT_CATALOG);
+
+  it("is Markdown with a title, a summary quote and a link for every public page", () => {
+    expect(txt.startsWith("# LogBeam\n\n> ")).toBe(true);
+    for (const p of publicPages()) expect(txt).toContain(`](https://logbeam.io${p.path})`);
+  });
+
+  it("lists every plan's price from the catalog and every FAQ answer", () => {
+    expect(txt).toContain("- 300K events a month: $9 a month");
+    for (const f of FAQ) expect(txt).toContain(f.a);
+  });
+
+  it("makes no open-source claim while the source is private", () => {
+    expect(txt.toLowerCase()).not.toMatch(/open source|self-host|mit license|github/);
   });
 });
 
