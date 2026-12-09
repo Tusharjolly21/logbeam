@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MANIFEST_ICONS } from "./brand/files";
 import { siteManifest, siteMetadata, siteUrl } from "./site-metadata";
@@ -15,6 +16,15 @@ describe("siteMetadata", () => {
     const m = siteMetadata({});
     expect(m.twitter).toMatchObject({ card: "summary_large_image" });
     expect(m.robots).toEqual({ index: false });
+  });
+});
+
+describe("production address at build time", () => {
+  it("is given to the website's build, so pages built once link to logbeam.io and not localhost", () => {
+    const deploy = readFileSync(new URL("../../../.github/workflows/deploy.yml", import.meta.url), "utf8");
+    const step = deploy.slice(deploy.indexOf("- name: Deploy website"), deploy.indexOf("- name:", deploy.indexOf("- name: Deploy website") + 1));
+    expect(step).toContain("cf:deploy");
+    expect(step).toMatch(/LOGBEAM_APP_URL: https:\/\/logbeam\.io\n/);
   });
 });
 
