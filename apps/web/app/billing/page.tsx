@@ -5,7 +5,7 @@ import { Notice } from "@/components/card";
 import { BoltIcon, CardIcon, CheckIcon, LayersIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
 import { Segmented } from "@/components/segmented";
-import type { BillingStatus } from "@logbeam/billing";
+import { isComplimentary, type BillingStatus } from "@logbeam/billing";
 import { getCurrentWorkspace, requireUser } from "@/lib/auth";
 import { billing, workspaceBilling } from "@/lib/billing";
 import { canManageBilling, changeOutcomeMessage, checkoutErrorMessage } from "@/lib/billing-actions-core";
@@ -32,6 +32,7 @@ function planSummary(s: BillingStatus, now: Date): string {
       return `Free trial (${name}), ${left}. Then ${price}, first charged ${ends}.`;
     }
     case "paid":
+      if (isComplimentary(sub)) return `${name}, free from LogBeam. Nothing to pay, and it doesn't expire.`;
       if ((sub?.status === "cancelled" || sub?.cancelAtPeriodEnd) && sub.currentPeriodEnd) return `${name}, active until ${formatDate(sub.currentPeriodEnd)}`;
       return `${name}, billed ${sub?.interval === "year" ? "yearly" : "monthly"}${sub?.currentPeriodEnd ? `, renews ${formatDate(sub.currentPeriodEnd)}` : ""}`;
     case "free":
@@ -93,27 +94,37 @@ function CurrentPlan({ status, now, canManage }: { status: BillingStatus; now: D
       <SectionTitle icon={<CardIcon />}>Current plan</SectionTitle>
       <p className="mt-1 text-sm text-muted">{planSummary(status, now)}</p>
       {upcoming && <p className="mt-1 text-sm">{upcoming}</p>}
-      <div className="mt-6 flex items-baseline justify-between gap-3">
-        <span className="text-sm font-medium">Events this month</span>
-        <span className="tabular text-sm text-muted">
-          <span className="font-display text-2xl font-semibold tracking-tight text-ink">{formatCount(usage.used)}</span> / {formatCount(usage.limit)}
-        </span>
-      </div>
-      <div
-        className="relative mt-3 h-2.5 overflow-hidden rounded-full bg-surface-0 ring-1 ring-inset ring-line"
-        role="meter"
-        aria-label="Events used this month"
-        aria-valuemin={0}
-        aria-valuemax={usage.hardCap}
-        aria-valuenow={usage.used}
-      >
-        {/* The track spans 0 to 120% (the hard cap); the tick marks 100% of the plan. */}
-        <div className="anim-bar absolute inset-y-0 left-0 rounded-full" style={{ width: `${(pct / 120) * 100}%`, background: usage.level === "ok" ? "var(--beam)" : barColor }} />
-        <div className="absolute inset-y-0 w-px bg-ink/40" style={{ left: `${(100 / 120) * 100}%` }} />
-      </div>
-      <p className="mt-3 text-xs leading-relaxed text-muted">
-        Resets {formatDate(status.period.end)}. Collection continues to {formatCount(usage.hardCap)} (120% of the plan), then pauses.
-      </p>
+      {usage.limit === 0 ? (
+        // No plan yet: a meter against 0 would read "190 / 0, continues to 0". Just the count.
+        <div className="mt-6 flex items-baseline justify-between gap-3">
+          <span className="text-sm font-medium">Events this month</span>
+          <span className="tabular font-display text-2xl font-semibold tracking-tight text-ink">{formatCount(usage.used)}</span>
+        </div>
+      ) : (
+        <>
+          <div className="mt-6 flex items-baseline justify-between gap-3">
+            <span className="text-sm font-medium">Events this month</span>
+            <span className="tabular text-sm text-muted">
+              <span className="font-display text-2xl font-semibold tracking-tight text-ink">{formatCount(usage.used)}</span> / {formatCount(usage.limit)}
+            </span>
+          </div>
+          <div
+            className="relative mt-3 h-2.5 overflow-hidden rounded-full bg-surface-0 ring-1 ring-inset ring-line"
+            role="meter"
+            aria-label="Events used this month"
+            aria-valuemin={0}
+            aria-valuemax={usage.hardCap}
+            aria-valuenow={usage.used}
+          >
+            {/* The track spans 0 to 120% (the hard cap); the tick marks 100% of the plan. */}
+            <div className="anim-bar absolute inset-y-0 left-0 rounded-full" style={{ width: `${(pct / 120) * 100}%`, background: usage.level === "ok" ? "var(--beam)" : barColor }} />
+            <div className="absolute inset-y-0 w-px bg-ink/40" style={{ left: `${(100 / 120) * 100}%` }} />
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-muted">
+            Resets {formatDate(status.period.end)}. Collection continues to {formatCount(usage.hardCap)} (120% of the plan), then pauses.
+          </p>
+        </>
+      )}
       {notice && (
         <p className="mt-4 text-sm">
           <span className="font-medium">{notice.title}.</span> <span className="text-muted">{notice.body}</span>

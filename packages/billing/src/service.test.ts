@@ -5,6 +5,7 @@ import { createFixedUsage, createMemoryBillingStore } from "./memory-store";
 import { DEFAULT_CATALOG } from "./plans";
 import { ProviderConflictError, type ChangePlanRequest, type PaymentProvider } from "./ports";
 import { createBillingService } from "./service";
+import { complimentarySubscription } from "./subscription";
 
 const DAY = 86_400_000;
 
@@ -185,6 +186,17 @@ describe("handleWebhook", () => {
     const r = await deliver(subscriptionEvent({ subscription_id: "sub_old", status: "expired" }, "subscription.expired", at(1000)), "msg_2");
     expect(r).toEqual({ ok: true, value: "superseded" });
     expect(await store.getSubscription("w1")).toMatchObject({ providerSubscriptionId: "sub_new", status: "active" });
+  });
+
+  it("keeps a complimentary plan when an older, cancelled subscription ends; a new paid one replaces it", async () => {
+    const { deliver, store } = setup();
+    await store.saveIfNewer(complimentarySubscription("w1", "20m", NOW));
+    const ended = await deliver(subscriptionEvent({ subscription_id: "sub_old", status: "expired" }, "subscription.expired", at(1000)), "msg_1");
+    expect(ended).toEqual({ ok: true, value: "superseded" });
+    expect(await store.getSubscription("w1")).toMatchObject({ provider: "logbeam", planId: "20m", status: "active" });
+    // Buying a plan from it is a subscription someone pays for: it takes over.
+    expect(await deliver(subscriptionEvent({ subscription_id: "sub_new" }, "subscription.active", at(2000)), "msg_2")).toEqual({ ok: true, value: "applied" });
+    expect(await store.getSubscription("w1")).toMatchObject({ provider: "dodo", providerSubscriptionId: "sub_new" });
   });
 
   it("records but does not apply events it cannot tie to a workspace", async () => {

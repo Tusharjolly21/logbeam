@@ -1,6 +1,6 @@
 import { classifyPlanChange, findPlan, type BillingInterval, type PlanCatalog } from "./plans";
 import { ProviderConflictError, type BillingStore, type ChangeTiming, type PaymentProvider, type UsageSource, type WebhookError } from "./ports";
-import { inCardTrial, resolveEntitlement, retentionMonthsFor, stillBilling, trialEligible, type Entitlement, type Subscription } from "./subscription";
+import { inCardTrial, isComplimentary, resolveEntitlement, retentionMonthsFor, stillBilling, trialEligible, type Entitlement, type Subscription } from "./subscription";
 import { evaluateUsage, usagePeriod, type LimitPolicy, type UsageReport } from "./usage";
 
 export type Result<T, E extends string> = { ok: true; value: T } | { ok: false; error: E };
@@ -249,6 +249,12 @@ export function createBillingService(deps: BillingDeps) {
         scheduledChange: event.scheduledChange,
         lastEventAt: event.occurredAt,
       };
+      // A complimentary plan is only replaced by a subscription someone pays for (a checkout from it), never by the
+      // ending of an older, cancelled one: that would take the free plan away.
+      if (isComplimentary(previous) && previous!.providerSubscriptionId !== event.providerSubscriptionId && !stillBilling(next)) {
+        await store.markEventProcessed(provider.name, event.eventId);
+        return { ok: true, value: "superseded" };
+      }
       // Apply before recording the id, so a crash in between leads to a harmless re-apply rather than a lost event.
       const applied = await store.saveIfNewer(next);
       await store.markEventProcessed(provider.name, event.eventId);

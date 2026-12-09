@@ -1,4 +1,4 @@
-import { classifyPlanChange, findPlan, type BillingInterval, type BillingStatus, type Plan, type PlanCatalog } from "@logbeam/billing";
+import { classifyPlanChange, findPlan, isComplimentary, type BillingInterval, type BillingStatus, type Plan, type PlanCatalog } from "@logbeam/billing";
 import { formatCount } from "./format";
 
 export type Tone = "info" | "warning" | "critical";
@@ -106,11 +106,12 @@ export function billingNotice(status: BillingStatus, now: Date): Notice | null {
 
 /**
  * Whether the workspace pays through a running subscription that can be changed in place (as opposed to
- * buying one through checkout). A cancelled plan still in its paid period must be bought again.
+ * buying one through checkout). A cancelled plan still in its paid period must be bought again. A complimentary
+ * plan has nothing to change or cancel: buying a plan replaces it.
  */
 export function canChangeInPlace(status: BillingStatus): boolean {
   const sub = status.subscription;
-  return !!sub?.provider && (sub.status === "active" || sub.status === "past_due" || sub.status === "on_hold");
+  return !!sub?.provider && !isComplimentary(sub) && (sub.status === "active" || sub.status === "past_due" || sub.status === "on_hold");
 }
 
 /** One line under "Current plan" about a downgrade waiting for the renewal. A pending cancellation is billingNotice's. */

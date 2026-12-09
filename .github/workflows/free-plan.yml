@@ -1,0 +1,46 @@
+# Gives every workspace someone owns a free plan that never ends (LogBeam's own sites, a partner, a friend).
+# Started by hand from the Actions tab. Safe to run again. A workspace that already pays through Dodo is left
+# alone. The plan shows on their Billing page as "free from LogBeam"; buying a plan there replaces it.
+#
+# Secrets: MIGRATE_DATABASE_URL (the Postgres direct address, already there for Deploy).
+# How it works: packages/billing/src/complimentary.ts.
+name: Free plan
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "The LogBeam sign-in email of the workspace owner"
+        type: string
+        required: true
+      plan:
+        description: "Plan id (300k, 1m, 2m, 5m, 10m, 20m). Empty = the largest"
+        type: string
+        default: ""
+concurrency:
+  group: free-plan
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  grant:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Give the free plan
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATE_DATABASE_URL }}
+          GRANT_EMAIL: ${{ inputs.email }}
+          GRANT_PLAN: ${{ inputs.plan }}
+        run: |
+          set -euo pipefail
+          [ -n "$DATABASE_URL" ] || { echo "::error::Add the secret MIGRATE_DATABASE_URL (the Postgres direct address, the same one Deploy uses)."; exit 1; }
+          pnpm --filter @logbeam/script exec esbuild ../billing/src/complimentary-cli.ts --bundle --platform=node --format=esm --packages=external --outfile=../billing/.complimentary.mjs --log-level=warning
+          node packages/billing/.complimentary.mjs | tee -a "$GITHUB_STEP_SUMMARY"

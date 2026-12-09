@@ -222,6 +222,7 @@ describe("plan cards and formatting", () => {
     expect(canChangeInPlace(status({ sub: { status: "past_due" } }))).toBe(true);
     expect(canChangeInPlace(status({ sub: { status: "cancelled" } }))).toBe(false);
     expect(canChangeInPlace(status({ sub: null }))).toBe(false);
+    expect(canChangeInPlace(status({ sub: { provider: "logbeam", providerSubscriptionId: "comp_w1", providerCustomerId: null } }))).toBe(false);
   });
   it("formats prices, days and the meter", () => {
     expect(formatPrice(149_000)).toBe("$1,490");

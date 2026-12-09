@@ -3,13 +3,15 @@
 #      or finds them if an earlier run made them (safe to run again; it never changes or deletes a product);
 #   2. puts DODO_API_KEY, DODO_WEBHOOK_SECRET, DODO_MODE and DODO_PRODUCTS on the logbeam-web Worker, which
 #      turns billing on (new workspaces start their trial at Dodo checkout);
-#   3. only when "enforce_limits" is ticked: LOGBEAM_BILLING=1 on logbeam-collector, so workspaces without a
-#      plan or trial stop being counted. Leave it off while testing, so live sites keep counting.
+#   3. only when "enforce_limits" is ticked: first gives every workspace that "owner_email" owns a free plan that
+#      never ends (so the founder's own sites can never stop counting), then LOGBEAM_BILLING=1 on logbeam-collector,
+#      so workspaces without a plan or trial stop being counted. Leave it off while testing, so live sites keep counting.
 #
 # Secrets (repository or "production" environment), per mode:
 #   DODO_TEST_API_KEY, DODO_TEST_WEBHOOK_SECRET   test mode (test.dodopayments.com, test cards only)
 #   DODO_LIVE_API_KEY, DODO_LIVE_WEBHOOK_SECRET   live mode (real payments)
 #   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID   already there for Deploy
+#   MIGRATE_DATABASE_URL                          already there for Deploy (only used with enforce_limits)
 # How it fits together: packages/billing/README.md ("Creating the products").
 name: Dodo setup
 on:
@@ -24,6 +26,10 @@ on:
         description: "Also stop counting events for workspaces without a plan or trial (LOGBEAM_BILLING=1 on the collector)"
         type: boolean
         default: false
+      owner_email:
+        description: "With enforce_limits: your LogBeam sign-in email. Your workspaces get a free plan first, so your own sites never stop counting"
+        type: string
+        default: ""
 concurrency:
   group: dodo-setup
   cancel-in-progress: false
@@ -111,6 +117,19 @@ jobs:
             echo "::error::Cloudflare refused the settings. Run the Deploy workflow once (Actions > Deploy > Run workflow), then run Dodo setup again."
             exit 1
           }
+
+      # Limits are never switched on before the owner's workspaces have a plan: without one they would stop counting.
+      - name: Give the owner's workspaces a free plan
+        if: inputs.enforce_limits
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATE_DATABASE_URL }}
+          GRANT_EMAIL: ${{ inputs.owner_email }}
+        run: |
+          set -euo pipefail
+          [ -n "$GRANT_EMAIL" ] || { echo "::error::Fill in owner_email (your LogBeam sign-in email) to enforce limits, so your own sites keep counting."; exit 1; }
+          [ -n "$DATABASE_URL" ] || { echo "::error::Add the secret MIGRATE_DATABASE_URL (the Postgres direct address, the same one Deploy uses)."; exit 1; }
+          pnpm --filter @logbeam/script exec esbuild ../billing/src/complimentary-cli.ts --bundle --platform=node --format=esm --packages=external --outfile=../billing/.complimentary.mjs --log-level=warning
+          node packages/billing/.complimentary.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Enforce plan limits on the collector
         if: inputs.enforce_limits
