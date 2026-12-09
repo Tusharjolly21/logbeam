@@ -36,7 +36,7 @@ export async function createWebhookEndpoint(_prev: WebhookState, form: FormData)
   if ("error" in t) return { error: t.error };
   const r = await t.service.createEndpoint(t.workspaceId, t.siteId, t.provider);
   if (!r.ok) return { error: MESSAGES[r.error] };
-  revalidatePath(`/dashboard/${t.siteId}/settings`);
+  revalidatePath(`/dashboard/${t.siteId}/settings/revenue`);
   return {};
 }
 
@@ -45,7 +45,7 @@ export async function saveWebhookSecret(_prev: WebhookState, form: FormData): Pr
   if ("error" in t) return { error: t.error };
   const r = await t.service.saveSecret(t.workspaceId, t.siteId, t.provider, String(form.get("secret") ?? ""));
   if (!r.ok) return { error: MESSAGES[r.error] };
-  revalidatePath(`/dashboard/${t.siteId}/settings`);
+  revalidatePath(`/dashboard/${t.siteId}/settings/revenue`);
   return { saved: true };
 }
 
@@ -54,6 +54,6 @@ export async function disconnectWebhook(_prev: WebhookState, form: FormData): Pr
   if ("error" in t) return { error: t.error };
   const r = await t.service.disconnect(t.workspaceId, t.siteId, t.provider);
   if (!r.ok) return { error: MESSAGES[r.error] };
-  revalidatePath(`/dashboard/${t.siteId}/settings`);
+  revalidatePath(`/dashboard/${t.siteId}/settings/revenue`);
   return { disconnected: true };
 }

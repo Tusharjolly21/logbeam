@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { BellIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
 import { siteAlerts } from "@/lib/alerts";
@@ -21,13 +20,9 @@ export default async function AlertsPage({ params }: { params: Promise<{ siteId:
   const alerts = (await service.list(site.id)).map(toAlertRow).map((a) => ({ ...a, lastFiredAt: a.lastFiredAt ? formatDateTime(a.lastFiredAt, timeZone) : null }));
 
   return (
-    <div className="max-w-3xl space-y-5">
-      <Link href={`/dashboard/${site.id}/settings`} className="text-sm text-muted hover:text-ink">
-        ← Site settings
-      </Link>
-
+    <>
       <section className="card p-5 sm:p-6">
-        <SectionTitle icon={<BellIcon />} tone="orange">Traffic alerts</SectionTitle>
+        <SectionTitle icon={<BellIcon />}>Traffic alerts</SectionTitle>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           Hear about {site.domain} when something changes: a spike while a post takes off, or a drop when the tracking script breaks or the site goes down. Visitors are counted as the dashboard counts them, checked every 10 minutes.
         </p>
@@ -38,6 +33,6 @@ export default async function AlertsPage({ params }: { params: Promise<{ siteId:
       <p className="px-1 text-xs leading-relaxed text-muted">
         Scripts can add alerts too, with an access token that can make changes: <code className="text-ink">GET</code> and <code className="text-ink">POST /api/v1/alerts</code>. Tokens can add alerts but never remove them.
       </p>
-    </div>
+    </>
   );
 }

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { BrandMark } from "@/components/brand-chip";
 import { Notice } from "@/components/card";
 import { IconTile } from "@/components/icon-tile";
@@ -35,14 +34,10 @@ export default async function ImportPage({ params }: { params: Promise<{ siteId:
 
   const section = "card p-5 sm:p-6";
   return (
-    <div className="max-w-3xl space-y-5">
+    <>
       <AutoRefresh active={isActive(jobs)} />
-      <Link href={`/dashboard/${site.id}/settings`} className="text-sm text-muted hover:text-ink">
-        ← Site settings
-      </Link>
-
       <section className={section}>
-        <SectionTitle icon={<InboxIcon />} tone="teal">Import data</SectionTitle>
+        <SectionTitle icon={<InboxIcon />}>Import data</SectionTitle>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           Bring your history over from another analytics tool, so reports for {site.domain} start before LogBeam did. Imported visits show up in every report like the ones LogBeam collected. Days LogBeam already has are left out, so nothing counts twice, and each import can be removed again.
         </p>
@@ -96,6 +91,6 @@ export default async function ImportPage({ params }: { params: Promise<{ siteId:
           </ul>
         </section>
       )}
-    </div>
+    </>
   );
 }

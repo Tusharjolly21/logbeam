@@ -67,7 +67,7 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
             icon={<SparkleIcon />}
             title="Nothing from AI yet"
             action={
-              <Link href={`${basePath}/settings#crawlers`} className="btn btn-primary btn-sm">
+              <Link href={`${basePath}/settings/crawlers`} className="btn btn-primary btn-sm">
                 Set up crawler tracking
               </Link>
             }
@@ -130,7 +130,7 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
           {!report.crawlerTracking && (
             <Notice title="Only half the picture.">
               You see the visitors AI sends, but not which pages AI reads: crawlers like GPTBot and ClaudeBot never run the tracking script.{" "}
-              <Link href={`${basePath}/settings#crawlers`} className="font-medium text-accent hover:underline">
+              <Link href={`${basePath}/settings/crawlers`} className="font-medium text-accent hover:underline">
                 Send crawler requests from your server
               </Link>{" "}
               to fill in the first two steps.

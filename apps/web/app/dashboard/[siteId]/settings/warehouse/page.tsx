@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { BrandMark } from "@/components/brand-chip";
 import { ServerIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
@@ -29,13 +28,9 @@ export default async function WarehousePage({ params }: { params: Promise<{ site
     : null;
 
   return (
-    <div className="max-w-3xl space-y-5">
-      <Link href={`/dashboard/${site.id}/settings`} className="text-sm text-muted hover:text-ink">
-        ← Site settings
-      </Link>
-
+    <>
       <section className="card p-5 sm:p-6">
-        <SectionTitle icon={<ServerIcon />} tone="blue">Warehouse export</SectionTitle>
+        <SectionTitle icon={<ServerIcon />}>Warehouse export</SectionTitle>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           Every night, each event of {site.domain} from the day before is written to your own bucket as one file per day, laid out as <code className="text-ink">site=…/date=…</code> folders that BigQuery, Snowflake, Athena and DuckDB read as partitions. Events go straight from LogBeam&apos;s database to the bucket. A new export catches up on the last 7 days.
         </p>
@@ -50,6 +45,6 @@ export default async function WarehousePage({ params }: { params: Promise<{ site
       <p className="px-1 text-xs leading-relaxed text-muted">
         Scripts can set the export up too, with an access token that can make changes: <code className="text-ink">GET</code> and <code className="text-ink">POST /api/v1/exports</code>. Tokens cannot stop it.
       </p>
-    </div>
+    </>
   );
 }
