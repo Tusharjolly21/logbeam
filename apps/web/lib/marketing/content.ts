@@ -10,9 +10,9 @@ export const SOURCE_URL = "https://github.com/Tusharjolly21/logbeam";
 
 /**
  * Whether the repository is public. While it is private, no page says LogBeam is open source, offers to
- * self-host it or links the code (the link would be a GitHub 404). Flip to true when the repository opens.
+ * self-host it or links the code (the link would be a GitHub 404). The repository has been public since 9 December 2026.
  */
-export const SOURCE_PUBLIC = false;
+export const SOURCE_PUBLIC = true;
 
 /** Names of the line icons the landing page uses; components/landing/icon.tsx draws them. */
 export type IconName =
@@ -151,7 +151,7 @@ const ALL_FAQ: readonly { icon: IconName; q: string; a: string; needsPublicSourc
   {
     icon: "server",
     q: "Can I host it myself?",
-    a: "Yes. LogBeam is open source under the MIT license. The cloud version runs the same code, so you can move between them.",
+    a: "Yes. LogBeam is open source under the MIT license, and LogBeam Cloud runs the same code. You can read every line that touches your visitors' data.",
     needsPublicSource: true,
   },
   {

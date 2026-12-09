@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { FeaturePageView } from "@/components/features/feature-page";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { COMPETITORS, comparePath } from "../compare/competitors";
+import { SOURCE_PUBLIC, SOURCE_URL } from "../marketing/content";
 import { publicPages } from "../marketing/public-pages";
 import { FEATURES, FEATURES_HUB, feature, featurePath } from "./pages";
 import { featureJsonLd, featureMetadata, featuresHubMetadata } from "./seo";
@@ -113,7 +114,7 @@ describe("feature page view", () => {
         expect(text).toContain(q.a);
       }
       const pages = new Set(publicPages().map((p) => p.path));
-      const allowed = new Set([...pages, "/#features", "/#install", "/#pricing", "/#faq", "/privacy#cookies", "#main"]);
+      const allowed = new Set([...pages, "/#features", "/#install", "/#pricing", "/#faq", "/privacy#cookies", "#main", ...(SOURCE_PUBLIC ? [SOURCE_URL] : [])]);
       for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
         if (href!.startsWith("#")) continue;
         expect(allowed.has(href!), href).toBe(true);

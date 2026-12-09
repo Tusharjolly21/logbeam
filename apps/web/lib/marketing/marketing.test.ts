@@ -1,6 +1,6 @@
 import { createCatalog, DEFAULT_CATALOG } from "@logbeam/billing";
 import { describe, expect, it } from "vitest";
-import { FAQ, NAV } from "./content";
+import { FAQ, NAV, SOURCE_PUBLIC, SOURCE_URL } from "./content";
 import { HERO_RANGES, heroData, type HeroRange } from "./demo";
 import { pricingView, retentionLabel } from "./pricing";
 import { NOINDEX_SOURCES } from "./crawl-rules";
@@ -177,8 +177,12 @@ describe("llms.txt", () => {
     for (const f of FAQ) expect(txt).toContain(f.a);
   });
 
-  it("makes no open-source claim while the source is private", () => {
-    expect(txt.toLowerCase()).not.toMatch(/open source|self-host|mit license|github|@logbeam\/script/);
+  it("never offers the npm package, which is not published", () => {
+    expect(txt).not.toContain("@logbeam/script");
+  });
+
+  it.runIf(!SOURCE_PUBLIC)("makes no open-source claim while the source is private", () => {
+    expect(txt.toLowerCase()).not.toMatch(/open source|self-host|mit license|github/);
   });
 });
 
@@ -193,9 +197,10 @@ describe("content", () => {
     expect(new Set(FAQ.map((f) => f.q)).size).toBe(FAQ.length);
   });
 
-  it("answers the questions people search before switching, and claims no open source while the code is private", () => {
+  it("answers the questions people search before switching, and claims open source only once the code is public", () => {
     const qs = FAQ.map((f) => f.q).join("\n");
     for (const topic of ["Google Analytics", "cookie", "GDPR", "slow down", "ChatGPT", "AI crawlers", "import" ]) expect(qs.toLowerCase()).toContain(topic.toLowerCase());
-    expect(FAQ.map((f) => f.a).join(" ")).not.toMatch(/open source|self-host|MIT license/i);
+    if (SOURCE_PUBLIC) expect(SOURCE_URL).toMatch(/^https:\/\/github\.com\//);
+    else expect(FAQ.map((f) => f.a).join(" ")).not.toMatch(/open source|self-host|MIT license/i);
   });
 });
