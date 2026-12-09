@@ -95,16 +95,41 @@ describe("handleCollect", () => {
     expect((await handleCollect(post({ schema_version: 1, events: [other] }), deps)).status).toBe(400);
   });
 
-  it("private mode refuses identify and client ids; product mode requires anonymous_id", async () => {
+  it("private mode refuses identify and client ids; product mode keeps the browser's ids", async () => {
     const priv = setup();
     const ident = { event_id: id(2), type: "identify", url: ORIGIN + "/", user_id: "u1" };
     expect((await handleCollect(post({ schema_version: 1, events: [ident] }), priv.deps)).status).toBe(400);
     const prod = setup({ id: "s2", mode: "product", allowedOrigins: [ORIGIN] });
-    expect((await handleCollect(post({ schema_version: 1, events: [pv()] }), prod.deps)).status).toBe(400);
     const withId = { ...pv(3), anonymous_id: "anon_1", session_id: "sess_1" };
     const res = await handleCollect(post({ schema_version: 1, events: [withId] }), prod.deps);
     expect(res.status).toBe(202);
     expect(prod.queued[0]).toMatchObject({ visitor_id: "anon_1", session_id: "sess_1" });
+  });
+
+  it("product mode still counts a tag installed without data-mode, with the cookieless daily id", async () => {
+    // The site was switched to Product mode after the plain tag went live: its events carry no ids.
+    const prod = setup({ id: "s2", mode: "product", allowedOrigins: [ORIGIN] });
+    const vitals = { event_id: id(4), type: "event", name: "web_vitals", url: ORIGIN + "/", props: { lcp: 1200 } };
+    const res = await handleCollect(post({ schema_version: 1, events: [vitals, pv(5)] }), prod.deps);
+    expect(res.status).toBe(202);
+    expect(await res.json()).toEqual({ accepted: 2, receipt_version: 1 });
+    expect(prod.queued.map((r) => r.name)).toEqual(["web_vitals", "page_view"]);
+    for (const row of prod.queued) {
+      expect(row.visitor_id).toHaveLength(32);
+      expect(row.session_id).toBe("");
+    }
+    // Same visitor as a Private mode site would count for the same browser that day.
+    const priv = setup({ id: "s2", mode: "private", allowedOrigins: [ORIGIN] });
+    await handleCollect(post({ schema_version: 1, events: [pv(6)] }), priv.deps);
+    expect(prod.queued[1]!.visitor_id).toBe(priv.queued[0]!.visitor_id);
+  });
+
+  it("product mode skips an identify without an id and keeps the rest of the batch", async () => {
+    const prod = setup({ id: "s2", mode: "product", allowedOrigins: [ORIGIN] });
+    const ident = { event_id: id(7), type: "identify", url: ORIGIN + "/", user_id: "u1" };
+    const res = await handleCollect(post({ schema_version: 1, events: [ident, pv(8)] }), prod.deps);
+    expect(res.status).toBe(202);
+    expect(prod.queued.map((r) => r.type)).toEqual(["pageview"]);
   });
 
   it("returns 503 with retry-after when the queue fails", async () => {
