@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
+import { FocusSource } from "@/components/focus-source";
 import { THEME_INIT_SCRIPT } from "@/components/theme-toggle";
 import { inter } from "@/lib/font";
 import { siteMetadata } from "@/lib/site-metadata";
@@ -24,7 +25,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen">{children}</body>
+      <body className="min-h-screen">
+        <FocusSource />
+        {children}
+      </body>
     </html>
   );
 }
