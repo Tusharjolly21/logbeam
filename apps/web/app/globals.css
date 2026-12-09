@@ -513,3 +513,15 @@ body {
     animation: none;
   }
 }
+
+/* The pin on the add-site globe mark: a ring that spreads and fades, like the live globe's pins. */
+.mark-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: live-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mark-ping {
+    animation: none;
+  }
+}
