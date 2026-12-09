@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { ogFonts } from "./fonts";
 import { PageCard, type PageCardProps } from "./page-card";
-import { OG_SIZE } from "./spike-card";
+import { OG_SIZE } from "./size";
 
 /** A public page's share image: the PageCard rendered at the standard link-preview size. */
 export function pageImage(props: PageCardProps): ImageResponse {

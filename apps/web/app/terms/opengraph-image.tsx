@@ -1,6 +1,6 @@
 import { LEGAL_UPDATED, TERMS } from "@/lib/legal/content";
 import { longDate, pageImage } from "@/lib/og/page-images";
-import { OG_SIZE } from "@/lib/og/spike-card";
+import { OG_SIZE } from "@/lib/og/size";
 
 export const alt = `${TERMS.title} · LogBeam`;
 export const size = OG_SIZE;

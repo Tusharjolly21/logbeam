@@ -1,6 +1,6 @@
 import { HERO } from "@/lib/marketing/content";
 import { pageImage } from "@/lib/og/page-images";
-import { OG_SIZE } from "@/lib/og/spike-card";
+import { OG_SIZE } from "@/lib/og/size";
 
 export const alt = "LogBeam: see which visits turn into revenue.";
 export const size = OG_SIZE;
