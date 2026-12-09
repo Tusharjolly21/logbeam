@@ -63,4 +63,20 @@ describe("InstallSteps", () => {
     expect(html).toMatch(/role="switch" aria-checked="true" aria-label="Web vitals"/);
     expect(html).toMatch(/role="switch" aria-checked="false" aria-label="Scroll depth"/);
   });
+
+  it("in compact form shows only the steps, with a link to the full setup", () => {
+    const html = render({ compact: true, moreHref: "/dashboard/s1/install" });
+    expect(html).toContain("Copy prompt");
+    expect(html).toContain('href="/dashboard/s1/install"');
+    expect(html).not.toContain("Also measure");
+    expect(html).not.toContain("Add it by hand instead");
+  });
+
+  it("offers the dashboard once the first visit has arrived", () => {
+    const waiting = render({ doneHref: "/dashboard/s1" });
+    expect(waiting).not.toContain("Open dashboard");
+    const live = render({ doneHref: "/dashboard/s1", view: installView({ now, state: "live", lastEventAt: now }, "nexus-ui.com") });
+    expect(live).toContain('href="/dashboard/s1"');
+    expect(live).toContain("Open dashboard");
+  });
 });

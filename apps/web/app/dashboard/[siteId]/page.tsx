@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ErrorPanel, Notice } from "@/components/card";
 import { ActiveTimesCard } from "@/components/active-times-card";
 import { BreakdownCard } from "@/components/breakdown-card";
@@ -30,6 +29,12 @@ import { localDayKey } from "@/lib/timezone";
 import { getNoteStore } from "@/lib/notes";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { getStatsSource, loadOverview, parseFilters, type AnalyticsStore } from "@/lib/stats";
+import { InstallPanel } from "@/components/install/install-panel";
+import { SectionTitle } from "@/components/section-title";
+import { PulseIcon } from "@/components/icons";
+import { readInstallStatus } from "@/lib/install-status";
+import { installSiteProps } from "@/lib/install/panel-props";
+import { installPath } from "@/lib/install/paths";
 import type { EventDetail, Row } from "@/lib/stats/types";
 
 export const dynamic = "force-dynamic";
@@ -110,9 +115,21 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
     console.error("segments query failed", e);
   }
   const empty = filters.length === 0 && overview && overview.summary.pageviews === 0 && overview.previous.pageviews === 0;
+  // A site that has never sent an event leads with the setup steps instead of a dashboard of zeros.
+  const installStatus = await readInstallStatus(site.id);
+  const onHold = installStatus?.state === "on_hold";
 
   return (
     <>
+      {onHold && (
+        <section className="card mb-5 p-5 sm:p-6" aria-labelledby="finish-setup">
+          <SectionTitle icon={<PulseIcon />} tone="orange" id="finish-setup">
+            Finish setting up {site.domain}
+          </SectionTitle>
+          <p className="mt-1 text-sm text-muted">No visits yet. Your numbers show up here as soon as the first one arrives.</p>
+          <InstallPanel {...installSiteProps(site, installStatus)} compact moreHref={installPath(site.id)} />
+        </section>
+      )}
       <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
         <RangePicker range={range} basePath={basePath} params={query} />
         <div className="flex gap-2">
@@ -134,14 +151,9 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         note="Custom events, scroll depth, active times and revenue are not filtered yet."
       />
 
-      {empty && (
+      {empty && !onHold && (
         <div className="mb-5">
-          <Notice title={`No pageviews from ${site.domain} in this period.`}>
-            If you just added the site, paste the tracking script into your pages.{" "}
-            <Link href={`${basePath}/settings`} className="font-medium text-accent hover:underline">
-              Get the install snippet
-            </Link>
-          </Notice>
+          <Notice title={`No visits from ${site.domain} in this period.`}>Try a longer date range.</Notice>
         </div>
       )}
 

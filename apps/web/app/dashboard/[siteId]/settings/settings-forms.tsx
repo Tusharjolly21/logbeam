@@ -30,7 +30,7 @@ export function SiteSettingsForm({ site }: { site: { id: string; name: string; m
           <option value="private">Private: no cookies or storage</option>
           <option value="product">Product: anonymous id in the browser, identify()</option>
         </select>
-        <span className="mt-1.5 block text-xs text-muted">Also update data-mode in your snippet when you switch to Product.</span>
+        <span className="mt-1.5 block text-xs text-muted">Switching changes the script tag: copy the setup prompt from Install again and give it to your coding agent.</span>
       </label>
       <label className="block">
         <span className="text-sm font-medium">Allowed origins</span>

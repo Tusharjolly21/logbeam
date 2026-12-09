@@ -1,6 +1,6 @@
 import { installSnippet } from "@logbeam/sites";
 import { describe, expect, it } from "vitest";
-import { addonTag, agentInstallPrompt } from "./agent-prompt";
+import { addonTag, agentAddonPrompt, agentInstallPrompt } from "./agent-prompt";
 
 const base = {
   domain: "nexus-ui.com",
@@ -46,5 +46,16 @@ describe("agentInstallPrompt", () => {
     const prompt = agentInstallPrompt(base);
     expect(prompt).not.toMatch(/npm install|@logbeam\/script/);
     expect(prompt).toContain("Don't install a package");
+  });
+});
+
+describe("agentAddonPrompt", () => {
+  it("adds one add-on tag next to the existing script, and nothing else", () => {
+    const prompt = agentAddonPrompt({ domain: "nexus-ui.com", addon: "vitals", src: "https://cdn.logbeam.io/vitals.js", scriptSrc: "https://cdn.logbeam.io/script.js" });
+    expect(prompt).toContain("web vitals");
+    expect(prompt).toContain("nexus-ui.com");
+    expect(prompt).toContain(addonTag("https://cdn.logbeam.io/vitals.js"));
+    expect(prompt).toContain("https://cdn.logbeam.io/script.js");
+    expect(prompt).not.toMatch(/data-key|npm install/);
   });
 });

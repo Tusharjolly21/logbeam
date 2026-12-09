@@ -8,7 +8,7 @@ import type { InstallStatus } from "@/lib/install-status/types";
 /**
  * The site's live "first event received" status. Polls every few seconds while the site is on hold, then once a
  * minute to keep "last event" fresh, and pauses while the tab is hidden. When the first event lands it refreshes the
- * page, so the On hold chip in the header goes away too.
+ * page, so the Finish setup chip in the header goes away too.
  */
 export function useInstallStatus(siteId: string, initial: InstallStatus | null): InstallStatus | null {
   const router = useRouter();
