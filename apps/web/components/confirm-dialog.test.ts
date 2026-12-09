@@ -13,3 +13,14 @@ describe("matches", () => {
     expect(matches("  ", " ")).toBe(false);
   });
 });
+
+describe("ConfirmDelete", () => {
+  it("renders the trigger as written, so the page's first render is the same on the server and in the browser", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { ConfirmDelete } = await import("./confirm-dialog");
+    const trigger = createElement("button", { className: "btn" }, "Delete goal");
+    const html = renderToStaticMarkup(createElement(ConfirmDelete, { trigger, action: () => {}, title: "Delete?", description: "Gone." }));
+    expect(html).toBe('<span class="contents"><button class="btn">Delete goal</button></span>');
+  });
+});

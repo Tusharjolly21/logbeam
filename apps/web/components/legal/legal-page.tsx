@@ -111,7 +111,8 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
           </ul>
         </section>
 
-        <div className="mt-14 grid gap-12 lg:grid-cols-[15rem_1fr]">
+        {/* minmax(0, 1fr): a wide table scrolls inside its tray instead of stretching the column past a phone screen. */}
+        <div className="mt-14 grid grid-cols-[minmax(0,1fr)] gap-12 lg:grid-cols-[15rem_minmax(0,1fr)]">
           <nav aria-label="On this page" className="lg:sticky lg:top-24 lg:self-start">
             <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">On this page</p>
             <ol className="mt-3 space-y-1 text-sm">
