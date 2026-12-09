@@ -1,6 +1,7 @@
 import { DEFAULT_CATALOG } from "@logbeam/billing";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { publicPages } from "@/lib/marketing/public-pages";
 import { describe, expect, it } from "vitest";
 import { AI_CLIENTS, FAQ, FRAMEWORKS, NAV, PAYMENT_PROVIDERS, SOURCE_PUBLIC, SOURCE_URL } from "@/lib/marketing/content";
 import { HOME_DESCRIPTION } from "@/lib/marketing/seo";
@@ -32,7 +33,7 @@ describe("Landing (server render)", () => {
 
   it("only links to pages that exist, to sections on the page, or to the source", () => {
     const legal = ["/privacy", "/terms", "/privacy#cookies"];
-    const allowed = ["/", "/signup", "/login", "#main", "#features", SOURCE_URL, ...legal, ...NAV.map((n) => n.href)];
+    const allowed = ["/", "/signup", "/login", "#main", "#features", SOURCE_URL, ...legal, ...NAV.map((n) => n.href), ...publicPages().map((p) => p.path)];
     const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!);
     expect(hrefs.length).toBeGreaterThan(10);
     for (const h of hrefs) expect(allowed).toContain(h);

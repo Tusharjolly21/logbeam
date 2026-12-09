@@ -1,4 +1,6 @@
 import type { MetadataRoute } from "next";
+import { comparePath, compareTitle, COMPETITORS } from "../compare/competitors";
+import { COMPARE_HUB } from "../compare/seo";
 import { GUIDES, guidePath } from "../docs/guides";
 import { DOCS_HUB, guideTitle } from "../docs/seo";
 import { LEGAL_UPDATED } from "../legal/content";
@@ -36,7 +38,13 @@ export const DOC_PAGES: readonly PublicPage[] = [
   ...GUIDES.map((g): PublicPage => ({ path: guidePath(g), name: guideTitle(g), summary: g.description, changeFrequency: "monthly", priority: 0.6 })),
 ];
 
+/** "LogBeam vs X": the hub, then one page per product. */
+export const COMPARE_PAGES: readonly PublicPage[] = [
+  { path: COMPARE_HUB.path, name: "Compare LogBeam", summary: COMPARE_HUB.description, changeFrequency: "monthly", priority: 0.6 },
+  ...COMPETITORS.map((c): PublicPage => ({ path: comparePath(c), name: compareTitle(c), summary: c.description, changeFrequency: "monthly", priority: 0.6, lastModified: c.checked })),
+];
+
 /** All public pages, in sitemap order. */
 export function publicPages(): readonly PublicPage[] {
-  return [...CORE_PAGES, ...DOC_PAGES];
+  return [...CORE_PAGES, ...DOC_PAGES, ...COMPARE_PAGES];
 }

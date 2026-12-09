@@ -8,7 +8,7 @@ export function brandIcon(id: BrandId): BrandIconData {
 }
 
 /** Names the product mentions whose logo is not bundled (Simple Icons has none): drawn as an icon tile. */
-export type MonogramId = "dodo" | "polar";
+export type MonogramId = "dodo" | "polar" | "fathom";
 
 /** Anything that can be shown with a mark: a bundled logo or an icon tile. */
 export type MarkId = BrandId | MonogramId;
