@@ -32,7 +32,7 @@ export function installView(status: InstallStatus | null, domain: string): Insta
     return {
       tone: "waiting",
       title: "Waiting for the first event",
-      detail: `Add the snippet, then open ${domain} in a browser. This check updates by itself.`,
+      detail: `Once the script is in, open ${domain} in a browser. This updates by itself.`,
     };
   }
   return { tone: "good", title: "Receiving events", detail: `Last event ${timeAgo(status.lastEventAt, new Date(status.now))}.` };
