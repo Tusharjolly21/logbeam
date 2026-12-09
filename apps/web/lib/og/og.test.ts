@@ -1,6 +1,9 @@
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { landDots, orthographic } from "../geo/world";
 import { globeDotLayers } from "./globe-dots";
+import { publicPages } from "../marketing/public-pages";
 import { longDate, markBadge } from "./page-images";
 
 const base = { cx: 600, cy: 1030, radius: 720, lon: 5, lat: 5, width: 1200, height: 630 };
@@ -52,5 +55,28 @@ describe("markBadge", () => {
 
   it("shows no pill for a name without a bundled logo", () => {
     expect(markBadge("polar", "Polar")).toBeNull();
+  });
+});
+
+/** The app/ folder a URL path is served from: a literal folder where there is one, else the [param] folder. */
+function routeDir(path: string): string {
+  let dir = join(__dirname, "..", "..", "app");
+  for (const seg of path.split("/").filter(Boolean)) {
+    const literal = join(dir, seg);
+    if (existsSync(literal)) dir = literal;
+    else dir = join(dir, readdirSync(dir).find((d) => /^\[[^.]+\]$/.test(d)) ?? seg);
+  }
+  return dir;
+}
+
+describe("share images", () => {
+  // The sign-in page shares the landing image on purpose: nobody links to it.
+  const OWN_IMAGE_EXEMPT = new Set(["/login"]);
+
+  it("gives every indexable page its own image, not the landing page's", () => {
+    const missing = publicPages()
+      .map((p) => p.path)
+      .filter((path) => !OWN_IMAGE_EXEMPT.has(path) && !existsSync(join(routeDir(path), "opengraph-image.tsx")));
+    expect(missing).toEqual([]);
   });
 });
