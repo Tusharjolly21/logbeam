@@ -8,6 +8,7 @@
  */
 import type { BillingInterval, Plan, PlanCatalog } from "../plans.ts";
 import type { DodoProduct } from "./provider.ts";
+import { checkoutBody, dodoErrorReason } from "./api-shapes.ts";
 
 export const DODO_API_URL = { test: "https://test.dodopayments.com", live: "https://live.dodopayments.com" } as const;
 
@@ -148,4 +149,39 @@ export async function syncDodoProducts(opts: {
     result.created.push(key);
   }
   return result;
+}
+
+export type CheckoutCheck = { ok: true } | { ok: false; status: number; reason: string };
+
+/**
+ * Opens one checkout exactly as the app does (first plan, monthly, with the trial) and reports whether Dodo
+ * accepted it. The session is never paid and simply expires. Proves the key, the products and the account
+ * (live mode needs a verified business) before a customer finds out.
+ */
+export async function checkCheckout(opts: {
+  apiKey: string;
+  mode: "test" | "live";
+  product: DodoProduct;
+  trialDays: number;
+  customerEmail: string;
+  returnUrl: string;
+  fetch?: typeof fetch;
+}): Promise<CheckoutCheck> {
+  const doFetch = opts.fetch ?? fetch;
+  const res = await doFetch(`${DODO_API_URL[opts.mode]}/checkouts`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${opts.apiKey}`, "content-type": "application/json" },
+    body: JSON.stringify(
+      checkoutBody({
+        productId: opts.product.productId,
+        customerEmail: opts.customerEmail,
+        returnUrl: opts.returnUrl,
+        trialDays: opts.trialDays,
+        // Not a workspace: if this session were ever completed, the webhook would find no workspace and skip it.
+        metadata: { workspace_id: "setup-check", plan_id: opts.product.planId, interval: opts.product.interval },
+      }),
+    ),
+  });
+  if (res.ok) return { ok: true };
+  return { ok: false, status: res.status, reason: await dodoErrorReason(res) };
 }

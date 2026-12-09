@@ -68,8 +68,16 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$DODO_MODE" = live ]; then export DODO_API_KEY=$LIVE_API_KEY; else export DODO_API_KEY=$TEST_API_KEY; fi
-          node packages/billing/src/dodo/products-cli.ts > "$RUNNER_TEMP/dodo-products.json"
+          # Exits 1 when Dodo refuses a test checkout (the products are made and printed first). Keeps going so the
+          # website still gets its settings; the run is marked failed at the end with Dodo's reason.
+          status=0
+          node packages/billing/src/dodo/products-cli.ts > "$RUNNER_TEMP/dodo-products.json" 2> "$RUNNER_TEMP/dodo-cli.log" || status=$?
+          cat "$RUNNER_TEMP/dodo-cli.log" >&2
+          if [ ! -s "$RUNNER_TEMP/dodo-products.json" ]; then echo "::error::$(tail -1 "$RUNNER_TEMP/dodo-cli.log")"; exit 1; fi
           echo "DODO_PRODUCTS=$(cat "$RUNNER_TEMP/dodo-products.json")"
+          if [ "$status" -ne 0 ]; then
+            echo "checkout_error=$(grep 'Checkout check FAILED' "$RUNNER_TEMP/dodo-cli.log" | head -1)" >> "$GITHUB_OUTPUT"
+          fi
 
       # Written to a file only the runner sees, handed to wrangler, then deleted. Nothing secret is echoed.
       - name: Turn billing on for the website
@@ -111,6 +119,17 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: printf '1' | pnpm exec wrangler secret put LOGBEAM_BILLING --name logbeam-collector
+
+      - name: Checkout check
+        env:
+          CHECKOUT_ERROR: ${{ steps.products.outputs.checkout_error }}
+        run: |
+          if [ -n "$CHECKOUT_ERROR" ]; then
+            echo "::error::$CHECKOUT_ERROR"
+            echo "### $CHECKOUT_ERROR" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Dodo opened a test checkout with the trial."
 
       - name: Summary
         env:

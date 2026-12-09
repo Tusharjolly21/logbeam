@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CATALOG } from "../plans";
-import { createProductBody, DodoSetupError, productSpecs, syncDodoProducts } from "./products";
+import { checkCheckout, createProductBody, DodoSetupError, productSpecs, syncDodoProducts } from "./products";
 
 type Call = { url: string; method: string; body: unknown; auth: string | undefined };
 
@@ -103,5 +103,31 @@ describe("syncDodoProducts", () => {
       .rejects.toThrow(new DodoSetupError("listing products failed with 401 (check the API key and that it is a test mode key)"));
     await expect(syncDodoProducts({ apiKey: "k", mode: "test", catalog: DEFAULT_CATALOG, fetch: fakeDodo({ failOn: { method: "POST", status: 422 } }).fake }))
       .rejects.toThrow("creating 300k:month failed with 422");
+  });
+});
+
+describe("checkCheckout", () => {
+  const product = { productId: "pdt_300k_month", planId: "300k", interval: "month" as const };
+  const opts = { apiKey: "k", mode: "live" as const, product, trialDays: 14, customerEmail: "hello@logbeam.io", returnUrl: "https://logbeam.io/billing" };
+
+  it("opens a checkout the way the app does, tied to no workspace", async () => {
+    const calls: { url: string; body: unknown }[] = [];
+    const fake = (async (url: string, init: RequestInit) => {
+      calls.push({ url, body: JSON.parse(init.body as string) });
+      return new Response(JSON.stringify({ checkout_url: "https://checkout.dodopayments.com/x" }));
+    }) as unknown as typeof fetch;
+    expect(await checkCheckout({ ...opts, fetch: fake })).toEqual({ ok: true });
+    expect(calls).toEqual([{
+      url: "https://live.dodopayments.com/checkouts",
+      body: {
+        product_cart: [{ product_id: "pdt_300k_month", quantity: 1 }], customer: { email: "hello@logbeam.io" }, return_url: "https://logbeam.io/billing",
+        subscription_data: { trial_period_days: 14 }, metadata: { workspace_id: "setup-check", plan_id: "300k", interval: "month" },
+      },
+    }]);
+  });
+
+  it("reports Dodo's status and reason when it refuses", async () => {
+    const fake = (async () => new Response(JSON.stringify({ message: "Complete business verification to accept live payments" }), { status: 422 })) as unknown as typeof fetch;
+    expect(await checkCheckout({ ...opts, fetch: fake })).toEqual({ ok: false, status: 422, reason: "Complete business verification to accept live payments" });
   });
 });
