@@ -28,12 +28,11 @@ function write(root, path, data) {
   console.log(`wrote ${join(root === web ? "apps/web" : ".", path)}`);
 }
 
-// The app (Next.js picks up app/icon.svg, app/favicon.ico, app/apple-icon.png and app/opengraph-image.png).
+// The app (Next.js picks up app/icon.svg, app/favicon.ico and app/apple-icon.png; share images are app/**/opengraph-image.tsx).
 const smallTile = tileSvg(BRAND_FILES.smallTile);
 write(web, "app/icon.svg", faviconSvg());
 write(web, "app/favicon.ico", icoFile([16, 32, 48].map((size) => ({ size, png: png(smallTile, size) }))));
 write(web, "app/apple-icon.png", png(tileSvg(BRAND_FILES.appleTile), 180));
-write(web, "app/opengraph-image.png", png(shareImageSvg(), 1200));
 write(web, "public/icons/icon-192.png", png(tileSvg(), 192));
 write(web, "public/icons/icon-512.png", png(tileSvg(), 512));
 write(web, "public/icons/icon-maskable-512.png", png(tileSvg(BRAND_FILES.maskableTile), 512));
@@ -45,3 +44,4 @@ write(repo, "docs/brand/logbeam-mark-white.svg", markSvg({ fill: BRAND_COLORS.wh
 write(repo, "docs/brand/logbeam-lockup.svg", lockupSvg());
 write(repo, "docs/brand/logbeam-lockup-white.svg", lockupSvg({ fill: BRAND_COLORS.white }));
 write(repo, "docs/brand/logbeam-app-icon.svg", tileSvg());
+write(repo, "docs/brand/logbeam-share-image.png", png(shareImageSvg(), 1200));
