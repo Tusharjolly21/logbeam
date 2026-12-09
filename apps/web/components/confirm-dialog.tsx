@@ -1,11 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { cloneElement, isValidElement, useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 import { TrashIcon } from "./icons";
-
-type Trigger = ReactElement<{ onClick?: (e: React.MouseEvent) => void; type?: string; "aria-haspopup"?: string }>;
 
 /**
  * A delete (or remove, revoke…) that asks first. `trigger` is the button shown on the page; it
@@ -47,19 +45,30 @@ export function ConfirmDelete({
     setOpen(false);
     requestAnimationFrame(() => opener.current?.focus());
   }, []);
-  const button = isValidElement(trigger)
-    ? cloneElement(trigger as Trigger, {
-        type: "button",
-        "aria-haspopup": "dialog",
-        onClick: (e: React.MouseEvent) => {
-          opener.current = e.currentTarget as HTMLElement;
-          setOpen(true);
-        },
-      })
-    : trigger;
+  // The trigger is wrapped rather than cloned: a trigger written in a server component reaches this client component
+  // as a lazy element while the page is first rendered on the server, so a clone would differ between the server's
+  // HTML and the browser's first render (a hydration error). Its attributes are set once it is on the page instead.
+  const wrap = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = wrap.current?.querySelector("button, a");
+    if (el instanceof HTMLButtonElement) el.type = "button";
+    el?.setAttribute("aria-haspopup", "dialog");
+  }, []);
   return (
     <>
-      {button}
+      <span
+        ref={wrap}
+        className="contents"
+        onClickCapture={(e) => {
+          const el = (e.target as HTMLElement).closest("button, a");
+          if (!el || !wrap.current?.contains(el)) return;
+          e.preventDefault();
+          opener.current = el as HTMLElement;
+          setOpen(true);
+        }}
+      >
+        {trigger}
+      </span>
       <ConfirmDialog open={open} onClose={close} title={title} subject={subject} description={description} icon={icon} typeToConfirm={typeToConfirm}>
         {(typed) => (
           <form action={action} className="contents">

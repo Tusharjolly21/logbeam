@@ -24,6 +24,13 @@ export function AppTile({ size = 56, children, className = "" }: { size?: number
 }
 
 /** A small dotted globe, shaded by depth, the Americas lit in the accent, with a pulsing pin. */
+/**
+ * Rounds a drawn coordinate. The globe is computed with Math.sin and Math.cos, whose last digits can differ between
+ * the server's and the browser's JavaScript engines: unrounded, the page's first render "doesn't match" and React
+ * reports a hydration error on every page with this mark.
+ */
+const px = (v: number) => Math.round(v * 1000) / 1000;
+
 export function MiniGlobe({ size = 40 }: { size?: number }) {
   const r = size / 2 - 1;
   const dots = miniGlobe(VIEW, r, size >= 80 ? 2 : 3);
@@ -38,16 +45,16 @@ export function MiniGlobe({ size = 40 }: { size?: number }) {
         return (
           <circle
             key={i}
-            cx={c + d.x}
-            cy={c + d.y}
-            r={0.45 + 0.4 * d.z}
+            cx={px(c + d.x)}
+            cy={px(c + d.y)}
+            r={px(0.45 + 0.4 * d.z)}
             fill={lit ? "#0a84ff" : "#fff"}
-            opacity={lit ? 0.55 + 0.45 * d.z : 0.18 + 0.55 * d.z}
+            opacity={px(lit ? 0.55 + 0.45 * d.z : 0.18 + 0.55 * d.z)}
           />
         );
       })}
       {pin.z > 0 && (
-        <g transform={`translate(${c + pin.x} ${c + pin.y})`}>
+        <g transform={`translate(${px(c + pin.x)} ${px(c + pin.y)})`}>
           <circle r={1.6} fill="#fff" />
           <circle r={1.6} fill="none" stroke="#fff" strokeWidth={0.6} className="mark-ping" />
         </g>

@@ -7,6 +7,12 @@ import { LegalPage } from "./legal-page";
 const render = (doc = PRIVACY) => renderToStaticMarkup(createElement(LegalPage, { doc }));
 
 describe("LegalPage (server render)", () => {
+  it("keeps the page column to the screen width, so the subprocessor table scrolls inside its box on a phone", () => {
+    // A plain 1fr column grows to the table's 34rem minimum and cuts every paragraph off on a 390px screen.
+    expect(render()).toContain("grid-cols-[minmax(0,1fr)]");
+    expect(render()).toContain("lg:grid-cols-[15rem_minmax(0,1fr)]");
+  });
+
   it.each(LEGAL_DOCS)("$title: one h1, the short version, and every section with its anchor", (doc) => {
     const html = render(doc);
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
