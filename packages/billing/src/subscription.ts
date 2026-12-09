@@ -40,6 +40,34 @@ export interface Subscription {
   lastEventAt: Date;
 }
 
+/**
+ * The provider name of a plan LogBeam gives for free (the founder's own workspace, a partner): no payment provider
+ * charges it and it never ends on its own. It counts as paid, so its plan's limits apply in full. A checkout replaces it.
+ */
+export const COMPLIMENTARY_PROVIDER = "logbeam";
+
+export function isComplimentary(sub: Subscription | null): boolean {
+  return sub?.provider === COMPLIMENTARY_PROVIDER;
+}
+
+/** A complimentary plan for a workspace, effective now. It has no renewal date and nothing to cancel. */
+export function complimentarySubscription(workspaceId: string, planId: string, now: Date): Subscription {
+  return {
+    workspaceId,
+    planId,
+    interval: "year",
+    status: "active",
+    provider: COMPLIMENTARY_PROVIDER,
+    providerSubscriptionId: `comp_${workspaceId}`,
+    providerCustomerId: null,
+    trialEndsAt: null,
+    currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
+    scheduledChange: null,
+    lastEventAt: now,
+  };
+}
+
 export type EntitlementSource = "trial" | "paid" | "free" | "none";
 
 export interface Entitlement {
@@ -113,9 +141,9 @@ export function retentionMonthsFor(sub: Subscription | null, catalog: PlanCatalo
 /**
  * Whether the payment provider may still charge for this subscription: paid and not cancelled or
  * expired. The old no-card trial has no provider, and a cancelled plan does not renew. A card trial counts:
- * the provider charges it when the trial ends. Deleting a workspace in this
- * state would leave a subscription billing for nothing, so it must be cancelled first.
+ * the provider charges it when the trial ends. A complimentary plan does not: nobody charges it. Deleting a
+ * workspace in this state would leave a subscription billing for nothing, so it must be cancelled first.
  */
 export function stillBilling(sub: Subscription | null): boolean {
-  return !!sub && sub.provider !== null && (sub.status === "active" || sub.status === "past_due" || sub.status === "on_hold");
+  return !!sub && sub.provider !== null && !isComplimentary(sub) && (sub.status === "active" || sub.status === "past_due" || sub.status === "on_hold");
 }
