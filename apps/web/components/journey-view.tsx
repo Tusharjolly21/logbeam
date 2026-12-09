@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { countryFlag, countryName } from "@/lib/dashboard/labels";
 import { formatCount, formatDateTime, formatGap, formatSpan, formatTime } from "@/lib/format";
 import type { Journey, JourneyStep, JourneyVisit } from "@/lib/journeys/types";
-import { gapBetween, longestStay, stayRatio } from "@/lib/journeys/view";
+import { gapBetween, longestStay, sinceFirstVisit, stayRatio } from "@/lib/journeys/view";
 import { IconTile } from "./icon-tile";
-import { CalendarIcon, ClockIcon, CodeIcon, CursorIcon, EnterIcon, FlagIcon, GlobeIcon, MonitorIcon, PinIcon } from "./icons";
+import { CalendarIcon, ClockIcon, CodeIcon, CoinIcon, CursorIcon, EnterIcon, GlobeIcon, MonitorIcon, PinIcon, TargetIcon } from "./icons";
 import { WorldMap } from "./world-map";
 import { SourceMark } from "./source-mark";
 import { TechMarks } from "./tech-marks";
@@ -12,7 +12,7 @@ import { TechMarks } from "./tech-marks";
 /** Three numbers, each in its own small white tile. */
 function Totals({ journey }: { journey: Journey }) {
   const items = [
-    { value: journey.pagesBefore, label: journey.conversion ? "Pages before" : "Pages" },
+    { value: journey.pagesBefore, label: journey.purchase ? "Pages before buying" : "Pages" },
     { value: journey.visitCount, label: journey.visitCount === 1 ? "Visit" : "Visits" },
     { value: journey.stepCount, label: journey.stepCount === 1 ? "Step" : "Steps" },
   ];
@@ -40,9 +40,9 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
   );
 }
 
-/** Where the visitor came from, what they use, and how long they took to convert. */
+/** Where the visitor came from, what they use, what they bought and which goals they reached. */
 function Facts({ journey, timeZone }: { journey: Journey; timeZone: string }) {
-  const c = journey.conversion;
+  const bought = journey.purchase;
   const flag = countryFlag(journey.country);
   const system = journey.browser || journey.os;
   return (
@@ -56,10 +56,22 @@ function Facts({ journey, timeZone }: { journey: Journey; timeZone: string }) {
       <Fact icon={<EnterIcon />} label="Landed on">
         {journey.landedOn || "No page view"}
       </Fact>
-      {c && (
-        <Fact icon={<FlagIcon />} label="Converted on">
-          {c.path || "/"}
-          {c.goal && <span className="ml-1.5 font-normal text-muted">{c.goal}</span>}
+      {bought && (
+        <Fact icon={<CoinIcon />} label="Purchased">
+          {bought.amount}
+          <span className="ml-1.5 font-normal text-muted">on {bought.path || "/"}</span>
+        </Fact>
+      )}
+      {journey.goals.length > 0 && (
+        <Fact icon={<TargetIcon />} label={journey.goals.length === 1 ? "Goal reached" : "Goals reached"}>
+          <ul className="space-y-1.5">
+            {journey.goals.map((g) => (
+              <li key={g.goal}>
+                {g.goal}
+                <span className="block text-xs font-normal text-muted">{sinceFirstVisit(g.afterFirstSeenSeconds)}</span>
+              </li>
+            ))}
+          </ul>
         </Fact>
       )}
       <Fact icon={<MonitorIcon />} label="Using">
@@ -74,9 +86,9 @@ function Facts({ journey, timeZone }: { journey: Journey; timeZone: string }) {
       <Fact icon={<CalendarIcon />} label="First seen">
         {formatDateTime(journey.firstSeen, timeZone)}
       </Fact>
-      {c && (
-        <Fact icon={<ClockIcon />} label="Time to convert">
-          {c.afterFirstSeenSeconds < 1 ? "On their first page view" : `${formatSpan(c.afterFirstSeenSeconds)} after first visit`}
+      {bought && (
+        <Fact icon={<ClockIcon />} label="Time to purchase">
+          {sinceFirstVisit(bought.afterFirstSeenSeconds)}
         </Fact>
       )}
     </dl>
@@ -120,10 +132,16 @@ function Props({ props }: { props: Record<string, unknown> }) {
 }
 
 function Node({ step }: { step: JourneyStep }) {
-  if (step.conversion)
+  if (step.purchase)
     return (
       <span className="flex size-7 items-center justify-center rounded-full bg-accent text-white shadow-[0_0_0_4px_var(--accent-wash)]">
-        <FlagIcon width={14} height={14} />
+        <CoinIcon width={14} height={14} />
+      </span>
+    );
+  if (step.goal)
+    return (
+      <span className="flex size-7 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-accent">
+        <TargetIcon width={14} height={14} />
       </span>
     );
   if (step.kind === "event")
@@ -139,6 +157,37 @@ function Node({ step }: { step: JourneyStep }) {
   );
 }
 
+/** The sentence of one step: what they did, in plain words. */
+function StepText({ step, first }: { step: JourneyStep; first: boolean }) {
+  const path = step.path || "/";
+  if (step.purchase)
+    return (
+      <span className="font-medium">
+        Purchased <span className="text-accent">{step.purchase.amount}</span>
+        <span className="font-normal text-muted"> on {path}</span>
+      </span>
+    );
+  if (step.goal)
+    return (
+      <>
+        <span className="text-muted">Reached goal</span> <span className="font-medium">{step.goal}</span>
+        <span className="text-muted"> on {path}</span>
+      </>
+    );
+  if (step.kind === "event")
+    return (
+      <>
+        <span className="text-muted">Triggered</span> <span className="rounded bg-good/10 px-1.5 py-0.5 text-[13px] font-medium text-good">{step.name}</span>
+        <span className="text-muted"> on {path}</span>
+      </>
+    );
+  return (
+    <>
+      <span className="text-muted">{first ? "Landed on" : "Went to"}</span> <span className="break-all font-medium">{path}</span>
+    </>
+  );
+}
+
 function Step({ step, longest, timeZone, first }: { step: JourneyStep; longest: number; timeZone: string; first: boolean }) {
   const isEvent = step.kind === "event";
   return (
@@ -146,32 +195,10 @@ function Step({ step, longest, timeZone, first }: { step: JourneyStep; longest: 
       <div className="relative z-10 pt-2.5">
         <Node step={step} />
       </div>
-      <div className={`min-w-0 flex-1 rounded-lg px-3 py-2.5 ${step.conversion ? "bg-accent/10 ring-1 ring-accent/25" : ""}`}>
+      <div className={`min-w-0 flex-1 rounded-lg px-3 py-2.5 ${step.purchase ? "bg-accent/10 ring-1 ring-accent/25" : ""}`}>
         <div className="flex items-baseline justify-between gap-3">
           <p className="min-w-0 text-sm">
-            {step.conversion ? (
-              <span className="font-medium">
-                {isEvent ? (
-                  <>
-                    Converted with <span className="text-accent">{step.name}</span>
-                  </>
-                ) : (
-                  <>
-                    Converted on <span className="text-accent">{step.path || "/"}</span>
-                  </>
-                )}
-              </span>
-            ) : isEvent ? (
-              <>
-                <span className="text-muted">Triggered</span>{" "}
-                <span className="rounded bg-good/10 px-1.5 py-0.5 text-[13px] font-medium text-good">{step.name}</span>
-              </>
-            ) : (
-              <>
-                <span className="text-muted">{first ? "Landed on" : "Went to"}</span> <span className="break-all font-medium">{step.path || "/"}</span>
-              </>
-            )}
-            {isEvent && <span className="text-muted"> on {step.path || "/"}</span>}
+            <StepText step={step} first={first} />
           </p>
           <time dateTime={step.ts} className="tabular shrink-0 text-xs text-muted">
             {formatTime(step.ts, timeZone)}
@@ -238,7 +265,7 @@ export function JourneyView({ journey, lookbackDays, timeZone = "UTC" }: { journ
         <Totals journey={journey} />
         <Facts journey={journey} timeZone={timeZone} />
         <p className="px-1 text-xs leading-relaxed text-muted">
-          Everything they did in the {lookbackDays} days {journey.conversion ? "up to this conversion" : "up to now"}. The bar under a page shows how long they stayed before their next step. Times are in {timeZone}.
+          Everything they did in the {lookbackDays} days {journey.purchase ? "up to this purchase" : "up to now"}. The bar under a page shows how long they stayed before their next step. Times are in {timeZone}.
         </p>
       </aside>
       <div className="space-y-3">

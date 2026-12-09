@@ -55,6 +55,16 @@ interface PaymentEvent {
   orderId: string;
 }
 
+const purchaseRow = (p: PaymentEvent): PurchaseRow => ({
+  eventId: p.ev.event_id,
+  visitorId: p.ev.visitor_id,
+  customer: p.customer,
+  ts: new Date(p.t).toISOString(),
+  amountCents: p.amountCents,
+  currency: p.currency,
+  orderId: p.orderId,
+});
+
 /** How each dimension is read from an event. Mirrors COLUMN in clickhouse.ts. */
 const READ: Record<Dimension, (ev: StoredEvent) => string> = {
   page: (ev) => ev.path,
@@ -238,7 +248,7 @@ export class MemoryStats implements StatsSource, AiReferralStats, EventStats, Go
   }
 
   /** Purchases and refunds in the range, retried deliveries (same event_id) collapsed. */
-  private payments(siteId: string, range: DateRange, type?: "purchase" | "refund"): PaymentEvent[] {
+  private payments(siteId: string, range: Pick<DateRange, "start" | "end">, type?: "purchase" | "refund"): PaymentEvent[] {
     const seen = new Map<string, PaymentEvent>();
     for (const type_ of type ? [type] : (["purchase", "refund"] as const)) {
       for (const ev of this.select(siteId, range, type_)) {
@@ -268,15 +278,15 @@ export class MemoryStats implements StatsSource, AiReferralStats, EventStats, Go
     return this.payments(siteId, range, "purchase")
       .sort((a, b) => b.t - a.t || compare(b.ev.event_id, a.ev.event_id))
       .slice(offset, offset + limit)
-      .map((p) => ({
-        eventId: p.ev.event_id,
-        visitorId: p.ev.visitor_id,
-        customer: p.customer,
-        ts: new Date(p.t).toISOString(),
-        amountCents: p.amountCents,
-        currency: p.currency,
-        orderId: p.orderId,
-      }));
+      .map(purchaseRow);
+  }
+
+  async visitorPurchases(siteId: string, visitorId: string, from: Date, to: Date, limit: number): Promise<PurchaseRow[]> {
+    return this.payments(siteId, { start: from, end: to }, "purchase")
+      .filter((p) => p.ev.visitor_id === visitorId)
+      .sort((a, b) => a.t - b.t || compare(a.ev.event_id, b.ev.event_id))
+      .slice(0, limit)
+      .map(purchaseRow);
   }
 
   /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildJourney } from "./build";
 import type { JourneyEvent } from "./types";
-import { gapBetween, longestStay, stayRatio } from "./view";
+import { gapBetween, longestStay, sinceFirstVisit, stayRatio } from "./view";
 
 describe("stayRatio", () => {
   it("scales by square root against the longest stay and never vanishes", () => {
@@ -27,5 +27,12 @@ describe("journey view helpers", () => {
 
   it("measures the gap between visits from the last step of the first", () => {
     expect(gapBetween(j.visits[0]!, j.visits[1]!)).toBe(3 * 86400 - 150);
+  });
+});
+
+describe("sinceFirstVisit", () => {
+  it("says how long after their first visit, in plain words", () => {
+    expect(sinceFirstVisit(0)).toBe("Right when they arrived");
+    expect(sinceFirstVisit(705)).toBe("11m 45s after their first visit");
   });
 });

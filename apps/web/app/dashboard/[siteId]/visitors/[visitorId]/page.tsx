@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ErrorPanel } from "@/components/card";
-import { FlagIcon } from "@/components/icons";
+import { CoinIcon } from "@/components/icons";
 import { JourneyView } from "@/components/journey-view";
 import { VisitorAvatar } from "@/components/visitor-avatar";
 import { formatDateTime } from "@/lib/format";
@@ -9,7 +9,6 @@ import { getGoalStore } from "@/lib/goals";
 import { visitorWho } from "@/lib/journeys/who";
 import { peopleOfVisitors } from "@/lib/realtime";
 import { loadJourney, LOOKBACK_DAYS } from "@/lib/journeys/load";
-import { spanRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { getStatsSource } from "@/lib/stats";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
@@ -39,9 +38,7 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
     const store = getStatsSource();
     // `?payment=<time>` opens the journey that ended in the purchase made at that time.
     const paidAt = parseUntil(query.payment);
-    const payment = paidAt
-      ? (await store.purchases(site.id, spanRange(paidAt, new Date(paidAt.getTime() + 1), site.timezone), 50, 0)).find((p) => p.visitorId === visitorId)
-      : undefined;
+    const payment = paidAt ? (await store.visitorPurchases(site.id, visitorId, paidAt, new Date(paidAt.getTime() + 1), 1))[0] : undefined;
     journey = await loadJourney(store, await getGoalStore().list(site.id), site.id, visitorId, until ?? new Date(), payment);
   } catch (e) {
     console.error("journey query failed", e);
@@ -73,14 +70,16 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
                   </p>
                 )}
                 <p className="mt-0.5 text-sm text-muted">
-                  {journey.conversion ? `Converted ${formatDateTime(journey.conversion.ts, site.timezone)}` : `Last seen ${formatDateTime(journey.visits.at(-1)!.steps.at(-1)!.ts, site.timezone)}`}
+                  {journey.purchase
+                    ? `Purchased ${formatDateTime(journey.purchase.ts, site.timezone)}`
+                    : `Last seen ${formatDateTime(journey.visits.at(-1)!.steps.at(-1)!.ts, site.timezone)}`}
                 </p>
               </div>
             </div>
-            {journey.conversion && (
+            {journey.purchase && (
               <span className="inline-flex items-center gap-2 rounded-full bg-accent/10 px-3.5 py-1.5 text-sm font-medium text-accent ring-1 ring-accent/25">
-                <FlagIcon />
-                {journey.conversion.goal ?? "Converted"}
+                <CoinIcon />
+                Paid {journey.purchase.amount}
               </span>
             )}
           </header>

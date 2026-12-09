@@ -7,13 +7,13 @@ import type { ReactNode } from "react";
 import { EmptyState } from "./card";
 import { FlagIcon, TrashIcon } from "./icons";
 
-/** Goals with converting visitors, conversions and conversion rate. Each goal's name opens its goal page. */
+/** Goals with the visitors who completed them, completions and rate. Each goal's name opens its goal page. */
 export function GoalsTable({ report, siteId, detailHref, empty }: { report: GoalsReport; siteId: string; detailHref: (goalId: string) => string; empty?: ReactNode }) {
   if (report.rows.length === 0) {
     return (
       empty ?? (
         <EmptyState icon={<FlagIcon />} title="No goals yet">
-          Add a page visit or a custom event above to start counting conversions.
+          Add a page visit or a custom event above to start counting them.
         </EmptyState>
       )
     );
@@ -26,7 +26,7 @@ export function GoalsTable({ report, siteId, detailHref, empty }: { report: Goal
           <tr>
             <th className="text-left">Goal</th>
             <th className="w-24 text-right">Visitors</th>
-            <th className="w-28 text-right">Conversions</th>
+            <th className="w-28 text-right">Completions</th>
             <th className="w-24 text-right">Rate</th>
             <th className="w-12" />
           </tr>

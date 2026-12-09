@@ -62,7 +62,7 @@ export default async function GoalPage({ params, searchParams }: { params: Promi
           <>
             <Link href={hrefWith(`/dashboard/${site.id}/visitors`, keep, { goal: goal.id })} className="btn h-9 gap-2 !px-3 [&>svg]:size-[15px] [&>svg]:text-muted">
               <PeopleIcon />
-              Converted visitors
+              Who completed it
             </Link>
             <RangeMenu range={range} basePath={basePath} params={query} />
           </>
@@ -88,17 +88,17 @@ export default async function GoalPage({ params, searchParams }: { params: Promi
             timeZone={site.timezone}
           />
           <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
-            <Card title="Sources" icon={<LinkIcon />} hint="Visits that converted, under the source of their first page view. Rate is out of all visits from that source.">
-              <BarList rows={rated(report.sources)} keyLabel="Source" emptyLabel="Direct / none" countLabel="Conv." rateLabel="Rate" mark={(k) => dimensionMark("source", k, { remote })} />
+            <Card title="Sources" icon={<LinkIcon />} hint="Visits that completed the goal, under the source of their first page view. Rate is out of all visits from that source.">
+              <BarList rows={rated(report.sources)} keyLabel="Source" emptyLabel="Direct / none" countLabel="Done" rateLabel="Rate" mark={(k) => dimensionMark("source", k, { remote })} />
             </Card>
             <Card title={goal.kind === "page" ? "Matching pages" : "Sent from"} icon={<FileIcon />} hint={goal.kind === "page" ? "The pages that matched the goal's pattern." : "The pages the event was sent from."}>
-              <BarList rows={bars(report.pages)} keyLabel="Page" emptyLabel="(unknown)" countLabel="Conv." />
+              <BarList rows={bars(report.pages)} keyLabel="Page" emptyLabel="(unknown)" countLabel="Done" />
             </Card>
             <Card title="Countries" icon={<GlobeIcon />} hint="Rate is out of all visitors from that country.">
-              <BarList rows={rated(report.countries)} keyLabel="Country" emptyLabel="(unknown)" countLabel="Conv." rateLabel="Rate" label={(k) => dimensionLabel("country", k)} mark={(k) => dimensionMark("country", k, { remote })} />
+              <BarList rows={rated(report.countries)} keyLabel="Country" emptyLabel="(unknown)" countLabel="Done" rateLabel="Rate" label={(k) => dimensionLabel("country", k)} mark={(k) => dimensionMark("country", k, { remote })} />
             </Card>
             <Card title="Devices" icon={<MonitorIcon />} hint="Rate is out of all visitors on that device.">
-              <BarList rows={rated(report.devices)} keyLabel="Device" emptyLabel="(unknown)" countLabel="Conv." rateLabel="Rate" label={(k) => dimensionLabel("device", k)} mark={(k) => dimensionMark("device", k, { remote })} />
+              <BarList rows={rated(report.devices)} keyLabel="Device" emptyLabel="(unknown)" countLabel="Done" rateLabel="Rate" label={(k) => dimensionLabel("device", k)} mark={(k) => dimensionMark("device", k, { remote })} />
             </Card>
           </div>
           {report.properties && (
@@ -106,12 +106,12 @@ export default async function GoalPage({ params, searchParams }: { params: Promi
               title="Properties"
               icon={<TagIcon />}
              
-              hint={`Conversions by the value of one property sent with ${goal.match}.`}
+              hint={`Completions by the value of one property sent with ${goal.match}.`}
               tabs={report.properties.keys.map((k) => ({ label: k, href: hrefWith(basePath, query, { prop: k }), active: k === report.properties!.selected }))}
             >
               {report.properties.keys.length === 0 ? (
                 <EmptyState icon={<TagIcon />} title="No properties in this period">
-                  Send properties with the event, like <code className="font-mono">track(&quot;{goal.match}&quot;, {"{ plan: \"pro\" }"})</code>, to break conversions down by them.
+                  Send properties with the event, like <code className="font-mono">track(&quot;{goal.match}&quot;, {"{ plan: \"pro\" }"})</code>, to break completions down by them.
                 </EmptyState>
               ) : (
                 <>
@@ -121,14 +121,14 @@ export default async function GoalPage({ params, searchParams }: { params: Promi
                       {report.properties.selected}
                     </p>
                   )}
-                  <BarList rows={bars(report.properties.rows)} keyLabel="Value" emptyLabel="(not set)" countLabel="Conv." />
+                  <BarList rows={bars(report.properties.rows)} keyLabel="Value" emptyLabel="(not set)" countLabel="Done" />
                 </>
               )}
             </Card>
           )}
           <p className="text-xs text-muted">
             <TargetIcon width={12} height={12} className="mr-1 inline align-[-1px]" />
-            {formatCount(report.visitors)} of {formatCount(report.totalVisitors)} visitors converted in this period. Conversions count every matching {goal.kind === "page" ? "page view" : "event"}.
+            {formatCount(report.visitors)} of {formatCount(report.totalVisitors)} visitors completed this goal in this period. Completions count every matching {goal.kind === "page" ? "page view" : "event"}.
           </p>
         </div>
       )}

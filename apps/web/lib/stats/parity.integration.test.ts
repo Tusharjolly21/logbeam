@@ -220,6 +220,11 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     expect(await ch.revenueSummary(SITE, range)).toEqual(summary);
     expect(await ch.purchases(SITE, range, 25, 0)).toEqual(await memory.purchases(SITE, range, 25, 0));
     expect(await ch.purchases(SITE, range, 10, 5)).toEqual(await memory.purchases(SITE, range, 10, 5));
+    for (const buyer of [...new Set((await memory.purchases(SITE, range, 25, 0)).map((p) => p.visitorId))].slice(0, 5)) {
+      const mine = await memory.visitorPurchases(SITE, buyer, range.start, range.end, 10);
+      expect(mine.length).toBeGreaterThan(0);
+      expect(await ch.visitorPurchases(SITE, buyer, range.start, range.end, 10)).toEqual(mine);
+    }
     for (const by of ATTRIBUTION_BYS) {
       const rows = await memory.attribution(SITE, range, by, summary.currency, 50);
       expect(await ch.attribution(SITE, range, by, summary.currency, 50)).toEqual(rows);

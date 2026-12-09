@@ -1,3 +1,4 @@
+import { formatSpan } from "../format";
 import type { Journey } from "./types";
 
 /**
@@ -18,4 +19,9 @@ export function longestStay(journey: Journey): number {
 export function gapBetween(prev: Journey["visits"][number], next: Journey["visits"][number]): number {
   const end = Date.parse(prev.steps[prev.steps.length - 1]!.ts);
   return Math.max(0, Math.floor((Date.parse(next.start) - end) / 1000));
+}
+
+/** How long after their first visit something happened, in plain words. */
+export function sinceFirstVisit(seconds: number): string {
+  return seconds < 1 ? "Right when they arrived" : `${formatSpan(seconds)} after their first visit`;
 }

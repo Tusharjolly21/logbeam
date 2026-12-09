@@ -47,8 +47,16 @@ export interface JourneyStep {
   props: Record<string, unknown>;
   /** Seconds until the visitor's next step in the same visit; null for the last step of a visit. */
   stayedSeconds: number | null;
-  /** True for the step that counts as the conversion. */
-  conversion: boolean;
+  /** The goal this step completed, or null. A goal is a milestone, not a purchase. */
+  goal: string | null;
+  /** Set on the step where the visitor bought something; the journey ends there. */
+  purchase: StepPurchase | null;
+}
+
+/** What a purchase step paid. */
+export interface StepPurchase {
+  /** Formatted with its currency, e.g. "$49.00". */
+  amount: string;
 }
 
 export interface JourneyVisit {
@@ -60,12 +68,23 @@ export interface JourneyVisit {
   steps: JourneyStep[];
 }
 
-export interface Conversion {
+/** The visitor's purchase that a journey ends at. */
+export interface Purchase {
+  ts: string;
+  /** The page the buyer was on when they paid. */
+  path: string;
+  /** Formatted with its currency, e.g. "$49.00". */
+  amount: string;
+  /** Seconds from the visitor's first event to the purchase. */
+  afterFirstSeenSeconds: number;
+}
+
+/** The first time the visitor completed one goal. */
+export interface GoalReached {
+  goal: string;
   ts: string;
   path: string;
-  /** The goal that matched, when the conversion is a goal. */
-  goal: string | null;
-  /** Seconds from the visitor's first event to the conversion. */
+  /** Seconds from the visitor's first event to completing the goal. */
   afterFirstSeenSeconds: number;
 }
 
@@ -77,8 +96,11 @@ export interface Journey {
   device: string;
   browser: string;
   os: string;
-  conversion: Conversion | null;
-  /** Page views before the conversion, or all page views when there is none. */
+  /** The purchase the journey ends at, or null when they have not bought anything. */
+  purchase: Purchase | null;
+  /** Each goal they completed, once, in the order they first completed it. */
+  goals: GoalReached[];
+  /** Page views before the purchase, or all page views when there is none. */
   pagesBefore: number;
   visitCount: number;
   stepCount: number;

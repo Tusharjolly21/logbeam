@@ -71,7 +71,7 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
               <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
                 <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
                   <div>
-                    <div className="text-[0.8125rem] font-medium text-muted">Overall conversion</div>
+                    <div className="text-[0.8125rem] font-medium text-muted">Finished every step</div>
                     <div className="tabular mt-1 text-[1.5rem] font-medium leading-none tracking-[-0.02em]">{formatRate(report.conversion)}</div>
                   </div>
                   <div>

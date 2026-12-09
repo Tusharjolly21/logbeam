@@ -254,6 +254,16 @@ describe("ClickHouseStats", () => {
     expect(calls[0]!.query_params).toMatchObject({ visitor: "v'1", limit: 100, start: "2026-12-01 00:00:00.000", end: "2026-12-05 00:00:00.000" });
   });
 
+  it("reads one visitor's purchases oldest first with the id bound as a parameter", async () => {
+    const { client, calls } = fakeClient([{ event_id: "p1", visitor_id: "v'1", customer: "u1", ts_ms: "1796374800000", amount: "4900", currency: "USD", order_id: "o1" }]);
+    const rows = await new ClickHouseStats(client).visitorPurchases("s1", "v'1", new Date("2026-12-01T00:00:00Z"), new Date("2026-12-05T00:00:00Z"), 1);
+    expect(rows).toEqual([{ eventId: "p1", visitorId: "v'1", customer: "u1", ts: "2026-12-04T09:00:00.000Z", amountCents: 4900, currency: "USD", orderId: "o1" }]);
+    expect(calls[0]!.query).not.toContain("v'1");
+    expect(calls[0]!.query).toContain("type = 'purchase'");
+    expect(calls[0]!.query).toContain("ORDER BY ts ASC, event_id ASC");
+    expect(calls[0]!.query_params).toMatchObject({ site: "s1", visitor: "v'1", limit: 1, start: "2026-12-01 00:00:00.000", end: "2026-12-05 00:00:00.000" });
+  });
+
   it("binds filter values and property names as parameters, never in the SQL text", async () => {
     const { client, calls } = fakeClient([{ pageviews: "1", visitors: "1" }]);
     const evil = "x' OR 1=1 --";

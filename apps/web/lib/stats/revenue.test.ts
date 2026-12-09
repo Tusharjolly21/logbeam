@@ -60,6 +60,16 @@ describe("MemoryStats revenue", () => {
     });
   });
 
+  it("lists one visitor's purchases oldest first, retries once, refunds and other sites left out", async () => {
+    const from = new Date("2026-12-01T00:00:00Z");
+    const to = new Date("2026-12-04T00:00:00Z");
+    expect((await stats.visitorPurchases("s1", "b", from, to, 10)).map((p) => p.amountCents)).toEqual([4900, 0]);
+    expect(await stats.visitorPurchases("s1", "b", from, to, 1)).toEqual([expect.objectContaining({ visitorId: "b", customer: "u-b", amountCents: 4900, currency: "USD" })]);
+    expect(await stats.visitorPurchases("s1", "a", from, to, 10)).toHaveLength(1);
+    expect(await stats.visitorPurchases("s1", "e", from, to, 10)).toEqual([]);
+    expect(await stats.visitorPurchases("s1", "b", from, new Date("2026-12-03T11:10:00Z"), 10)).toEqual([]);
+  });
+
   it("lists purchases newest first with the customer", async () => {
     const rows = await stats.purchases("s1", range, 3, 0);
     expect(rows.map((r) => r.amountCents)).toEqual([300, 800, 0]);
