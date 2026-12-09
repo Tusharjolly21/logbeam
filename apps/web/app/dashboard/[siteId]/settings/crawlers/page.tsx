@@ -4,6 +4,7 @@ import { BotIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { crawlerKeys } from "@/lib/crawler-keys";
+import { crawlerUrl as crawlerEndpoint } from "@/lib/sites-core";
 import { getSiteForPage } from "@/lib/sites";
 import { CrawlerKeyForm } from "../crawler-key-form";
 
@@ -18,7 +19,7 @@ export default async function CrawlerSettingsPage({ params }: { params: Promise<
   const canEdit = workspace.role !== "viewer";
   const crawlerStatus = await crawlerKeys().status(workspace.id, site.id);
   const crawlerKey = crawlerStatus.ok && crawlerStatus.value ? { prefix: crawlerStatus.value.prefix, createdAt: crawlerStatus.value.createdAt.toISOString() } : null;
-  const crawlerUrl = process.env.LOGBEAM_CRAWLER_URL || "https://crawl.logbeam.io";
+  const crawlerUrl = crawlerEndpoint();
 
   const section = "card p-5 sm:p-6";
   return (

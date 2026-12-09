@@ -44,6 +44,11 @@ export function collectorUrl(env: Env = process.env): string {
   return env.LOGBEAM_COLLECTOR_URL || "https://collect.logbeam.io";
 }
 
+/** Where servers report AI crawler requests; override for self-hosting. */
+export function crawlerUrl(env: Env = process.env): string {
+  return env.LOGBEAM_CRAWLER_URL || "https://crawl.logbeam.io";
+}
+
 /** An optional add-on, served next to the script (vitals.js or scroll.js in the same folder). */
 export function addonScriptUrl(name: "vitals" | "scroll", env: Env = process.env): string {
   return scriptUrl(env).replace(/[^/]*$/, `${name}.js`);

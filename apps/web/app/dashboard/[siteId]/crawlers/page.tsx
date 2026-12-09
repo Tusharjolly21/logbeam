@@ -14,6 +14,8 @@ import { PAGE_SIZE, parseLimit } from "@/lib/dashboard/limit";
 import { formatCount, percentChange } from "@/lib/format";
 import { previousRange, resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
+import { SetupSteps } from "@/components/install/setup-steps";
+import { crawlersSetup } from "@/lib/install/setup-props";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "AI crawlers · LogBeam" };
@@ -23,6 +25,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 export default async function CrawlersPage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
+  const crawlers = crawlersSetup(site);
   const query = firstValues(await searchParams);
   const now = new Date();
   const range = resolveRange(query, now, site.timezone);
@@ -53,17 +56,15 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
         <ErrorPanel>{error}</ErrorPanel>
       ) : nothingYet ? (
         <div className="card">
-          <EmptyState
+          <SetupSteps
             icon={<SparkleIcon />}
             title="No AI crawler visits yet"
-            action={
-              <Link href={`${basePath}/settings/crawlers`} className="btn btn-primary btn-sm">
-                Set up crawler tracking
-              </Link>
-            }
+            prompt={crawlers.prompt}
+            promptHint="AI crawlers skip the tracking script, so it reports them from your server, in the background."
+            finish={{ title: "Create a crawler key", hint: "Your server sends it with each report.", href: crawlers.settingsPath ?? "", label: "Open settings" }}
           >
-            AI crawlers such as GPTBot and ClaudeBot do not run JavaScript, so the tracking script never sees them. Send the requests your server handles to LogBeam with a crawler key, and this page shows which AI companies read your site, which pages and why.
-          </EmptyState>
+            See which AI companies, like OpenAI and Anthropic, read your site and which pages they read.
+          </SetupSteps>
         </div>
       ) : (
         <div className="space-y-5">

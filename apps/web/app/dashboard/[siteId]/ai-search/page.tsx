@@ -12,6 +12,8 @@ import { firstValues } from "@/lib/dashboard/href";
 import { formatCount, percentChange } from "@/lib/format";
 import { previousRange, resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
+import { SetupSteps } from "@/components/install/setup-steps";
+import { crawlersSetup } from "@/lib/install/setup-props";
 import { getStatsSource } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +34,7 @@ function perHundred(rate: number | null): string | null {
 export default async function AiSearchPage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
+  const crawlers = crawlersSetup(site);
   const query = firstValues(await searchParams);
   const now = new Date();
   const range = resolveRange(query, now, site.timezone);
@@ -63,17 +66,15 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
         <ErrorPanel>{error}</ErrorPanel>
       ) : nothing ? (
         <div className="card">
-          <EmptyState
+          <SetupSteps
             icon={<SparkleIcon />}
             title="Nothing from AI yet"
-            action={
-              <Link href={`${basePath}/settings/crawlers`} className="btn btn-primary btn-sm">
-                Set up crawler tracking
-              </Link>
-            }
+            prompt={crawlers.prompt}
+            promptHint="AI crawlers skip the tracking script, so it reports them from your server, in the background."
+            finish={{ title: "Create a crawler key", hint: "Your server sends it with each report.", href: crawlers.settingsPath ?? "", label: "Open settings" }}
           >
-            This report puts two things side by side: which pages ChatGPT, Claude, Perplexity and others read, and the visitors their answers send you. Visits show up by themselves once people click a link in an AI answer. To see what AI reads, send your server&apos;s crawler requests to LogBeam.
-          </EmptyState>
+            See what ChatGPT, Claude and Perplexity read on your site, next to the visitors their answers send you. Those visits show up by themselves.
+          </SetupSteps>
         </div>
       ) : (
         <div className="space-y-5">

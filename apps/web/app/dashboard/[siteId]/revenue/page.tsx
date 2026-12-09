@@ -17,6 +17,9 @@ import { decodeRow, encodeRow, ROW_PARAM } from "@/lib/revenue/drilldown";
 import { loadRevenue, type RevenueReport } from "@/lib/revenue/load";
 import { isAttributionBy, type AttributionBy } from "@/lib/revenue/types";
 import { getSiteForPage } from "@/lib/sites";
+import { getCurrentWorkspace } from "@/lib/auth";
+import { SetupSteps } from "@/components/install/setup-steps";
+import { revenueSetup } from "@/lib/install/setup-props";
 import { getStatsSource } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +32,8 @@ const BY_LABEL: Record<AttributionBy, string> = { source: "Source", landing: "La
 export default async function RevenuePage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
+  const workspace = await getCurrentWorkspace();
+  const revenue = revenueSetup(site);
   const query = firstValues(await searchParams);
   const range = resolveRange(query, new Date(), site.timezone);
   const limit = parseLimit(query.limit);
@@ -57,17 +62,16 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
         <ErrorPanel>{error}</ErrorPanel>
       ) : noRevenue ? (
         <div className="card">
-          <EmptyState
+          <SetupSteps
             icon={<CardIcon />}
             title="No revenue yet"
-            action={
-              <Link href={`${basePath}/settings/revenue`} className="btn btn-primary btn-sm">
-                Set up revenue
-              </Link>
-            }
+            prompt={revenue.prompt}
+            promptHint="It finds how your site takes payments: Stripe, Dodo, Polar or your own checkout."
+            turnOn={site.mode === "product" ? null : { siteId: site.id, canEdit: workspace.role !== "viewer" }}
+            finish={{ title: "Finish in LogBeam", hint: "Connect your payment provider, or create a revenue key. Your agent says which.", href: revenue.settingsPath ?? "", label: "Open settings" }}
           >
-            Send a purchase from your server whenever someone pays, and LogBeam shows what you earned, who paid and which visits led to it. Revenue needs Product mode, so a payment can be matched to the visitor who made it.
-          </EmptyState>
+            See what you earn, and which pages, sources and campaigns bring paying customers.
+          </SetupSteps>
         </div>
       ) : (
         <div className="space-y-5">
