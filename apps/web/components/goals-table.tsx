@@ -3,7 +3,7 @@ import { deleteGoal } from "@/app/dashboard/[siteId]/goals/actions";
 import { formatCount, formatRate } from "@/lib/format";
 import type { GoalsReport } from "@/lib/goals/report";
 import { EmptyState } from "./card";
-import { FlagIcon } from "./icons";
+import { FlagIcon, TrashIcon } from "./icons";
 
 /** Goals with converting visitors, conversions and conversion rate. Each goal's name opens its goal page. */
 export function GoalsTable({ report, siteId, detailHref }: { report: GoalsReport; siteId: string; detailHref: (goalId: string) => string }) {
@@ -24,7 +24,7 @@ export function GoalsTable({ report, siteId, detailHref }: { report: GoalsReport
             <th className="w-24 text-right">Visitors</th>
             <th className="w-28 text-right">Conversions</th>
             <th className="w-24 text-right">Rate</th>
-            <th className="w-20" />
+            <th className="w-12" />
           </tr>
         </thead>
         <tbody>
@@ -36,28 +36,26 @@ export function GoalsTable({ report, siteId, detailHref }: { report: GoalsReport
                     className="anim-bar absolute inset-y-0 left-0 rounded-lg transition-[width] duration-500 ease-out"
                     style={{ width: `${Math.max(2, (g.visitors / max) * 100)}%`, background: "var(--bar-fill)" }}
                   />
-                  <div className="relative px-2.5 py-1.5">
-                    <Link href={detailHref(g.id)} className="block truncate font-medium hover:underline" title={`Open ${g.name}: trend, sources and rate`}>
+                  <div className="relative flex min-w-0 items-baseline gap-2 px-2.5 py-1">
+                    <Link href={detailHref(g.id)} className="truncate font-medium hover:underline" title={`Open ${g.name}: trend, sources and rate`}>
                       {g.name}
                     </Link>
-                    <div className="truncate font-mono text-xs text-muted">
+                    <span className="truncate font-mono text-xs text-muted">
                       {g.kind === "page" ? "page " : "event "}
                       {g.match}
-                    </div>
+                    </span>
                   </div>
                 </div>
               </td>
-              <td className="tabular text-right font-medium">{formatCount(g.visitors)}</td>
+              <td className="tabular text-right">{formatCount(g.visitors)}</td>
               <td className="tabular text-right text-muted">{formatCount(g.conversions)}</td>
-              <td className="text-right">
-                <span className="tabular inline-block rounded-full bg-good/10 px-2 py-0.5 text-xs font-semibold text-good">{formatRate(g.rate)}</span>
-              </td>
+              <td className="tabular text-right font-medium">{formatRate(g.rate)}</td>
               <td className="text-right">
                 <form action={deleteGoal}>
                   <input type="hidden" name="siteId" value={siteId} />
                   <input type="hidden" name="id" value={g.id} />
-                  <button type="submit" className="rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-critical/10 hover:text-critical" aria-label={`Delete goal ${g.name}`}>
-                    Delete
+                  <button type="submit" className="icon-btn ml-auto size-8 hover:!bg-critical/10 hover:!text-critical" aria-label={`Delete goal ${g.name}`} title="Delete goal">
+                    <TrashIcon width={15} height={15} aria-hidden />
                   </button>
                 </form>
               </td>
