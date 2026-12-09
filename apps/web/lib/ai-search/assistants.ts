@@ -20,14 +20,14 @@ export const ASSISTANTS: readonly Assistant[] = [
   { id: "perplexity", name: "Perplexity", provider: "Perplexity", hosts: ["perplexity.ai"], brand: "perplexity" },
   { id: "gemini", name: "Gemini", provider: "Google", hosts: ["gemini.google.com"], brand: "gemini" },
   { id: "copilot", name: "Copilot", provider: "Microsoft", hosts: ["copilot.microsoft.com"], brand: null },
-  { id: "meta-ai", name: "Meta AI", provider: "Meta", hosts: ["meta.ai"], brand: "meta" },
+  { id: "meta-ai", name: "Meta AI", provider: "Meta", hosts: ["meta.ai"], brand: "metaai" },
   { id: "grok", name: "Grok", provider: "xAI", hosts: ["grok.com"], brand: null },
-  { id: "deepseek", name: "DeepSeek", provider: "DeepSeek", hosts: ["deepseek.com"], brand: null },
-  { id: "mistral", name: "Le Chat", provider: "Mistral", hosts: ["chat.mistral.ai"], brand: null },
+  { id: "deepseek", name: "DeepSeek", provider: "DeepSeek", hosts: ["deepseek.com"], brand: "deepseek" },
+  { id: "mistral", name: "Le Chat", provider: "Mistral", hosts: ["chat.mistral.ai"], brand: "mistral" },
   { id: "you", name: "You.com", provider: "You.com", hosts: ["you.com"], brand: null },
   { id: "phind", name: "Phind", provider: "Phind", hosts: ["phind.com"], brand: null },
-  { id: "poe", name: "Poe", provider: "Quora", hosts: ["poe.com"], brand: "quora" },
-  { id: "kimi", name: "Kimi", provider: "Moonshot AI", hosts: ["kimi.com"], brand: null },
+  { id: "poe", name: "Poe", provider: "Quora", hosts: ["poe.com"], brand: "poe" },
+  { id: "kimi", name: "Kimi", provider: "Moonshot AI", hosts: ["kimi.com"], brand: "kimi" },
 ];
 
 const matches = (host: string, h: string) => host === h || host.endsWith(`.${h}`);

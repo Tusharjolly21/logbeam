@@ -67,6 +67,30 @@ describe("rowIcon", () => {
     ] as const)
       expect(rowIcon(dimension, value, off)).toEqual({ kind: "brand", id });
   });
+  // Every referrer one real site (nexus-ui.com) got on Dec 9, raw and as LogBeam now stores it.
+  it.each<[string, BrandId]>([
+    ["google.com", "google"],
+    ["www.google.co.in", "google"],
+    ["bing.com", "bing"],
+    ["chatgpt.com", "chatgpt"],
+    ["search.brave.com", "brave"],
+    ["gemini.google.com", "gemini"],
+    ["github.com", "github"],
+    ["m.baidu.com", "baidu"],
+    ["vercel.com", "vercel"],
+    ["com.linkedin.android", "linkedin"],
+    ["linkedin.com", "linkedin"],
+    ["facebook.com", "facebook"],
+    ["instagram.com", "instagram"],
+    ["l.meta.ai", "metaai"],
+    ["meta.ai", "metaai"],
+    ["t.co", "x"],
+    ["com.google.android.gm", "gmail"],
+    ["org.telegram.messenger", "telegram"],
+  ])("shows %s with the %s logo", (host, id) => {
+    expect(rowIcon("source", host, on)).toEqual({ kind: "brand", id });
+  });
+
   it("gives devices a glyph", () => {
     expect(rowIcon("device", "desktop", off)).toEqual({ kind: "device", id: "desktop" });
     expect(rowIcon("device", "Mobile", off)).toEqual({ kind: "device", id: "mobile" });
@@ -74,8 +98,13 @@ describe("rowIcon", () => {
     expect(rowIcon("device", "tv", off)).toBeNull();
   });
   it("uses a favicon only for other domains, and only when remote icons are on", () => {
-    expect(rowIcon("source", "indiehackers.com", on)).toEqual({ kind: "site", name: "indiehackers.com" });
-    expect(rowIcon("source", "indiehackers.com", off)).toBeNull();
+    expect(rowIcon("source", "smallblog.dev", on)).toEqual({ kind: "site", name: "smallblog.dev" });
+    expect(rowIcon("source", "smallblog.dev", off)).toBeNull();
+    // Sources without a bundled logo get their own site's favicon, under the name they are stored as.
+    expect(rowIcon("source", "in.search.yahoo.com", on)).toEqual({ kind: "site", name: "search.yahoo.com" });
+    expect(rowIcon("source", "checkout.dodopayments.com", on)).toEqual({ kind: "site", name: "checkout.dodopayments.com" });
+    // An Android app LogBeam does not know yet keeps its id.
+    expect(rowIcon("source", "com.example.unknownapp", on)).toEqual({ kind: "site", name: "com.example.unknownapp" });
     expect(rowIcon("source", "Direct / none", on)).toBeNull();
   });
   it("has none for pages, countries or unknown browsers", () => {

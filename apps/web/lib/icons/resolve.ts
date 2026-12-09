@@ -1,3 +1,4 @@
+import { canonicalReferrerHost } from "@logbeam/shared";
 import type { Dimension } from "../stats/dimensions";
 import { brandForHost, brandForName, type BrandId } from "./brands";
 
@@ -44,7 +45,8 @@ export function rowIcon(
     case "ai_source":
     case "utm_source":
     case "hostname": {
-      const domain = siteDomain(value);
+      // Source hosts are looked up by the name they are stored under ("com.linkedin.android" is linkedin.com).
+      const domain = siteDomain(dimension === "hostname" ? value : canonicalReferrerHost(siteDomain(value) ?? value));
       const id = domain ? brandForHost(domain) : brandForName(value);
       if (id) return { kind: "brand", id };
       return remote && domain ? { kind: "site", name: domain } : null;

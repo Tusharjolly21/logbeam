@@ -1,3 +1,4 @@
+import { canonicalReferrerHost } from "@logbeam/shared";
 import { BRAND_ICON_DATA, type BrandIconData } from "./brand-icons.generated";
 
 /** A logo that ships inside LogBeam (no network, no third party at runtime). */
@@ -38,12 +39,32 @@ export function brandForCompany(name: string): BrandId | null {
  */
 const HOSTS: ReadonlyArray<readonly [BrandId, readonly string[]]> = [
   ["gemini", ["gemini.google.com", "bard.google.com"]],
+  ["gmail", ["mail.google.com", "gmail.com"]],
+  ["googlenews", ["news.google.com"]],
   ["chatgpt", ["chatgpt.com", "chat.openai.com", "openai.com"]],
   ["perplexity", ["perplexity.ai"]],
   ["claude", ["claude.ai"]],
-  ["duckduckgo", ["duckduckgo.com"]],
+  ["metaai", ["meta.ai"]],
+  ["mistral", ["mistral.ai"]],
+  ["deepseek", ["deepseek.com"]],
+  ["qwen", ["qwen.ai"]],
+  ["kimi", ["kimi.com", "moonshot.cn"]],
+  ["poe", ["poe.com"]],
+  ["huggingface", ["huggingface.co"]],
+  ["bing", ["bing.com"]],
+  ["brave", ["search.brave.com", "brave.com"]],
+  ["duckduckgo", ["duckduckgo.com", "duck.ai"]],
   ["ecosia", ["ecosia.org"]],
   ["baidu", ["baidu.com"]],
+  ["kagi", ["kagi.com"]],
+  ["startpage", ["startpage.com"]],
+  ["qwant", ["qwant.com"]],
+  ["mojeek", ["mojeek.com"]],
+  ["sogou", ["sogou.com"]],
+  ["naver", ["naver.com"]],
+  ["outlook", ["outlook.live.com", "outlook.office.com", "outlook.office365.com"]],
+  ["protonmail", ["mail.proton.me", "proton.me"]],
+  ["messenger", ["messenger.com", "m.me"]],
   ["x", ["x.com", "t.co", "twitter.com"]],
   ["github", ["github.com", "github.io"]],
   ["facebook", ["facebook.com", "fb.com", "fb.me", "m.me"]],
@@ -68,7 +89,31 @@ const HOSTS: ReadonlyArray<readonly [BrandId, readonly string[]]> = [
   ["quora", ["quora.com"]],
   ["mastodon", ["mastodon.social"]],
   ["bluesky", ["bsky.app"]],
-  ["threads", ["threads.net"]],
+  ["threads", ["threads.net", "threads.com"]],
+  ["snapchat", ["snapchat.com"]],
+  ["vk", ["vk.com", "vk.ru"]],
+  ["weibo", ["weibo.com", "weibo.cn"]],
+  ["wechat", ["wechat.com", "weixin.qq.com"]],
+  ["line", ["line.me"]],
+  ["kakaotalk", ["kakaotalk.com", "kakao.com"]],
+  ["signal", ["signal.org", "signal.me"]],
+  ["xing", ["xing.com"]],
+  ["tumblr", ["tumblr.com"]],
+  ["vimeo", ["vimeo.com"]],
+  ["dribbble", ["dribbble.com"]],
+  ["behance", ["behance.net"]],
+  ["hashnode", ["hashnode.com", "hashnode.dev"]],
+  ["indiehackers", ["indiehackers.com"]],
+  ["flipboard", ["flipboard.com"]],
+  ["feedly", ["feedly.com"]],
+  ["notion", ["notion.so", "notion.site", "notion.com"]],
+  ["vercel", ["vercel.com", "v0.dev", "v0.app"]],
+  ["netlify", ["netlify.com"]],
+  ["stripe", ["stripe.com"]],
+  ["paypal", ["paypal.com"]],
+  ["shopify", ["shopify.com"]],
+  ["gumroad", ["gumroad.com"]],
+  ["lemonsqueezy", ["lemonsqueezy.com"]],
 ];
 
 /** google.com, google.co.uk, google.de, www.google.fr, mail.google.com... */
@@ -76,7 +121,8 @@ const GOOGLE_HOST = /(?:^|\.)google\.(?:com?\.[a-z]{2}|[a-z]{2,3})$/;
 
 /** The brand a referrer host belongs to, or null. */
 export function brandForHost(host: string): BrandId | null {
-  const h = host.toLowerCase();
+  // The name the source is stored under, so rows from before a rule existed and Android app ids resolve too.
+  const h = canonicalReferrerHost(host);
   for (const [id, hosts] of HOSTS)
     if (hosts.some((x) => h === x || h.endsWith(`.${x}`))) return id;
   return GOOGLE_HOST.test(h) ? "google" : null;
@@ -118,6 +164,24 @@ const NAMES: Readonly<Record<string, BrandId>> = {
   mastodon: "mastodon",
   bluesky: "bluesky",
   threads: "threads",
+  bing: "bing",
+  snapchat: "snapchat",
+  vk: "vk",
+  weibo: "weibo",
+  wechat: "wechat",
+  line: "line",
+  kakaotalk: "kakaotalk",
+  signal: "signal",
+  messenger: "messenger",
+  gmail: "gmail",
+  outlook: "outlook",
+  notion: "notion",
+  vercel: "vercel",
+  kagi: "kagi",
+  naver: "naver",
+  metaai: "metaai",
+  deepseek: "deepseek",
+  mistral: "mistral",
   chatgpt: "chatgpt",
   openai: "chatgpt",
   perplexity: "perplexity",

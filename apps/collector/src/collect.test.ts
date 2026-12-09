@@ -134,7 +134,7 @@ describe("handleCollect", () => {
       { ...pv(2), referrer: `${ORIGIN}/docs` },
     ];
     await handleCollect(post({ schema_version: 1, events }, { "user-agent": iphone }), deps);
-    expect(queued[0]).toMatchObject({ device: "mobile", browser: "Safari", os: "iOS", referrer: "www.google.com" });
+    expect(queued[0]).toMatchObject({ device: "mobile", browser: "Safari", os: "iOS", referrer: "google.com" });
     expect(queued[1]!.referrer).toBe("");
     expect(JSON.stringify(queued[0])).not.toContain("iPhone OS");
   });
@@ -246,6 +246,33 @@ describe("browser script to collector, end to end", () => {
     // A home network goes through.
     expect((await handleCollect(Object.assign(post({ schema_version: 1, events: [pv()] }), { cf: { asn: 7922 } }), deps)).status).toBe(202);
     expect(queued).toHaveLength(1);
+  });
+
+  it("stores one name per source: no www, no mobile prefix, app ids as their site, own www as internal", async () => {
+    const { deps, queued } = setup();
+    const own = new URL(ORIGIN);
+    const otherWww = own.hostname.startsWith("www.") ? own.hostname.slice(4) : `www.${own.hostname}`;
+    const refs = [
+      "https://www.google.co.in/",
+      "https://m.baidu.com/s?wd=x",
+      "android-app://com.linkedin.android/",
+      "https://l.meta.ai/",
+      "https://t.co/abc",
+      "https://in.search.yahoo.com/",
+      "https://checkout.dodopayments.com/session/x",
+      `${own.protocol}//${otherWww}/pricing`,
+    ];
+    await handleCollect(post({ schema_version: 1, events: refs.map((referrer, i) => ({ ...pv(i + 1), referrer })) }), deps);
+    expect(queued.map((r) => r.referrer)).toEqual([
+      "google.com",
+      "baidu.com",
+      "linkedin.com",
+      "meta.ai",
+      "x.com",
+      "search.yahoo.com",
+      "checkout.dodopayments.com",
+      "",
+    ]);
   });
 
   it("skips events whose referrer is a known spam domain and keeps the rest", async () => {
