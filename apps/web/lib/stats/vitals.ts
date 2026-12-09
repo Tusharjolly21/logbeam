@@ -76,12 +76,13 @@ export function formatVital(metric: VitalMetric, value: number | null): string {
   return value < 1000 ? `${Math.round(value)} ms` : `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)} s`;
 }
 
-export const VITAL_NAMES: Record<VitalMetric, { short: string; long: string; about: string }> = {
-  lcp: { short: "LCP", long: "Largest Contentful Paint", about: "How long the main content takes to appear." },
-  inp: { short: "INP", long: "Interaction to Next Paint", about: "How quickly the page responds to clicks, taps and keys." },
-  cls: { short: "CLS", long: "Cumulative Layout Shift", about: "How much the layout jumps while the page loads." },
-  fcp: { short: "FCP", long: "First Contentful Paint", about: "How long until the first text or image appears." },
-  ttfb: { short: "TTFB", long: "Time to First Byte", about: "How long the server takes to start answering." },
+/** `plain` is what the metric means to someone who has never heard of Web Vitals; `short` and `long` are Google's names. */
+export const VITAL_NAMES: Record<VitalMetric, { plain: string; short: string; long: string; about: string }> = {
+  lcp: { plain: "Page load", short: "LCP", long: "Largest Contentful Paint", about: "How long the main content takes to appear." },
+  inp: { plain: "Click response", short: "INP", long: "Interaction to Next Paint", about: "How quickly the page responds to clicks, taps and keys." },
+  cls: { plain: "Layout jumps", short: "CLS", long: "Cumulative Layout Shift", about: "How much the layout jumps while the page loads. Lower is better; under 0.1 is good." },
+  fcp: { plain: "First paint", short: "FCP", long: "First Contentful Paint", about: "How long until the first text or image appears." },
+  ttfb: { plain: "Server speed", short: "TTFB", long: "Time to First Byte", about: "How long the server takes to start answering." },
 };
 
 export const isVitalMetric = (v: string | undefined): v is VitalMetric => (VITAL_METRICS as readonly string[]).includes(v ?? "");
