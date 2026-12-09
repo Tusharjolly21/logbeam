@@ -3,6 +3,7 @@ import { comparePath, compareTitle, COMPETITORS } from "../compare/competitors";
 import { COMPARE_HUB } from "../compare/seo";
 import { GUIDES, guidePath } from "../docs/guides";
 import { DOCS_HUB, guideTitle } from "../docs/seo";
+import { FEATURES, FEATURES_HUB, featurePath } from "../features/pages";
 import { LEGAL_UPDATED } from "../legal/content";
 import { UTM_PAGE } from "../tools/utm-guide";
 
@@ -45,6 +46,12 @@ export const COMPARE_PAGES: readonly PublicPage[] = [
   ...COMPETITORS.map((c): PublicPage => ({ path: comparePath(c), name: compareTitle(c), summary: c.description, changeFrequency: "monthly", priority: 0.6, lastModified: c.checked })),
 ];
 
+/** One page per headline feature, after the hub. */
+export const FEATURE_PAGES: readonly PublicPage[] = [
+  { path: FEATURES_HUB.path, name: FEATURES_HUB.title, summary: FEATURES_HUB.description, changeFrequency: "monthly", priority: 0.8 },
+  ...FEATURES.map((f): PublicPage => ({ path: featurePath(f), name: f.metaTitle, summary: f.description, changeFrequency: "monthly", priority: 0.8 })),
+];
+
 /** All public pages, in sitemap order. */
 /** Free tools: useful without an account, and the pages other sites link to. */
 export const TOOL_PAGES: readonly PublicPage[] = [
@@ -52,5 +59,5 @@ export const TOOL_PAGES: readonly PublicPage[] = [
 ];
 
 export function publicPages(): readonly PublicPage[] {
-  return [...CORE_PAGES, ...DOC_PAGES, ...COMPARE_PAGES, ...TOOL_PAGES];
+  return [...CORE_PAGES, ...FEATURE_PAGES, ...DOC_PAGES, ...COMPARE_PAGES, ...TOOL_PAGES];
 }
