@@ -4,9 +4,10 @@ import {
   parseUserAgent,
   privateVisitorId,
   sameSiteHost,
+  partitionBatch,
   sanitizeUrl,
-  validateBatch,
   type IncomingEvent,
+  type RejectedEvent,
   type RevenueEventType,
 } from "@logbeam/shared";
 import type { ExclusionMatcher } from "@logbeam/sites";
@@ -78,9 +79,16 @@ export interface CollectorDeps {
    * (the workspace is past its hard cap). Omit on self-hosted builds, which have no limits.
    */
   allowCollection?(siteId: string): boolean | Promise<boolean>;
+  /**
+   * Told about events left out of an accepted batch (invalid, or from another origin), so a site whose tag
+   * sends something wrong shows up in the logs instead of quietly missing data. Never given the ip.
+   */
+  onRejected?(siteId: string, rejected: RejectedEvent[]): void;
 }
 
 const MAX_BODY_BYTES = 256 * 1024;
+/** The longest text field the ingestion service stores (services/ingestd, maxText). */
+const MAX_STORED_TEXT = 2048;
 
 function cors(origin: string | null, allowed: boolean): Record<string, string> {
   const h: Record<string, string> = { "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type, x-logbeam-key", "access-control-max-age": "86400", vary: "origin" };
@@ -150,34 +158,35 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   } catch {
     return json(400, { error: "invalid_json" }, headers);
   }
-  const batch = validateBatch(parsed);
+  const batch = partitionBatch(parsed);
   if (!batch.ok) return json(400, { error: "invalid_batch", detail: batch.error }, headers);
+  const rejected = [...batch.value.rejected];
 
   const now = (deps.now ?? (() => new Date()))();
 
   const device = parseUserAgent(ua);
   const rows: EventRow[] = [];
-  for (const e of batch.value.events) {
-    if (site.mode === "private" && (e.type === "identify" || e.user_id || e.anonymous_id)) {
-      return json(400, { error: "not_allowed_in_private_mode", detail: "identify and client ids need product mode" }, headers);
-    }
+  for (const { index, event: e } of batch.value.events) {
     const clean = sanitizeUrl(e.url);
-    // The event must belong to the origin that sent it.
-    if (`${new URL(e.url).origin}` !== origin) return json(400, { error: "url_origin_mismatch" }, headers);
+    // The event must belong to the origin that sent it. Another origin's event is left out, never stored.
+    if (new URL(e.url).origin !== origin) {
+      rejected.push({ index, error: "url_origin_mismatch" });
+      continue;
+    }
+    // A site's mode can change after its tag went live, so a tag never loses visits for sending the other mode's shape:
+    // - Private mode stores no ids. A tag still set to data-mode="product" sends them: the ids are ignored, the visit
+    //   counts with the cookieless daily id, and an identify (which only links ids) is skipped.
+    // - Product mode uses the id the script keeps in the browser. A tag without data-mode="product" sends none: those
+    //   visits count with the cookieless daily id, and an identify without an id has nothing to link, so it is skipped.
+    const clientIds = site.mode === "product" && !!e.anonymous_id;
+    if (e.type === "identify" && !clientIds) continue;
     if (exclusions && !exclusions.empty && exclusions.excludesPage({ path: clean.path, host: clean.host })) continue;
     const referrerHost = e.referrer ? externalReferrerHost(e.referrer, clean.host) : "";
     // Referrer spam: fake visits that advertise a domain in the Sources report. Skipped quietly.
     if (isSpamReferrer(referrerHost)) continue;
     // One name per source ("www.google.co.in" -> "google.com", Android app ids -> their site).
     const referrer = canonicalReferrerHost(referrerHost);
-    // Product mode uses the id the script keeps in the browser. A tag still installed without data-mode="product"
-    // (the site was switched to Product mode later) sends none: those visits are counted with the cookieless daily
-    // id, as in Private mode, instead of being lost. An identify without an id has nothing to link, so it is skipped.
-    if (site.mode === "product" && !e.anonymous_id && e.type === "identify") continue;
-    const visitor =
-      site.mode === "product" && e.anonymous_id
-        ? e.anonymous_id
-        : await privateVisitorId(deps.hashSecret, site.id, ip, ua, now, site.timezone);
+    const visitor = clientIds ? e.anonymous_id! : await privateVisitorId(deps.hashSecret, site.id, ip, ua, now, site.timezone);
     rows.push({
       event_id: e.event_id,
       site_id: site.id,
@@ -186,25 +195,34 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
       type: e.type === "event" && e.name && Object.hasOwn(ADDON_EVENTS, e.name) ? ADDON_EVENTS[e.name]!.type : e.type,
       name: e.type === "event" ? (e.name ?? "") : e.type === "pageview" ? "page_view" : "identify",
       host: clean.host,
-      path: clean.path,
+      // The ingestion service refuses text over 2,048 bytes, and would refuse every row of the request with it.
+      // A path that long is a generated one; its first 2,048 characters still group it (percent-encoded, so ASCII).
+      path: clean.path.slice(0, MAX_STORED_TEXT),
       referrer,
       utm: clean.utm,
       country,
       ...device,
       visitor_id: visitor,
-      session_id: e.session_id ?? "",
-      user_id: e.user_id ?? "",
+      session_id: clientIds ? (e.session_id ?? "") : "",
+      user_id: clientIds ? (e.user_id ?? "") : "",
       props: e.props ?? {},
     });
   }
 
-  if (rows.length === 0) return json(202, { accepted: 0, receipt_version: 1 }, headers);
+  // In the order the site sent them, so the reasons read alongside the batch.
+  const reasons = rejected.sort((a, b) => a.index - b.index);
+  if (reasons.length > 0) deps.onRejected?.(site.id, reasons);
+  const receipt = (accepted: number) => ({ accepted, receipt_version: 1, ...(reasons.length ? { rejected: reasons } : {}) });
+  // Every event was refused: nothing to keep, and the sender should hear why.
+  if (reasons.length === batch.value.events.length + batch.value.rejected.length) return json(400, { error: "invalid_batch", detail: reasons[0]?.error ?? "no valid events", rejected: reasons }, headers);
+
+  if (rows.length === 0) return json(202, receipt(0), headers);
   try {
     await deps.enqueue(rows);
   } catch {
     return json(503, { error: "queue_unavailable" }, { ...headers, "retry-after": "5" });
   }
-  return json(202, { accepted: rows.length, receipt_version: 1 }, headers);
+  return json(202, receipt(rows.length), headers);
 }
 
 /** Referrer hostname, or "" when it is missing, malformed or the site itself (internal navigation). */

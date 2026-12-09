@@ -92,13 +92,60 @@ describe("handleCollect", () => {
     const { deps } = setup();
     expect((await handleCollect(post({ schema_version: 1, events: [] }), deps)).status).toBe(400);
     const other = { ...pv(), url: "https://other.com/x" };
-    expect((await handleCollect(post({ schema_version: 1, events: [other] }), deps)).status).toBe(400);
+    const res = await handleCollect(post({ schema_version: 1, events: [other] }), deps);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "invalid_batch", detail: "url_origin_mismatch" });
   });
 
-  it("private mode refuses identify and client ids; product mode keeps the browser's ids", async () => {
+  it("one bad event never costs the rest of the batch", async () => {
+    const { deps, queued } = setup();
+    const seen: unknown[] = [];
+    deps.onRejected = (siteId, rejected) => seen.push({ siteId, rejected });
+    const spaced = { event_id: id(2), type: "event", name: "Sign up", url: ORIGIN + "/" };
+    const long = { event_id: id(3), type: "event", name: "note", url: ORIGIN + "/", props: { text: "x".repeat(2000) } };
+    const other = { ...pv(4), url: "https://other.com/x" };
+    const res = await handleCollect(post({ schema_version: 1, events: [spaced, pv(1), long, other, pv(5)] }), deps);
+    expect(res.status).toBe(202);
+    expect(await res.json()).toEqual({
+      accepted: 2,
+      receipt_version: 1,
+      rejected: [
+        { index: 0, error: "invalid event name" },
+        { index: 2, error: "props: string too long" },
+        { index: 3, error: "url_origin_mismatch" },
+      ],
+    });
+    expect(queued.map((r) => r.event_id)).toEqual([id(1), id(5)]);
+    expect(seen).toEqual([{ siteId: "s1", rejected: expect.any(Array) }]);
+  });
+
+  it("keeps a visit whose address carries long ad click ids", async () => {
+    const { deps, queued } = setup();
+    const url = `${ORIGIN}/landing?utm_source=ads&gclid=${"a".repeat(3000)}`;
+    const res = await handleCollect(post({ schema_version: 1, events: [{ ...pv(), url, referrer: `https://www.google.com/search?q=${"b".repeat(3000)}` }] }), deps);
+    expect(res.status).toBe(202);
+    expect(queued[0]).toMatchObject({ path: "/landing", utm: { utm_source: "ads" }, referrer: "google.com" });
+  });
+
+  it("shortens a very long path to what the ingestion service stores, instead of losing the request", async () => {
+    const { deps, queued } = setup();
+    const res = await handleCollect(post({ schema_version: 1, events: [{ ...pv(), url: `${ORIGIN}/${"p".repeat(5000)}` }] }), deps);
+    expect(res.status).toBe(202);
+    expect(queued[0]!.path).toHaveLength(2048);
+  });
+
+  it("private mode ignores a product tag's ids and keeps counting; product mode keeps the browser's ids", async () => {
+    // The site was switched to Private mode while its tag still says data-mode="product".
     const priv = setup();
-    const ident = { event_id: id(2), type: "identify", url: ORIGIN + "/", user_id: "u1" };
-    expect((await handleCollect(post({ schema_version: 1, events: [ident] }), priv.deps)).status).toBe(400);
+    const ident = { event_id: id(2), type: "identify", url: ORIGIN + "/", user_id: "u1", anonymous_id: "anon_1", session_id: "sess_1" };
+    const tagged = { ...pv(9), anonymous_id: "anon_1", session_id: "sess_1", user_id: "u1" };
+    const kept = await handleCollect(post({ schema_version: 1, events: [ident, tagged] }), priv.deps);
+    expect(kept.status).toBe(202);
+    expect(await kept.json()).toEqual({ accepted: 1, receipt_version: 1 });
+    expect(priv.queued).toHaveLength(1);
+    expect(priv.queued[0]).toMatchObject({ type: "pageview", session_id: "", user_id: "" });
+    expect(priv.queued[0]!.visitor_id).toHaveLength(32);
+    expect(JSON.stringify(priv.queued[0])).not.toContain("anon_1");
     const prod = setup({ id: "s2", mode: "product", allowedOrigins: [ORIGIN] });
     const withId = { ...pv(3), anonymous_id: "anon_1", session_id: "sess_1" };
     const res = await handleCollect(post({ schema_version: 1, events: [withId] }), prod.deps);
