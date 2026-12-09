@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { GUIDES, guide } from "@/lib/docs/guides";
 import { guideTitle } from "@/lib/docs/seo";
 import { markBadge, pageImage } from "@/lib/og/page-images";
-import { OG_SIZE } from "@/lib/og/spike-card";
+import { OG_SIZE } from "@/lib/og/size";
 
 export const alt = "LogBeam install guide";
 export const size = OG_SIZE;
