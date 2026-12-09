@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { resendVerification, type ResendVerificationState } from "@/app/login/actions";
 
-/** Asks an unverified user to confirm their address. Never blocks the dashboard. */
+/** Asks an unverified user to confirm their address. Shown only where email does not really go out (a server without a mailer): elsewhere the app waits on the confirm-email page instead. */
 export function VerifyEmailBanner({ email }: { email: string }) {
   const [state, action, pending] = useActionState<ResendVerificationState>(resendVerification, {});
   return (

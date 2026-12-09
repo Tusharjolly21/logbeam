@@ -3,7 +3,7 @@
 import type { TeamResult } from "@logbeam/auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { currentSession } from "@/lib/auth";
+import { confirmEmailFirst, currentSession } from "@/lib/auth";
 import { teams } from "@/lib/teams";
 import { teamErrorMessage } from "@/lib/teams-core";
 
@@ -19,6 +19,7 @@ const PATH = "/settings/members";
 async function actor() {
   const s = await currentSession();
   if (!s) redirect("/login");
+  confirmEmailFirst(s.user);
   return { userId: s.user.id, workspaceId: s.workspace.id };
 }
 

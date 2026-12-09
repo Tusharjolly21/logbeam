@@ -1,34 +1,67 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { auth, currentUser } from "@/lib/auth";
 import { AuthCard } from "../auth-card";
-import { CheckIcon, MailIcon } from "@/components/icons";
+import { logout } from "../login/actions";
+import { CheckIcon, InboxIcon, MailIcon } from "@/components/icons";
+import { ResendVerification } from "@/components/resend-verification";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Confirm your email · LogBeam", referrer: "no-referrer" };
 
 /**
- * Opening the emailed link confirms the address. If a mail scanner opened it first, the token is already
- * used, so a signed-in user whose address is verified still sees the success state.
+ * Two jobs. Opening the emailed link (`?token=`) confirms the address. Without a token it is the "check your
+ * inbox" page that sign-up and every product page send an unconfirmed user to (lib/email-confirmation.ts).
+ * If a mail scanner opened the link first, the token is already used, so a signed-in user whose address is
+ * confirmed still sees the success state.
  */
 export default async function VerifyEmailPage({ searchParams }: { searchParams: Promise<{ token?: string | string[] }> }) {
   const { token } = await searchParams;
-  const result = typeof token === "string" && token ? await auth().service.verifyEmail(token) : null;
+  const hasToken = typeof token === "string" && token !== "";
+  const result = hasToken ? await auth().service.verifyEmail(token) : null;
   const user = await currentUser();
-  const verified = result?.ok || !!user?.emailVerifiedAt;
-  const next = user ? { href: "/dashboard", label: "Go to your dashboard" } : { href: "/login", label: "Log in" };
+  if (!user && !hasToken) redirect("/login");
 
-  return verified ? (
-    <AuthCard icon={<CheckIcon />} title="Email confirmed" subtitle="Thanks. Password resets and usage alerts will reach you here.">
-      <Link href={next.href} className="btn btn-primary w-full !py-2.5">
-        {next.label}
-      </Link>
-    </AuthCard>
-  ) : (
+  if (result?.ok || user?.emailVerifiedAt) {
+    const next = user ? { href: "/dashboard", label: "Go to your dashboard" } : { href: "/login", label: "Log in" };
+    return (
+      <AuthCard icon={<CheckIcon />} title="Email confirmed" subtitle="Thanks. Password resets and usage alerts will reach you here.">
+        <Link href={next.href} className="btn btn-primary w-full !py-2.5">
+          {next.label}
+        </Link>
+      </AuthCard>
+    );
+  }
+
+  if (user) {
+    return (
+      <AuthCard
+        icon={hasToken ? <MailIcon /> : <InboxIcon />}
+        title={hasToken ? "This link does not work any more" : "Check your inbox"}
+        subtitle={
+          hasToken
+            ? `Confirmation links work once and expire after 24 hours. Send a new one to ${user.email}.`
+            : `We sent a link to ${user.email}. Open it to confirm your address and start using LogBeam.`
+        }
+      >
+        <ResendVerification email={user.email} />
+        <p className="mt-4 text-center text-sm text-muted">Nothing there? Look in spam or promotions, or send it again.</p>
+        <form action={logout} className="mt-6 border-t border-line pt-5 text-center text-sm text-muted">
+          Wrong address?{" "}
+          <button type="submit" className="font-medium text-accent underline-offset-4 hover:underline">
+            Sign out
+          </button>
+        </form>
+      </AuthCard>
+    );
+  }
+
+  return (
     <AuthCard icon={<MailIcon />} title="This link does not work any more" subtitle="Confirmation links work once and expire after 24 hours.">
-      <p className="text-sm text-muted">{user ? "Send a new one from the banner on your dashboard." : "Log in to send a new one."}</p>
-      <Link href={next.href} className="btn btn-primary mt-6 w-full !py-2.5">
-        {next.label}
+      <p className="text-sm text-muted">Log in to send a new one.</p>
+      <Link href="/login" className="btn btn-primary mt-6 w-full !py-2.5">
+        Log in
       </Link>
     </AuthCard>
   );

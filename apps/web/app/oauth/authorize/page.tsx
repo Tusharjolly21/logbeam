@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ConnectPair } from "@/components/app-mark";
 import { Notice } from "@/components/card";
 import { SparkleIcon } from "@/components/icons";
-import { currentSession } from "@/lib/auth";
+import { confirmEmailFirst, currentSession } from "@/lib/auth";
 import { oauth } from "@/lib/oauth";
 import { sites } from "@/lib/sites";
 import { AuthCard } from "../../auth-card";
@@ -36,6 +36,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
     const qs = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => e[1] !== undefined)).toString();
     redirect(`/login?next=${encodeURIComponent(`/oauth/authorize?${qs}`)}`);
   }
+  confirmEmailFirst(session.user);
   const { user, workspace } = session;
   const list = await sites().list(workspace.id);
   const app = check.request.client.name;
