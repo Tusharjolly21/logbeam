@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AppShell } from "@/components/shell/app-shell";
+import { SiteHealthBanner } from "@/components/site-health-banner";
 import { SiteStatusChip } from "@/components/site-status-chip";
 import { UsageBanner } from "@/components/usage-banner";
 import { VerifyEmailBanner } from "@/components/verify-email-banner";
@@ -32,6 +33,9 @@ export default async function SiteLayout({ children, params }: { children: React
       {askToVerify && <VerifyEmailBanner email={user.email} />}
       <Suspense>
         <UsageBanner workspaceId={workspaceId} />
+      </Suspense>
+      <Suspense>
+        <SiteHealthBanner site={{ id: site.id, domain: site.domain, timezone: site.timezone, mode: site.mode, publicKey: site.publicKey }} />
       </Suspense>
       {children}
     </AppShell>

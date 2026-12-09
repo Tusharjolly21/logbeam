@@ -172,6 +172,15 @@ Under the overview chart, a card says in plain words why visitors moved against 
 
 How it decides (`lib/insights/explain.ts`, pure and tested): every value of the Sources, Entry pages, Countries and Devices breakdowns in both periods is scored by its excess, `current - previous × (site's current / previous)`, so a value that only grew with the rest of the site is never the reason. A driver moved with the total, carries at least 20% of the change and at least 15% of it beyond the site's own rate; one per dimension, sources first when close. When a source leads, a second read of its entry pages says where its visitors landed. Changes under 10% or 10 visitors are "steady"; a real change with no driver is "spread across sources, pages and countries". The words come from `lib/insights/text.ts`, shared with traffic alerts.
 
+## Site health
+
+A live site that stops being counted tells its owners and admins, in the dashboard and by email, without any setup (`lib/site-health`, tables in `db/postgres/034_site_health.sql`).
+
+- **Signals.** The collector notes, per site, what it refuses and why (an origin that is not allowed, broken or mismatched batches, ids sent to a Private mode site) and, for Product mode sites, whether the tag sends visitor ids. Writes are throttled to one per site and signal every 5 minutes per collector instance and never fail a request (`packages/sites/src/health.ts`). Requests without an `Origin` (not a browser page) and rate or plan limits are not noted.
+- **Checks.** `/api/cron/site-health` runs every 10 minutes after the traffic alerts. One grouped ClickHouse read finds each site's counted visits over 8 days; only sites quiet for 5 minutes or more are looked at further. A site is **stopped** after an hour without a counted visit when the same clock hours of up to 7 earlier days would usually hold at least 10 (a site quiet at night is never called stopped at night; with under a day of history its rate so far is used). It is **refused** when refusals began within 15 minutes of the last counted visit, were seen in the last hour, and at least 3 visits were due: a developer's `localhost` or a translation proxy that is refused every day while the site counts never raises it.
+- **Incidents.** One row per site. Opening one emails the owners and admins (claimed before sending, at most one problem email a day per site); it closes once a visit is counted after it opened, with a short "counted again" email to those who were told.
+- **Dashboard.** Every site page shows an open incident, visits refused in the last hour with nothing counted since (at once, before the job runs, so a wrong origin shows during install), or, for a Product mode site whose tag sends no ids, the tag to use instead. Site settings say the same under Tracking mode.
+
 ## Traffic alerts
 
 A site can have up to 20 alerts (`lib/alerts`, table `db/postgres/030_traffic_alerts.sql`), checked every 10 minutes by `/api/cron/traffic-alerts`:

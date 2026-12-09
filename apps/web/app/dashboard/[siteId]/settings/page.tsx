@@ -1,5 +1,6 @@
 import { getCurrentWorkspace } from "@/lib/auth";
 import { getSiteForPage } from "@/lib/sites";
+import { installSnippet } from "@logbeam/sites";
 import { SettingsIcon, TrashIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
 import { DeleteSiteForm, SiteSettingsForm } from "./settings-forms";
@@ -19,7 +20,10 @@ export default async function SiteSettingsPage({ params }: { params: Promise<{ s
       <section className={section}>
         <SectionTitle icon={<SettingsIcon />}>General</SectionTitle>
         {canEdit ? (
-          <SiteSettingsForm site={{ id: site.id, name: site.name, mode: site.mode, allowedOrigins: site.allowedOrigins.join("\n"), timezone: site.timezone }} />
+          <SiteSettingsForm
+            site={{ id: site.id, name: site.name, mode: site.mode, allowedOrigins: site.allowedOrigins.join("\n"), timezone: site.timezone }}
+            productTag={installSnippet({ publicKey: site.publicKey, mode: "product" })}
+          />
         ) : (
           <p className="mt-2 text-sm text-muted">Viewers cannot change settings.</p>
         )}

@@ -1,7 +1,8 @@
 "use client";
 
 import { ConfirmDelete } from "@/components/confirm-dialog";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { CodeBlock } from "@/components/code-block";
 import { deleteSite, updateSite, type SiteFormState } from "../../../sites/actions";
 import { Select } from "@/components/select";
 import { PersonIcon, ShieldIcon } from "@/components/icons";
@@ -17,9 +18,32 @@ const TIME_ZONES: string[] = (() => {
 
 const input = "field mt-1.5";
 
-export function SiteSettingsForm({ site }: { site: { id: string; name: string; mode: string; allowedOrigins: string; timezone: string } }) {
+/**
+ * Under Tracking mode while a Private mode site is being switched to Product: the tag it will need. (A Product mode
+ * site whose tag still sends no ids gets the same tag in the notice at the top of every page.)
+ */
+function ProductTagNotice({ tag }: { tag: string }) {
+  return (
+    <div role="status" className="mt-3 rounded-xl border border-line bg-surface-2 p-3 text-xs">
+      <p className="font-medium text-ink">Product mode needs data-mode=&quot;product&quot; on your tag</p>
+      <p className="mt-0.5 text-muted">Put this tag on your pages after saving. Until then visits are still counted, just not linked to signed-in users.</p>
+      <div className="mt-2.5">
+        <CodeBlock label="Your LogBeam tag" text={tag} copyLabel="Copy tag" />
+      </div>
+    </div>
+  );
+}
+
+export function SiteSettingsForm({
+  site,
+  productTag,
+}: {
+  site: { id: string; name: string; mode: string; allowedOrigins: string; timezone: string };
+  productTag: string;
+}) {
   const [state, action, pending] = useActionState<SiteFormState, FormData>(updateSite, {});
   const v = state.values ?? site;
+  const [mode, setMode] = useState(v.mode);
   return (
     <form action={action} className="mt-4 space-y-5">
       <input type="hidden" name="siteId" value={site.id} />
@@ -33,6 +57,7 @@ export function SiteSettingsForm({ site }: { site: { id: string; name: string; m
           name="mode"
           aria-label="Tracking mode"
           defaultValue={v.mode}
+          onChange={setMode}
           className="mt-1.5 w-full"
           options={[
             { value: "private", label: "Private", hint: "No cookies or storage", icon: <ShieldIcon /> },
@@ -41,6 +66,7 @@ export function SiteSettingsForm({ site }: { site: { id: string; name: string; m
         />
         <span className="mt-1.5 block text-xs text-muted">Switching changes the script tag: copy the setup prompt from Install again and give it to your coding agent.</span>
       </label>
+      {mode === "product" && site.mode !== "product" && <ProductTagNotice tag={productTag} />}
       <label className="block">
         <span className="text-sm font-medium">Allowed origins</span>
         <textarea name="allowedOrigins" rows={3} required defaultValue={v.allowedOrigins} className={`${input} font-mono text-xs`} />
