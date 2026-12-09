@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useId, useState } from "react";
-import { FAQ } from "@/lib/marketing/content";
+import { FAQ, type IconName } from "@/lib/marketing/content";
 import { IconTile } from "../icon-tile";
 import { Icon } from "./icon";
 
@@ -13,14 +13,14 @@ const OPEN = { type: "spring", stiffness: 260, damping: 30, mass: 0.8 } as const
  * cross. Answers stay in the page for search engines and screen readers via a hidden copy until
  * opened, and every question is a real button with aria-expanded.
  */
-export function Faq() {
+export function Faq({ items = FAQ, className = "mt-14" }: { items?: readonly { icon: IconName; q: string; a: string }[]; className?: string }) {
   const [open, setOpen] = useState<number | null>(0);
   const reduce = useReducedMotion();
   const base = useId();
   return (
-    <div className="tray mx-auto mt-14 max-w-3xl">
+    <div className={`tray mx-auto max-w-3xl ${className}`}>
       <ul className="tray-body divide-y divide-line">
-        {FAQ.map((f, i) => {
+        {items.map((f, i) => {
           const isOpen = open === i;
           const panel = `${base}-a${i}`;
           return (

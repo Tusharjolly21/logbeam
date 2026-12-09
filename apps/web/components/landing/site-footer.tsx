@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { comparePath, COMPETITORS } from "@/lib/compare/competitors";
+import { FEATURES, featurePath } from "@/lib/features/pages";
 import { NAV, SOURCE_PUBLIC, SOURCE_URL, type IconName } from "@/lib/marketing/content";
 import { UTM_PAGE } from "@/lib/tools/utm-guide";
 import { Logo, LogoMark } from "../logo";
@@ -36,6 +37,7 @@ export function ClosingCta({ trialDays }: { trialDays: number }) {
 export function SiteFooter() {
   const columns: { title: string; links: { href: string; label: string; icon: IconName }[] }[] = [
     { title: "Product", links: [...NAV.map((n) => ({ href: n.href, label: n.label, icon: n.icon })), { href: UTM_PAGE.path, label: "UTM builder", icon: "link" }] },
+    { title: "Features", links: FEATURES.map((f) => ({ href: featurePath(f), label: f.short, icon: f.icon })) },
     {
       title: "Account",
       links: [
@@ -59,7 +61,7 @@ export function SiteFooter() {
   ];
   return (
     <footer className="border-t border-line">
-      <div className={`mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 sm:grid-cols-2 ${SOURCE_PUBLIC ? "md:grid-cols-[1.5fr_repeat(5,1fr)]" : "md:grid-cols-[1.5fr_repeat(4,1fr)]"}`}>
+      <div className={`mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 sm:grid-cols-2 ${SOURCE_PUBLIC ? "md:grid-cols-[1.5fr_repeat(6,1fr)]" : "md:grid-cols-[1.5fr_repeat(5,1fr)]"}`}>
         <div>
           <Logo href="/" />
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">Privacy-friendly web and product analytics.{SOURCE_PUBLIC && " Open source, or hosted by us."}</p>

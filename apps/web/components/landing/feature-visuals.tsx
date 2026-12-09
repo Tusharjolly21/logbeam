@@ -426,3 +426,59 @@ export function TeamVisual() {
     </div>
   );
 }
+
+/* ---------------------------------------------------------------- AI referrals */
+
+const ASSISTANT_VISITS: readonly { name: string; brand: BrandId; visits: number; signups: number }[] = [
+  { name: "ChatGPT", brand: "chatgpt", visits: 2140, signups: 88 },
+  { name: "Perplexity", brand: "perplexity", visits: 860, signups: 31 },
+  { name: "Claude", brand: "claude", visits: 640, signups: 29 },
+  { name: "Gemini", brand: "gemini", visits: 410, signups: 12 },
+];
+
+/** Visits AI assistants sent, with the signups they led to; the counts tick up while on screen. */
+export function AiReferralVisual() {
+  const ref = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
+  const on = useOnScreen(ref) && !reduce;
+  const [extra, setExtra] = useState([0, 0, 0, 0]);
+  useTicker(on, 2000, () => setExtra((e) => e.map((n, i) => n + Math.round(Math.random() * (5 - i)))));
+  const counts = ASSISTANT_VISITS.map((a, i) => a.visits + extra[i]!);
+  const max = Math.max(...counts);
+  const total = counts.reduce((a, b) => a + b, 0);
+  return (
+    <div ref={ref} className="mt-6">
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <div className="text-xs font-medium text-muted">Visits from AI assistants</div>
+          <div className="tabular font-display text-3xl font-semibold tracking-tight">{total.toLocaleString("en")}</div>
+        </div>
+        <span className="text-xs text-muted">Last 30 days</span>
+      </div>
+      <ul className="mt-5 space-y-3">
+        {ASSISTANT_VISITS.map((a, i) => (
+          <li key={a.name}>
+            <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
+              <span className="flex min-w-0 items-center gap-2">
+                <BrandGlyph id={a.brand} size={15} />
+                <span className="truncate font-medium">{a.name}</span>
+              </span>
+              <span className="tabular text-xs text-muted">
+                {counts[i]!.toLocaleString("en")} visits · {a.signups} signups
+              </span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-tray">
+              <motion.div
+                className="h-full rounded-full"
+                style={{ background: "var(--tone-purple)", transformOrigin: "left center" }}
+                initial={false}
+                animate={{ scaleX: counts[i]! / max }}
+                transition={GROW}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
