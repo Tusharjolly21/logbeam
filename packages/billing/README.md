@@ -42,3 +42,15 @@ Webhook handling is idempotent and ordered: state only moves forward by event ti
 | `DODO_PRODUCTS` | JSON array mapping Dodo products to plans: `[{"productId":"pdt_...","planId":"1m","interval":"month"}, ...]`. Parse with `parseDodoProducts`. |
 
 Create one Dodo subscription product per plan and interval (12 for the launch ladder), priced to match the catalog, each with the catalog's trial days on its price.
+
+### Creating the products
+
+Don't make them by hand. `src/dodo/products-cli.ts` creates the 12 products from `DEFAULT_CATALOG` and prints the `DODO_PRODUCTS` value:
+
+```sh
+DODO_API_KEY=... DODO_MODE=test node packages/billing/src/dodo/products-cli.ts
+```
+
+It finds products by their metadata (`logbeam_plan`, `logbeam_interval`), so running it again creates only what is missing. It never edits or archives a product; a price or trial that differs from the catalog is reported as a warning (fix it in the Dodo dashboard, where a price change applies to new customers only).
+
+On LogBeam Cloud the **Dodo setup** workflow (`.github/workflows/dodo-setup.yml`, run by hand) does the whole connection: it runs the script, then puts `DODO_API_KEY`, `DODO_WEBHOOK_SECRET`, `DODO_MODE` and `DODO_PRODUCTS` on the `logbeam-web` Worker. With "enforce limits" ticked it also sets `LOGBEAM_BILLING=1` on the collector. It reads the repository secrets `DODO_TEST_API_KEY` / `DODO_TEST_WEBHOOK_SECRET` (or the `LIVE` pair). The webhook endpoint (`https://<app>/api/billing/webhook`, all events) is created in the Dodo dashboard, because the API does not hand out its signing secret.
