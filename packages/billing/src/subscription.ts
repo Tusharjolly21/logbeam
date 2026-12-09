@@ -2,8 +2,10 @@ import { findPlan, type BillingInterval, type Plan, type PlanCatalog } from "./p
 
 /**
  * Provider-neutral subscription state, one row per workspace.
- * - trialing: no-card trial, ends at trialEndsAt.
- * - active: paid and current.
+ * - trialing: the old no-card trial (before Dec 2026), ends at trialEndsAt. No longer started; rows that
+ *   exist keep working until they end.
+ * - active: paid and current, or in a card trial (trialEndsAt in the future): the customer entered a card at
+ *   checkout and the provider charges it when the trial ends.
  * - past_due: a renewal failed and the provider is retrying; access continues.
  * - on_hold: retries exhausted; access stops until the payment method is fixed.
  * - cancelled: will not renew; access continues until currentPeriodEnd.
@@ -23,10 +25,11 @@ export interface Subscription {
   planId: string;
   interval: BillingInterval;
   status: SubscriptionStatus;
-  /** Null while the workspace has only had a trial. */
+  /** Null while the workspace has only had an old no-card trial. */
   provider: string | null;
   providerSubscriptionId: string | null;
   providerCustomerId: string | null;
+  /** End of the free trial: the no-card trial's end, or for a provider subscription the day the card is first charged. */
   trialEndsAt: Date | null;
   currentPeriodEnd: Date | null;
   /** The customer cancelled; access continues until currentPeriodEnd, then the provider ends the subscription. */
@@ -66,6 +69,7 @@ export function resolveEntitlement(sub: Subscription | null, catalog: PlanCatalo
     case "trialing":
       return sub.trialEndsAt && now < sub.trialEndsAt ? fromPlan("trial", plan) : fallback;
     case "active":
+      return fromPlan(inCardTrial(sub, now) ? "trial" : "paid", plan);
     case "past_due":
       return fromPlan("paid", plan);
     case "cancelled":
@@ -74,6 +78,22 @@ export function resolveEntitlement(sub: Subscription | null, catalog: PlanCatalo
     case "expired":
       return fallback;
   }
+}
+
+/**
+ * Whether a provider subscription is still in its free trial: the card is on file and has not been charged yet.
+ * The plan's limits apply in full; cancelling before trialEndsAt means the customer never pays.
+ */
+export function inCardTrial(sub: Subscription | null, now: Date): boolean {
+  return !!sub && sub.provider !== null && sub.status === "active" && !!sub.trialEndsAt && now < sub.trialEndsAt;
+}
+
+/**
+ * Whether checkout should start with the free trial: only for a workspace that never had a provider
+ * subscription. A workspace that once had the old no-card trial may still take the card trial.
+ */
+export function trialEligible(sub: Subscription | null): boolean {
+  return !sub?.provider;
 }
 
 /**
@@ -92,7 +112,8 @@ export function retentionMonthsFor(sub: Subscription | null, catalog: PlanCatalo
 
 /**
  * Whether the payment provider may still charge for this subscription: paid and not cancelled or
- * expired. A trial has no card, and a cancelled plan does not renew. Deleting a workspace in this
+ * expired. The old no-card trial has no provider, and a cancelled plan does not renew. A card trial counts:
+ * the provider charges it when the trial ends. Deleting a workspace in this
  * state would leave a subscription billing for nothing, so it must be cancelled first.
  */
 export function stillBilling(sub: Subscription | null): boolean {

@@ -9,7 +9,7 @@ import type { BillingStatus } from "@logbeam/billing";
 import { getCurrentWorkspace, requireUser } from "@/lib/auth";
 import { billing, workspaceBilling } from "@/lib/billing";
 import { canManageBilling, changeOutcomeMessage, checkoutErrorMessage } from "@/lib/billing-actions-core";
-import { billingNotice, canChangeInPlace, daysLeft, formatDate, parseInterval, planCards, upcomingChange, usagePercent } from "@/lib/billing-view";
+import { billingNotice, canChangeInPlace, daysLeft, formatDate, formatPrice, inCardTrialView, parseInterval, planCards, upcomingChange, usagePercent } from "@/lib/billing-view";
 import { formatCount } from "@/lib/format";
 import { cancelPlan, changePlan, checkout, keepCurrentPlan, openPortal, resumePlan } from "./actions";
 
@@ -23,8 +23,14 @@ function planSummary(s: BillingStatus, now: Date): string {
   const sub = s.subscription;
   const name = s.entitlement.plan ? `${s.entitlement.plan.name} events/month` : "No plan";
   switch (s.entitlement.source) {
-    case "trial":
-      return `Free trial (${name}), ${daysLeft(sub!.trialEndsAt!, now)} days left`;
+    case "trial": {
+      const left = `${daysLeft(sub!.trialEndsAt!, now)} days left`;
+      if (!sub?.provider || !s.entitlement.plan) return `Free trial (${name}), ${left}`;
+      const ends = formatDate(sub.trialEndsAt!);
+      if (sub.cancelAtPeriodEnd) return `Free trial (${name}), ends ${ends}. Cancelled, so your card won't be charged.`;
+      const price = `${formatPrice(s.entitlement.plan.priceCents[sub.interval])}${sub.interval === "year" ? "/yr" : "/mo"}`;
+      return `Free trial (${name}), ${left}. Then ${price}, first charged ${ends}.`;
+    }
     case "paid":
       if ((sub?.status === "cancelled" || sub?.cancelAtPeriodEnd) && sub.currentPeriodEnd) return `${name}, active until ${formatDate(sub.currentPeriodEnd)}`;
       return `${name}, billed ${sub?.interval === "year" ? "yearly" : "monthly"}${sub?.currentPeriodEnd ? `, renews ${formatDate(sub.currentPeriodEnd)}` : ""}`;
@@ -54,7 +60,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
           <div className="space-y-8">
             {one(sp.checkout) === "done" && (
               <Notice tone="good" title="Thanks!">
-                Your payment is being confirmed. Your plan updates here within a minute.
+                Your checkout is being confirmed. Your plan updates here within a minute.
               </Notice>
             )}
             {changed && (
@@ -123,6 +129,8 @@ function ManagePlan({ status }: { status: BillingStatus }) {
   const sub = status.subscription;
   if (!sub?.providerCustomerId && !canChangeInPlace(status)) return null;
   const running = sub?.status === "active";
+  const trial = inCardTrialView(status);
+  const until = sub?.currentPeriodEnd ? formatDate(sub.currentPeriodEnd) : "the end of the paid period";
   return (
     <div className="mt-6 flex flex-wrap items-start gap-2 border-t border-line pt-5">
       {sub?.providerCustomerId && (
@@ -143,13 +151,14 @@ function ManagePlan({ status }: { status: BillingStatus }) {
       {running && !sub.cancelAtPeriodEnd && (
         // A disclosure rather than a dialog: the second click is the confirmation, and it works without JavaScript.
         <details className="ml-auto flex flex-col items-end">
-          <summary className="btn btn-sm cursor-pointer list-none text-muted">Cancel plan</summary>
+          <summary className="btn btn-sm cursor-pointer list-none text-muted">{trial ? "Cancel trial" : "Cancel plan"}</summary>
           <form action={cancelPlan} className="mt-3 max-w-sm rounded-xl border border-line p-3 text-sm">
             <p className="text-muted">
-              Your plan stays active until {sub.currentPeriodEnd ? formatDate(sub.currentPeriodEnd) : "the end of the paid period"} and then won&apos;t renew.
-              You can resume it any time before then.
+              {trial
+                ? `Your trial stays active until ${sub.trialEndsAt ? formatDate(sub.trialEndsAt) : until} and then ends. Your card won't be charged. You can resume it any time before then.`
+                : `Your plan stays active until ${until} and then won't renew. You can resume it any time before then.`}
             </p>
-            <button type="submit" className="btn btn-sm btn-danger mt-3">Cancel at period end</button>
+            <button type="submit" className="btn btn-sm btn-danger mt-3">{trial ? "Cancel trial" : "Cancel at period end"}</button>
           </form>
         </details>
       )}
@@ -158,7 +167,7 @@ function ManagePlan({ status }: { status: BillingStatus }) {
 }
 
 function Plans({ status, interval, canBuy }: { status: BillingStatus; interval: "month" | "year"; canBuy: boolean }) {
-  const cards = planCards(billing().catalog, interval, status);
+  const cards = planCards(billing().catalog, interval, status, new Date());
   return (
     <section>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
@@ -172,7 +181,11 @@ function Plans({ status, interval, canBuy }: { status: BillingStatus; interval: 
           value={interval}
         />
       </div>
-      <p className="mb-5 text-sm text-muted">Every feature on every plan. Plans differ only in events, sites, seats and data retention.</p>
+      <p className="mb-5 text-sm text-muted">
+        Every feature on every plan. Plans differ only in events, sites, seats and data retention.
+        {status.trialOfferDays > 0 &&
+          ` Start with a ${status.trialOfferDays}-day free trial on any plan: add a card at checkout, pay nothing until the trial ends, and cancel here any time before.`}
+      </p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((c) => (
           <div key={c.plan.id} className={`card relative flex flex-col p-5 ${c.current ? "!border-transparent ring-2 ring-accent" : ""}`}>
@@ -202,12 +215,11 @@ function Plans({ status, interval, canBuy }: { status: BillingStatus; interval: 
                   type="submit"
                   disabled={!canBuy || c.scheduled}
                   title={!canBuy ? "Only owners and admins can change the plan" : undefined}
-                  className={`btn w-full ${c.action === "downgrade" ? "" : "btn-primary"}`}
+                  className={`btn w-full ${c.action === "downgrade" || c.action === "switch" ? "" : "btn-primary"}`}
                 >
                   {c.cta}
                 </button>
-                {c.action === "upgrade" && <p className="mt-2 text-center text-xs text-muted">Starts now. You pay the prorated difference.</p>}
-                {c.action === "downgrade" && !c.scheduled && <p className="mt-2 text-center text-xs text-muted">Starts at renewal. Nothing to pay now.</p>}
+                {c.hint && <p className="mt-2 text-center text-xs text-muted">{c.hint}</p>}
               </form>
             )}
           </div>

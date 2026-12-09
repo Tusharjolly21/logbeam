@@ -1,5 +1,5 @@
 import type { BillingInterval } from "../plans";
-import { ProviderConflictError, type ChangePlanRequest, type CheckoutRequest, type ParseResult, type PaymentProvider, type ProviderEvent } from "../ports";
+import { ProviderConflictError, type ChangePlanRequest, type ChangeTiming, type CheckoutRequest, type ParseResult, type PaymentProvider, type ProviderEvent } from "../ports";
 import type { ScheduledChange, SubscriptionStatus } from "../subscription";
 import { DEFAULT_TOLERANCE_SEC, verifyWebhookSignature } from "./signature";
 
@@ -72,6 +72,28 @@ const date = (v: unknown): Date | null => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** End of a subscription's free trial: created_at plus trial_period_days. Null without a trial. */
+const trialEnd = (d: Obj): Date | null => {
+  const days = d.trial_period_days;
+  const created = date(d.created_at);
+  if (typeof days !== "number" || !Number.isInteger(days) || days <= 0 || !created) return null;
+  return new Date(created.getTime() + days * DAY_MS);
+};
+
+/**
+ * How Dodo bills a plan change, by when it applies.
+ * - now: charge the prorated difference at once (upgrades).
+ * - period_end: bill the new price at the renewal (downgrades; the mode Dodo's own portal uses).
+ * - trial: no charge and the trial end date stays (every LogBeam product has the trial, which this mode needs).
+ */
+const PRORATION: Record<ChangeTiming, string> = {
+  now: "prorated_immediately",
+  period_end: "full_immediately",
+  trial: "prorated_immediately_keep_cycle",
+};
+
 /** Dodo answers 409 for a change already in flight and 422 for a subscription that cannot change now. */
 const CONFLICT_STATUSES = new Set([409, 422]);
 
@@ -110,10 +132,8 @@ export function createDodoProvider(cfg: DodoConfig): PaymentProvider {
       const res = await call("POST", `${subPath(req.providerSubscriptionId)}/change-plan`, {
         product_id: product.productId,
         quantity: 1,
-        // Upgrades charge the prorated difference now. Downgrades wait for the renewal and bill the new
-        // price then (the mode Dodo's own portal uses for next_billing_date changes).
-        proration_billing_mode: req.timing === "now" ? "prorated_immediately" : "full_immediately",
-        effective_at: req.timing === "now" ? "immediately" : "next_billing_date",
+        proration_billing_mode: PRORATION[req.timing],
+        effective_at: req.timing === "period_end" ? "next_billing_date" : "immediately",
         // A declined card must leave the customer on the plan they have, not on one they did not pay for.
         on_payment_failure: "prevent_change",
         cancel_scheduled_change_plan: true,
@@ -148,6 +168,9 @@ export function createDodoProvider(cfg: DodoConfig): PaymentProvider {
         product_cart: [{ product_id: product.productId, quantity: 1 }],
         customer: { email: req.customerEmail },
         return_url: req.returnUrl,
+        // Explicit, so a product edited in the dashboard cannot hand out a trial twice or drop it. Dodo takes the
+        // card at checkout either way and charges it when the trial ends.
+        subscription_data: { trial_period_days: req.trialDays },
         // Echoed back on subscription webhooks so we can tie the subscription to the workspace.
         metadata: { workspace_id: req.workspaceId, plan_id: req.planId, interval: req.interval },
       });
@@ -208,6 +231,7 @@ export function createDodoProvider(cfg: DodoConfig): PaymentProvider {
           interval: product.interval,
           status,
           currentPeriodEnd: date(d.next_billing_date),
+          trialEndsAt: trialEnd(d),
           cancelAtPeriodEnd: d.cancel_at_next_billing_date === true,
           scheduledChange: scheduledChange(d.scheduled_change),
         },

@@ -36,7 +36,7 @@ describe("pricingView", () => {
   it("says no months are free when yearly costs twelve months", () => {
     const flat = createCatalog({
       plans: [{ id: "a", name: "A", monthlyEvents: 1, sites: 1, seats: 1, retentionMonths: 12, priceCents: { month: 1000, year: 12000 } }],
-      trial: { days: 0, planId: "a" },
+      trial: { days: 0 },
     });
     expect(pricingView(flat).yearlyMonthsFree).toBe(0);
   });

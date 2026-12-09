@@ -28,6 +28,11 @@ export interface CheckoutRequest {
   customerEmail: string;
   /** Where the provider sends the customer after paying. */
   returnUrl: string;
+  /**
+   * Free trial days for this checkout, 0 for none. The provider still takes the card at checkout and
+   * charges it when the trial ends. Always sent, so the trial never depends on how the product was set up.
+   */
+  trialDays: number;
 }
 
 /** A provider webhook, verified and translated into LogBeam's terms. */
@@ -44,6 +49,8 @@ export type ProviderEvent =
       interval: BillingInterval;
       status: Exclude<SubscriptionStatus, "trialing">;
       currentPeriodEnd: Date | null;
+      /** When the subscription's free trial ends (its first charge), or null when it had no trial. */
+      trialEndsAt: Date | null;
       /** True while a cancellation waits for the end of the period; the plan stays usable until then. */
       cancelAtPeriodEnd: boolean;
       /** A plan change the provider will apply later (a downgrade waits for the next renewal). */
@@ -58,8 +65,10 @@ export type ParseResult = { ok: true; event: ProviderEvent } | { ok: false; erro
  * When a plan change takes effect.
  * - now: at once, charging the prorated difference (upgrades: the customer gets the bigger limits right away).
  * - period_end: at the next renewal, charging nothing now (downgrades: the customer keeps what they paid for).
+ * - trial: during the free trial, at once and charging nothing; the trial still ends on the same day and
+ *   the card is then charged for the new plan.
  */
-export type ChangeTiming = "now" | "period_end";
+export type ChangeTiming = "now" | "period_end" | "trial";
 
 export interface ChangePlanRequest {
   providerSubscriptionId: string;

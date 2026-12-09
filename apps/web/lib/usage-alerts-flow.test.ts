@@ -39,7 +39,12 @@ describe.skipIf(!url)("usage alerts end to end", () => {
 
     const usage = createFixedUsage();
     const billing = createBillingService({ store: createPostgresBillingStore(pool), catalog: DEFAULT_CATALOG, usage, now });
-    await billing.startTrial(workspaceId);
+    // A card trial on the 300K plan, as Dodo reports it after checkout.
+    await createPostgresBillingStore(pool).insertIfAbsent({
+      workspaceId, planId: "300k", interval: "month", status: "active", provider: "dodo", providerSubscriptionId: "sub_1",
+      providerCustomerId: "cus_1", trialEndsAt: new Date("2026-12-21T10:00:00Z"), currentPeriodEnd: new Date("2026-12-21T10:00:00Z"),
+      cancelAtPeriodEnd: false, scheduledChange: null, lastEventAt: now(),
+    });
 
     const mailer = createMemoryMailer();
     const store = createPostgresUsageAlertStore(pool);

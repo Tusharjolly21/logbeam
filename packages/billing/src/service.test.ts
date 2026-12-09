@@ -29,15 +29,55 @@ function setup(opts: { provider?: PaymentProvider | null } = {}) {
 
 const at = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
 
-describe("trial", () => {
-  it("starts once per workspace and lapses after 7 days", async () => {
-    const { billing, advance } = setup();
-    const first = await billing.startTrial("w1");
-    expect(first).toMatchObject({ status: "trialing", planId: "300k", trialEndsAt: new Date(NOW.getTime() + 7 * DAY) });
-    advance(DAY);
-    expect((await billing.startTrial("w1")).trialEndsAt).toEqual(first.trialEndsAt);
-    expect((await billing.getStatus("w1")).entitlement.source).toBe("trial");
-    advance(7 * DAY);
+/** A no-card trial row from before card trials (Dec 2026). Nothing creates these any more; old rows keep working. */
+const legacyTrial = (store: ReturnType<typeof createMemoryBillingStore>, days = 7) =>
+  store.insertIfAbsent({
+    workspaceId: "w1", planId: "300k", interval: "month", status: "trialing", provider: null, providerSubscriptionId: null,
+    providerCustomerId: null, trialEndsAt: new Date(NOW.getTime() + days * DAY), currentPeriodEnd: null, cancelAtPeriodEnd: false,
+    scheduledChange: null, lastEventAt: NOW,
+  });
+
+/** What Dodo sends when a card trial starts: an active subscription, nothing charged, first charge after 14 days. */
+const trialStarted = (over: Record<string, unknown> = {}) =>
+  subscriptionEvent({ created_at: NOW.toISOString(), trial_period_days: 14, next_billing_date: at(14 * DAY), ...over });
+
+describe("card trial", () => {
+  it("is offered once: before any subscription, never after one", async () => {
+    const { billing, deliver } = setup();
+    expect((await billing.getStatus("w1")).trialOfferDays).toBe(14);
+    await deliver(trialStarted());
+    expect((await billing.getStatus("w1")).trialOfferDays).toBe(0);
+  });
+
+  it("gives the chosen plan's limits until the first charge, then counts as paid", async () => {
+    const { billing, deliver, store, advance } = setup();
+    // No subscription: nothing to collect against until the customer starts the trial at checkout.
+    expect((await billing.getStatus("w1")).entitlement.source).toBe("none");
+    await deliver(trialStarted());
+    expect(await store.getSubscription("w1")).toMatchObject({ status: "active", provider: "dodo", trialEndsAt: new Date(at(14 * DAY)) });
+    expect(await billing.getEntitlement("w1")).toMatchObject({ source: "trial", monthlyEvents: 1_000_000 });
+    advance(14 * DAY + 1000);
+    // Dodo renews the subscription when it charges the card.
+    await deliver(trialStarted({ next_billing_date: at(45 * DAY) }), "msg_2");
+    expect(await billing.getEntitlement("w1")).toMatchObject({ source: "paid", monthlyEvents: 1_000_000 });
+  });
+
+  it("ends without a charge when cancelled during the trial", async () => {
+    const { billing, deliver, advance } = setup();
+    await deliver(trialStarted({ cancel_at_next_billing_date: true }));
+    expect((await billing.getEntitlement("w1")).source).toBe("trial");
+    advance(14 * DAY + 1000);
+    await deliver(trialStarted({ status: "cancelled" }), "msg_2");
+    expect((await billing.getStatus("w1")).entitlement.source).toBe("none");
+  });
+
+  it("is still offered to a workspace on an old no-card trial, which keeps working until it ends", async () => {
+    const { billing, store, advance } = setup();
+    await legacyTrial(store);
+    const status = await billing.getStatus("w1");
+    expect(status.entitlement).toMatchObject({ source: "trial", monthlyEvents: 300_000 });
+    expect(status.trialOfferDays).toBe(14);
+    advance(8 * DAY);
     const lapsed = await billing.getStatus("w1");
     expect(lapsed.entitlement.source).toBe("none");
     expect(lapsed.usage.level).toBe("blocked");
@@ -46,18 +86,18 @@ describe("trial", () => {
 
 describe("getEntitlement", () => {
   it("returns plan limits without counting usage", async () => {
-    const { billing } = setup();
+    const { billing, deliver } = setup();
     expect((await billing.getEntitlement("w1")).source).toBe("none");
-    await billing.startTrial("w1");
-    expect(await billing.getEntitlement("w1")).toMatchObject({ source: "trial", sites: 5, monthlyEvents: 300_000 });
+    await deliver(subscriptionEvent());
+    expect(await billing.getEntitlement("w1")).toMatchObject({ source: "paid", sites: 5, monthlyEvents: 1_000_000 });
   });
 });
 
 describe("getRetentionMonths", () => {
-  it("keeps everything before a trial and the trial plan's months after it lapses", async () => {
-    const { billing, advance } = setup();
+  it("keeps everything before a plan and the last plan's months after it lapses", async () => {
+    const { billing, store, advance } = setup();
     expect(await billing.getRetentionMonths("w1")).toBeNull();
-    await billing.startTrial("w1");
+    await legacyTrial(store);
     expect(await billing.getRetentionMonths("w1")).toBe(12);
     advance(30 * DAY);
     expect((await billing.getEntitlement("w1")).source).toBe("none");
@@ -67,8 +107,8 @@ describe("getRetentionMonths", () => {
 
 describe("getStatus", () => {
   it("reports usage against the entitlement for the current month", async () => {
-    const { billing, usage } = setup();
-    await billing.startTrial("w1");
+    const { billing, usage, store } = setup();
+    await legacyTrial(store);
     usage.set("w1", 250_000);
     const s = await billing.getStatus("w1");
     expect(s.usage).toEqual({ used: 250_000, limit: 300_000, hardCap: 360_000, level: "warning" });
@@ -79,34 +119,39 @@ describe("getStatus", () => {
 describe("startCheckout", () => {
   const req = { workspaceId: "w1", planId: "1m", interval: "month" as const, customerEmail: "ada@example.com", returnUrl: "https://logbeam.io/billing" };
 
-  it("returns the provider's checkout url", async () => {
+  it("returns the provider's checkout url, with the free trial on a first subscription", async () => {
     const { billing, checkouts } = setup();
-    expect(await billing.startCheckout(req)).toEqual({ ok: true, value: { url: "https://pay.example/cks_1" } });
+    expect(await billing.startCheckout(req)).toEqual({ ok: true, value: { url: "https://pay.example/cks_1", trialDays: 14 } });
     expect(checkouts).toHaveLength(1);
+    expect(checkouts[0]).toMatchObject({ subscription_data: { trial_period_days: 14 } });
   });
 
-  it("refuses unknown plans, self-hosted builds, and a second subscription", async () => {
+  it("refuses unknown plans, self-hosted builds, and a second subscription, also during a trial", async () => {
     expect(await setup().billing.startCheckout({ ...req, planId: "free" })).toEqual({ ok: false, error: "unknown_plan" });
     expect(await setup({ provider: null }).billing.startCheckout(req)).toEqual({ ok: false, error: "billing_disabled" });
-    const { billing, deliver } = setup();
-    await deliver(subscriptionEvent());
-    expect(await billing.startCheckout(req)).toEqual({ ok: false, error: "already_subscribed" });
+    const paid = setup();
+    await paid.deliver(subscriptionEvent());
+    expect(await paid.billing.startCheckout(req)).toEqual({ ok: false, error: "already_subscribed" });
+    const trialing = setup();
+    await trialing.deliver(trialStarted());
+    expect(await trialing.billing.startCheckout(req)).toEqual({ ok: false, error: "already_subscribed" });
   });
 
-  it("lets a workspace buy again after its subscription has expired", async () => {
-    const { billing, deliver } = setup();
+  it("lets a workspace buy again after its subscription has expired, without a second trial", async () => {
+    const { billing, deliver, checkouts } = setup();
     await deliver(subscriptionEvent({ status: "expired" }));
-    expect((await billing.startCheckout(req)).ok).toBe(true);
+    expect(await billing.startCheckout(req)).toEqual({ ok: true, value: { url: "https://pay.example/cks_1", trialDays: 0 } });
+    expect(checkouts[0]).toMatchObject({ subscription_data: { trial_period_days: 0 } });
   });
 });
 
 describe("handleWebhook", () => {
-  it("turns a trial into a paid subscription and keeps the trial end date", async () => {
+  it("replaces an old no-card trial with the paid subscription", async () => {
     const { billing, deliver, store } = setup();
-    const trial = await billing.startTrial("w1");
+    await legacyTrial(store);
     expect(await deliver(subscriptionEvent())).toEqual({ ok: true, value: "applied" });
     expect(await store.getSubscription("w1")).toMatchObject({
-      status: "active", planId: "1m", provider: "dodo", providerSubscriptionId: "sub_1", providerCustomerId: "cus_1", trialEndsAt: trial.trialEndsAt,
+      status: "active", planId: "1m", provider: "dodo", providerSubscriptionId: "sub_1", providerCustomerId: "cus_1", trialEndsAt: null,
     });
     expect((await billing.getStatus("w1")).entitlement).toMatchObject({ source: "paid", monthlyEvents: 1_000_000 });
   });
@@ -226,11 +271,20 @@ describe("changing a running subscription", () => {
     expect(await billing.cancelScheduledChange("w1")).toEqual({ ok: true, value: null });
   });
 
+  it("changes plan during a card trial at once, charging nothing", async () => {
+    const { billing, requests, deliver } = managed();
+    await deliver({ created_at: NOW.toISOString(), trial_period_days: 14, next_billing_date: at(14 * DAY) });
+    for (const planId of ["2m", "300k"]) {
+      expect(await billing.changePlan({ workspaceId: "w1", planId, interval: "month" })).toEqual({ ok: true, value: { timing: "trial", effectiveAt: NOW } });
+    }
+    expect(requests.map((r) => (r.arg as ChangePlanRequest).timing)).toEqual(["trial", "trial"]);
+  });
+
   it("refuses changes that cannot apply", async () => {
-    const { billing, deliver, advance } = managed();
+    const { billing, store, deliver, advance } = managed();
     const change = (planId = "2m") => billing.changePlan({ workspaceId: "w1", planId, interval: "month" });
     expect(await change()).toEqual({ ok: false, error: "not_subscribed" });
-    await billing.startTrial("w1");
+    await legacyTrial(store);
     expect(await change()).toEqual({ ok: false, error: "not_subscribed" });
     await deliver();
     expect(await change("free")).toEqual({ ok: false, error: "unknown_plan" });
