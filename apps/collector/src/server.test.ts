@@ -65,7 +65,7 @@ describe.skipIf(!url)("collector server", () => {
     await setup.query("DROP SCHEMA IF EXISTS collector_test CASCADE; CREATE SCHEMA collector_test");
     await setup.end();
     pool = new Pool({ connectionString: url, options: "-c search_path=collector_test" });
-    for (const f of ["001_auth.sql", "002_sites.sql", "003_billing.sql", "023_subscription_changes.sql", "007_revenue_keys.sql", "009_site_timezone.sql", "014_revenue_webhooks.sql", "015_stripe_webhooks.sql", "016_polar_webhooks.sql", "018_workspace_usage.sql", "029_site_exclusions.sql"]) await pool.query(sql(f));
+    for (const f of ["001_auth.sql", "002_sites.sql", "003_billing.sql", "023_subscription_changes.sql", "007_revenue_keys.sql", "009_site_timezone.sql", "014_revenue_webhooks.sql", "015_stripe_webhooks.sql", "016_polar_webhooks.sql", "018_workspace_usage.sql", "029_site_exclusions.sql", "034_site_health.sql"]) await pool.query(sql(f));
 
     ch = createServer((req, res) => {
       let body = "";
@@ -131,6 +131,17 @@ describe.skipIf(!url)("collector server", () => {
     if (!r.ok) throw new Error(r.error);
     return r.value;
   }
+
+  it("records a refused origin for the site's owner, once per few minutes", async () => {
+    const app = await start();
+    const site = await newSite();
+    expect((await app.send(site.publicKey, "https://shop.example.com")).status).toBe(403);
+    expect((await app.send(site.publicKey, "https://shop.example.com")).status).toBe(403);
+    const { rows } = await pool.query("SELECT signal, detail, seen FROM site_signals WHERE site_id = $1", [site.id]);
+    expect(rows).toEqual([{ signal: "origin_not_allowed", detail: "https://shop.example.com", seen: "1" }]);
+    expect(app.logs).toEqual([]);
+    await app.close();
+  });
 
   it("accepts events for a site created after startup and writes them to ClickHouse", async () => {
     const app = await start();

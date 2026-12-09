@@ -9,7 +9,7 @@ import {
   type IncomingEvent,
   type RevenueEventType,
 } from "@logbeam/shared";
-import type { ExclusionMatcher } from "@logbeam/sites";
+import { cleanOrigin, type ExclusionMatcher, type SiteSignal } from "@logbeam/sites";
 import { handleRevenue } from "./revenue";
 import { handleServerEvents } from "./server-events";
 import { handleWebhook, isWebhookPath } from "./webhooks";
@@ -78,6 +78,11 @@ export interface CollectorDeps {
    * (the workspace is past its hard cap). Omit on self-hosted builds, which have no limits.
    */
   allowCollection?(siteId: string): boolean | Promise<boolean>;
+  /**
+   * Optional: notes what happened to a known site's events (refusals, Product mode tags without ids), so its owner
+   * hears about a tag that stopped counting. Must never throw or be slow (packages/sites createSignalRecorder).
+   */
+  signal?(siteId: string, signal: SiteSignal, detail?: string): Promise<void>;
 }
 
 const MAX_BODY_BYTES = 256 * 1024;
@@ -121,7 +126,18 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   }
   if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
   if (!site) return json(401, { error: "unknown_project_key" });
-  if (!originAllowed) return json(403, { error: "origin_not_allowed" }, cors(origin, false));
+  const known = site;
+  // A refusal the owner can fix (and must hear about): recorded for the site, then answered.
+  const refuse = async (status: number, error: SiteSignal, extra: Record<string, unknown>, h: Record<string, string>) => {
+    await deps.signal?.(known.id, error);
+    return json(status, { error, ...extra }, h);
+  };
+  if (!originAllowed) {
+    // Only a browser page names a real origin; a request without one is not the owner's tag, so it is not noted.
+    const refused = cleanOrigin(origin);
+    if (refused) await deps.signal?.(known.id, "origin_not_allowed", refused);
+    return json(403, { error: "origin_not_allowed" }, cors(origin, false));
+  }
 
   const headers = cors(origin, true);
   const ua = request.headers.get("user-agent") ?? "";
@@ -143,27 +159,30 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   }
 
   const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) return json(413, { error: "payload_too_large" }, headers);
+  if (text.length > MAX_BODY_BYTES) return refuse(413, "payload_too_large", {}, headers);
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return json(400, { error: "invalid_json" }, headers);
+    return refuse(400, "invalid_json", {}, headers);
   }
   const batch = validateBatch(parsed);
-  if (!batch.ok) return json(400, { error: "invalid_batch", detail: batch.error }, headers);
+  if (!batch.ok) return refuse(400, "invalid_batch", { detail: batch.error }, headers);
 
   const now = (deps.now ?? (() => new Date()))();
 
   const device = parseUserAgent(ua);
   const rows: EventRow[] = [];
+  // Product mode: whether this tag sends visitor ids, so the owner can be told when it still needs data-mode="product".
+  let withIds = 0;
+  let withoutIds = 0;
   for (const e of batch.value.events) {
     if (site.mode === "private" && (e.type === "identify" || e.user_id || e.anonymous_id)) {
-      return json(400, { error: "not_allowed_in_private_mode", detail: "identify and client ids need product mode" }, headers);
+      return refuse(400, "not_allowed_in_private_mode", { detail: "identify and client ids need product mode" }, headers);
     }
     const clean = sanitizeUrl(e.url);
     // The event must belong to the origin that sent it.
-    if (`${new URL(e.url).origin}` !== origin) return json(400, { error: "url_origin_mismatch" }, headers);
+    if (`${new URL(e.url).origin}` !== origin) return refuse(400, "url_origin_mismatch", {}, headers);
     if (exclusions && !exclusions.empty && exclusions.excludesPage({ path: clean.path, host: clean.host })) continue;
     const referrerHost = e.referrer ? externalReferrerHost(e.referrer, clean.host) : "";
     // Referrer spam: fake visits that advertise a domain in the Sources report. Skipped quietly.
@@ -173,6 +192,10 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
     // Product mode uses the id the script keeps in the browser. A tag still installed without data-mode="product"
     // (the site was switched to Product mode later) sends none: those visits are counted with the cookieless daily
     // id, as in Private mode, instead of being lost. An identify without an id has nothing to link, so it is skipped.
+    if (site.mode === "product") {
+      if (e.anonymous_id) withIds++;
+      else withoutIds++;
+    }
     if (site.mode === "product" && !e.anonymous_id && e.type === "identify") continue;
     const visitor =
       site.mode === "product" && e.anonymous_id
@@ -197,6 +220,9 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
       props: e.props ?? {},
     });
   }
+
+  if (withoutIds > 0) await deps.signal?.(site.id, "ids_missing");
+  else if (withIds > 0) await deps.signal?.(site.id, "ids_present");
 
   if (rows.length === 0) return json(202, { accepted: 0, receipt_version: 1 }, headers);
   try {

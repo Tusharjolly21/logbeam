@@ -132,6 +132,51 @@ describe("handleCollect", () => {
     expect(prod.queued.map((r) => r.type)).toEqual(["pageview"]);
   });
 
+  describe("site signals", () => {
+    function noting(site: Site) {
+      const { deps, queued } = setup(site);
+      const notes: string[] = [];
+      deps.signal = async (siteId, signal, detail = "") => void notes.push([siteId, signal, detail].filter(Boolean).join(" "));
+      return { deps, queued, notes };
+    }
+    const priv: Site = { id: "s1", mode: "private", allowedOrigins: [ORIGIN] };
+
+    it("notes a refused origin with the origin, but not a request that names none", async () => {
+      const { deps, notes } = noting(priv);
+      expect((await handleCollect(post({ schema_version: 1, events: [pv()] }, { origin: "https://www.example.com" }), deps)).status).toBe(403);
+      const noOrigin = new Request("https://collect.logbeam.io/v1/events", { method: "POST", headers: { "x-logbeam-key": "lb_live_x" }, body: "{}" });
+      expect((await handleCollect(noOrigin, deps)).status).toBe(403);
+      expect((await handleCollect(post({}, { origin: "null" }), deps)).status).toBe(403);
+      expect(notes).toEqual(["s1 origin_not_allowed https://www.example.com"]);
+    });
+
+    it("notes broken batches and events from another origin", async () => {
+      const { deps, notes } = noting(priv);
+      const bad = new Request("https://collect.logbeam.io/v1/events", { method: "POST", headers: { origin: ORIGIN, "user-agent": UA, "x-logbeam-key": "lb_live_x" }, body: "{" });
+      expect((await handleCollect(bad, deps)).status).toBe(400);
+      expect((await handleCollect(post({ schema_version: 9 }), deps)).status).toBe(400);
+      expect((await handleCollect(post({ schema_version: 1, events: [{ ...pv(), url: "https://other.com/" }] }), deps)).status).toBe(400);
+      expect(notes).toEqual(["s1 invalid_json", "s1 invalid_batch", "s1 url_origin_mismatch"]);
+    });
+
+    it("notes ids in Product mode: missing when any event has none, present otherwise", async () => {
+      const prod = noting({ id: "s2", mode: "product", allowedOrigins: [ORIGIN] });
+      await handleCollect(post({ schema_version: 1, events: [pv(1)] }), prod.deps);
+      await handleCollect(post({ schema_version: 1, events: [{ ...pv(2), anonymous_id: "a1" }, pv(3)] }), prod.deps);
+      await handleCollect(post({ schema_version: 1, events: [{ ...pv(4), anonymous_id: "a1", session_id: "x" }] }), prod.deps);
+      expect(prod.notes).toEqual(["s2 ids_missing", "s2 ids_missing", "s2 ids_present"]);
+      expect(prod.queued).toHaveLength(4);
+    });
+
+    it("notes nothing for a healthy Private mode site, bots or unknown keys", async () => {
+      const { deps, notes } = noting(priv);
+      expect((await handleCollect(post({ schema_version: 1, events: [pv()] }), deps)).status).toBe(202);
+      expect((await handleCollect(post({ schema_version: 1, events: [pv()] }, { "user-agent": "Googlebot/2.1" }), deps)).status).toBe(202);
+      expect((await handleCollect(post({}, { "x-logbeam-key": "nope" }), deps)).status).toBe(401);
+      expect(notes).toEqual([]);
+    });
+  });
+
   it("returns 503 with retry-after when the queue fails", async () => {
     const { deps } = setup();
     deps.enqueue = async () => { throw new Error("down"); };

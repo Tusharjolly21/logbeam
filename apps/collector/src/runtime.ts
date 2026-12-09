@@ -13,7 +13,9 @@ import {
   createSecretBox,
   parseSecretKey,
   createPostgresExclusionStore,
+  createPostgresSiteSignalStore,
   createPostgresSiteStore,
+  createSignalRecorder,
   createSiteLookup,
   looksLikeRevenueKey,
   revenueKeyLookupSource,
@@ -98,6 +100,9 @@ export function buildDeps(cfg: RuntimeConfig, pool: SitePool, log: (msg: string,
     getRevenueSite: (key) => revenueLookup.get(key),
     enqueue: (rows) => insertEvents(cfg.clickhouse, rows),
     hashSecret: cfg.hashSecret,
+    // Refusals and Product mode tags without ids, for the site health notices: one small write per site and
+    // signal every few minutes at most, and a failure never touches the visit.
+    signal: createSignalRecorder(createPostgresSiteSignalStore(pool), { onError: (e) => log("site signal write failed", e) }),
   };
   // Webhook deliveries are rare next to page views, so they are looked up without a cache: a disconnected provider stops at once.
   if (cfg.secretsKey) deps.getRevenueWebhook = createRevenueWebhookLookup(createPostgresRevenueWebhookStore(pool), createSecretBox(cfg.secretsKey));
