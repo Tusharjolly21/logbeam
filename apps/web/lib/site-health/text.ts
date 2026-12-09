@@ -43,13 +43,6 @@ export function refusalText(reason: RefusalSignal, detail: string, domain: strin
         fix: `If ${detail || "that address"} is your site, add it under Allowed origins in site settings. Counting starts again right away.`,
         action: settings,
       };
-    case "not_allowed_in_private_mode":
-      return {
-        headline: `Visits to ${domain} are being turned away`,
-        body: `The LogBeam tag sends visitor ids (data-mode="product"), but this site is set to Private mode, which keeps none.`,
-        fix: `Switch the site to Product mode in site settings, or remove data-mode="product" from the tag.`,
-        action: settings,
-      };
     case "url_origin_mismatch":
       return {
         headline: `Visits to ${domain} are being turned away`,

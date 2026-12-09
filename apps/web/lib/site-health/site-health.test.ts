@@ -190,7 +190,7 @@ describe("text", () => {
     expect(t.action.href).toBe("/dashboard/s1/settings");
   });
   it("has words for every refusal", () => {
-    for (const r of ["origin_not_allowed", "url_origin_mismatch", "invalid_json", "invalid_batch", "not_allowed_in_private_mode", "payload_too_large"] as const) {
+    for (const r of ["origin_not_allowed", "url_origin_mismatch", "invalid_json", "invalid_batch", "payload_too_large"] as const) {
       const t = refusalText(r, "", "one.com", "s1");
       expect(t.headline.length).toBeGreaterThan(10);
       expect(t.body.length).toBeGreaterThan(20);

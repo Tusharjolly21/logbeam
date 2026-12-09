@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS site_signals (
   site_id       text NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
   signal        text NOT NULL CHECK (signal IN (
                   'origin_not_allowed', 'url_origin_mismatch', 'invalid_json', 'invalid_batch',
-                  'not_allowed_in_private_mode', 'payload_too_large', 'ids_missing', 'ids_present')),
+                  'payload_too_large', 'ids_missing', 'ids_present')),
   -- For origin_not_allowed: the origin that was refused (a checked http(s) origin). Empty otherwise.
   detail        text NOT NULL DEFAULT '' CHECK (char_length(detail) <= 200),
   -- Start of the current streak: reset when a signal comes back after a day without it.

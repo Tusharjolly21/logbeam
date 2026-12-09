@@ -13,7 +13,6 @@ export const REFUSAL_SIGNALS = [
   "url_origin_mismatch",
   "invalid_json",
   "invalid_batch",
-  "not_allowed_in_private_mode",
   "payload_too_large",
 ] as const;
 export type RefusalSignal = (typeof REFUSAL_SIGNALS)[number];

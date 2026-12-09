@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayIn, isBot, parseScroll, parseVitals, parseUserAgent, privateVisitorId, sanitizeUrl, validateBatch, validateEvent } from "./index";
+import { dayIn, isBot, parseScroll, parseVitals, parseUserAgent, partitionBatch, privateVisitorId, sanitizeUrl, validateBatch, validateEvent } from "./index";
 
 const id = "123e4567-e89b-42d3-a456-426614174000";
 const base = { event_id: id, type: "pageview", url: "https://example.com/a?utm_source=x&token=secret#frag" };
@@ -43,6 +43,22 @@ describe("validateBatch", () => {
     expect(validateBatch({ schema_version: 1, events: [base] }).ok).toBe(true);
     expect(validateBatch({ schema_version: 2, events: [base] }).ok).toBe(false);
     expect(validateBatch({ schema_version: 1, events: [] }).ok).toBe(false);
+  });
+});
+
+describe("partitionBatch", () => {
+  it("keeps the valid events, with their positions, and names the rest", () => {
+    const bad = { ...base, type: "event", name: "Sign up" };
+    const r = partitionBatch({ schema_version: 1, events: [bad, base, { nope: 1 }] });
+    expect(r).toEqual({ ok: true, value: { events: [{ index: 1, event: base }], rejected: [{ index: 0, error: "invalid event name" }, { index: 2, error: "invalid event_id" }] } });
+  });
+  it("still refuses a broken envelope", () => {
+    expect(partitionBatch({ schema_version: 2, events: [base] })).toEqual({ ok: false, error: "unsupported schema_version" });
+    expect(partitionBatch({ schema_version: 1, events: [] }).ok).toBe(false);
+  });
+  it("accepts long ad-click addresses up to the url limit", () => {
+    expect(validateEvent({ ...base, url: `https://example.com/?gclid=${"a".repeat(4000)}` }).ok).toBe(true);
+    expect(validateEvent({ ...base, url: `https://example.com/?gclid=${"a".repeat(9000)}` }).ok).toBe(false);
   });
 });
 

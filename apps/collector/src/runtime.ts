@@ -103,6 +103,9 @@ export function buildDeps(cfg: RuntimeConfig, pool: SitePool, log: (msg: string,
     // Refusals and Product mode tags without ids, for the site health notices: one small write per site and
     // signal every few minutes at most, and a failure never touches the visit.
     signal: createSignalRecorder(createPostgresSiteSignalStore(pool), { onError: (e) => log("site signal write failed", e) }),
+    // One line per batch with events left out, so a tag sending something wrong is visible in the logs.
+    onRejected: (siteId, rejected) =>
+      console.warn(`collector: left out ${rejected.length} event(s) for site ${siteId}: ${[...new Set(rejected.map((r) => r.error))].join(", ")}`),
   };
   // Webhook deliveries are rare next to page views, so they are looked up without a cache: a disconnected provider stops at once.
   if (cfg.secretsKey) deps.getRevenueWebhook = createRevenueWebhookLookup(createPostgresRevenueWebhookStore(pool), createSecretBox(cfg.secretsKey));
