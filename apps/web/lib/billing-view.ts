@@ -137,6 +137,8 @@ export interface PlanCard {
   current: boolean;
   /** The downgrade already waiting for the renewal, if this is its plan. */
   scheduled: boolean;
+  /** The smallest plan that fits this month's traffic, shown to a workspace choosing its first plan. */
+  suggested: boolean;
   /**
    * What the button does: buy through checkout (with the free trial when the workspace still has it), change the
    * running subscription now (upgrade), at the renewal (downgrade), or now without a charge during a card trial
@@ -158,7 +160,7 @@ export function planCards(catalog: PlanCatalog, interval: BillingInterval, statu
   const holder = status.entitlement.source === "paid" || cardTrial ? sub : null;
   const inPlace = canChangeInPlace(status) && sub ? sub : null;
   const trialDays = status.trialOfferDays;
-  const firstCharge = formatDate(new Date(now.getTime() + trialDays * DAY_MS));
+  const suggestion = holder ? null : suggestedPlanId(catalog, status, now);
   return catalog.plans.map((plan) => {
     const current = !!holder && holder.planId === plan.id && holder.interval === interval;
     const scheduled = !!sub?.scheduledChange && sub.scheduledChange.planId === plan.id && sub.scheduledChange.interval === interval;
@@ -167,14 +169,14 @@ export function planCards(catalog: PlanCatalog, interval: BillingInterval, statu
     const price = formatPrice(plan.priceCents[interval]);
     const per = interval === "month" ? "/mo" : "/yr";
     const cta =
-      action === "checkout" ? (trialDays > 0 ? `Start ${trialDays}-day free trial` : `Choose ${plan.name}`)
+      action === "checkout" ? (trialDays > 0 ? "Start free trial" : `Choose ${plan.name}`)
       : action === "upgrade" ? `Upgrade to ${plan.name}`
       : action === "switch" ? `Switch to ${plan.name}`
       : action === "downgrade" ? (scheduled ? `Starts ${formatDate(sub!.scheduledChange!.effectiveAt)}` : `Switch to ${plan.name} at renewal`)
       : "Current plan";
     const hint =
-      action === "checkout" && trialDays > 0 ? `Card needed. $0 today, then ${price}${per} from ${firstCharge}.`
-      : action === "switch" ? `Starts now. Your trial still ends ${sub?.trialEndsAt ? formatDate(sub.trialEndsAt) : "on the same day"}, then ${price}${per}.`
+      // A checkout with the trial needs no line per card: trialTerms says it once above the grid.
+      action === "switch" ? `Starts now. Your trial still ends ${sub?.trialEndsAt ? formatDate(sub.trialEndsAt) : "on the same day"}, then ${price}${per}.`
       : action === "upgrade" ? "Starts now. You pay the prorated difference."
       : action === "downgrade" && !scheduled ? "Starts at renewal. Nothing to pay now."
       : null;
@@ -185,6 +187,7 @@ export function planCards(catalog: PlanCatalog, interval: BillingInterval, statu
       note: interval === "year" ? `${formatPrice(Math.round(plan.priceCents.year / 12))}/mo billed yearly` : null,
       current,
       scheduled,
+      suggested: plan.id === suggestion,
       action,
       cta,
       hint,
@@ -192,10 +195,82 @@ export function planCards(catalog: PlanCatalog, interval: BillingInterval, statu
   });
 }
 
-/** Width of the usage meter, capped at the hard cap so the bar never overflows. */
+/**
+ * Share of the plan used, for the meter and its label. The meter's track is the plan (0 to 100%): a bar that runs
+ * past it into a 120% track read as an alarm. Over the plan it stays full and the notice explains the grace.
+ */
 export function usagePercent(used: number, limit: number): number {
-  if (limit <= 0) return 100;
-  return Math.min(120, Math.round((used / limit) * 100));
+  if (limit <= 0) return 0;
+  return Math.min(100, Math.floor((used / limit) * 100));
+}
+
+/** A workspace that has never had a plan: it has nothing to show but a count, and its next step is to pick one. */
+export const choosingFirstPlan = (status: BillingStatus) => status.entitlement.source === "none" && !status.subscription;
+
+/**
+ * The notice the Billing page shows inside "Current plan": only what needs action (a pause, a failed payment, going
+ * over). The rest of billingNotice (trial ending, plan won't renew, 80%) is already in the headline and the meter.
+ */
+export function billingPageNotice(status: BillingStatus, now: Date): Notice | null {
+  const notice = billingNotice(status, now);
+  return notice && notice.tone !== "info" ? notice : null;
+}
+
+export interface PlanHeadline {
+  /** "1M events / month", or "No plan yet". */
+  title: string;
+  /** One line on how it is billed and what happens next. Null when billingNotice already says it. */
+  detail: string | null;
+}
+
+const priceLine = (plan: Plan, interval: BillingInterval) => `${formatPrice(plan.priceCents[interval])}${interval === "year" ? "/yr" : "/mo"}`;
+
+/** What the "Current plan" card leads with. */
+export function planHeadline(status: BillingStatus, now: Date): PlanHeadline {
+  const { entitlement: ent, subscription: sub } = status;
+  const title = ent.plan ? `${ent.plan.name} events / month` : choosingFirstPlan(status) ? "No plan yet" : "No active plan";
+  switch (ent.source) {
+    case "trial": {
+      const ends = sub?.trialEndsAt;
+      if (!ends) return { title, detail: "Free trial" };
+      const left = `${plural(daysLeft(ends, now), "day")} left`;
+      if (!sub.provider || !ent.plan) return { title, detail: `Free trial, ${left}. Choose a plan below to keep collecting after it.` };
+      if (sub.cancelAtPeriodEnd) return { title, detail: `Free trial, ends ${formatDate(ends)}. Cancelled, so your card won't be charged.` };
+      return { title, detail: `Free trial, ${left}. Then ${priceLine(ent.plan, sub.interval)}, first charged ${formatDate(ends)}.` };
+    }
+    case "paid": {
+      if (isComplimentary(sub)) return { title, detail: "Free from LogBeam. Nothing to pay, and it doesn't expire." };
+      const price = ent.plan && sub ? `${priceLine(ent.plan, sub.interval)}, ` : "";
+      if ((sub?.status === "cancelled" || sub?.cancelAtPeriodEnd) && sub.currentPeriodEnd) return { title, detail: `Active until ${formatDate(sub.currentPeriodEnd)}, then it ends.` };
+      const billed = sub?.interval === "year" ? "billed yearly" : "billed monthly";
+      return { title, detail: `${price}${billed}${sub?.currentPeriodEnd ? `. Renews ${formatDate(sub.currentPeriodEnd)}.` : "."}` };
+    }
+    case "free":
+      return { title, detail: "Free plan." };
+    case "none":
+      return { title, detail: choosingFirstPlan(status) ? "Choose a plan below to get started." : null };
+  }
+}
+
+/** The trial a checkout from here starts: said once above the plans instead of under every button. */
+export function trialTerms(status: BillingStatus, now: Date): { days: number; firstCharge: string } | null {
+  const days = status.trialOfferDays;
+  if (days <= 0) return null;
+  return { days, firstCharge: formatDate(new Date(now.getTime() + days * DAY_MS)) };
+}
+
+/**
+ * The smallest plan that covers this month's traffic at its current pace, for a workspace picking its first plan.
+ * The pace counts at least three days so a busy first morning doesn't suggest a plan ten times too big.
+ */
+export function suggestedPlanId(catalog: PlanCatalog, status: BillingStatus, now: Date): string | null {
+  const plans = catalog.plans;
+  if (!plans.length) return null;
+  const { start, end } = status.period;
+  const span = end.getTime() - start.getTime();
+  const elapsed = Math.min(span, Math.max(3 * DAY_MS, now.getTime() - start.getTime()));
+  const pace = span > 0 ? (status.usage.used * span) / elapsed : status.usage.used;
+  return (plans.find((p) => p.monthlyEvents >= pace) ?? plans[plans.length - 1]!).id;
 }
 
 export const parseInterval = (v: string | undefined): BillingInterval => (v === "year" ? "year" : "month");
