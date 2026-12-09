@@ -43,7 +43,7 @@ export default async function GoalsPage({ params, searchParams }: { params: Prom
         The actions that matter to you, like a signup or a visit to pricing, and how many visitors do them.
       </PageHeader>
       <div className="space-y-5">
-        <Card title="Add a goal" icon={<PlusIcon />} hint="A goal is a page visit or a custom event you want to count as a conversion.">
+        <Card title="Add a goal" icon={<PlusIcon />} hint="A goal is a page visit or a custom event you want to count, like a sign-up or a look at pricing.">
           <div className="mt-4">
             <GoalForm siteId={site.id} />
           </div>
@@ -51,7 +51,7 @@ export default async function GoalsPage({ params, searchParams }: { params: Prom
         {error || !report ? (
           <ErrorPanel>{error}</ErrorPanel>
         ) : (
-          <Card title="Goal conversions" icon={<TargetIcon />} tone="blue" hint={`Rate is converting visitors out of ${formatCount(report.totalVisitors)} visitors (daily unique) in this period.`}>
+          <Card title="Your goals" icon={<TargetIcon />} tone="blue" hint={`Rate is visitors who completed the goal out of ${formatCount(report.totalVisitors)} visitors (daily unique) in this period.`}>
             <GoalsTable
               report={report}
               siteId={site.id}

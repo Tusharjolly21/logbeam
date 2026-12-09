@@ -66,6 +66,18 @@ const TOTAL = "total";
 /** Net revenue, purchases and paying customers of a group of touched payments. */
 const REVENUE_COLUMNS = "sum(signed) AS revenue, countIf(type = 'purchase') AS purchases, uniqExactIf(customer, type = 'purchase' AND amount > 0) AS customers";
 
+type PurchaseSqlRow = { event_id: string; visitor_id: string; customer: string; ts_ms: string; amount: string; currency: string; order_id: string };
+const PURCHASE_COLUMNS = "event_id, visitor_id, customer, toUnixTimestamp64Milli(ts) AS ts_ms, amount, currency, order_id";
+const purchaseRow = (r: PurchaseSqlRow): PurchaseRow => ({
+  eventId: r.event_id,
+  visitorId: r.visitor_id,
+  customer: r.customer,
+  ts: new Date(Number(r.ts_ms)).toISOString(),
+  amountCents: Number(r.amount),
+  currency: r.currency,
+  orderId: r.order_id,
+});
+
 const revenueRow = (key: string, r: { revenue: string; purchases: string; customers: string }): AttributionRow => ({
   key,
   revenueCents: Number(r.revenue),
@@ -526,22 +538,25 @@ export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats
   }
 
   async purchases(siteId: string, range: DateRange, limit: number, offset: number): Promise<PurchaseRow[]> {
-    const rows = await this.rows<{ event_id: string; visitor_id: string; customer: string; ts_ms: string; amount: string; currency: string; order_id: string }>(
-      `SELECT event_id, visitor_id, customer, toUnixTimestamp64Milli(ts) AS ts_ms, amount, currency, order_id
+    const rows = await this.rows<PurchaseSqlRow>(
+      `SELECT ${PURCHASE_COLUMNS}
        FROM (${paymentRows(this.table, `${IN_RANGE} AND type = 'purchase'`)})
        ORDER BY ts DESC, event_id DESC
        LIMIT {limit:UInt32} OFFSET {offset:UInt32}`,
       params(siteId, range, { limit, offset }),
     );
-    return rows.map((r) => ({
-      eventId: r.event_id,
-      visitorId: r.visitor_id,
-      customer: r.customer,
-      ts: new Date(Number(r.ts_ms)).toISOString(),
-      amountCents: Number(r.amount),
-      currency: r.currency,
-      orderId: r.order_id,
-    }));
+    return rows.map(purchaseRow);
+  }
+
+  async visitorPurchases(siteId: string, visitorId: string, from: Date, to: Date, limit: number): Promise<PurchaseRow[]> {
+    const rows = await this.rows<PurchaseSqlRow>(
+      `SELECT ${PURCHASE_COLUMNS}
+       FROM (${paymentRows(this.table, `${IN_RANGE} AND visitor_id = {visitor:String} AND type = 'purchase'`)})
+       ORDER BY ts ASC, event_id ASC
+       LIMIT {limit:UInt32}`,
+      { site: siteId, visitor: visitorId, start: ts(from), end: ts(to), limit },
+    );
+    return rows.map(purchaseRow);
   }
 
   /**

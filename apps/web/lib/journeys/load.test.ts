@@ -39,19 +39,20 @@ describe("loadJourney", () => {
   ]);
   const goals = [{ kind: "page" as const, match: "/welcome", name: "Welcome" }];
 
-  it("reads 30 days up to the end, marks the goal as the conversion and counts pages before it", async () => {
+  it("reads 30 days up to the end and marks goals without stopping at them", async () => {
     const j = (await loadJourney(stats, goals, "s1", "v1", now))!;
     expect(j.landedOn).toBe("/blog");
     expect(j.cameFrom).toBe("chatgpt.com");
-    expect(j.conversion).toMatchObject({ path: "/welcome", goal: "Welcome" });
-    expect(j.pagesBefore).toBe(2);
-    expect(j.stepCount).toBe(3); // /later came after the conversion
+    expect(j.purchase).toBeNull();
+    expect(j.goals).toEqual([expect.objectContaining({ goal: "Welcome", path: "/welcome" })]);
+    expect(j.pagesBefore).toBe(4);
+    expect(j.stepCount).toBe(4); // /later stays: reaching a goal is not buying
   });
 
   it("stops at `until`", async () => {
     const j = (await loadJourney(stats, goals, "s1", "v1", new Date("2026-11-20T10:01:00Z")))!;
     expect(j.stepCount).toBe(3); // /old is inside the 30 days before this earlier end
-    expect(j.conversion).toBeNull();
+    expect(j.goals).toEqual([]);
   });
 
   it("returns null for an unknown visitor", async () => {
@@ -60,16 +61,44 @@ describe("loadJourney", () => {
 
   it("asks the store for a bounded number of events", async () => {
     const calls: number[] = [];
-    await loadJourney({ visitors: async () => [], visitorEvents: async (_s, _v, _f, _t, limit) => (calls.push(limit), []) }, [], "s1", "v1", now);
+    await loadJourney({ visitors: async () => [], visitorPurchases: async () => [], visitorEvents: async (_s, _v, _f, _t, limit) => (calls.push(limit), []) }, [], "s1", "v1", now);
     expect(calls).toEqual([MAX_JOURNEY_EVENTS]);
   });
 
-  it("ends at a payment, whatever goals the site has, and says what was paid", async () => {
+  it("ends at a given payment, whatever goals the site has, and says what was paid", async () => {
     const payment = { eventId: "pay-1", visitorId: "v1", customer: "v1", ts: "2026-12-02T10:30:00Z", amountCents: 4900, currency: "USD", orderId: "ord_7" };
     const j = (await loadJourney(stats, goals, "s1", "v1", now, payment))!;
-    expect(j.conversion).toMatchObject({ goal: "Made a payment", path: "/welcome" });
+    expect(j.purchase).toMatchObject({ amount: "$49.00", path: "/welcome", ts: payment.ts });
+    expect(j.goals.map((g) => g.goal)).toEqual(["Welcome"]);
     const last = j.visits.at(-1)!.steps.at(-1)!;
-    expect(last).toMatchObject({ kind: "event", name: "Made a payment", conversion: true, props: { amount: "$49.00", order: "ord_7" } });
+    expect(last).toMatchObject({ kind: "event", purchase: { amount: "$49.00" }, goal: null, props: { order: "ord_7" } });
     expect(j.pagesBefore).toBe(3); // /blog, /pricing, /welcome; /later is after the payment
+  });
+
+  it("finds the visitor's own first purchase when none is given", async () => {
+    const pay = (id: string, ts: string, cents: number, visitor = "v1") =>
+      ev(ts, "", { event_id: id, type: "purchase", name: "purchase", visitor_id: visitor, props: JSON.stringify({ amount_cents: cents, currency: "USD", order_id: id }) });
+    const withPurchases = new MemoryStats([
+      ev("2026-11-20T10:00:00Z", "/blog"),
+      ev("2026-11-20T10:00:40Z", "/pricing"),
+      pay("p-first", "2026-11-20T10:05:00Z", 2900),
+      ev("2026-11-25T10:00:00Z", "/docs"),
+      pay("p-second", "2026-11-25T10:05:00Z", 9900),
+      pay("p-other", "2026-11-19T10:00:00Z", 100, "v2"),
+    ]);
+    const j = (await loadJourney(withPurchases, [], "s1", "v1", now))!;
+    expect(j.purchase).toMatchObject({ amount: "$29.00", path: "/pricing", ts: "2026-11-20T10:05:00.000Z", afterFirstSeenSeconds: 300 });
+    expect(j.stepCount).toBe(3);
+  });
+
+  it("says nothing was bought when the visitor only paid before the 30 days", async () => {
+    const old = new MemoryStats([
+      ev("2026-10-20T10:00:00Z", "/pricing"),
+      ev("2026-10-20T10:01:00Z", "", { event_id: "p-old", type: "purchase", name: "purchase", props: JSON.stringify({ amount_cents: 500, currency: "USD" }) }),
+      ev("2026-12-01T10:00:00Z", "/blog"),
+    ]);
+    const j = (await loadJourney(old, [], "s1", "v1", now))!;
+    expect(j.purchase).toBeNull();
+    expect(j.landedOn).toBe("/blog");
   });
 });

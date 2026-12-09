@@ -11,15 +11,15 @@ import { LineChart } from "./line-chart";
 
 type Metric = "visitors" | "conversions";
 const METRICS: { key: Metric; label: string; icon: ReactNode; hint: string }[] = [
-  { key: "visitors", label: "Converting visitors", icon: <PeopleIcon />, hint: "Unique visitors who completed the goal (daily unique, like the overview)." },
-  { key: "conversions", label: "Conversions", icon: <CheckIcon />, hint: "Every matching page view or event, so one visitor can convert more than once." },
+  { key: "visitors", label: "Visitors who did it", icon: <PeopleIcon />, hint: "Unique visitors who completed the goal (daily unique, like the overview)." },
+  { key: "conversions", label: "Completions", icon: <CheckIcon />, hint: "Every matching page view or event, so one visitor can complete it more than once." },
 ];
 
-const NAMES = { visitors: "Converting visitors", pageviews: "Conversions" } as const;
+const NAMES = { visitors: "Visitors who did it", pageviews: "Completions" } as const;
 
 /**
  * Headline figures and the chart of a goal, in one card. The visitor and conversion figures pick what the chart
- * plots; the rate tile compares converting visitors with all visitors in the period.
+ * plots; the rate tile compares visitors who did it with all visitors in the period.
  */
 export function GoalOverview({
   series,
@@ -62,9 +62,9 @@ export function GoalOverview({
         ))}
         <Kpi
           variant="cell"
-          label="Conversion rate"
+          label="Completion rate"
           icon={<TargetIcon />}
-          hint="Converting visitors divided by all visitors in the period."
+          hint="Visitors who did it divided by all visitors in the period."
           value={rate === null ? "–" : <CountUp value={Math.round(rate * 10_000)} format={(n) => formatRate(n / 10_000)} />}
           change={change.rate}
         />

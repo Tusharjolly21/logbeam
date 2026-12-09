@@ -47,16 +47,33 @@ describe("buildJourney", () => {
 
   it("describes where the visitor came from, landed and what they used", () => {
     const j = buildJourney(events)!;
-    expect(j).toMatchObject({ firstSeen: at("10:00:00", "2026-12-01"), cameFrom: "www.bing.com", landedOn: "/blog/a", country: "IN", device: "desktop", browser: "Chrome", os: "macOS", conversion: null });
+    expect(j).toMatchObject({ firstSeen: at("10:00:00", "2026-12-01"), cameFrom: "www.bing.com", landedOn: "/blog/a", country: "IN", device: "desktop", browser: "Chrome", os: "macOS", purchase: null, goals: [] });
     expect(j.pagesBefore).toBe(5);
   });
 
-  it("marks the first goal match as the conversion and counts pages before it", () => {
-    const j = buildJourney(events, { matchGoal: (e) => (e.type === "event" && e.name === "signup_completed" ? "Signup" : null) })!;
-    expect(j.conversion).toEqual({ ts: at("09:01:00"), path: "/welcome", goal: "Signup", afterFirstSeenSeconds: 3 * 86400 - 59 * 60 });
+  it("marks goal steps without ending the journey there, and lists each goal once", () => {
+    const j = buildJourney([...events, custom(at("09:02:00"), "signup_completed", "/welcome")], {
+      matchGoal: (e) => (e.type === "event" && e.name === "signup_completed" ? "Signup" : null),
+    })!;
+    expect(j.purchase).toBeNull();
+    expect(j.goals).toEqual([{ goal: "Signup", ts: at("09:01:00"), path: "/welcome", afterFirstSeenSeconds: 3 * 86400 - 59 * 60 }]);
+    expect(j.stepCount).toBe(7); // reaching a goal is not buying: what came after it stays
+    expect(j.pagesBefore).toBe(5);
+    expect(j.visits.flatMap((v) => v.steps).filter((s) => s.goal === "Signup")).toHaveLength(2);
+  });
+
+  it("ends at the first purchase and counts pages before it", () => {
+    const j = buildJourney(events, { purchaseOf: (e) => (e.type === "event" && e.name === "signup_completed" ? { amount: "$49.00" } : null) })!;
+    expect(j.purchase).toEqual({ ts: at("09:01:00"), path: "/welcome", amount: "$49.00", afterFirstSeenSeconds: 3 * 86400 - 59 * 60 });
     expect(j.pagesBefore).toBe(4);
-    expect(j.stepCount).toBe(5); // the journey ends at the conversion, so the /welcome view after it is left out
-    expect(j.visits.flatMap((v) => v.steps).filter((s) => s.conversion)).toHaveLength(1);
+    expect(j.stepCount).toBe(5); // the /welcome view after the purchase is left out
+    expect(j.visits.flatMap((v) => v.steps).filter((s) => s.purchase)).toEqual([expect.objectContaining({ purchase: { amount: "$49.00" }, goal: null })]);
+  });
+
+  it("does not count the purchase step as a goal, even when a goal matches it", () => {
+    const j = buildJourney(events, { matchGoal: (e) => (e.type === "event" ? "Signup" : null), purchaseOf: (e) => (e.type === "event" ? { amount: "$1.00" } : null) })!;
+    expect(j.goals).toEqual([]);
+    expect(j.purchase?.amount).toBe("$1.00");
   });
 
   it("cuts the journey off after `until`", () => {

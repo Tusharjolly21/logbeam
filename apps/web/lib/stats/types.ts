@@ -6,7 +6,7 @@ import type { GoalMatcher } from "../goals/types";
 import type { VisitorSort } from "./visitor-sort";
 import type { Dimension } from "./dimensions";
 import type { JourneyEvent, VisitorRow } from "../journeys/types";
-import type { RevenueStats } from "../revenue/types";
+import type { PurchaseRow, RevenueStats } from "../revenue/types";
 import type { ActiveTimes } from "./active-times";
 import type { Engagement } from "./sessions";
 import type { Filter } from "./filters";
@@ -177,6 +177,8 @@ export interface VisitorStats {
   visitors(siteId: string, range: DateRange, limit: number, offset: number, options?: VisitorListOptions): Promise<VisitorRow[]>;
   /** One visitor's page views and custom events in [from, to), oldest first, at most `limit`. */
   visitorEvents(siteId: string, visitorId: string, from: Date, to: Date, limit: number): Promise<JourneyEvent[]>;
+  /** One visitor's purchases (not refunds) in [from, to), oldest first, at most `limit`. Retried deliveries count once. */
+  visitorPurchases(siteId: string, visitorId: string, from: Date, to: Date, limit: number): Promise<PurchaseRow[]>;
 }
 
 /** One session (see sessions.ts): a visitor's events with no gap over 30 minutes, within one day in the site's time zone. */
