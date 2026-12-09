@@ -1,4 +1,5 @@
 import { REVENUE_PROVIDERS, SHARE_CARDS } from "@logbeam/sites";
+import { PageHeader } from "@/components/shell/page-header";
 import Link from "next/link";
 import { Notice } from "@/components/card";
 import { CodeBlock } from "@/components/code-block";
@@ -50,6 +51,7 @@ export default async function SiteSettingsPage({ params }: { params: Promise<{ s
   const section = "card p-5 sm:p-6";
   return (
     <div className="max-w-3xl space-y-5">
+      <PageHeader title="Settings" />
       <section id="install" className={`${section} scroll-mt-24`}>
         <SectionTitle icon={<CodeIcon />} tone="blue">Install</SectionTitle>
         <p className="mt-1 text-sm text-muted">Let your coding agent add LogBeam to {site.domain}. The prompt tells it where the script goes for your framework.</p>

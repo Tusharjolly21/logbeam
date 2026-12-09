@@ -1,4 +1,4 @@
-import { AppHeader, PageContainer } from "@/components/app-header";
+import { WorkspaceShell } from "@/components/app-header";
 import { Notice } from "@/components/card";
 import { getCurrentWorkspace, requireUser } from "@/lib/auth";
 import { siteLimit } from "@/lib/billing";
@@ -25,10 +25,7 @@ export default async function NewSitePage() {
 
   return (
     <>
-      <AppHeader email={user.email}>
-        <span className="text-sm font-medium">Add a site</span>
-      </AppHeader>
-      <PageContainer width="max-w-xl">
+      <WorkspaceShell email={user.email} width="max-w-xl">
         <div className="card p-6 sm:p-8">
           {workspace.role === "viewer" || full ? <GlobeTileMark /> : null}
           {workspace.role === "viewer" || full ? heading : null}
@@ -48,7 +45,7 @@ export default async function NewSitePage() {
             <NewSiteForm heading={heading} />
           )}
         </div>
-      </PageContainer>
+      </WorkspaceShell>
     </>
   );
 }

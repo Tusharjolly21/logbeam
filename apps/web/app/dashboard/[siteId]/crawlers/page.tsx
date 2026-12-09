@@ -5,7 +5,8 @@ import { CrawlerTable } from "@/components/crawler-table";
 import { BotIcon, FileIcon, LayersIcon, PulseIcon, SparkleIcon } from "@/components/icons";
 import { Kpi } from "@/components/kpi";
 import { ParamPicker } from "@/components/param-picker";
-import { RangePicker } from "@/components/range-picker";
+import { RangeMenu } from "@/components/range-menu";
+import { PageHeader } from "@/components/shell/page-header";
 import { Segmented } from "@/components/segmented";
 import { getCrawlerStats, isPurpose, PURPOSE_LABELS, PURPOSES, ROW_LIMIT, type CrawlerFilter, type CrawlerReport } from "@/lib/crawlers";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
@@ -47,9 +48,7 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <div className="mb-5">
-        <RangePicker range={range} basePath={here} params={{ ...query, limit: undefined }} />
-      </div>
+      <PageHeader title="AI crawlers" actions={<RangeMenu range={range} basePath={here} params={{ ...query, limit: undefined }} />} />
       {error || !report ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : nothingYet ? (

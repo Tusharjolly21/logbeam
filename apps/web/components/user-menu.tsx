@@ -1,7 +1,7 @@
 import type { Role } from "@logbeam/auth";
 import Link from "next/link";
 import { logout, switchWorkspace } from "@/app/login/actions";
-import { BellIcon, CardIcon, CheckIcon, LogoutIcon, PeopleIcon, PersonIcon, SparkleIcon } from "./icons";
+import { BellIcon, CardIcon, CheckIcon, LogoutIcon, MoreIcon, PeopleIcon, PersonIcon, SparkleIcon } from "./icons";
 import { Menu } from "./menu";
 import { PersonAvatar, WorkspaceTile } from "./team/avatars";
 import { ROLE_LABEL } from "@/lib/teams-core";
@@ -19,14 +19,47 @@ export interface MenuWorkspace {
  * Account menu: your avatar, the workspaces to switch between
  * (when there is more than one), then account, members, billing, AI access, notifications and log out.
  */
-export function UserMenu({ email, userId, name, workspaces = [], currentWorkspaceId }: { email: string; /** Picks their avatar; the email does when absent. */ userId?: string; name?: string | null; workspaces?: MenuWorkspace[]; currentWorkspaceId?: string }) {
+export function UserMenu({
+  email,
+  userId,
+  name,
+  workspaces = [],
+  currentWorkspaceId,
+  variant = "avatar",
+}: {
+  email: string;
+  /** Picks their avatar; the email does when absent. */ userId?: string;
+  name?: string | null;
+  workspaces?: MenuWorkspace[];
+  currentWorkspaceId?: string;
+  /** avatar: a round avatar that opens down (top bars). row: avatar, name and email across the sidebar's foot, opening up. */
+  variant?: "avatar" | "row";
+}) {
   const who = name || email;
+  const workspace = workspaces.find((w) => w.id === currentWorkspaceId);
   return (
     <Menu
       label="Account menu"
-      summaryClassName="flex rounded-full transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-      summary={<PersonAvatar label={who} seed={userId ?? email} size={36} ring="ring-2 ring-surface-1" />}
-      panelClassName="right-0 mt-2 w-72 card p-1.5 !shadow-[var(--shadow-pop)]"
+      summaryClassName={
+        variant === "row"
+          ? "flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-[var(--nav-hover)] group-open:bg-[var(--nav-hover)]"
+          : "flex rounded-full transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+      }
+      summary={
+        variant === "row" ? (
+          <>
+            <PersonAvatar label={who} seed={userId ?? email} size={30} />
+            <span className="min-w-0 flex-1 text-left leading-tight">
+              <span className="block truncate text-[0.8125rem] font-medium">{name || email}</span>
+              <span className="block truncate text-xs text-muted">{workspace?.name ?? email}</span>
+            </span>
+            <MoreIcon className="shrink-0 text-muted" aria-hidden />
+          </>
+        ) : (
+          <PersonAvatar label={who} seed={userId ?? email} size={36} ring="ring-2 ring-surface-1" />
+        )
+      }
+      panelClassName={`${variant === "row" ? "bottom-full left-0 mb-2" : "right-0 mt-2"} w-72 card p-1.5 !shadow-[var(--shadow-pop)]`}
     >
       <div className="flex items-center gap-3 px-3 pb-3 pt-2.5">
         <PersonAvatar label={who} seed={userId ?? email} size={40} />

@@ -1,7 +1,8 @@
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { ArrowRightIcon, EnterIcon, FileIcon, RouteIcon } from "@/components/icons";
 import { JourneyExplorer, type ExplorerColumnView } from "@/components/journey-explorer";
-import { RangePicker } from "@/components/range-picker";
+import { RangeMenu } from "@/components/range-menu";
+import { PageHeader } from "@/components/shell/page-header";
 import { Segmented } from "@/components/segmented";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { formatCount, formatRate } from "@/lib/format";
@@ -53,9 +54,7 @@ export default async function JourneysPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <div className="mb-5">
-        <RangePicker range={range} basePath={basePath} params={query} />
-      </div>
+      <PageHeader title="Journeys" actions={<RangeMenu range={range} basePath={basePath} params={query} />} />
       {error || !report ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : (

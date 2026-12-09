@@ -16,8 +16,6 @@ export function Delta({ change, lowerIsBetter = false }: { change: number; lower
   );
 }
 
-const LIFT = { type: "spring", stiffness: 420, damping: 28 } as const;
-
 interface KpiProps {
   label: string;
   /** A small line icon before the label. */
@@ -27,39 +25,47 @@ interface KpiProps {
   change: number | null;
   hint?: string;
   lowerIsBetter?: boolean;
-  /** Makes the tile a toggle (the chart metric). `active` then draws the accent ring. */
+  /** Makes the figure a toggle (the chart metric). `active` then marks it. */
   onSelect?: () => void;
   active?: boolean;
+  /** card: a figure on its own card. cell: a figure inside a KpiStrip, which draws the card and the dividers. */
+  variant?: "card" | "cell";
 }
 
 /**
- * One headline number: a grey tray with the label on it and a white card holding the figure and its
- * change against the previous period. Tiles that can be selected lift on hover and press in on tap.
+ * One headline number: a quiet label with its icon, the figure in a medium weight, and its change
+ * against the previous period. Figures that can be selected mark the chosen one with a thin
+ * accent rule, which slides between them.
  */
-export function Kpi({ label, icon, value, change, hint, lowerIsBetter = false, onSelect, active = false }: KpiProps) {
+export function Kpi({ label, icon, value, change, hint, lowerIsBetter = false, onSelect, active = false, variant = "card" }: KpiProps) {
   const reduce = useReducedMotion();
   const body = (
     <>
-      <div className="flex items-center gap-1.5 px-3 pb-1.5 pt-1 text-xs font-medium text-muted [&>svg]:size-[13px]">
+      <span className="flex items-center gap-1.5 text-xs font-medium text-muted [&>svg]:size-[13px] [&>svg]:shrink-0">
         {icon}
-        {label}
-      </div>
-      <div className={`tray-body flex flex-col justify-center gap-1 px-3.5 py-3 transition-shadow ${active ? "!shadow-[0_0_0_1.5px_var(--accent)]" : ""}`}>
-        <span className="tabular font-display text-[1.65rem] font-semibold leading-none tracking-tight">{value}</span>
-        <span className="h-4">{change !== null && <Delta change={change} lowerIsBetter={lowerIsBetter} />}</span>
-      </div>
+        <span className="truncate">{label}</span>
+      </span>
+      <span className="tabular mt-2.5 truncate text-[1.5rem] font-medium leading-none tracking-[-0.02em] text-ink">{value}</span>
+      <span className="mt-1.5 h-4">{change !== null && <Delta change={change} lowerIsBetter={lowerIsBetter} />}</span>
+      {active && <motion.span layoutId="kpi-active" aria-hidden className="absolute inset-x-4 bottom-0 h-[2px] rounded-full bg-accent" transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 40 }} />}
     </>
   );
-  const motionProps = onSelect && !reduce ? { whileHover: { y: -2 }, whileTap: { scale: 0.98 }, transition: LIFT } : {};
+  const box = `relative flex min-w-0 flex-col text-left ${variant === "card" ? "card px-4 py-3.5" : "bg-surface-1 px-4 py-4 sm:px-5"}`;
   if (onSelect)
     return (
-      <motion.button type="button" aria-pressed={active} onClick={onSelect} title={hint} className="tray block min-w-0 text-left" {...motionProps}>
+      <button type="button" aria-pressed={active} onClick={onSelect} title={hint} className={`${box} transition-colors ${active ? "!bg-surface-2" : "hover:!bg-surface-2"}`}>
         {body}
-      </motion.button>
+      </button>
     );
   return (
-    <div title={hint} className="tray min-w-0">
+    <div title={hint} className={box}>
       {body}
     </div>
   );
+}
+
+/** A row of figures on one card, divided by hairlines. Two per row on phones. */
+export function KpiStrip({ children, columns }: { children: ReactNode; /** Figures per row from `lg` up. */ columns: 3 | 4 | 5 | 6 }) {
+  const lg = { 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "lg:grid-cols-6" }[columns];
+  return <div className={`grid grid-cols-2 gap-px border-b border-line bg-[var(--border)] ${lg}`}>{children}</div>;
 }

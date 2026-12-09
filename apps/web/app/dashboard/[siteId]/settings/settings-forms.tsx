@@ -2,6 +2,8 @@
 
 import { useActionState } from "react";
 import { deleteSite, updateSite, type SiteFormState } from "../../../sites/actions";
+import { Select } from "@/components/select";
+import { PersonIcon, ShieldIcon } from "@/components/icons";
 
 /** Zone names the browser knows, with UTC first. Falls back to UTC alone on older runtimes. */
 const TIME_ZONES: string[] = (() => {
@@ -26,10 +28,16 @@ export function SiteSettingsForm({ site }: { site: { id: string; name: string; m
       </label>
       <label className="block">
         <span className="text-sm font-medium">Tracking mode</span>
-        <select name="mode" defaultValue={v.mode} className={input}>
-          <option value="private">Private: no cookies or storage</option>
-          <option value="product">Product: anonymous id in the browser, identify()</option>
-        </select>
+        <Select
+          name="mode"
+          aria-label="Tracking mode"
+          defaultValue={v.mode}
+          className="mt-1.5 w-full"
+          options={[
+            { value: "private", label: "Private", hint: "No cookies or storage", icon: <ShieldIcon /> },
+            { value: "product", label: "Product", hint: "Anonymous id in the browser, identify()", icon: <PersonIcon /> },
+          ]}
+        />
         <span className="mt-1.5 block text-xs text-muted">Switching changes the script tag: copy the setup prompt from Install again and give it to your coding agent.</span>
       </label>
       <label className="block">

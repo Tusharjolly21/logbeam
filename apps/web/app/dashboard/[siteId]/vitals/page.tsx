@@ -2,7 +2,8 @@ import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { AddonPrompt } from "@/components/install/addon-prompt";
 import { dimensionMark } from "@/components/dimension-mark";
 import { BoltIcon, FileIcon, GlobeIcon, MonitorIcon } from "@/components/icons";
-import { RangePicker } from "@/components/range-picker";
+import { RangeMenu } from "@/components/range-menu";
+import { PageHeader } from "@/components/shell/page-header";
 import { RatingBar, VitalsOverview } from "@/components/vitals-overview";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { dimensionLabel } from "@/lib/dashboard/labels";
@@ -96,9 +97,7 @@ export default async function VitalsPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <div className="mb-5">
-        <RangePicker range={range} basePath={basePath} params={query} />
-      </div>
+      <PageHeader title="Web vitals" actions={<RangeMenu range={range} basePath={basePath} params={query} />} />
       {error || !report ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : report.pageLoads === 0 ? (

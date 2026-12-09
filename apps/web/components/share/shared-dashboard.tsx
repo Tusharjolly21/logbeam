@@ -4,7 +4,7 @@ import { BreakdownCard } from "@/components/breakdown-card";
 import { ErrorPanel } from "@/components/card";
 import { EventsCard } from "@/components/events-card";
 import { OverviewChart } from "@/components/overview-chart";
-import { RangePicker } from "@/components/range-picker";
+import { RangeMenu } from "@/components/range-menu";
 import { loadEventsReport } from "@/lib/dashboard/events";
 import { selectTabs } from "@/lib/dashboard/panels";
 import { PRESETS, resolveRange, type DateRange } from "@/lib/range";
@@ -49,7 +49,11 @@ export async function SharedDashboard({ site, cards, query, basePath, hero = fal
           countries={on.has("countries") && overview ? (overview.breakdowns.country ?? []).map((r) => ({ country: r.key, visitors: r.visitors })) : null}
         />
       )}
-      {(on.has("chart") || grid > 0) && <RangePicker range={range} basePath={basePath} params={query} />}
+      {(on.has("chart") || grid > 0) && (
+        <div className="flex justify-end">
+          <RangeMenu range={range} basePath={basePath} params={query} />
+        </div>
+      )}
       {on.has("chart") && overview && (
         <OverviewChart
           series={overview.series}

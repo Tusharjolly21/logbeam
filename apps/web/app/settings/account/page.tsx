@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { AppHeader, PageContainer } from "@/components/app-header";
-import { SettingsTabs } from "@/components/settings-tabs";
+import { WorkspaceShell } from "@/components/app-header";
+import { PageHeader } from "@/components/shell/page-header";
 import { PersonAvatar, WorkspaceTile } from "@/components/team/avatars";
 import { accountDeletion } from "@/lib/account";
 import { auth, currentSession } from "@/lib/auth";
@@ -56,12 +56,8 @@ export default async function AccountPage() {
 
   return (
     <>
-      <AppHeader email={user.email}>
-        <PersonAvatar label={who} seed={user.id} size={22} />
-        <span className="truncate text-sm font-medium">{who}</span>
-      </AppHeader>
-      <PageContainer>
-        <SettingsTabs />
+      <WorkspaceShell email={user.email}>
+        <PageHeader title="Account" />
 
         <div className="grid items-start gap-5 [&>*]:min-w-0 lg:grid-cols-2">
           <div className="space-y-5">
@@ -138,7 +134,7 @@ export default async function AccountPage() {
             blockers={blockers}
           />
         </Section>
-      </PageContainer>
+      </WorkspaceShell>
     </>
   );
 }

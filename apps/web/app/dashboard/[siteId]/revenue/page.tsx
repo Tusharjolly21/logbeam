@@ -5,7 +5,8 @@ import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { dimensionMark } from "@/components/dimension-mark";
 import { CardIcon, CoinIcon, RouteIcon } from "@/components/icons";
 import { PurchasingJourneysTable } from "@/components/purchasing-journeys-table";
-import { RangePicker } from "@/components/range-picker";
+import { RangeMenu } from "@/components/range-menu";
+import { PageHeader } from "@/components/shell/page-header";
 import { RevenueSummaryCard } from "@/components/revenue-summary";
 import { Segmented } from "@/components/segmented";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
@@ -51,9 +52,7 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <div className="mb-5">
-        <RangePicker range={range} basePath={here} params={{ ...query, limit: undefined }} />
-      </div>
+      <PageHeader title="Revenue" actions={<RangeMenu range={range} basePath={here} params={{ ...query, limit: undefined }} />} />
       {error || !report ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : noRevenue ? (

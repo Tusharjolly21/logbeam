@@ -10,29 +10,27 @@ import { IconTile } from "./icon-tile";
 import { EyeIcon, FileIcon } from "./icons";
 import { Kpi } from "./kpi";
 import { SectionTitle } from "./section-title";
-import { SETTINGS_TABS } from "./settings-tabs";
-import { TABS } from "./site-tabs";
+import { SITE_SECTIONS } from "./shell/nav";
+import { WORKSPACE_NAV } from "./shell/workspace-nav";
 
 const render = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
 const icon = createElement(FileIcon);
 
 describe("IconTile", () => {
-  it("is a quiet grey tile without a tone, hidden from screen readers", () => {
+  it("is a quiet monochrome tile, hidden from screen readers", () => {
     const html = render(createElement(IconTile, { children: icon }));
-    expect(html).toContain("bg-surface-2");
+    expect(html).toContain("icon-tile");
     expect(html).toContain('aria-hidden="true"');
     expect(html).not.toContain("style=");
   });
 
-  it("tints the icon and tile with the tone", () => {
-    const html = render(createElement(IconTile, { tone: "teal", children: icon }));
-    expect(html).toContain("color:var(--tone-teal)");
-    expect(html).toContain("color-mix(in srgb, var(--tone-teal) 11%");
-    expect(html).not.toContain("bg-surface-2");
-  });
-
-  it("uses the accent colour for the accent tone", () => {
-    expect(render(createElement(IconTile, { tone: "accent", children: icon }))).toContain("color:var(--accent)");
+  it("stays monochrome when an older call site passes a tone", () => {
+    for (const tone of ["teal", "accent"] as const) {
+      const html = render(createElement(IconTile, { tone, children: icon }));
+      expect(html).not.toContain("style=");
+      expect(html).not.toContain("--tone-");
+      expect(html).not.toContain("--accent");
+    }
   });
 });
 
@@ -51,7 +49,7 @@ describe("Card", () => {
 describe("Kpi", () => {
   it("shows the icon before the label", () => {
     const html = render(createElement(Kpi, { label: "Pageviews", icon: createElement(EyeIcon), value: "12", change: null }));
-    expect(html).toMatch(/<svg[\s\S]*<\/svg>Pageviews/);
+    expect(html).toMatch(/<svg[\s\S]*<\/svg><span[^>]*>Pageviews<\/span>/);
   });
 });
 
@@ -73,9 +71,9 @@ describe("BarList", () => {
   });
 });
 
-describe("site tabs", () => {
-  it("gives every section its own icon", () => {
-    expect(new Set(TABS.map((t) => t.icon)).size).toBe(TABS.length);
+describe("site sidebar", () => {
+  it("gives every page its own icon", () => {
+    expect(new Set(SITE_SECTIONS.map((t) => t.icon)).size).toBe(SITE_SECTIONS.length);
   });
 });
 
@@ -106,9 +104,10 @@ describe("IconField", () => {
   });
 });
 
-describe("settings tabs", () => {
-  it("gives every settings page its own icon", () => {
-    expect(new Set(SETTINGS_TABS.map((t) => t.icon)).size).toBe(SETTINGS_TABS.length);
+describe("workspace sidebar", () => {
+  it("gives every workspace page its own icon", () => {
+    const items = WORKSPACE_NAV.flatMap((g) => g.items);
+    expect(new Set(items.map((t) => t.icon)).size).toBe(items.length);
   });
 });
 

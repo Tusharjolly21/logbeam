@@ -10,7 +10,7 @@ import { AllMetrics } from "./all-metrics";
 import { ChartNotes, type NoteView } from "./chart-notes";
 import { CountUp } from "./count-up";
 import { BounceIcon, ClockIcon, CoinIcon, EyeIcon, PeopleIcon } from "./icons";
-import { Kpi } from "./kpi";
+import { Kpi, KpiStrip } from "./kpi";
 import { LineChart } from "./line-chart";
 import { Segmented } from "./segmented";
 
@@ -56,10 +56,11 @@ export function OverviewChart({
   const bounce = bounceRate(engagement);
   const count = (n: number, format: (n: number) => string): ReactNode => <CountUp value={n} format={format} />;
   return (
-    <div className="space-y-4">
-      <div className={`grid grid-cols-2 gap-3 [&>*]:min-w-0 ${revenue ? "lg:grid-cols-6" : "lg:grid-cols-4"}`}>
+    <section className="card overflow-hidden">
+      <KpiStrip columns={revenue ? 6 : 4}>
         {METRICS.map((m) => (
           <Kpi
+            variant="cell"
             key={m.key}
             label={m.label}
             icon={m.icon}
@@ -71,6 +72,7 @@ export function OverviewChart({
           />
         ))}
         <Kpi
+          variant="cell"
           label="Bounce rate"
           icon={<BounceIcon />}
           hint="Sessions with one page view and no custom event, divided by all sessions."
@@ -79,6 +81,7 @@ export function OverviewChart({
           lowerIsBetter
         />
         <Kpi
+          variant="cell"
           label="Visit duration"
           icon={<ClockIcon />}
           hint="Median time between the first and last event of a session, for sessions with at least two events."
@@ -87,12 +90,11 @@ export function OverviewChart({
         />
         {revenue && (
           <>
-            <Kpi label="Revenue" icon={<CoinIcon />} hint="Purchases minus refunds, in the currency with the most sales." value={formatMoney(revenue.netCents, revenue.currency)} change={revenue.netChange} />
-            <Kpi label="Revenue / visitor" icon={<CoinIcon />} hint="Net revenue divided by unique visitors in the period." value={formatMoney(revenue.perVisitorCents, revenue.currency)} change={revenue.perVisitorChange} />
+            <Kpi variant="cell" label="Revenue" icon={<CoinIcon />} hint="Purchases minus refunds, in the currency with the most sales." value={formatMoney(revenue.netCents, revenue.currency)} change={revenue.netChange} />
+            <Kpi variant="cell" label="Revenue / visitor" icon={<CoinIcon />} hint="Net revenue divided by unique visitors in the period." value={formatMoney(revenue.perVisitorCents, revenue.currency)} change={revenue.perVisitorChange} />
           </>
         )}
-      </div>
-      <section className="card overflow-hidden">
+      </KpiStrip>
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-5">
           <span className="inline-flex items-center gap-2 text-xs font-medium text-muted">
             <span aria-hidden className="size-2 rounded-full bg-accent" />
@@ -126,8 +128,7 @@ export function OverviewChart({
       </div>
       <ChartNotes siteId={siteId} notes={notes} canEdit={canEditNotes} today={today} />
       <p className="border-t border-line px-5 py-3 text-xs text-muted">Change compares with the previous period, up to the same point in time. Days and hours are in the site's time zone.</p>
-      </section>
-    </div>
+    </section>
   );
 }
 

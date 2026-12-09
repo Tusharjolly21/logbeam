@@ -29,7 +29,10 @@ export function FilterBar({
   note,
   suggestions = {},
   segments,
+  className = "mb-5",
 }: {
+  /** Spacing around the bar; empty when it sits in a page header. */
+  className?: string;
   filters: readonly Filter[];
   basePath: string;
   params: SearchParams;
@@ -39,7 +42,7 @@ export function FilterBar({
 }) {
   const clearAll = Object.fromEntries(filters.map((f) => [filterKey(f), null]));
   return (
-    <div role="group" aria-label="Filters" className="mb-5 flex flex-wrap items-center gap-2 text-sm">
+    <div role="group" aria-label="Filters" className={`flex flex-wrap items-center gap-2 text-sm ${className}`}>
       {filters.length > 0 && (
         <span className="flex items-center gap-1.5 text-muted">
           <FilterIcon width={14} height={14} aria-hidden />

@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { SettingsTabs } from "@/components/settings-tabs";
-import { AppHeader, PageContainer, PageTitle } from "@/components/app-header";
+import { PageTitle, WorkspaceShell } from "@/components/app-header";
 import { Notice } from "@/components/card";
 import { BoltIcon, CardIcon, CheckIcon, LayersIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
@@ -46,11 +45,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
 
   return (
     <>
-      <AppHeader email={user.email}>
-        <span className="text-sm font-medium">Billing</span>
-      </AppHeader>
-      <PageContainer width="max-w-5xl">
-        <SettingsTabs />
+      <WorkspaceShell email={user.email} width="max-w-5xl">
         <PageTitle title="Billing" icon={<CardIcon />} />
         {!status ? (
           <p className="card p-8 text-center text-sm text-muted">This is a self-hosted LogBeam. There are no plans or event limits.</p>
@@ -75,7 +70,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
             <Plans status={status} interval={interval} canBuy={canManageBilling(workspace.role)} />
           </div>
         )}
-      </PageContainer>
+      </WorkspaceShell>
     </>
   );
 }

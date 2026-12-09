@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/shell/page-header";
 import { LiveView } from "@/components/realtime/live-view";
 import { getRealtimeSource, type RealtimeSnapshot } from "@/lib/realtime";
 import { getSiteForPage } from "@/lib/sites";
@@ -17,5 +18,10 @@ export default async function RealtimePage({ params }: { params: Promise<{ siteI
     console.error("realtime query failed", e);
   }
 
-  return <LiveView siteId={site.id} domain={site.domain} initial={initial} />;
+  return (
+    <>
+      <PageHeader title="Realtime" />
+      <LiveView siteId={site.id} domain={site.domain} initial={initial} />
+    </>
+  );
 }

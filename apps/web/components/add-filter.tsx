@@ -8,6 +8,7 @@ import { FILTER_NAMES, FILTER_OP_LABELS } from "@/lib/dashboard/labels";
 import { FILTER_DIMENSIONS, filterPatch, isContains, type FilterDimension, type FilterOp } from "@/lib/stats/filters";
 import { FilterIcon, PlusIcon } from "./icons";
 import { Menu } from "./menu";
+import { Select } from "./select";
 
 export interface FilterSuggestion {
   value: string;
@@ -57,30 +58,20 @@ export function AddFilter({ basePath, params, suggestions }: { basePath: string;
           Show only visits where
         </p>
         <div className="flex gap-2">
-          <select
+          <Select
             aria-label="Filter by"
+            size="sm"
             value={dimension}
-            onChange={(e) => {
-              const next = e.target.value as FilterDimension;
+            onChange={(v) => {
+              const next = v as FilterDimension;
               setDimension(next);
               if (!opsFor(next).includes(op)) setOp("is");
               setError(null);
             }}
-            className="field min-w-0 flex-1 !py-1.5 !text-sm"
-          >
-            {FILTER_DIMENSIONS.map((d) => (
-              <option key={d} value={d}>
-                {FILTER_NAMES[d]}
-              </option>
-            ))}
-          </select>
-          <select aria-label="Comparison" value={op} onChange={(e) => setOp(e.target.value as FilterOp)} className="field w-auto !py-1.5 !text-sm">
-            {ops.map((o) => (
-              <option key={o} value={o}>
-                {FILTER_OP_LABELS[o]}
-              </option>
-            ))}
-          </select>
+            options={FILTER_DIMENSIONS.map((d) => ({ value: d, label: FILTER_NAMES[d] }))}
+            className="min-w-0 flex-1"
+          />
+          <Select aria-label="Comparison" size="sm" value={op} onChange={(v) => setOp(v as FilterOp)} options={ops.map((o) => ({ value: o, label: FILTER_OP_LABELS[o] }))} className="w-auto" />
         </div>
         <input
           aria-label="Value"

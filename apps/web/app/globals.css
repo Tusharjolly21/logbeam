@@ -41,6 +41,11 @@
   --shadow-pop: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 24px 48px -16px rgba(0, 0, 0, 0.28);
   --header-bg: rgba(245, 245, 247, 0.8);
   --beam: #0071e3;
+  --sidebar-bg: #f5f5f7;
+  --canvas: #f5f5f7;
+  --nav-hover: rgba(0, 0, 0, 0.045);
+  --nav-active: #ffffff;
+  --canvas-raised: #fbfbfc;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -74,6 +79,11 @@
     --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 48px -16px rgba(0, 0, 0, 0.8);
     --header-bg: rgba(15, 15, 16, 0.78);
     --beam: #0a84ff;
+    --sidebar-bg: #0f0f10;
+    --canvas: #0f0f10;
+    --nav-hover: rgba(255, 255, 255, 0.05);
+    --nav-active: #1f1f22;
+    --canvas-raised: #131315;
   }
 }
 :root[data-theme="dark"] {
@@ -107,6 +117,11 @@
   --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 48px -16px rgba(0, 0, 0, 0.8);
   --header-bg: rgba(15, 15, 16, 0.78);
   --beam: #0a84ff;
+  --sidebar-bg: #0f0f10;
+  --canvas: #0f0f10;
+  --nav-hover: rgba(255, 255, 255, 0.05);
+  --nav-active: #1f1f22;
+  --canvas-raised: #131315;
 }
 
 @theme inline {
@@ -146,8 +161,12 @@ body {
   background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
+/*
+ * Keyboard focus: a soft accent outline. Text fields (.field) are left out on purpose:
+ * they draw their own halo (.field), and an outline on top of it made a hard double ring.
+ */
+:focus-visible:not(.field) {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
   outline-offset: 2px;
   border-radius: 0.5rem;
 }
@@ -254,8 +273,9 @@ body {
     line-height: 1.25rem;
     outline: none;
     transition:
-      border-color 150ms ease,
-      box-shadow 150ms ease;
+      border-color 200ms ease,
+      box-shadow 220ms ease,
+      background-color 200ms ease;
   }
   .field::placeholder {
     color: color-mix(in srgb, var(--text-secondary) 70%, transparent);
@@ -263,9 +283,12 @@ body {
   .field:hover {
     border-color: var(--border-strong);
   }
-  .field:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-wash);
+  /* Focus: the border warms to the accent and a soft halo fades in, instead of a hard double ring. */
+  .field:focus,
+  .field:focus-visible {
+    outline: none;
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent);
   }
 
   /* Small label chip */
@@ -317,6 +340,218 @@ body {
       0 1px 3px rgba(0, 0, 0, 0.14);
   }
 
+
+
+  /* App shell: sidebar beside the page (components/shell). */
+  .shell {
+    display: flex;
+    min-height: 100dvh;
+    background: var(--canvas);
+  }
+  .shell-sidebar {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    width: 15.5rem;
+    flex-shrink: 0;
+    background: var(--sidebar-bg);
+    border-right: 1px solid var(--border);
+  }
+  .shell-scrim {
+    display: none;
+  }
+  .shell-main {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+  .shell-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    height: 3.5rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 0.75rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--header-bg);
+    backdrop-filter: blur(20px);
+  }
+  .shell-canvas {
+    flex: 1;
+    width: 100%;
+    max-width: 78rem;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 4rem;
+  }
+  @media (min-width: 640px) {
+    .shell-canvas {
+      padding: 1.75rem 1.5rem 4rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .shell-topbar {
+      display: none;
+    }
+    .shell-canvas {
+      padding: 1.75rem 2.5rem 4rem;
+    }
+  }
+  @media (max-width: 1023.98px) {
+    .shell-sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 50;
+      width: min(17.5rem, 86vw);
+      transform: translateX(-102%);
+      transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1);
+      box-shadow: var(--shadow-pop);
+    }
+    .shell-sidebar[data-open] {
+      transform: none;
+    }
+    .shell-scrim {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgb(0 0 0 / 0.32);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 300ms ease;
+    }
+    .shell-scrim[data-open] {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .shell-sidebar,
+    .shell-scrim {
+      transition: none;
+    }
+  }
+
+  /*
+   * Inset canvas (wide screens): the sidebar sits on the back layer and the page floats beside it
+   * in one raised, rounded panel.
+   */
+  @media (min-width: 1024px) {
+    .shell {
+      background: var(--sidebar-bg);
+    }
+    .shell-sidebar {
+      border-right: 0;
+    }
+    .shell-main {
+      padding: 0.5rem 0.5rem 0.5rem 0;
+    }
+    .shell-main > .shell-canvas {
+      max-width: none;
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      background: var(--canvas-raised);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    .shell-canvas > * {
+      max-width: 75rem;
+      margin-left: auto;
+      margin-right: auto;
+    }
+  }
+
+  /* An open dropdown keeps its field lit, like a focused field (components/select.tsx). */
+  .select-trigger[data-open] {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+
+  /* Monochrome icon tile (components/icon-tile.tsx): raised a touch, like a key. */
+  .icon-tile {
+    border: 1px solid var(--border);
+    background: linear-gradient(to bottom, var(--surface-1), var(--surface-2));
+    color: color-mix(in srgb, var(--text-primary) 78%, var(--text-secondary));
+    box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.05);
+  }
+
+  /* Sidebar rows */
+  .nav-item {
+    position: relative;
+    display: flex;
+    height: 2rem;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0 0.625rem;
+    border-radius: 0.625rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    transition:
+      color 150ms ease,
+      background-color 150ms ease;
+  }
+  .nav-item:hover {
+    color: var(--text-primary);
+    background: var(--nav-hover);
+  }
+  .nav-item[aria-current] {
+    color: var(--text-primary);
+  }
+  .nav-item[aria-current]:hover {
+    background: transparent;
+  }
+  .nav-pill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--nav-active);
+    box-shadow:
+      0 0 0 1px var(--border),
+      0 1px 2px rgba(0, 0, 0, 0.05);
+  }
+  .nav-label {
+    margin-bottom: 0.25rem;
+    padding: 0 0.625rem;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--text-secondary) 85%, transparent);
+  }
+  .icon-btn {
+    display: inline-flex;
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.625rem;
+    color: var(--text-secondary);
+    transition:
+      color 150ms ease,
+      background-color 150ms ease;
+  }
+  .icon-btn:hover {
+    color: var(--text-primary);
+    background: var(--nav-hover);
+  }
+  /* A row in a dropdown menu */
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    border-radius: 0.5rem;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.875rem;
+    transition: background-color 120ms ease;
+  }
+  .menu-item:hover {
+    background: var(--nav-hover);
+  }
+  .menu-item[aria-current] {
+    font-weight: 500;
+  }
 
   /* Data table inside a grey tray: column titles on the tray, white rows with hairlines. */
   .dtable {

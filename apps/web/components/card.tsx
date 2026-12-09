@@ -50,7 +50,7 @@ export function Card({
 export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-4 py-10 text-center">
-      {icon && <span className="mb-3 flex size-11 items-center justify-center rounded-2xl bg-accent/10 text-accent ring-1 ring-accent/15">{icon}</span>}
+      {icon && <span className="icon-tile mb-3 flex size-10 items-center justify-center rounded-xl">{icon}</span>}
       <p className="text-sm font-medium">{title}</p>
       {children && <p className="mt-1 max-w-sm text-sm leading-relaxed text-muted">{children}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -70,7 +70,7 @@ export function ErrorPanel({ children }: { children: ReactNode }) {
 /** Inline notice with a tone. Used for success, warning and failure messages above a page's content. */
 export function Notice({ tone = "info", title, children, role = "status" }: { tone?: "info" | "good" | "warning" | "critical"; title?: string; children?: ReactNode; role?: "status" | "alert" }) {
   const toneClass = {
-    info: "border-accent/25 bg-accent/5",
+    info: "border-line bg-surface-1 shadow-[0_1px_2px_rgba(0,0,0,0.03)]",
     good: "border-good/30 bg-good/5",
     warning: "border-warning/35 bg-warning/10",
     critical: "border-critical/35 bg-critical/10",

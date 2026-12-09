@@ -5,7 +5,7 @@ import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { dimensionMark } from "@/components/dimension-mark";
 import { GoalOverview } from "@/components/goal-overview";
 import { BoltIcon, CheckIcon, FileIcon, GlobeIcon, LinkIcon, MonitorIcon, PeopleIcon, TagIcon, TargetIcon } from "@/components/icons";
-import { RangePicker } from "@/components/range-picker";
+import { RangeMenu } from "@/components/range-menu";
 import { IconTile } from "@/components/icon-tile";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { dimensionLabel } from "@/lib/dashboard/labels";
@@ -77,7 +77,7 @@ export default async function GoalPage({ params, searchParams }: { params: Promi
             <PeopleIcon />
             Converted visitors
           </Link>
-          <RangePicker range={range} basePath={basePath} params={query} />
+          <RangeMenu range={range} basePath={basePath} params={query} />
         </div>
       </header>
       {error || !report ? (

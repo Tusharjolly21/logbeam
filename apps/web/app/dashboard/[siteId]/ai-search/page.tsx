@@ -3,7 +3,8 @@ import { AiPath } from "@/components/ai-search/ai-path";
 import { AiPagesTable, PageList, ProviderList } from "@/components/ai-search/sections";
 import { Card, EmptyState, ErrorPanel, Notice } from "@/components/card";
 import { ArrowUpIcon, BotIcon, CursorIcon, EyeIcon, FileIcon, LayersIcon, SparkleIcon } from "@/components/icons";
-import { RangePicker } from "@/components/range-picker";
+import { RangeMenu } from "@/components/range-menu";
+import { PageHeader } from "@/components/shell/page-header";
 import { loadAiSearch } from "@/lib/ai-search/load";
 import type { AiSearchReport } from "@/lib/ai-search/report";
 import { getCrawlerStats } from "@/lib/crawlers";
@@ -57,9 +58,7 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <div className="mb-5">
-        <RangePicker range={range} basePath={here} params={query} />
-      </div>
+      <PageHeader title="AI search" actions={<RangeMenu range={range} basePath={here} params={query} />} />
       {error || !report || !t ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : nothing ? (

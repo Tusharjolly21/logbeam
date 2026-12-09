@@ -8,6 +8,7 @@ import { DURATIONS, PLATFORMS, type Platform } from "@/lib/launches/types";
 import { RocketIcon } from "../icons";
 import { Segmented } from "../segmented";
 import { PlatformMark } from "./platform-mark";
+import { Select } from "../select";
 
 const SPRING = { type: "spring", stiffness: 520, damping: 36, mass: 0.8 } as const;
 const DURATION_LABEL: Record<(typeof DURATIONS)[number], string> = { 12: "12 hours", 24: "24 hours", 48: "48 hours", 72: "3 days", 168: "7 days" };
@@ -76,14 +77,7 @@ export function LaunchForm({ siteId, goals, defaultGoalId }: { siteId: string; g
       <div className="flex flex-wrap items-end justify-between gap-3">
         <label className="block min-w-56">
           <span className="mb-1 block text-xs font-medium text-muted">Count as a sign-up</span>
-          <select name="goalId" defaultValue={defaultGoalId ?? ""} className="field w-full">
-            <option value="">No goal</option>
-            {goals.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
+          <Select name="goalId" aria-label="Count as a sign-up" defaultValue={defaultGoalId ?? ""} options={[{ value: "", label: "No goal" }, ...goals.map((g) => ({ value: g.id, label: g.name }))]} className="w-full" />
         </label>
         <motion.button type="submit" disabled={pending} className="btn btn-primary" whileTap={reduce ? undefined : { scale: 0.97 }}>
           <RocketIcon width={15} height={15} />

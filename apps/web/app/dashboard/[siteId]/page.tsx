@@ -14,7 +14,8 @@ import { OverviewChart } from "@/components/overview-chart";
 import { ChangeInsight } from "@/components/change-insight";
 import { loadExplanation } from "@/lib/insights/load";
 import type { Explanation } from "@/lib/insights/explain";
-import { RangePicker } from "@/components/range-picker";
+import { RangeMenu } from "@/components/range-menu";
+import { PageHeader } from "@/components/shell/page-header";
 import { RefreshButton } from "@/components/refresh-button";
 import { DownloadIcon } from "@/components/icons";
 import { exportHref } from "@/lib/export/link";
@@ -121,6 +122,29 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
 
   return (
     <>
+      <PageHeader
+        title="Overview"
+        actions={
+          <>
+            <FilterBar
+              className=""
+              filters={filters}
+              basePath={basePath}
+              params={query}
+              suggestions={overview ? filterSuggestions(overview.breakdowns) : {}}
+              segments={{ siteId: site.id, list: segments, canEdit }}
+              note="Custom events, scroll depth, active times and revenue are not filtered yet."
+            />
+            <RangeMenu range={range} basePath={basePath} params={query} />
+            {/* A plain link: the browser downloads the ZIP the export route sends, for this range and these filters. */}
+            <a href={exportHref(site.id, query)} download className="btn h-9 !px-2.5 text-muted" title="Download these reports as CSV files" aria-label="Export as CSV">
+              <DownloadIcon />
+            </a>
+            <RefreshButton />
+          </>
+        }
+      />
+
       {onHold && (
         <section className="card mb-5 p-5 sm:p-6" aria-labelledby="finish-setup">
           <SectionTitle icon={<PulseIcon />} tone="orange" id="finish-setup">
@@ -130,26 +154,6 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
           <InstallPanel {...installSiteProps(site, installStatus)} compact moreHref={installPath(site.id)} />
         </section>
       )}
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
-        <RangePicker range={range} basePath={basePath} params={query} />
-        <div className="flex gap-2">
-          {/* A plain link: the browser downloads the ZIP the export route sends, for this range and these filters. */}
-          <a href={exportHref(site.id, query)} download className="btn h-9 gap-1.5 text-muted" title="Download these reports as CSV files">
-            <DownloadIcon />
-            <span>Export</span>
-          </a>
-          <RefreshButton />
-        </div>
-      </div>
-
-      <FilterBar
-        filters={filters}
-        basePath={basePath}
-        params={query}
-        suggestions={overview ? filterSuggestions(overview.breakdowns) : {}}
-        segments={{ siteId: site.id, list: segments, canEdit }}
-        note="Custom events, scroll depth, active times and revenue are not filtered yet."
-      />
 
       {empty && !onHold && (
         <div className="mb-5">
