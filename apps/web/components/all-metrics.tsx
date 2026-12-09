@@ -1,5 +1,8 @@
+"use client";
+
 import { bucketTitle, percentChange } from "@/lib/format";
 import { smoothPath } from "@/lib/chart";
+import { ChartTip, TipRow, useScrub } from "./chart-tip";
 import { Delta } from "./kpi";
 import { ALL_METRICS, metricSeries, type MetricDef } from "@/lib/stats/metrics";
 import type { Point, Summary } from "@/lib/stats/types";
@@ -27,17 +30,34 @@ function MetricTile({ def, series, summary, previous, interval, timeZone }: { de
   const line = smoothPath(values.map((v, i) => ({ x: x(i), y: y(v) })));
   const peak = max > 0 ? values.indexOf(max) : -1;
   const change = percentChange(def.of(summary), def.of(previous));
+  const { index, bind, left } = useScrub(n, "points");
   return (
-    <figure className="inset p-4" title={def.hint}>
+    <figure className="inset p-4">
       <figcaption className="flex items-baseline justify-between gap-2">
-        <span className="text-[0.8125rem] font-medium text-muted">{def.label}</span>
+        <span className="text-[0.8125rem] font-medium text-muted" title={def.hint}>{def.label}</span>
         {change !== null && <Delta change={change} />}
       </figcaption>
       <div className="tabular mt-1.5 font-display text-[1.6rem] font-semibold leading-none tracking-tight">{def.format(def.of(summary))}</div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 h-[72px] w-full" role="img" aria-label={`${def.label} over time${peak >= 0 ? `, highest ${def.format(max)} on ${bucketTitle(series[peak]!.t, interval, timeZone)}` : ""}`} preserveAspectRatio="none">
-        <path d={`${line}L${x(n - 1).toFixed(1)},${H}L${x(0).toFixed(1)},${H}Z`} fill="var(--accent-wash)" />
-        <path d={line} fill="none" stroke="var(--accent)" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      </svg>
+      <div {...bind} className="scrub-area relative mt-2 h-[72px]" role="group" aria-label={`${def.label} over time${peak >= 0 ? `, highest ${def.format(max)} on ${bucketTitle(series[peak]!.t, interval, timeZone)}` : ""}. Use the arrow keys to read each ${interval}.`}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full" aria-hidden preserveAspectRatio="none">
+          <path d={`${line}L${x(n - 1).toFixed(1)},${H}L${x(0).toFixed(1)},${H}Z`} fill="var(--accent-wash)" />
+          <path d={line} fill="none" stroke="var(--accent)" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {index !== null && (
+          <>
+            <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-[var(--border-strong)]" style={{ left: `${(x(index) / W) * 100}%` }} />
+            <span aria-hidden className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--surface-1)] bg-accent" style={{ left: `${(x(index) / W) * 100}%`, top: `${(y(values[index]!) / H) * 100}%` }} />
+          </>
+        )}
+      </div>
+      <ChartTip anchor={bind.ref} at={index === null ? null : left(index)}>
+        {index !== null && series[index] && (
+          <>
+            <div className="font-medium text-ink">{bucketTitle(series[index]!.t, interval, timeZone)}</div>
+            <TipRow label={def.label} value={def.format(values[index]!)} dot="var(--accent)" strong />
+          </>
+        )}
+      </ChartTip>
       {peak >= 0 && (
         <p className="mt-1 text-xs text-muted">
           Highest {def.format(max)} · {bucketTitle(series[peak]!.t, interval, timeZone)}

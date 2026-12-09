@@ -20,7 +20,9 @@ export default async function RealtimePage({ params }: { params: Promise<{ siteI
 
   return (
     <>
-      <PageHeader title="Realtime" />
+      <PageHeader title="Realtime">
+        Who is on the site right now, where they are and what they are doing.
+      </PageHeader>
       <LiveView siteId={site.id} domain={site.domain} initial={initial} />
     </>
   );

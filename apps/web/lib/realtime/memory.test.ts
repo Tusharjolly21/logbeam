@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MemoryRealtime, type LiveStoredEvent } from "./memory";
 import { HISTORY_MINUTES } from "./types";
+import { visitorLabel } from "../journeys/label";
 
 const now = new Date("2026-12-04T10:30:20Z");
 const ago = (s: number) => new Date(now.getTime() - s * 1000).toISOString();
@@ -86,7 +87,7 @@ describe("MemoryRealtime", () => {
     const s = await MemoryRealtime.of(events).snapshot("s1", now, { feedLimit: 3 });
     expect(s.feed).toHaveLength(3);
     expect(s.feed.map((e) => e.ts)).toEqual([ago(1), ago(61), ago(121)]);
-    expect(s.feed[0]).toMatchObject({ type: "pageview", name: "", referrer: "", visitor: "visitor-", country: "DE" });
+    expect(s.feed[0]).toMatchObject({ type: "pageview", name: "", referrer: "", visitor: visitorLabel("visitor-aaaaaaaa"), country: "DE" });
     expect(s.feed[1]!.referrer).toBe("www.google.com");
   });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClickHouseClient } from "@clickhouse/client-web";
 import { ClickHouseRealtime, fromChTs } from "./clickhouse";
+import { visitorLabel } from "../journeys/label";
 
 type Call = { query: string; query_params: Record<string, unknown> };
 
@@ -63,8 +64,8 @@ describe("ClickHouseRealtime", () => {
     ]);
     expect(s.minutes.at(-2)).toEqual({ t: "2026-12-04T10:29:00.000Z", visitors: 4, pageviews: 6 });
     expect(s.feed).toEqual([
-      { id: "e1", ts: "2026-12-04T10:30:01.250Z", type: "event", name: "signup", path: "/signup", referrer: "", country: "US", device: "mobile", browser: "Safari", visitor: "01234567" },
-      { id: "e0", ts: "2026-12-04T10:29:59.000Z", type: "pageview", name: "", path: "/", referrer: "x.com", country: "", device: "", browser: "", visitor: "fedcba98" },
+      { id: "e1", ts: "2026-12-04T10:30:01.250Z", type: "event", name: "signup", path: "/signup", referrer: "", country: "US", device: "mobile", browser: "Safari", visitor: visitorLabel("0123456789abcdef") },
+      { id: "e0", ts: "2026-12-04T10:29:59.000Z", type: "pageview", name: "", path: "/", referrer: "x.com", country: "", device: "", browser: "", visitor: visitorLabel("fedcba9876543210") },
     ]);
   });
 

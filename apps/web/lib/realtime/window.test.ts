@@ -28,7 +28,8 @@ describe("realtime window", () => {
     expect(clampLimit(12.7, 50, 200)).toBe(12);
   });
 
-  it("shortens visitor ids", () => {
-    expect(visitorLabel("0123456789abcdef")).toBe("01234567");
+  it("names visitors the way the Visitors page does", () => {
+    expect(visitorLabel("0123456789abcdef")).toMatch(/^Visitor \d{4}$/);
+    expect(visitorLabel("0123456789abcdef")).toBe(visitorLabel("0123456789abcdef"));
   });
 });

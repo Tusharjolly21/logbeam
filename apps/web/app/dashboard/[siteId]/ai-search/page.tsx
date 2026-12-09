@@ -61,7 +61,9 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <PageHeader title="AI search" actions={<RangeMenu range={range} basePath={here} params={query} />} />
+      <PageHeader title="AI search" actions={<RangeMenu range={range} basePath={here} params={query} />}>
+        How AI assistants like ChatGPT, Claude and Perplexity read your site and send people to it.
+      </PageHeader>
       {error || !report || !t ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : nothing ? (

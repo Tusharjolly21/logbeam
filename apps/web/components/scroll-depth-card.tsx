@@ -1,3 +1,4 @@
+import { pageLabel } from "@/lib/journeys/page-label";
 import { formatCount, formatRate } from "@/lib/format";
 import { averageDepth, DEEP_SCROLL, type ScrollReport } from "@/lib/stats/scroll";
 import { Card } from "./card";
@@ -14,7 +15,7 @@ export function ScrollDepthCard({ report }: { report: ScrollReport }) {
       title="Scroll depth"
       icon={<ArrowDownIcon />}
       tone="teal"
-      hint={`How far down the page visitors got. Average ${avg ?? 0}% over ${formatCount(report.all.views)} page views; ${formatRate(report.all.views ? report.all.deep / report.all.views : null)} reached ${DEEP_SCROLL}%.`}
+      hint={`How far down each page people scrolled. On average they got ${avg ?? 0}% of the way down, and ${formatRate(report.all.views ? report.all.deep / report.all.views : null)} of ${formatCount(report.all.views)} page views got at least three quarters down.`}
     >
       <table className="mt-3 w-full text-sm">
         <thead>
@@ -25,9 +26,9 @@ export function ScrollDepthCard({ report }: { report: ScrollReport }) {
                 Page
               </span>
             </th>
-            <th className="w-20 pb-2 text-right font-medium">Avg depth</th>
-            <th className="w-20 pb-2 text-right font-medium" title={`Page views that reached ${DEEP_SCROLL}% of the page`}>
-              To {DEEP_SCROLL}%
+            <th className="w-24 pb-2 text-right font-medium" title="How far down the page people got, on average">Scrolled</th>
+            <th className="w-24 pb-2 text-right font-medium" title={`Page views that scrolled at least ${DEEP_SCROLL}% of the way down`}>
+              Read most
             </th>
           </tr>
         </thead>
@@ -38,7 +39,7 @@ export function ScrollDepthCard({ report }: { report: ScrollReport }) {
               <tr key={r.key} title={`${formatCount(r.views)} page views measured`}>
                 <td className="relative max-w-0 py-1 pr-3">
                   <div aria-hidden className="absolute inset-y-1 left-0 rounded-lg" style={{ width: `${Math.max(2, depth)}%`, background: "var(--bar-fill)" }} />
-                  <span className="relative block truncate px-2.5 py-1.5 font-mono text-[0.8rem]">{r.key}</span>
+                  <span className="relative block truncate px-2.5 py-1.5" title={r.key}>{pageLabel(r.key)}</span>
                 </td>
                 <td className="tabular text-right font-medium">{depth}%</td>
                 <td className="tabular text-right text-muted">{formatRate(r.views ? r.deep / r.views : null)}</td>

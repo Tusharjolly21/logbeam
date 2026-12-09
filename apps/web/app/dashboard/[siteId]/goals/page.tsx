@@ -39,7 +39,9 @@ export default async function GoalsPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <PageHeader title="Goals" actions={<RangeMenu range={range} basePath={basePath} params={query} />} />
+      <PageHeader title="Goals" actions={<RangeMenu range={range} basePath={basePath} params={query} />}>
+        The actions that matter to you, like a signup or a visit to pricing, and how many visitors do them.
+      </PageHeader>
       <div className="space-y-5">
         <Card title="Add a goal" icon={<PlusIcon />} hint="A goal is a page visit or a custom event you want to count as a conversion.">
           <div className="mt-4">

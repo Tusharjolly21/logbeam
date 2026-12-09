@@ -66,7 +66,7 @@ export function FunnelForm({
       <label className="block">
         <span className="text-sm font-medium">Time to finish</span>
         <Select name="window" aria-label="Time to finish" icon={<ClockIcon />} defaultValue={String(DEFAULT_WINDOW_DAYS)} options={WINDOW_CHOICES.map((d) => ({ value: String(d), label: windowLabel(d) }))} className="mt-1.5 w-full" />
-        <span className="mt-1 block text-xs text-muted">How long a visitor has from step 1 to the last step. More than a day only works on Product mode sites, where visitors keep one id.</span>
+        <span className="mt-1 block text-xs text-muted">How long someone has to get from the first step to the last. Longer than a day needs Product mode, which recognises returning visitors.</span>
       </label>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => setCount((c) => Math.min(maxSteps, c + 1))} disabled={count >= maxSteps} className="btn btn-sm">

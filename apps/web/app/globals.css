@@ -307,6 +307,22 @@ body {
     font-weight: 500;
     color: var(--text-secondary);
   }
+  /* Floating card that names the point a person is reading on a chart (components/chart-tip.tsx). */
+  .chart-tip {
+    min-width: 9.5rem;
+    white-space: nowrap;
+    border-radius: 0.75rem;
+    background: var(--surface-1);
+    box-shadow: var(--shadow-pop);
+    padding: 0.55rem 0.75rem;
+    font-size: 0.75rem;
+    line-height: 1.35;
+  }
+  /* A chart read point by point: a finger drags along it while the page still scrolls up and down. */
+  .scrub-area {
+    touch-action: pan-y;
+    cursor: default;
+  }
   /* "N online" beside a page title: quiet at zero, green while someone is on the site. */
   .online-pill {
     display: inline-flex;

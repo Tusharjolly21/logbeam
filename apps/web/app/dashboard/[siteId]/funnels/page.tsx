@@ -45,7 +45,9 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
 
   return (
     <>
-      <PageHeader title="Funnels" actions={<RangeMenu range={range} basePath={BASE_PATH} params={params} />} />
+      <PageHeader title="Funnels" actions={<RangeMenu range={range} basePath={BASE_PATH} params={params} />}>
+        Steps people take in order, like pricing then signup, and where they drop off along the way.
+      </PageHeader>
       <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-5">
           {funnels.length > 1 && (
@@ -63,7 +65,7 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
             <Card
               title={selected.name}
               icon={<FunnelIcon />}
-              hint={selected.windowDays <= 1 ? "Steps count in order, on the same day, per visitor." : `Steps count in order, per visitor, within ${selected.windowDays} days of step 1.`}
+              hint={selected.windowDays <= 1 ? "A visitor counts when they do the steps in this order on the same day." : `A visitor counts when they do the steps in this order within ${selected.windowDays} days.`}
             >
               <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
                 <div className="flex flex-wrap items-end gap-x-8 gap-y-3">

@@ -1,4 +1,12 @@
+import { countryName } from "../dashboard/labels";
+import { pageLabel } from "../journeys/page-label";
 import type { LiveEvent } from "./types";
+
+/** Built-in events read as what the person did; their own name would mean nothing to most people. */
+const AUTO_EVENT_VERBS: Record<string, string> = {
+  outbound_click: "Clicked a link to another site",
+  file_download: "Downloaded a file",
+};
 
 /** "just now", "42s ago", "3m ago", "1h ago". Future times (clock skew) read as "just now". */
 export function timeAgo(iso: string, now: Date): string {
@@ -9,14 +17,20 @@ export function timeAgo(iso: string, now: Date): string {
   return `${Math.floor(s / 3600)}h ago`;
 }
 
-/** What happened, in a few words: the page for a page view, the event name for a custom event. */
+/**
+ * What happened, in a few words: "Viewed" and the page for a page view, "Did" and the event's name
+ * for the site's own events, and a plain sentence with no target for the built-in link events.
+ */
 export function describeEvent(e: LiveEvent): { verb: string; target: string } {
-  return e.type === "pageview" ? { verb: "Viewed", target: e.path || "/" } : { verb: "Event", target: e.name };
+  if (e.type === "pageview") return { verb: "Viewed", target: pageLabel(e.path || "/") };
+  const auto = Object.hasOwn(AUTO_EVENT_VERBS, e.name) ? AUTO_EVENT_VERBS[e.name] : undefined;
+  return auto ? { verb: auto, target: "" } : { verb: "Did", target: e.name };
 }
 
-/** Device, browser and country joined for a one-line caption, skipping unknowns. */
+/** Country, browser and device joined for a one-line caption, skipping unknowns. */
 export function visitorDetails(e: Pick<LiveEvent, "device" | "browser" | "country">): string {
-  return [e.country, e.browser, e.device].filter(Boolean).join(" · ");
+  const device = e.device.charAt(0).toUpperCase() + e.device.slice(1);
+  return [e.country ? countryName(e.country) : "", e.browser, device].filter(Boolean).join(" · ");
 }
 
 /** A hue derived from the visitor label so the same visitor gets the same dot color in the feed. */
