@@ -3,13 +3,14 @@ import type { ReactNode } from "react";
 import { eventLabel } from "@/lib/dashboard/auto-events";
 import { dimensionLabel } from "@/lib/dashboard/labels";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
-import { bucketLabel, bucketTitle, formatCount, formatDateTime } from "@/lib/format";
+import { formatCount, formatDateTime } from "@/lib/format";
 import { visitorLabel } from "@/lib/journeys/label";
 import type { Interval } from "@/lib/range";
 import type { EventDetail, EventRow } from "@/lib/stats/types";
 import { BarList } from "./bar-list";
 import { dimensionMark } from "./dimension-mark";
 import { Drawer } from "./drawer";
+import { MiniBars } from "./mini-bars";
 import { VisitorAvatar } from "./visitor-avatar";
 import { BoltIcon, ChartIcon, ClockIcon, DownloadIcon, ExternalIcon, FileIcon, GlobeIcon, LinkIcon, MonitorIcon } from "./icons";
 import { SectionTitle } from "./section-title";
@@ -24,28 +25,6 @@ function Section({ title, icon, children }: { title: string; icon: ReactNode; ch
       </SectionTitle>
       {children}
     </section>
-  );
-}
-
-/** Events per bucket as small bars, with the first and last bucket labelled. Each bar has its count as a tooltip. */
-function MiniBars({ series, interval, timeZone }: { series: EventDetail["series"]; interval: Interval; timeZone: string }) {
-  const max = Math.max(1, ...series.map((p) => p.events));
-  return (
-    <div className="mt-3">
-      <div className="flex h-20 items-end gap-[2px]" role="img" aria-label="Events over time">
-        {series.map((p) => (
-          <div key={p.t} title={`${bucketTitle(p.t, interval, timeZone)}: ${formatCount(p.events)}`} className="flex h-full min-w-0 flex-1 items-end">
-            <div className="w-full rounded-sm" style={{ height: `${p.events ? Math.max(4, (p.events / max) * 100) : 2}%`, background: p.events ? "var(--tone-green)" : "var(--border)" }} />
-          </div>
-        ))}
-      </div>
-      {series.length > 1 && (
-        <div className="mt-1 flex justify-between text-[11px] text-muted">
-          <span>{bucketLabel(series[0]!.t, interval, timeZone)}</span>
-          <span>{bucketLabel(series.at(-1)!.t, interval, timeZone)}</span>
-        </div>
-      )}
-    </div>
   );
 }
 

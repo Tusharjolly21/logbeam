@@ -5,6 +5,7 @@ import Link from "next/link";
 import { bucketLabel, bucketTitle, formatCount } from "@/lib/format";
 import type { Interval } from "@/lib/range";
 import { RATING } from "@/lib/vitals/style";
+import { ChartTip, TipRow, useScrub } from "./chart-tip";
 import { formatVital, rate, VITAL_METRICS, VITAL_NAMES, VITAL_THRESHOLDS, type VitalMetric, type VitalScore, type VitalsPoint } from "@/lib/stats/vitals";
 
 const SPRING = { type: "spring", stiffness: 420, damping: 36, mass: 0.8 } as const;
@@ -52,6 +53,9 @@ export function VitalsOverview({
   const top = Math.max(poor * 1.15, ...series.map((p) => (p.p75 ?? 0) * 1.08));
   const y = (v: number) => `${Math.min(100, (v / top) * 100)}%`;
   const labelEvery = Math.max(1, Math.ceil(series.length / 8));
+  const { index, bind, left } = useScrub<HTMLOListElement>(series.length);
+  const picked = index === null ? null : series[index]!;
+  const pickedRating = picked?.p75 == null ? null : rate(metric, picked.p75);
   return (
     <section className="card overflow-hidden">
       <div className="grid grid-cols-2 gap-px border-b border-line bg-[var(--border)] sm:grid-cols-3 lg:grid-cols-5">
@@ -106,14 +110,14 @@ export function VitalsOverview({
                 <span className={`absolute right-0 -translate-y-full pb-0.5 text-[0.68rem] font-medium ${RATING[r].text}`}>{label}</span>
               </div>
             ))}
-            <ol className="relative flex h-full items-end gap-[3px]" aria-label={`${VITAL_NAMES[metric].short} per ${interval}`}>
+            <ol {...bind} className="scrub-area relative flex h-full items-end gap-[3px]" aria-label={`${VITAL_NAMES[metric].plain} per ${interval}. Use the arrow keys to read each ${interval}.`}>
               {series.map((p, i) => {
                 const r = p.p75 === null ? null : rate(metric, p.p75);
                 return (
-                  <li key={p.t} className="group relative flex h-full flex-1 items-end" title={`${bucketTitle(p.t, interval, timeZone)}: ${p.p75 === null ? "no page loads" : `${formatVital(metric, p.p75)} over ${formatCount(p.samples)} page loads`}`}>
+                  <li key={p.t} className="relative flex h-full flex-1 items-end">
                     {r ? (
                       <motion.span
-                        className={`mx-auto w-full max-w-10 rounded-t-[4px] ${RATING[r].bg} opacity-55 transition-opacity group-hover:opacity-90`}
+                        className={`mx-auto w-full max-w-10 rounded-t-[4px] ${RATING[r].bg} transition-opacity duration-150 ${index === i ? "opacity-95" : index === null ? "opacity-55" : "opacity-30"}`}
                         initial={reduce ? false : { height: 0 }}
                         animate={{ height: y(p.p75!) }}
                         transition={reduce ? { duration: 0 } : { ...SPRING, delay: Math.min(i, 30) * 0.012 }}
@@ -126,6 +130,22 @@ export function VitalsOverview({
               })}
             </ol>
           </div>
+          <ChartTip anchor={bind.ref} at={index === null ? null : left(index)}>
+            {picked && (
+              <>
+                <div className="font-medium text-ink">{bucketTitle(picked.t, interval, timeZone)}</div>
+                {picked.p75 === null || !pickedRating ? (
+                  <div className="mt-1 text-muted">No page loads measured</div>
+                ) : (
+                  <>
+                    <TipRow label={VITAL_NAMES[metric].plain} value={formatVital(metric, picked.p75)} dot={`var(--${pickedRating === "good" ? "good" : pickedRating === "poor" ? "critical" : "warning"})`} strong />
+                    <TipRow label="Rating" value={RATING[pickedRating].label} />
+                    <TipRow label="Page loads" value={formatCount(picked.samples)} />
+                  </>
+                )}
+              </>
+            )}
+          </ChartTip>
           <div className="mt-2 flex gap-[3px] text-[0.68rem] text-muted">
             {series.map((p, i) => (
               <span key={p.t} className="flex-1 overflow-visible whitespace-nowrap text-center">

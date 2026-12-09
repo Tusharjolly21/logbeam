@@ -20,6 +20,8 @@ import type {
   RealtimeSnapshot,
 } from "@/lib/realtime/types";
 import { SectionTitle } from "../section-title";
+import { ChartTip, TipRow, useScrub } from "../chart-tip";
+import { minutesAgo } from "@/lib/ui/scrub";
 import { LiveGlobe } from "./live-globe";
 import { Select } from "../select";
 
@@ -158,7 +160,7 @@ export function LiveView({
               {snap ? formatCount(snap.pageviews) : "–"} pageviews
             </p>
           </div>
-          {snap && <MinuteBars minutes={snap.minutes} />}
+          {snap && <MinuteBars minutes={snap.minutes} now={now} />}
         </div>
       </section>
 
@@ -202,28 +204,46 @@ const minuteFmt = new Intl.DateTimeFormat("en", {
   minute: "2-digit",
 });
 
-/** Visitors per minute over the last 30 minutes. */
-function MinuteBars({ minutes }: { minutes: MinuteBucket[] }) {
+/**
+ * Visitors per minute over the last 30 minutes. Hover, tap or arrow through the bars to read one
+ * minute: when it was, and its visitors and page views.
+ */
+function MinuteBars({ minutes, now }: { minutes: MinuteBucket[]; now: Date }) {
   const max = Math.max(1, ...minutes.map((m) => m.visitors));
+  const { index, bind, left } = useScrub(minutes.length);
+  const picked = index === null ? null : minutes[index]!;
   return (
     <figure className="w-full sm:w-96">
-      <div
-        className="flex h-20 items-end gap-[3px]"
-        role="img"
-        aria-label="Visitors per minute, last 30 minutes"
-      >
-        {minutes.map((m) => (
-          <motion.div
-            key={m.t}
-            className={`flex-1 rounded-full ${m.visitors ? "bg-accent" : "bg-line"}`}
-            initial={false}
-            animate={{
-              height: `${Math.max(m.visitors ? 8 : 4, (m.visitors / max) * 100)}%`,
-            }}
-            transition={SPRING}
-            title={`${minuteFmt.format(new Date(m.t))}: ${m.visitors} visitors, ${m.pageviews} pageviews`}
-          />
-        ))}
+      <div className="relative">
+        <div
+          {...bind}
+          className="scrub-area flex h-20 items-end gap-[3px]"
+          role="group"
+          aria-label="Visitors per minute, last 30 minutes. Use the arrow keys to read each minute."
+        >
+          {minutes.map((m, i) => (
+            <motion.div
+              key={m.t}
+              className={`flex-1 rounded-full transition-opacity duration-150 ${m.visitors ? "bg-accent" : "bg-line"} ${index !== null && index !== i ? "opacity-35" : ""}`}
+              initial={false}
+              animate={{
+                height: `${Math.max(m.visitors ? 8 : 4, (m.visitors / max) * 100)}%`,
+              }}
+              transition={SPRING}
+            />
+          ))}
+        </div>
+        <ChartTip anchor={bind.ref} at={index === null ? null : left(index)}>
+          {picked && (
+            <>
+              <div className="font-medium text-ink">
+                {minutesAgo(picked.t, now)} <span className="text-muted">· {minuteFmt.format(new Date(picked.t))}</span>
+              </div>
+              <TipRow label="Visitors" value={formatCount(picked.visitors)} dot="var(--accent)" strong />
+              <TipRow label="Page views" value={formatCount(picked.pageviews)} />
+            </>
+          )}
+        </ChartTip>
       </div>
       <figcaption className="mt-2 flex justify-between text-[11px] text-muted">
         <span>30 min ago</span>
