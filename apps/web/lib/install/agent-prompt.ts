@@ -55,3 +55,18 @@ export function agentInstallPrompt({ domain, snippet, addons, docsUrl }: AgentPr
   return lines.join("\n");
 }
 
+
+const ADDON_NAMES: Record<InstallAddon, string> = { vitals: "web vitals", scroll: "scroll depth" };
+
+/** A short prompt that adds one add-on next to a LogBeam script that is already installed. */
+export function agentAddonPrompt({ domain, addon, src, scriptSrc }: { domain: string; addon: InstallAddon; src: string; scriptSrc: string }): string {
+  return [
+    `Add LogBeam ${ADDON_NAMES[addon]} to this project (the website ${domain}).`,
+    "",
+    `Find where the LogBeam script (${scriptSrc}) is loaded and add this tag right next to it, once, so it loads on every page:`,
+    "",
+    addonTag(src),
+    "",
+    "Keep it exactly as written and don't change anything else. When you're done, tell me which file you changed.",
+  ].join("\n");
+}

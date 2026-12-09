@@ -1,15 +1,17 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { BrandMark } from "@/components/brand-chip";
 import { CopyButton } from "@/components/copy-button";
-import { ArrowDownIcon, BoltIcon, CheckIcon, ChevronDownIcon, CodeIcon, CopyIcon, EyeIcon, PulseIcon, TerminalIcon } from "@/components/icons";
+import { ArrowDownIcon, ArrowRightIcon, BoltIcon, CheckIcon, ChevronDownIcon, CodeIcon, CopyIcon, EyeIcon, PulseIcon, TerminalIcon } from "@/components/icons";
 import { Switch } from "@/components/switch";
 import { CODING_AGENTS } from "@/lib/install/agents";
 import { addonTag, agentInstallPrompt, INSTALL_ADDONS, type InstallAddon } from "@/lib/install/agent-prompt";
 import { installView, type InstallView } from "@/lib/install-status/status";
 import type { InstallStatus } from "@/lib/install-status/types";
+import { CopyPrompt } from "./copy-prompt";
 import { useInstallStatus } from "./use-install-status";
 
 const ADDON_INFO: Record<InstallAddon, { title: string; hint: string; icon: ReactNode }> = {
@@ -18,29 +20,6 @@ const ADDON_INFO: Record<InstallAddon, { title: string; hint: string; icon: Reac
 };
 
 const SPRING = { type: "spring", stiffness: 420, damping: 38 } as const;
-
-/** "Copy prompt", which turns into a check for a moment. */
-function CopyPrompt({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      type="button"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1600);
-        } catch {
-          setCopied(false);
-        }
-      }}
-      className="btn btn-primary btn-sm gap-1.5 whitespace-nowrap"
-    >
-      {copied ? <CheckIcon width={15} height={15} /> : <CopyIcon width={15} height={15} />}
-      <span aria-live="polite">{copied ? "Copied" : "Copy prompt"}</span>
-    </button>
-  );
-}
 
 /** The agents' logos, overlapping a little, each named on hover and for screen readers. */
 function AgentStack() {
@@ -131,13 +110,18 @@ export interface InstallStepsProps {
   view: InstallView;
   addons: Record<InstallAddon, boolean>;
   onAddon: (addon: InstallAddon, on: boolean) => void;
+  /** Only the three steps, with a link to the full setup page (`moreHref`) for add-ons and adding it by hand. */
+  compact?: boolean;
+  moreHref?: string;
+  /** Where to go once the first visit has arrived: step 3 then offers it as a button. */
+  doneHref?: string;
 }
 
 /**
  * The Install section: copy a ready prompt, paste it into a coding agent, open the site and watch the live check turn
  * green. Add-ons are switches that change the prompt; the raw tags and key sit behind "Add it by hand instead".
  */
-export function InstallSteps({ domain, prompt, tags, publicKey, modeLabel, view, addons, onAddon }: InstallStepsProps) {
+export function InstallSteps({ domain, prompt, tags, publicKey, modeLabel, view, addons, onAddon, compact = false, moreHref, doneHref }: InstallStepsProps) {
   const [preview, setPreview] = useState(false);
   const [byHand, setByHand] = useState(false);
   const live = view.tone === "good";
@@ -172,64 +156,84 @@ export function InstallSteps({ domain, prompt, tags, publicKey, modeLabel, view,
             <AgentStack />
           </Step>
           <Step n={3} icon={<PulseIcon width={16} height={16} />} title={live ? view.title : `Open ${domain}`} hint={live ? view.detail : "This turns green on the first visit. It updates by itself."} last>
-            <span role="status" aria-live="polite" aria-label={`${view.title}. ${view.detail}`}>
-              <LivePill view={view} />
-            </span>
+            <div className="flex items-center gap-2">
+              <span role="status" aria-live="polite" aria-label={`${view.title}. ${view.detail}`}>
+                <LivePill view={view} />
+              </span>
+              {live && doneHref && (
+                <Link href={doneHref} className="btn btn-primary btn-sm gap-1.5 whitespace-nowrap">
+                  Open dashboard
+                  <ArrowRightIcon width={14} height={14} />
+                </Link>
+              )}
+            </div>
           </Step>
         </ol>
       </div>
+      {compact ? (
+        moreHref && (
+          <Link href={moreHref} className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-ink">
+            Web vitals, scroll depth, or adding it by hand
+            <ArrowRightIcon width={14} height={14} />
+          </Link>
+        )
+      ) : (
+        <>
 
-      <div>
-        <h3 className="text-sm font-medium">
-          Also measure <span className="font-normal text-muted">· added to the prompt, never counted toward your plan</span>
-        </h3>
-        <div className="tray mt-2">
-          <div className="tray-body divide-y divide-[var(--border)]">
-            {INSTALL_ADDONS.map((a) => (
-              <div key={a} className="flex items-center gap-3.5 px-4 py-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-line bg-[var(--surface-2)] text-ink" aria-hidden>
-                  {ADDON_INFO[a].icon}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm">{ADDON_INFO[a].title}</p>
-                  <p className="text-xs text-muted">{ADDON_INFO[a].hint}</p>
-                </div>
-                <Switch checked={addons[a]} onChange={(on) => onAddon(a, on)} label={ADDON_INFO[a].title} />
+          <div>
+            <h3 className="text-sm font-medium">
+              Also measure <span className="font-normal text-muted">· added to the prompt, never counted toward your plan</span>
+            </h3>
+            <div className="tray mt-2">
+              <div className="tray-body divide-y divide-[var(--border)]">
+                {INSTALL_ADDONS.map((a) => (
+                  <div key={a} className="flex items-center gap-3.5 px-4 py-3">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-line bg-[var(--surface-2)] text-ink" aria-hidden>
+                      {ADDON_INFO[a].icon}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm">{ADDON_INFO[a].title}</p>
+                      <p className="text-xs text-muted">{ADDON_INFO[a].hint}</p>
+                    </div>
+                    <Switch checked={addons[a]} onChange={(on) => onAddon(a, on)} label={ADDON_INFO[a].title} />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <button type="button" aria-expanded={byHand} aria-controls="install-by-hand" onClick={() => setByHand((o) => !o)} className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-ink">
-          <CodeIcon width={14} height={14} />
-          Add it by hand instead
-          <ChevronDownIcon width={14} height={14} className={`transition-transform ${byHand ? "rotate-180" : ""}`} />
-        </button>
-        <Reveal open={byHand}>
-          <div id="install-by-hand" className="space-y-3 pt-3">
-            <div className="inset overflow-hidden">
-              <div className="flex items-center justify-between gap-3 border-b border-line px-3.5 py-2">
-                <span className="text-xs text-muted">
-                  In the <code className="font-mono">&lt;head&gt;</code> of every page on {domain}
-                </span>
-                <CopyButton text={tags} />
-              </div>
-              <pre className="overflow-x-auto p-3.5 text-[0.78rem] leading-relaxed">
-                <code className="font-mono">{tags}</code>
-              </pre>
             </div>
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-              <span>Key</span>
-              <code className="font-mono text-ink">{publicKey}</code>
-              <span aria-hidden>·</span>
-              <span>{modeLabel}</span>
-              <span className="basis-full">The key is public: it can only send events, never read them.</span>
-            </p>
           </div>
-        </Reveal>
-      </div>
+
+          <div>
+            <button type="button" aria-expanded={byHand} aria-controls="install-by-hand" onClick={() => setByHand((o) => !o)} className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-ink">
+              <CodeIcon width={14} height={14} />
+              Add it by hand instead
+              <ChevronDownIcon width={14} height={14} className={`transition-transform ${byHand ? "rotate-180" : ""}`} />
+            </button>
+            <Reveal open={byHand}>
+              <div id="install-by-hand" className="space-y-3 pt-3">
+                <div className="inset overflow-hidden">
+                  <div className="flex items-center justify-between gap-3 border-b border-line px-3.5 py-2">
+                    <span className="text-xs text-muted">
+                      In the <code className="font-mono">&lt;head&gt;</code> of every page on {domain}
+                    </span>
+                    <CopyButton text={tags} />
+                  </div>
+                  <pre className="overflow-x-auto p-3.5 text-[0.78rem] leading-relaxed">
+                    <code className="font-mono">{tags}</code>
+                  </pre>
+                </div>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                  <span>Key</span>
+                  <code className="font-mono text-ink">{publicKey}</code>
+                  <span aria-hidden>·</span>
+                  <span>{modeLabel}</span>
+                  <span className="basis-full">The key is public: it can only send events, never read them.</span>
+                </p>
+                <p className="text-xs text-muted">Built your site with Webflow, Framer, WordPress or Shopify? Paste the tag into its custom code setting for the page head.</p>
+              </div>
+            </Reveal>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -245,10 +249,13 @@ export interface InstallPanelProps {
   /** The public install guides, named at the end of the prompt. */
   docsUrl: string;
   initialStatus: InstallStatus | null;
+  compact?: boolean;
+  moreHref?: string;
+  doneHref?: string;
 }
 
 /** The Install section with its state: chosen add-ons, the prompt they make, and the live first-event check. */
-export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, addonSrc, docsUrl, initialStatus }: InstallPanelProps) {
+export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, addonSrc, docsUrl, initialStatus, compact, moreHref, doneHref }: InstallPanelProps) {
   const [addons, setAddons] = useState<Record<InstallAddon, boolean>>({ vitals: false, scroll: false });
   const { vitals, scroll } = addons;
   const prompt = useMemo(
@@ -273,6 +280,9 @@ export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, ad
       view={installView(status, domain)}
       addons={addons}
       onAddon={(a, on) => setAddons((s) => ({ ...s, [a]: on }))}
+      compact={compact}
+      moreHref={moreHref}
+      doneHref={doneHref}
     />
   );
 }

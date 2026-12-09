@@ -8,6 +8,7 @@ import { siteLimit } from "@/lib/billing";
 import { sites } from "@/lib/sites";
 import { eventPurger } from "@/lib/retention";
 import { deleteSiteWithEvents } from "@/lib/retention/delete-site";
+import { installPath } from "@/lib/install/paths";
 
 export interface SiteFormState {
   error?: string;
@@ -23,7 +24,7 @@ export async function createSite(_prev: SiteFormState, form: FormData): Promise<
   const values = { domain: str(form, "domain"), name: str(form, "name"), mode: str(form, "mode") || "private" };
   const r = await sites().create(workspace.id, values, { maxSites: await siteLimit(workspace.id) });
   if (!r.ok) return { error: siteErrorMessage(r.error, r.detail), values };
-  redirect(`/dashboard/${r.value.id}/settings?created=1`);
+  redirect(installPath(r.value.id));
 }
 
 export async function updateSite(_prev: SiteFormState, form: FormData): Promise<SiteFormState> {

@@ -76,6 +76,8 @@ export function DocSectionView({ section, step }: { section: DocSection; step?: 
   );
 }
 
+const DEFAULT_CTA = { title: "Get your project key", body: "Start a free trial, add your site, and copy the tag with the key filled in." };
+
 export interface Crumb {
   href: string;
   label: string;
@@ -94,6 +96,7 @@ export function DocsShell({
   intro,
   aside,
   numbered = 0,
+  cta = DEFAULT_CTA,
 }: {
   crumbs: readonly Crumb[];
   icon: ReactNode;
@@ -105,6 +108,8 @@ export function DocsShell({
   aside?: ReactNode;
   /** How many of the first sections are numbered steps. */
   numbered?: number;
+  /** The closing card's words. */
+  cta?: { title: string; body: string };
 }) {
   return (
     <>
@@ -163,8 +168,8 @@ export function DocsShell({
             ))}
             <section className="card flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
               <div>
-                <h2 className="font-display text-lg font-semibold tracking-tight">Get your project key</h2>
-                <p className="mt-1 text-sm text-muted">Start a free trial, add your site, and copy the tag with the key filled in.</p>
+                <h2 className="font-display text-lg font-semibold tracking-tight">{cta.title}</h2>
+                <p className="mt-1 text-sm text-muted">{cta.body}</p>
               </div>
               <Link href="/signup" className="btn btn-primary h-10 shrink-0 rounded-full !px-5">
                 Start free trial

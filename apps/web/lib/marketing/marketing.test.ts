@@ -103,6 +103,14 @@ describe("SEO", () => {
     expect(meta.description?.length).toBeLessThanOrEqual(220);
   });
 
+  it("aims the home page at the phrase people search for, in lengths Google shows whole", () => {
+    const meta = homeMetadata();
+    const title = (meta.title as { absolute: string }).absolute;
+    expect(title).toContain("Google Analytics alternative");
+    expect(title.length).toBeLessThanOrEqual(60);
+    expect(meta.description!.length).toBeLessThanOrEqual(160);
+  });
+
   type Node = Record<string, unknown> & { "@type": string };
   const graph = (faq = FAQ) => (homeJsonLd(env, DEFAULT_CATALOG, faq) as { "@graph": Node[] })["@graph"];
   const node = (type: string) => graph().find((n) => n["@type"] === type)!;
@@ -183,5 +191,11 @@ describe("content", () => {
 
   it("has distinct FAQ questions", () => {
     expect(new Set(FAQ.map((f) => f.q)).size).toBe(FAQ.length);
+  });
+
+  it("answers the questions people search before switching, and claims no open source while the code is private", () => {
+    const qs = FAQ.map((f) => f.q).join("\n");
+    for (const topic of ["Google Analytics", "cookie", "GDPR", "slow down", "ChatGPT", "AI crawlers", "import" ]) expect(qs.toLowerCase()).toContain(topic.toLowerCase());
+    expect(FAQ.map((f) => f.a).join(" ")).not.toMatch(/open source|self-host|MIT license/i);
   });
 });

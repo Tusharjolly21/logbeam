@@ -1,14 +1,12 @@
-import { installSnippet, REVENUE_PROVIDERS, SHARE_CARDS } from "@logbeam/sites";
+import { REVENUE_PROVIDERS, SHARE_CARDS } from "@logbeam/sites";
 import { PageHeader } from "@/components/shell/page-header";
 import Link from "next/link";
 import { Notice } from "@/components/card";
 import { CodeBlock } from "@/components/code-block";
 import { InstallPanel } from "@/components/install/install-panel";
-import { DOCS_HUB } from "@/lib/docs/seo";
-import { siteUrl } from "@/lib/site-metadata";
+import { installSiteProps } from "@/lib/install/panel-props";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { readInstallStatus } from "@/lib/install-status";
-import { addonScriptUrl, scriptUrl } from "@/lib/sites-core";
 import { getSiteForPage } from "@/lib/sites";
 import { revenueKeys } from "@/lib/revenue-keys";
 import { shareLinks } from "@/lib/share-links";
@@ -28,18 +26,10 @@ import { SectionTitle } from "@/components/section-title";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Site settings · LogBeam" };
 
-export default async function SiteSettingsPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ siteId: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function SiteSettingsPage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
   const workspace = await getCurrentWorkspace();
-  const created = (await searchParams).created === "1";
-  const snippet = installSnippet(site, scriptUrl());
   const canEdit = workspace.role !== "viewer";
   const keyStatus = await revenueKeys().status(workspace.id, site.id);
   const revenueKey = keyStatus.ok && keyStatus.value ? { prefix: keyStatus.value.prefix, createdAt: keyStatus.value.createdAt.toISOString() } : null;
@@ -62,25 +52,10 @@ export default async function SiteSettingsPage({
   return (
     <div className="max-w-3xl space-y-5">
       <PageHeader title="Settings" />
-      {created && (
-        <Notice tone="good" title={`${site.domain} is added.`}>
-          Copy the prompt below into your coding agent, then open your site. The check turns green as soon as the first visit arrives.
-        </Notice>
-      )}
-
       <section id="install" className={`${section} scroll-mt-24`}>
         <SectionTitle icon={<CodeIcon />} tone="blue">Install</SectionTitle>
         <p className="mt-1 text-sm text-muted">Let your coding agent add LogBeam to {site.domain}. The prompt tells it where the script goes for your framework.</p>
-        <InstallPanel
-          siteId={site.id}
-          domain={site.domain}
-          snippet={snippet}
-          publicKey={site.publicKey}
-          modeLabel={site.mode === "product" ? "Product mode" : "Private mode, no cookies"}
-          addonSrc={{ vitals: addonScriptUrl("vitals"), scroll: addonScriptUrl("scroll") }}
-          docsUrl={new URL(DOCS_HUB.path, siteUrl(process.env)).toString()}
-          initialStatus={installStatus}
-        />
+        <InstallPanel {...installSiteProps(site, installStatus)} />
       </section>
 
       <section className={section}>

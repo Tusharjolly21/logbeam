@@ -4,7 +4,7 @@ import { BRAND_ICON_DATA } from "@/lib/icons/brand-icons.generated";
 import { SOURCE_PUBLIC } from "@/lib/marketing/content";
 import { publicPages } from "@/lib/marketing/public-pages";
 import { comparePath, competitor, COMPETITORS, logbeamColumn, ROW_KEYS, ROW_LABELS } from "./competitors";
-import { compareMetadata } from "./seo";
+import { compareMetadata, COMPARE_HUB } from "./seo";
 
 describe("comparisons", () => {
   it("have unique slugs and a page each in the sitemap", () => {
@@ -62,5 +62,22 @@ describe("comparisons", () => {
       expect(m.robots).toEqual({ index: true, follow: true });
       expect(c.description.length).toBeLessThanOrEqual(160);
     }
+  });
+
+  it("lead the title with the '<product> alternative' people search for", () => {
+    for (const c of COMPETITORS) {
+      const title = (compareMetadata(c).title as { absolute: string }).absolute;
+      expect(title.startsWith(`${c.name} alternative: LogBeam vs ${c.name}`)).toBe(true);
+      expect(c.description).toContain(`${c.name} alternative`);
+    }
+  });
+
+  it("name every compared product in the hub's description", () => {
+    for (const c of COMPETITORS) expect(COMPARE_HUB.description).toContain(c.name);
+    expect(COMPARE_HUB.description.length).toBeLessThanOrEqual(160);
+  });
+
+  it("cover the products people most often weigh LogBeam against", () => {
+    expect(COMPETITORS.map((c) => c.slug)).toEqual(expect.arrayContaining(["google-analytics", "posthog", "plausible", "fathom", "umami", "matomo", "simple-analytics"]));
   });
 });
