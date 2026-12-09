@@ -61,7 +61,7 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
             icon={<CardIcon />}
             title="No revenue yet"
             action={
-              <Link href={`${basePath}/settings`} className="btn btn-primary btn-sm">
+              <Link href={`${basePath}/settings/revenue`} className="btn btn-primary btn-sm">
                 Set up revenue
               </Link>
             }

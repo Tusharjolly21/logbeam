@@ -1,6 +1,5 @@
 import { parseExclusion } from "@logbeam/sites";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { ShieldIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
 import { getCurrentWorkspace } from "@/lib/auth";
@@ -21,13 +20,9 @@ export default async function ExclusionsPage({ params }: { params: Promise<{ sit
   const yourIp = viewerIp(await headers());
 
   return (
-    <div className="max-w-3xl space-y-5">
-      <Link href={`/dashboard/${site.id}/settings`} className="text-sm text-muted hover:text-ink">
-        ← Site settings
-      </Link>
-
+    <>
       <section className="card p-5 sm:p-6">
-        <SectionTitle icon={<ShieldIcon />} tone="green">Excluded traffic</SectionTitle>
+        <SectionTitle icon={<ShieldIcon />}>Excluded traffic</SectionTitle>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           Keep your own visits, your office, a staging host or private pages out of {site.domain}&apos;s reports. Visits that match a rule are dropped before they are stored, so they never count. A new rule applies within a minute and does not change visits already counted.
         </p>
@@ -38,7 +33,7 @@ export default async function ExclusionsPage({ params }: { params: Promise<{ sit
       <p className="px-1 text-xs leading-relaxed text-muted">
         Scripts can manage these rules too, with an access token that can change the site: <code className="text-ink">GET</code> and <code className="text-ink">POST /api/v1/exclusions</code>. Tokens can add rules but never remove them.
       </p>
-    </div>
+    </>
   );
 }
 

@@ -54,3 +54,7 @@ Every signed-in page sits in `components/shell`: a 248px sidebar beside the page
 Each page starts with `PageHeader`: its title on the left and its controls on the right in one row (filter and segments, the date range as one `RangeMenu` dropdown, export, refresh). The date range keeps following you from page to page.
 
 Form controls: never the browser's native select. `Select` (`components/select.tsx`) is a field-styled button with a floating list (check marks, optional icons and hints, arrow keys, type to jump) that posts its value with `name` like a native one. Text fields focus with a soft halo that fades in (`.field`); the global focus outline skips them so they never get a hard double ring.
+
+### Site settings (Dec 9)
+
+Site settings are split into one page per topic under `/dashboard/<siteId>/settings/<path>`, listed in `components/shell/settings-nav.ts` (`SITE_SETTINGS_NAV`). `settings/layout.tsx` draws the title and the settings menu: a grouped column beside the page from `lg`, one sideways row above it on narrow screens. Add a settings page by adding its folder and one entry to that list; a test checks every entry has a page.

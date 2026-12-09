@@ -17,7 +17,7 @@ async function run(form: FormData, action: "enable" | "regenerate" | "disable"):
   const workspace = await getCurrentWorkspace();
   const r = await shareLinks()[action](workspace.id, access.siteId);
   if (!r.ok) return { error: "Site not found." };
-  revalidatePath(`/dashboard/${access.siteId}/settings`);
+  revalidatePath(`/dashboard/${access.siteId}/settings/sharing`);
   return {};
 }
 
@@ -38,7 +38,7 @@ export async function saveShareOptions(prev: ShareOptionsState, form: FormData):
   const workspace = await getCurrentWorkspace();
   const r = await shareLinks().configure(workspace.id, access.siteId, { cards: form.getAll("cards"), embed: form.get("embed") === "on" });
   if (!r.ok) return { error: r.error === "no_cards" ? "Keep at least one card on the page." : "Turn the public link on first." };
-  revalidatePath(`/dashboard/${access.siteId}/settings`);
+  revalidatePath(`/dashboard/${access.siteId}/settings/sharing`);
   return { saved: (prev.saved ?? 0) + 1 };
 }
 
@@ -56,6 +56,6 @@ export async function saveSharePassword(prev: ShareOptionsState, form: FormData)
   }
   const r = await shareLinks().configure(workspace.id, access.siteId, { passwordHash });
   if (!r.ok) return { error: "Turn the public link on first." };
-  revalidatePath(`/dashboard/${access.siteId}/settings`);
+  revalidatePath(`/dashboard/${access.siteId}/settings/sharing`);
   return { saved: (prev.saved ?? 0) + 1 };
 }

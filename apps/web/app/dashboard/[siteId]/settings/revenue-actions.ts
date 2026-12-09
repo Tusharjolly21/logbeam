@@ -18,7 +18,7 @@ export async function rotateRevenueKey(_prev: RevenueKeyState, form: FormData): 
   const workspace = await getCurrentWorkspace();
   const r = await revenueKeys().rotate(workspace.id, access.siteId);
   if (!r.ok) return { error: "Site not found." };
-  revalidatePath(`/dashboard/${access.siteId}/settings`);
+  revalidatePath(`/dashboard/${access.siteId}/settings/revenue`);
   return { key: r.value.key };
 }
 
@@ -28,6 +28,6 @@ export async function revokeRevenueKey(_prev: RevenueKeyState, form: FormData): 
   const workspace = await getCurrentWorkspace();
   const r = await revenueKeys().revoke(workspace.id, access.siteId);
   if (!r.ok) return { error: "Site not found." };
-  revalidatePath(`/dashboard/${access.siteId}/settings`);
+  revalidatePath(`/dashboard/${access.siteId}/settings/revenue`);
   return { revoked: true };
 }

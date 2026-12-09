@@ -57,7 +57,7 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
             icon={<SparkleIcon />}
             title="No AI crawler visits yet"
             action={
-              <Link href={`${basePath}/settings#crawlers`} className="btn btn-primary btn-sm">
+              <Link href={`${basePath}/settings/crawlers`} className="btn btn-primary btn-sm">
                 Set up crawler tracking
               </Link>
             }
