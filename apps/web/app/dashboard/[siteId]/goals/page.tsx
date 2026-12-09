@@ -61,6 +61,7 @@ export default async function GoalsPage({ params, searchParams }: { params: Prom
                   icon={<FlagIcon />}
                   title="No goals yet"
                   prompt={eventsSetup(site).prompt}
+                  moreHref={eventsSetup(site).everythingHref}
                   promptHint="It finds your key actions, like sign-ups and checkouts, and tracks each one."
                   byHand={
                     <>

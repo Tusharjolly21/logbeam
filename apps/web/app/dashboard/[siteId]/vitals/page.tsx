@@ -109,6 +109,7 @@ export default async function VitalsPage({ params, searchParams }: { params: Pro
             icon={<BoltIcon />}
             title="No web vitals in this period"
             prompt={vitals.prompt}
+            moreHref={vitals.everythingHref}
             promptHint="It adds one small script next to LogBeam's. Under 1 KB, never counted toward your plan."
             byHand={<CodeBlock label="Next to your LogBeam script tag" text={vitals.tag} />}
           >

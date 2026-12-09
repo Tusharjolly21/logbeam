@@ -3,31 +3,29 @@
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
-import { ArrowDownIcon, ArrowRightIcon, BoltIcon, CheckIcon, ChevronDownIcon, CodeIcon, CopyIcon, EyeIcon, PulseIcon, TerminalIcon } from "@/components/icons";
-import { Switch } from "@/components/switch";
-import { addonTag, agentInstallPrompt, INSTALL_ADDONS, type InstallAddon } from "@/lib/install/agent-prompt";
+import { ArrowRightIcon, ChevronDownIcon, CodeIcon, CopyIcon, EyeIcon, PulseIcon, TerminalIcon } from "@/components/icons";
+import { addonTag, INSTALL_ADDONS, type InstallAddon } from "@/lib/install/agent-prompt";
+import { chosen, initialSelection, type SetupFeature, type SetupPromptContext, type SetupSelection, setupPrompt } from "@/lib/install/setup-prompt";
 import { installView, type InstallView } from "@/lib/install-status/status";
 import type { InstallStatus } from "@/lib/install-status/types";
 import { CopyPrompt } from "./copy-prompt";
 import { AgentStack, LivePill, Reveal, Step } from "./parts";
+import { SetupPicker, selectionSummary } from "./setup-picker";
 import { useInstallStatus } from "./use-install-status";
-
-const ADDON_INFO: Record<InstallAddon, { title: string; hint: string; icon: ReactNode }> = {
-  vitals: { title: "Web vitals", hint: "Page speed for real visitors.", icon: <BoltIcon width={16} height={16} /> },
-  scroll: { title: "Scroll depth", hint: "How far down each page people read.", icon: <ArrowDownIcon width={16} height={16} /> },
-};
 
 export interface InstallStepsProps {
   domain: string;
-  /** The whole prompt, as copied. */
-  prompt: string;
+  /** The whole prompt, as copied: null while nothing is picked. */
+  prompt: string | null;
+  /** Under "Copy the setup prompt": what the prompt covers. */
+  promptHint: string;
   /** The tags to paste by hand: the tracking tag, then the chosen add-ons. */
   tags: string;
   publicKey: string;
   modeLabel: string;
   view: InstallView;
-  addons: Record<InstallAddon, boolean>;
-  onAddon: (addon: InstallAddon, on: boolean) => void;
+  /** "What the prompt sets up", shown under the steps on the full page. */
+  picker?: ReactNode;
   /** Only the three steps, with a link to the full setup page (`moreHref`) for add-ons and adding it by hand. */
   compact?: boolean;
   moreHref?: string;
@@ -37,9 +35,9 @@ export interface InstallStepsProps {
 
 /**
  * The Install section: copy a ready prompt, paste it into a coding agent, open the site and watch the live check turn
- * green. Add-ons are switches that change the prompt; the raw tags and key sit behind "Add it by hand instead".
+ * green. The picker below chooses what that one prompt sets up; the raw tags and key sit behind "Add it by hand instead".
  */
-export function InstallSteps({ domain, prompt, tags, publicKey, modeLabel, view, addons, onAddon, compact = false, moreHref, doneHref }: InstallStepsProps) {
+export function InstallSteps({ domain, prompt, promptHint, tags, publicKey, modeLabel, view, picker, compact = false, moreHref, doneHref }: InstallStepsProps) {
   const [preview, setPreview] = useState(false);
   const [byHand, setByHand] = useState(false);
   const live = view.tone === "good";
@@ -47,10 +45,11 @@ export function InstallSteps({ domain, prompt, tags, publicKey, modeLabel, view,
     <div className="mt-4 space-y-5">
       <div className="tray">
         <ol className="tray-body" aria-label="Install steps">
-          <Step n={1} icon={<CopyIcon width={16} height={16} />} title="Copy the setup prompt" hint="It has your key and says where the script goes for your framework.">
+          <Step n={1} icon={<CopyIcon width={16} height={16} />} title="Copy the setup prompt" hint={promptHint}>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
+                disabled={!prompt}
                 onClick={() => setPreview((v) => !v)}
                 aria-expanded={preview}
                 aria-controls="install-prompt"
@@ -60,10 +59,10 @@ export function InstallSteps({ domain, prompt, tags, publicKey, modeLabel, view,
               >
                 <EyeIcon width={15} height={15} />
               </button>
-              <CopyPrompt text={prompt} />
+              <CopyPrompt text={prompt ?? ""} disabled={!prompt} />
             </div>
           </Step>
-          <Reveal open={preview}>
+          <Reveal open={preview && Boolean(prompt)}>
             <div id="install-prompt" className="border-b border-line bg-[var(--surface-2)] px-4 py-3">
               <pre className="max-h-72 overflow-auto whitespace-pre-wrap text-[0.76rem] leading-relaxed text-muted [overflow-wrap:anywhere]">
                 <code className="font-mono">{prompt}</code>
@@ -91,34 +90,14 @@ export function InstallSteps({ domain, prompt, tags, publicKey, modeLabel, view,
       {compact ? (
         moreHref && (
           <Link href={moreHref} className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-ink">
-            Web vitals, scroll depth, or adding it by hand
+            Set up more in the same prompt, or add it by hand
             <ArrowRightIcon width={14} height={14} />
           </Link>
         )
       ) : (
         <>
 
-          <div>
-            <h3 className="text-sm font-medium">
-              Also measure <span className="font-normal text-muted">· added to the prompt, never counted toward your plan</span>
-            </h3>
-            <div className="tray mt-2">
-              <div className="tray-body divide-y divide-[var(--border)]">
-                {INSTALL_ADDONS.map((a) => (
-                  <div key={a} className="flex items-center gap-3.5 px-4 py-3">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-line bg-[var(--surface-2)] text-ink" aria-hidden>
-                      {ADDON_INFO[a].icon}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm">{ADDON_INFO[a].title}</p>
-                      <p className="text-xs text-muted">{ADDON_INFO[a].hint}</p>
-                    </div>
-                    <Switch checked={addons[a]} onChange={(on) => onAddon(a, on)} label={ADDON_INFO[a].title} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+          {picker}
 
           <div>
             <button type="button" aria-expanded={byHand} aria-controls="install-by-hand" onClick={() => setByHand((o) => !o)} className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-ink">
@@ -164,45 +143,34 @@ export interface InstallPanelProps {
   publicKey: string;
   modeLabel: string;
   addonSrc: Record<InstallAddon, string>;
-  /** The public install guides, named at the end of the prompt. */
-  docsUrl: string;
-  /** Origins a Content Security Policy must allow, and origins events are accepted from: both named in the prompt. */
-  hosts: { script: string; events: string };
-  origins: readonly string[];
   initialStatus: InstallStatus | null;
+  /** Whether the site keeps visitor ids, which People and Revenue need. */
+  productMode: boolean;
+  /** Everything the prompt names: hosts, origins, endpoints and settings links. */
+  setup: SetupPromptContext;
+  /** Picked when the page opens, from a feature page's "set up more" link. The script is added while it isn't live. */
+  initialFeatures?: readonly SetupFeature[];
   compact?: boolean;
   moreHref?: string;
   doneHref?: string;
 }
 
-/** The Install section with its state: chosen add-ons, the prompt they make, and the live first-event check. */
-export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, addonSrc, docsUrl, hosts, origins, initialStatus, compact, moreHref, doneHref }: InstallPanelProps) {
-  const [addons, setAddons] = useState<Record<InstallAddon, boolean>>({ vitals: false, scroll: false });
-  const { vitals, scroll } = addons;
-  const prompt = useMemo(
-    () =>
-      agentInstallPrompt({
-        domain,
-        snippet,
-        addons: INSTALL_ADDONS.filter((a) => ({ vitals, scroll })[a]).map((name) => ({ name, src: addonSrc[name] })),
-        docsUrl,
-        hosts,
-        origins,
-      }),
-    [domain, snippet, docsUrl, hosts, origins, addonSrc, vitals, scroll],
-  );
-  const tags = [snippet, ...INSTALL_ADDONS.filter((a) => addons[a]).map((a) => addonTag(addonSrc[a]))].join("\n");
+/** The Install section with its state: what the prompt sets up, the prompt it makes, and the live first-event check. */
+export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, addonSrc, initialStatus, productMode, setup, initialFeatures = [], compact, moreHref, doneHref }: InstallPanelProps) {
+  const [selection, setSelection] = useState<SetupSelection>(() => initialSelection(compact ? [] : initialFeatures, installView(initialStatus, domain).tone === "good"));
+  const prompt = useMemo(() => setupPrompt(selection, setup), [selection, setup]);
+  const tags = [snippet, ...INSTALL_ADDONS.filter((a) => selection[a]).map((a) => addonTag(addonSrc[a]))].join("\n");
   const status = useInstallStatus(siteId, initialStatus);
   return (
     <InstallSteps
       domain={domain}
       prompt={prompt}
+      promptHint={selectionSummary(chosen(selection))}
       tags={tags}
       publicKey={publicKey}
       modeLabel={modeLabel}
       view={installView(status, domain)}
-      addons={addons}
-      onAddon={(a, on) => setAddons((s) => ({ ...s, [a]: on }))}
+      picker={<SetupPicker siteId={siteId} selection={selection} onChange={setSelection} productMode={productMode} prompt={prompt} />}
       compact={compact}
       moreHref={moreHref}
       doneHref={doneHref}

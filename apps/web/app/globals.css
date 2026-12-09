@@ -171,11 +171,11 @@ body {
 }
 
 /*
- * Keyboard focus: a soft accent outline. Text fields (.field) and sidebar rows (.nav-item) are left
- * out on purpose: they draw their own halo, and an outline on top of it made a hard double ring.
+ * Keyboard focus: a soft accent outline. Text fields (.field), sidebar rows (.nav-item) and picker rows
+ * (.picker-row) are left out on purpose: they draw their own halo, and an outline on top of it made a hard double ring.
  * This rule is unlayered, so it beats any layered `outline: none`: exclude here, don't override.
  */
-:focus-visible:not(.field, .nav-item) {
+:focus-visible:not(.field, .nav-item, .picker-row) {
   outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
   outline-offset: 2px;
   border-radius: 0.5rem;
@@ -637,6 +637,16 @@ html[data-focus-source="pointer"] :focus-visible:not(.field) {
   }
   html:not([data-focus-source="pointer"]) .nav-item:focus-visible::after {
     opacity: 1;
+  }
+  /* A full-width row to tick in a tray (the setup picker): keyboard focus is a soft inner halo, never an outline. */
+  .picker-row {
+    outline: none;
+  }
+  html:not([data-focus-source="pointer"]) .picker-row:focus-visible {
+    background: var(--surface-2);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),
+      inset 0 0 0 3.5px color-mix(in srgb, var(--accent) 10%, transparent);
   }
   /* Site settings: a row that scrolls sideways on narrow screens, a grouped column beside the page from lg. */
   .settings-layout {

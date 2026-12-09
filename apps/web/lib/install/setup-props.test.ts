@@ -29,4 +29,12 @@ describe("setup props", () => {
     expect(v.tag).toBe('<script defer src="https://cdn.example.com/lb/vitals.js"></script>');
     expect(v.prompt).toContain(v.tag);
   });
+
+  it("each link to Install settings with that feature ticked, to set it up with others", () => {
+    expect(identifySetup(site, env).everythingHref).toBe("/dashboard/s1/settings/install?with=identify#setup-everything");
+    expect(eventsSetup(site, env).everythingHref).toContain("?with=events");
+    expect(revenueSetup(site, env).everythingHref).toContain("?with=revenue");
+    expect(crawlersSetup(site, env).everythingHref).toContain("?with=crawlers");
+    expect(vitalsSetup(site, env).everythingHref).toContain("?with=vitals");
+  });
 });

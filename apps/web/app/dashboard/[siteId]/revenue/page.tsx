@@ -68,6 +68,7 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
             icon={<CardIcon />}
             title="No revenue yet"
             prompt={revenue.prompt}
+            moreHref={revenue.everythingHref}
             promptHint="It finds how your site takes payments: Stripe, Dodo, Polar or your own checkout."
             turnOn={site.mode === "product" ? null : { siteId: site.id, canEdit: workspace.role !== "viewer" }}
             finish={{ title: "Finish in LogBeam", hint: "Connect your payment provider, or create a revenue key. Your agent says which.", href: revenue.settingsPath ?? "", label: "Open settings" }}
