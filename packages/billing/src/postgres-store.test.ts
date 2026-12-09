@@ -7,6 +7,18 @@ import type { Subscription } from "./subscription";
 // Runs against a real Postgres when TEST_DATABASE_URL is set (CI does); skipped otherwise.
 const url = process.env.TEST_DATABASE_URL;
 const sql = (f: string) => readFileSync(new URL(`../../../db/postgres/${f}`, import.meta.url), "utf8");
+
+/**
+ * 023 adds its check constraint only if no constraint of that name exists, and pg_constraint spans every schema.
+ * Production has one schema, but here another suite's schema in the same database may already hold the name, and
+ * this schema would be left without the check. So the lookup is narrowed to this suite's schema.
+ */
+function subscriptionChangesInThisSchema(): string {
+  const file = sql("023_subscription_changes.sql");
+  const lookup = "FROM pg_constraint WHERE conname = 'subscriptions_scheduled_change_check'";
+  if (!file.includes(lookup)) throw new Error("023_subscription_changes.sql changed: update this test's setup");
+  return file.replace(lookup, "FROM pg_constraint WHERE connamespace = current_schema()::regnamespace AND conname = 'subscriptions_scheduled_change_check'");
+}
 const SCHEMA = "billing_test";
 const T0 = new Date("2026-12-04T10:00:00Z");
 
@@ -27,7 +39,7 @@ describe.skipIf(!url)("postgres billing store", () => {
     pool = new Pool({ connectionString: url, options: `-c search_path=${SCHEMA}` });
     await pool.query(sql("001_auth.sql"));
     await pool.query(sql("003_billing.sql"));
-    await pool.query(sql("023_subscription_changes.sql"));
+    await pool.query(subscriptionChangesInThisSchema());
   });
   beforeEach(async () => {
     await pool.query("TRUNCATE billing_events, subscriptions, workspaces CASCADE");
