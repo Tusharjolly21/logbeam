@@ -2,7 +2,7 @@ import { DEFAULT_CATALOG, createFixedUsage, sign, type BillingStatus, type Subsc
 import { describe, expect, it } from "vitest";
 import { canManageBilling, changeOutcome, changeOutcomeMessage, checkoutErrorMessage, parseCheckoutForm } from "./billing-actions-core";
 import { appUrl, createBillingFromEnv, dodoConfigFromEnv, statsUsage, webhookResponse } from "./billing-core";
-import { billingNotice, canChangeInPlace, daysLeft, formatPrice, parseInterval, planCards, upcomingChange, usagePercent } from "./billing-view";
+import { billingNotice, billingPageNotice, canChangeInPlace, choosingFirstPlan, daysLeft, formatPrice, parseInterval, planCards, planHeadline, suggestedPlanId, trialTerms, upcomingChange, usagePercent } from "./billing-view";
 import { MemoryStats } from "./stats/memory";
 
 const NOW = new Date("2026-12-04T10:00:00Z");
@@ -200,7 +200,21 @@ describe("plan cards and formatting", () => {
   });
   it("starts the free trial from checkout while the workspace still has it", () => {
     const cards = planCards(DEFAULT_CATALOG, "year", status({ source: "none", sub: null, trialOfferDays: 14 }), NOW);
-    expect(cards[0]).toMatchObject({ action: "checkout", cta: "Start 14-day free trial", hint: "Card needed. $0 today, then $90/yr from Dec 18, 2026." });
+    // The trial's terms are said once above the plans (trialTerms), not under every button.
+    expect(cards[0]).toMatchObject({ action: "checkout", cta: "Start free trial", hint: null });
+    expect(trialTerms(status({ source: "none", sub: null, trialOfferDays: 14 }), NOW)).toEqual({ days: 14, firstCharge: "Dec 18, 2026" });
+    expect(trialTerms(status({ source: "none", sub: { status: "expired" } }), NOW)).toBeNull();
+  });
+  it("suggests the smallest plan that fits this month's pace, only to a workspace picking its first plan", () => {
+    const fresh = (used: number) => status({ source: "none", sub: null, used, trialOfferDays: 14 });
+    // Dec 4, 10:00: 3.4 of 31 days gone. 40K so far is ~360K by month end, past the 300K plan.
+    expect(suggestedPlanId(DEFAULT_CATALOG, fresh(206), NOW)).toBe("300k");
+    expect(suggestedPlanId(DEFAULT_CATALOG, fresh(40_000), NOW)).toBe("1m");
+    expect(suggestedPlanId(DEFAULT_CATALOG, fresh(900_000_000), NOW)).toBe("20m");
+    // A busy first hour counts as three days of traffic (~260K a month), not as 744 hours of it (18.6M).
+    expect(suggestedPlanId(DEFAULT_CATALOG, fresh(25_000), new Date("2026-12-01T01:00:00Z"))).toBe("300k");
+    expect(planCards(DEFAULT_CATALOG, "month", fresh(206), NOW).filter((c) => c.suggested).map((c) => c.plan.id)).toEqual(["300k"]);
+    expect(planCards(DEFAULT_CATALOG, "month", status(), NOW).some((c) => c.suggested)).toBe(false);
   });
   it("switches plans during a card trial now, without a charge, and marks the trial's plan", () => {
     const cards = planCards(DEFAULT_CATALOG, "month", cardTrial(10), NOW);
@@ -229,7 +243,40 @@ describe("plan cards and formatting", () => {
     expect(formatPrice(750)).toBe("$7.50");
     expect(daysLeft(new Date(NOW.getTime() + 1), NOW)).toBe(1);
     expect(daysLeft(new Date(NOW.getTime() - DAY), NOW)).toBe(0);
-    expect([usagePercent(50, 100), usagePercent(500, 100), usagePercent(0, 0)]).toEqual([50, 120, 100]);
+    // The meter's track is the plan: it fills at 100% and never reads as full against a zero limit.
+    expect([usagePercent(50, 100), usagePercent(999, 1000), usagePercent(500, 100), usagePercent(206, 0)]).toEqual([50, 99, 100, 0]);
     expect([parseInterval("year"), parseInterval("nope"), parseInterval(undefined)]).toEqual(["year", "month", "month"]);
+  });
+});
+
+describe("Current plan headline", () => {
+  it("shows a workspace without a plan a count and one next step, not a meter or an alarm", () => {
+    const fresh = status({ source: "none", sub: null, used: 206, trialOfferDays: 14 });
+    expect(choosingFirstPlan(fresh)).toBe(true);
+    expect(planHeadline(fresh, NOW)).toEqual({ title: "No plan yet", detail: "Choose a plan below to get started." });
+    // The trial pitch lives above the plans; the card doesn't repeat it as a notice.
+    expect(billingPageNotice(fresh, NOW)).toBeNull();
+    expect(billingNotice(fresh, NOW)?.title).toBe("Start your 14-day free trial");
+  });
+  it("explains a lapsed plan with the notice, not a second line", () => {
+    const ended = status({ source: "none", sub: { status: "trialing", provider: null }, trialOfferDays: 14 });
+    expect(choosingFirstPlan(ended)).toBe(false);
+    expect(planHeadline(ended, NOW)).toEqual({ title: "No active plan", detail: null });
+    expect(billingPageNotice(ended, NOW)).toMatchObject({ tone: "critical", title: "Your free trial has ended" });
+  });
+  it("names the plan, its price and what happens next", () => {
+    expect(planHeadline(status(), NOW)).toEqual({ title: "1M events / month", detail: "$15/mo, billed monthly. Renews Jan 4, 2027." });
+    expect(planHeadline(status({ sub: { cancelAtPeriodEnd: true } }), NOW).detail).toBe("Active until Jan 4, 2027, then it ends.");
+    expect(planHeadline(cardTrial(10), NOW).detail).toBe("Free trial, 10 days left. Then $15/mo, first charged Dec 14, 2026.");
+    expect(planHeadline(cardTrial(10, { cancelAtPeriodEnd: true }), NOW).detail).toBe("Free trial, ends Dec 14, 2026. Cancelled, so your card won't be charged.");
+    expect(planHeadline(status({ sub: { provider: "logbeam", providerSubscriptionId: "comp_w1", providerCustomerId: null } }), NOW).detail).toBe(
+      "Free from LogBeam. Nothing to pay, and it doesn't expire.",
+    );
+  });
+  it("keeps only notices that need action inside the card", () => {
+    expect(billingPageNotice(status({ used: 850_000 }), NOW)).toBeNull();
+    expect(billingPageNotice(status({ sub: { cancelAtPeriodEnd: true } }), NOW)).toBeNull();
+    expect(billingPageNotice(status({ used: 1_050_000 }), NOW)?.tone).toBe("warning");
+    expect(billingPageNotice(status({ sub: { status: "past_due" } }), NOW)?.tone).toBe("warning");
   });
 });
