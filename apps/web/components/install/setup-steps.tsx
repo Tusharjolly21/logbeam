@@ -68,7 +68,9 @@ function TurnOnStep({
       title="Remember returning visitors"
       hint={
         error ??
-        "Keeps an anonymous id in each visitor's browser, so their visits join up once they sign in."
+        (done
+          ? 'On. Your tag now needs data-mode="product": the prompt below adds it. Until then visits are still counted, just not joined up.'
+          : "Keeps an anonymous id in each visitor's browser, so their visits join up once they sign in.")
       }
     >
       {done ? (

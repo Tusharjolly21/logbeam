@@ -10,7 +10,7 @@ import {
   type RejectedEvent,
   type RevenueEventType,
 } from "@logbeam/shared";
-import type { ExclusionMatcher } from "@logbeam/sites";
+import { cleanOrigin, type ExclusionMatcher, type SiteSignal } from "@logbeam/sites";
 import { handleRevenue } from "./revenue";
 import { handleServerEvents } from "./server-events";
 import { handleWebhook, isWebhookPath } from "./webhooks";
@@ -80,6 +80,11 @@ export interface CollectorDeps {
    */
   allowCollection?(siteId: string): boolean | Promise<boolean>;
   /**
+   * Optional: notes what happened to a known site's events (refusals, Product mode tags without ids), so its owner
+   * hears about a tag that stopped counting. Must never throw or be slow (packages/sites createSignalRecorder).
+   */
+  signal?(siteId: string, signal: SiteSignal, detail?: string): Promise<void>;
+  /**
    * Told about events left out of an accepted batch (invalid, or from another origin), so a site whose tag
    * sends something wrong shows up in the logs instead of quietly missing data. Never given the ip.
    */
@@ -129,7 +134,18 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   }
   if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
   if (!site) return json(401, { error: "unknown_project_key" });
-  if (!originAllowed) return json(403, { error: "origin_not_allowed" }, cors(origin, false));
+  const known = site;
+  // A refusal the owner can fix (and must hear about): recorded for the site, then answered.
+  const refuse = async (status: number, error: SiteSignal, extra: Record<string, unknown>, h: Record<string, string>, signal: SiteSignal = error) => {
+    await deps.signal?.(known.id, signal);
+    return json(status, { error, ...extra }, h);
+  };
+  if (!originAllowed) {
+    // Only a browser page names a real origin; a request without one is not the owner's tag, so it is not noted.
+    const refused = cleanOrigin(origin);
+    if (refused) await deps.signal?.(known.id, "origin_not_allowed", refused);
+    return json(403, { error: "origin_not_allowed" }, cors(origin, false));
+  }
 
   const headers = cors(origin, true);
   const ua = request.headers.get("user-agent") ?? "";
@@ -151,21 +167,24 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   }
 
   const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) return json(413, { error: "payload_too_large" }, headers);
+  if (text.length > MAX_BODY_BYTES) return refuse(413, "payload_too_large", {}, headers);
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return json(400, { error: "invalid_json" }, headers);
+    return refuse(400, "invalid_json", {}, headers);
   }
   const batch = partitionBatch(parsed);
-  if (!batch.ok) return json(400, { error: "invalid_batch", detail: batch.error }, headers);
+  if (!batch.ok) return refuse(400, "invalid_batch", { detail: batch.error }, headers);
   const rejected = [...batch.value.rejected];
 
   const now = (deps.now ?? (() => new Date()))();
 
   const device = parseUserAgent(ua);
   const rows: EventRow[] = [];
+  // Product mode: whether this tag sends visitor ids, so the owner can be told when it still needs data-mode="product".
+  let withIds = 0;
+  let withoutIds = 0;
   for (const { index, event: e } of batch.value.events) {
     const clean = sanitizeUrl(e.url);
     // The event must belong to the origin that sent it. Another origin's event is left out, never stored.
@@ -186,6 +205,10 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
     if (isSpamReferrer(referrerHost)) continue;
     // One name per source ("www.google.co.in" -> "google.com", Android app ids -> their site).
     const referrer = canonicalReferrerHost(referrerHost);
+    if (site.mode === "product") {
+      if (e.anonymous_id) withIds++;
+      else withoutIds++;
+    }
     const visitor = clientIds ? e.anonymous_id! : await privateVisitorId(deps.hashSecret, site.id, ip, ua, now, site.timezone);
     rows.push({
       event_id: e.event_id,
@@ -209,12 +232,19 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
     });
   }
 
+  if (withoutIds > 0) await deps.signal?.(site.id, "ids_missing");
+  else if (withIds > 0) await deps.signal?.(site.id, "ids_present");
+
   // In the order the site sent them, so the reasons read alongside the batch.
   const reasons = rejected.sort((a, b) => a.index - b.index);
   if (reasons.length > 0) deps.onRejected?.(site.id, reasons);
   const receipt = (accepted: number) => ({ accepted, receipt_version: 1, ...(reasons.length ? { rejected: reasons } : {}) });
   // Every event was refused: nothing to keep, and the sender should hear why.
-  if (reasons.length === batch.value.events.length + batch.value.rejected.length) return json(400, { error: "invalid_batch", detail: reasons[0]?.error ?? "no valid events", rejected: reasons }, headers);
+  // Only this counts as a refusal for site health: a batch that still keeps some events is not losing the site's visits.
+  if (reasons.length === batch.value.events.length + batch.value.rejected.length) {
+    const signal: SiteSignal = reasons.length > 0 && reasons.every((r) => r.error === "url_origin_mismatch") ? "url_origin_mismatch" : "invalid_batch";
+    return refuse(400, "invalid_batch", { detail: reasons[0]?.error ?? "no valid events", rejected: reasons }, headers, signal);
+  }
 
   if (rows.length === 0) return json(202, receipt(0), headers);
   try {

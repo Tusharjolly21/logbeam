@@ -26,6 +26,22 @@ describe("cron Worker", () => {
     expect(calls[0]!.headers.get("authorization")).toBe("Bearer s3cret");
   });
 
+  it("runs every job of a shared schedule, even after one fails, then fails the run", async () => {
+    const calls: string[] = [];
+    const e: CronEnv = {
+      CRON_SECRET: "s3cret",
+      WEB: {
+        fetch: async (req) => {
+          const path = new URL(req.url).pathname;
+          calls.push(path);
+          return new Response("{}", { status: path.endsWith("traffic-alerts") ? 500 : 200 });
+        },
+      },
+    };
+    await expect(worker.scheduled({ cron: "*/10 * * * *" }, e)).rejects.toThrow(/traffic-alerts answered 500/);
+    expect(calls).toEqual(["/api/cron/traffic-alerts", "/api/cron/site-health"]);
+  });
+
   it("fails the run when the route fails, so Cloudflare shows it", async () => {
     await expect(runJob("/api/cron/usage-alerts", env(500).e)).rejects.toThrow(/answered 500/);
     await expect(runJob("/api/cron/usage-alerts", env(200, "").e)).rejects.toThrow(/CRON_SECRET/);
