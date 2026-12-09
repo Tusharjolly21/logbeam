@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { WorkspaceShell } from "@/components/app-header";
 import { ErrorPanel, Notice } from "@/components/card";
 import { EyeIcon, PeopleIcon } from "@/components/icons";
-import { Kpi } from "@/components/kpi";
+import { Kpi, KpiStrip } from "@/components/kpi";
 import { RangeMenu } from "@/components/range-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import { RefreshButton } from "@/components/refresh-button";
@@ -74,10 +74,10 @@ export default async function AllSitesPage({ searchParams }: { searchParams: Sea
           <ErrorPanel>{error}</ErrorPanel>
         ) : (
           <>
-            <section aria-label="All websites together" className="mb-6 grid grid-cols-2 gap-3 sm:max-w-md">
+            <KpiStrip standalone columns={2} className="mb-6 sm:max-w-md">
               <Kpi label="Visitors" icon={<PeopleIcon />} value={formatCount(view.totals.visitors)} change={view.totals.visitorsChange} hint="Unique visitors of every site added up." />
               <Kpi label="Pageviews" icon={<EyeIcon />} value={formatCount(view.totals.pageviews)} change={view.totals.pageviewsChange} hint="Page views of every site added up." />
-            </section>
+            </KpiStrip>
             {view.totals.counted < list.length && (
               <div className="mb-4">
                 <Notice tone="warning" title="Some sites could not be loaded.">

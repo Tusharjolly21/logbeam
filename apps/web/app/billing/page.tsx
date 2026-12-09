@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { PageTitle, WorkspaceShell } from "@/components/app-header";
+import { WorkspaceShell } from "@/components/app-header";
+import { PageHeader } from "@/components/shell/page-header";
 import { Notice } from "@/components/card";
 import { BoltIcon, CardIcon, CheckIcon, LayersIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
@@ -46,7 +47,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
   return (
     <>
       <WorkspaceShell email={user.email} width="max-w-5xl">
-        <PageTitle title="Billing" icon={<CardIcon />} />
+        <PageHeader title="Billing" />
         {!status ? (
           <p className="card p-8 text-center text-sm text-muted">This is a self-hosted LogBeam. There are no plans or event limits.</p>
         ) : (
@@ -83,7 +84,7 @@ function CurrentPlan({ status, now, canManage }: { status: BillingStatus; now: D
   const barColor = usage.level === "blocked" ? "var(--critical)" : usage.level === "over" ? "var(--warning)" : "var(--accent)";
   return (
     <section className="card p-5 sm:p-6">
-      <SectionTitle icon={<CardIcon />} tone="accent">Current plan</SectionTitle>
+      <SectionTitle icon={<CardIcon />}>Current plan</SectionTitle>
       <p className="mt-1 text-sm text-muted">{planSummary(status, now)}</p>
       {upcoming && <p className="mt-1 text-sm">{upcoming}</p>}
       <div className="mt-6 flex items-baseline justify-between gap-3">
@@ -181,7 +182,7 @@ function Plans({ status, interval, canBuy }: { status: BillingStatus; interval: 
               {c.plan.name} events / month
             </h3>
             <p className="mt-3">
-              <span className="tabular font-display text-[2rem] font-semibold leading-none tracking-tight">{c.price}</span>
+              <span className="tabular text-[1.75rem] font-medium leading-none tracking-[-0.02em]">{c.price}</span>
               <span className="ml-1 text-sm text-muted">{c.per}</span>
             </p>
             {c.note && <p className="mt-1 text-xs text-muted">{c.note}</p>}

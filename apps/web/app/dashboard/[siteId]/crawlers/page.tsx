@@ -3,7 +3,7 @@ import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { CrawlerChart } from "@/components/crawler-chart";
 import { CrawlerTable } from "@/components/crawler-table";
 import { BotIcon, FileIcon, LayersIcon, PulseIcon, SparkleIcon } from "@/components/icons";
-import { Kpi } from "@/components/kpi";
+import { Kpi, KpiStrip } from "@/components/kpi";
 import { ParamPicker } from "@/components/param-picker";
 import { RangeMenu } from "@/components/range-menu";
 import { PageHeader } from "@/components/shell/page-header";
@@ -67,7 +67,7 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
         </div>
       ) : (
         <div className="space-y-5">
-          <div className="grid grid-cols-1 gap-3 [&>*]:min-w-0 sm:grid-cols-3">
+          <KpiStrip standalone stack columns={3}>
             <Kpi
               label="Requests"
               icon={<PulseIcon />}
@@ -77,7 +77,7 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
             />
             <Kpi label="Pages crawled" icon={<FileIcon />} hint="Different pages (host and path) that a crawler asked for." value={formatCount(report.pages)} change={null} />
             <Kpi label="AI providers" icon={<LayersIcon />} hint="Different companies whose crawlers came by." value={formatCount(report.providers)} change={null} />
-          </div>
+          </KpiStrip>
           <Card title="Crawler activity" icon={<BotIcon />} tone="orange">
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <Segmented

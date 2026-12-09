@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { IconTile } from "./icon-tile";
 import { AppShell } from "./shell/app-shell";
 import { WorkspaceNav } from "./shell/workspace-nav";
 import { Skeleton } from "./skeleton";
@@ -13,19 +12,6 @@ export async function WorkspaceShell({ email, width, children }: { email: string
     <AppShell email={email} site={null} nav={<WorkspaceNav />}>
       {width ? <div className={`${width} mx-auto`}>{children}</div> : children}
     </AppShell>
-  );
-}
-
-/** Title block for pages that are not a site section (billing, AI access, add a site). */
-export function PageTitle({ title, icon, children }: { title: string; /** A line icon on a quiet tile before the title. */ icon?: ReactNode; children?: ReactNode }) {
-  return (
-    <div className="mb-6">
-      <h1 className="flex items-center gap-3 text-[1.375rem] font-semibold leading-tight tracking-[-0.02em]">
-        {icon && <IconTile size="md">{icon}</IconTile>}
-        {title}
-      </h1>
-      {children && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">{children}</p>}
-    </div>
   );
 }
 

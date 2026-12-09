@@ -142,7 +142,7 @@ export function LiveView({
             </div>
             <p className="mt-3 flex flex-wrap items-baseline gap-x-3">
               <span
-                className="tabular font-display text-[3.5rem] font-semibold leading-none tracking-tight"
+                className="tabular text-[2.75rem] font-medium leading-none tracking-[-0.03em]"
                 aria-live="polite"
               >
                 {snap ? formatCount(snap.visitors) : "–"}
