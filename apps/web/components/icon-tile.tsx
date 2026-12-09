@@ -8,18 +8,16 @@ const SIZE = {
 } as const;
 
 /**
- * A line icon on a small rounded tile: the quiet grey tile and muted icon by default, or tinted
- * with one of the panel tones. Leads list rows, feature cards and settings, so a row is
+ * A line icon on a small rounded tile. Leads list rows, feature cards and settings, so a row is
  * recognisable before it is read. Decorative: always next to its text.
+ *
+ * Monochrome on purpose (Dec 9 redesign): every tile is the same quiet grey with an ink icon, so
+ * pages read calm instead of a rainbow of tints. `tone` is accepted for older call sites and
+ * ignored; colour is kept for data (charts, deltas) and brand logos.
  */
-export function IconTile({ children, tone, size = "md", className = "" }: { children: ReactNode; tone?: Tone | "accent"; size?: keyof typeof SIZE; className?: string }) {
-  const color = tone === "accent" ? "var(--accent)" : tone ? `var(--tone-${tone})` : undefined;
+export function IconTile({ children, size = "md", className = "" }: { children: ReactNode; /** Ignored: tiles are monochrome. */ tone?: Tone | "accent"; size?: keyof typeof SIZE; className?: string }) {
   return (
-    <span
-      aria-hidden
-      className={`flex shrink-0 items-center justify-center border border-line ${color ? "" : "bg-surface-2 text-muted"} ${SIZE[size]} ${className}`}
-      style={color ? { color, background: `color-mix(in srgb, ${color} 11%, var(--surface-1))`, borderColor: `color-mix(in srgb, ${color} 18%, var(--border))` } : undefined}
-    >
+    <span aria-hidden className={`icon-tile flex shrink-0 items-center justify-center ${SIZE[size]} ${className}`}>
       {children}
     </span>
   );

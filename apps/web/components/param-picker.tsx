@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { Select } from "./select";
 
 export interface PickerOption {
   value: string;
@@ -8,8 +9,8 @@ export interface PickerOption {
 }
 
 /**
- * A select that sets one URL parameter, keeping the others. A plain GET form, so it works without
- * JavaScript (the Apply button); with JavaScript the choice applies as soon as it changes.
+ * A dropdown that sets one URL parameter, keeping the others. The choice applies as soon as it
+ * changes; the form posts the same value when scripts are off.
  * The empty value is `allLabel` and drops the parameter.
  */
 export function ParamPicker({
@@ -33,32 +34,17 @@ export function ParamPicker({
   const router = useRouter();
   const hidden = Object.entries(keep).filter((e): e is [string, string] => e[1] !== undefined && e[0] !== param);
   const id = `picker-${param}`;
+  const go = (chosen: string) => {
+    const params = new URLSearchParams(hidden);
+    if (chosen) params.set(param, chosen);
+    router.push(params.size ? `${action}?${params}` : action, { scroll: false });
+  };
   return (
-    <form
-      method="get"
-      action={action}
-      className="flex items-center gap-2"
-      onChange={(e) => {
-        const params = new URLSearchParams(hidden);
-        const chosen = (e.currentTarget.elements.namedItem(param) as HTMLSelectElement).value;
-        if (chosen) params.set(param, chosen);
-        router.push(params.size ? `${action}?${params}` : action, { scroll: false });
-      }}
-    >
+    <form method="get" action={action} className="flex items-center gap-2">
       {hidden.map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
-      <label htmlFor={id} className="sr-only">
-        {label}
-      </label>
-      <select id={id} name={param} defaultValue={value} key={value} className="field w-auto max-w-full py-1.5 text-sm">
-        <option value="">{allLabel}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      <Select key={value} id={id} name={param} aria-label={label} size="sm" defaultValue={value} onChange={go} options={[{ value: "", label: allLabel }, ...options]} className="w-auto min-w-40 max-w-full" />
       <noscript>
         <button type="submit" className="btn btn-sm">
           Apply

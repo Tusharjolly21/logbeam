@@ -34,7 +34,7 @@ describe("signed-in code waits for a confirmed address", () => {
     "app/invite/actions.ts",
     "app/settings/account/page.tsx",
     "app/settings/account/actions.ts",
-    "components/app-header.tsx", // only renders inside gated pages
+    "components/shell/app-shell.tsx", // only renders inside gated pages
   ]);
   const files = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Componen
 import { GROUP_ORDER, isPaletteShortcut, paletteItems, searchItems, siteIdFromPath, type CommandIcon, type CommandItem } from "@/lib/command-palette/items";
 import { BellIcon, CardIcon, DownloadIcon, GridIcon, MoonIcon, PeopleIcon, PersonIcon, PlusIcon, SearchIcon, SparkleIcon } from "./icons";
 import { SiteIcon } from "./site-icon";
-import { TABS } from "./site-tabs";
+import { SITE_SECTIONS } from "./shell/nav";
 import { toggleTheme } from "./theme-toggle";
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
@@ -22,11 +22,11 @@ const NAMED: Record<Extract<CommandIcon, { kind: "named" }>["name"], Icon> = {
   theme: MoonIcon,
   download: DownloadIcon,
 };
-const SECTIONS = TABS.map((t) => ({ path: t.path, label: t.label }));
+const SECTIONS = SITE_SECTIONS.map((t) => ({ path: t.path, label: t.label }));
 
 function ItemIcon({ icon, remoteIcons }: { icon: CommandIcon; remoteIcons: boolean }) {
   if (icon.kind === "site") return <SiteIcon domain={icon.domain} size={20} remote={remoteIcons} />;
-  const Glyph = icon.kind === "section" ? (TABS.find((t) => t.path === icon.path)?.icon ?? SearchIcon) : NAMED[icon.name];
+  const Glyph = icon.kind === "section" ? (SITE_SECTIONS.find((t) => t.path === icon.path)?.icon ?? SearchIcon) : NAMED[icon.name];
   return (
     <span className="flex size-5 shrink-0 items-center justify-center text-muted group-aria-selected:text-accent">
       <Glyph width={15} height={15} />
@@ -42,10 +42,13 @@ export function CommandPalette({
   sites,
   canEdit,
   remoteIcons = true,
+  trigger: triggerStyle = "button",
 }: {
   sites: { id: string; name: string; domain: string }[];
   canEdit: boolean;
   /** False when site favicons are turned off on this server. */ remoteIcons?: boolean;
+  /** button: a compact bar button. row: a full-width search field look, for the sidebar. */
+  trigger?: "button" | "row";
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -152,12 +155,12 @@ export function CommandPalette({
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-keyshortcuts="Meta+K Control+K"
-        className="btn btn-sm h-9 gap-2 !px-2.5 text-muted sm:!px-3"
+        className={triggerStyle === "row" ? "nav-item w-full !text-muted" : "btn btn-sm h-9 gap-2 !px-2.5 text-muted sm:!px-3"}
         title="Search and jump (Cmd+K)"
       >
-        <SearchIcon />
-        <span className="hidden text-sm md:inline">Search</span>
-        {mac !== null && <kbd className="hidden rounded-md border border-line bg-surface-0 px-1.5 py-px font-sans text-[0.6875rem] font-medium text-muted md:inline">{mac ? "⌘K" : "Ctrl K"}</kbd>}
+        <SearchIcon className="shrink-0" />
+        <span className={triggerStyle === "row" ? "flex-1 text-left" : "hidden text-sm md:inline"}>Search</span>
+        {mac !== null && <kbd className={`rounded-md border border-line bg-surface-1 px-1.5 py-px font-sans text-[0.6875rem] font-medium text-muted ${triggerStyle === "row" ? "" : "hidden bg-surface-0 md:inline"}`}>{mac ? "⌘K" : "Ctrl K"}</kbd>}
       </button>
       {/* In a portal: the header's backdrop blur would otherwise trap the fixed overlay inside the header. */}
       {mac !== null &&

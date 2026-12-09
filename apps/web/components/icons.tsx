@@ -65,6 +65,9 @@ export const SunIcon = icon(
 );
 export const MoonIcon = icon(<path d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8a5.6 5.6 0 1 0 6.8 6.8Z" />);
 export const ChevronDownIcon = icon(<path d="m4 6 4 4 4-4" />);
+export const ChevronsIcon = icon(<path d="m5 6 3-3 3 3M5 10l3 3 3-3" />);
+export const MenuIcon = icon(<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />);
+export const CloseIcon = icon(<path d="m4 4 8 8M12 4l-8 8" />);
 export const PlusIcon = icon(<path d="M8 3.2v9.6M3.2 8h9.6" />);
 export const CheckIcon = icon(<path d="m3.5 8.5 3 3 6-7" />);
 export const ArrowUpIcon = icon(<path d="M8 12.5v-9M4 7l4-4 4 4" />);

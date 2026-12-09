@@ -2,7 +2,8 @@ import { Card, ErrorPanel } from "@/components/card";
 import { GoalForm } from "@/components/goal-form";
 import { PlusIcon, TargetIcon } from "@/components/icons";
 import { GoalsTable } from "@/components/goals-table";
-import { RangePicker } from "@/components/range-picker";
+import { RangeMenu } from "@/components/range-menu";
+import { PageHeader } from "@/components/shell/page-header";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { formatCount } from "@/lib/format";
 import { getGoalStore } from "@/lib/goals";
@@ -34,9 +35,7 @@ export default async function GoalsPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <div className="mb-5">
-        <RangePicker range={range} basePath={basePath} params={query} />
-      </div>
+      <PageHeader title="Goals" actions={<RangeMenu range={range} basePath={basePath} params={query} />} />
       <div className="space-y-5">
         <Card title="Add a goal" icon={<PlusIcon />} hint="A goal is a page visit or a custom event you want to count as a conversion.">
           <div className="mt-4">

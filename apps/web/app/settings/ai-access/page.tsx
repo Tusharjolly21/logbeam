@@ -1,13 +1,12 @@
 import { accessLevelOf, isActive } from "@logbeam/access-tokens";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AppHeader, PageContainer } from "@/components/app-header";
+import { WorkspaceShell } from "@/components/app-header";
 import { EmptyState, Notice } from "@/components/card";
 import { ClockIcon, HelpIcon, KeyIcon, NoteIcon, PlusIcon, PulseIcon, SparkleIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
 import { Kpi } from "@/components/kpi";
-import { SettingsTabs } from "@/components/settings-tabs";
-import { WorkspaceTile } from "@/components/team/avatars";
+import { PageHeader } from "@/components/shell/page-header";
 import { confirmEmailFirst, currentSession } from "@/lib/auth";
 import { accessTokens } from "@/lib/mcp";
 import { ACCESS_CHOICES, accessLabel, canAdd, EXPIRY_CHOICES, mcpUrl, notesApiUrl } from "@/lib/mcp-core";
@@ -58,12 +57,8 @@ export default async function AiAccessPage() {
 
   return (
     <>
-      <AppHeader email={user.email}>
-        <WorkspaceTile name={workspace.name} id={workspace.id} size={22} />
-        <span className="truncate text-sm font-medium">{workspace.name}</span>
-      </AppHeader>
-      <PageContainer>
-        <SettingsTabs />
+      <WorkspaceShell email={user.email}>
+        <PageHeader title="AI access" />
 
         {!canManage ? (
           <>
@@ -196,7 +191,7 @@ export default async function AiAccessPage() {
             </div>
           </>
         )}
-      </PageContainer>
+      </WorkspaceShell>
     </>
   );
 }

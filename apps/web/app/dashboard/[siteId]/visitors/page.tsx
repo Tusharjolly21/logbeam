@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Card, ErrorPanel } from "@/components/card";
 import { PeopleIcon, RouteIcon } from "@/components/icons";
 import { ParamPicker } from "@/components/param-picker";
-import { RangePicker } from "@/components/range-picker";
+import { RangeMenu } from "@/components/range-menu";
+import { PageHeader } from "@/components/shell/page-header";
 import { SessionDrawer } from "@/components/session-drawer";
 import { SessionsTable } from "@/components/sessions-table";
 import { VisitorsTable } from "@/components/visitors-table";
@@ -92,9 +93,7 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <div className="mb-5">
-        <RangePicker range={range} basePath={basePath} params={{ ...query, limit: undefined, session: undefined }} />
-      </div>
+      <PageHeader title="Visitors" actions={<RangeMenu range={range} basePath={basePath} params={{ ...query, limit: undefined, session: undefined }} />} />
       {error || !rows ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : (

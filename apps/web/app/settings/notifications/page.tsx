@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AppHeader, PageContainer } from "@/components/app-header";
+import { WorkspaceShell } from "@/components/app-header";
 import { Notice } from "@/components/card";
 import { dimensionMark } from "@/components/dimension-mark";
 import { Drawer } from "@/components/drawer";
 import { Kpi } from "@/components/kpi";
 import { Segmented } from "@/components/segmented";
-import { SettingsTabs } from "@/components/settings-tabs";
-import { PersonAvatar } from "@/components/team/avatars";
+import { PageHeader } from "@/components/shell/page-header";
 import { confirmEmailFirst, currentSession } from "@/lib/auth";
 import { emailBaseUrl } from "@/lib/auth-emails";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
@@ -49,7 +48,6 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const remote = remoteIconsEnabled();
   // The next send in UTC days; each site's email arrives at 8 AM in its own time zone on that day or the next.
   const next = (f: ReportFrequency) => dayFmt.format(nextSendTime(f, "UTC", now));
-  const who = user.name || user.email;
 
   const previewSite = query.preview ? sites.find((s) => s.id === query.preview) : undefined;
   const previewKind: ReportFrequency = isReportFrequency(query.kind) ? query.kind : "weekly";
@@ -66,12 +64,8 @@ export default async function NotificationsPage({ searchParams }: { searchParams
 
   return (
     <>
-      <AppHeader email={user.email}>
-        <PersonAvatar label={who} seed={user.id} size={22} />
-        <span className="truncate text-sm font-medium">{who}</span>
-      </AppHeader>
-      <PageContainer>
-        <SettingsTabs />
+      <WorkspaceShell email={user.email}>
+        <PageHeader title="Notifications" />
 
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 lg:grid-cols-4">
           <Kpi label="Reports on" icon={<BellIcon />} value={active.length} change={null} hint="Weekly and monthly reports you get, across this workspace's websites" />
@@ -167,7 +161,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             </ul>
           </section>
         </div>
-      </PageContainer>
+      </WorkspaceShell>
 
       {previewSite && (
         <Drawer

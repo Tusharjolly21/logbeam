@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { createFunnel, type FunnelFormState } from "@/app/dashboard/[siteId]/funnels/actions";
 import { ClockIcon } from "@/components/icons";
-import { IconField } from "@/components/icon-field";
 import { hrefWith, type SearchParams } from "@/lib/dashboard/href";
 import { DEFAULT_WINDOW_DAYS, WINDOW_CHOICES, windowLabel } from "@/lib/funnels/types";
+import { Select } from "./select";
 
 const field = "field";
 
@@ -51,30 +51,21 @@ export function FunnelForm({
         {Array.from({ length: count }, (_, i) => (
           <li key={i} className="flex items-center gap-2">
             <span className="w-14 shrink-0 text-xs text-muted">Step {i + 1}</span>
-            <select name="step" required defaultValue={goals[i]?.id ?? ""} aria-label={`Step ${i + 1}`} className={`min-w-0 flex-1 ${field}`}>
-              <option value="" disabled>
-                Choose a goal
-              </option>
-              {goals.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
+            <Select
+              name="step"
+              required
+              defaultValue={goals[i]?.id ?? ""}
+              aria-label={`Step ${i + 1}`}
+              placeholder="Choose a goal"
+              options={[{ value: "", label: "Choose a goal", disabled: true }, ...goals.map((g) => ({ value: g.id, label: g.name }))]}
+              className="min-w-0 flex-1"
+            />
           </li>
         ))}
       </ol>
       <label className="block">
         <span className="text-sm font-medium">Time to finish</span>
-        <IconField icon={<ClockIcon />}>
-          <select name="window" defaultValue={DEFAULT_WINDOW_DAYS} className={field}>
-            {WINDOW_CHOICES.map((d) => (
-              <option key={d} value={d}>
-                {windowLabel(d)}
-              </option>
-            ))}
-          </select>
-        </IconField>
+        <Select name="window" aria-label="Time to finish" icon={<ClockIcon />} defaultValue={String(DEFAULT_WINDOW_DAYS)} options={WINDOW_CHOICES.map((d) => ({ value: String(d), label: windowLabel(d) }))} className="mt-1.5 w-full" />
         <span className="mt-1 block text-xs text-muted">How long a visitor has from step 1 to the last step. More than a day only works on Product mode sites, where visitors keep one id.</span>
       </label>
       <div className="flex flex-wrap items-center gap-2">

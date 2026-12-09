@@ -20,6 +20,7 @@ import type {
 } from "@/lib/realtime/types";
 import { SectionTitle } from "../section-title";
 import { LiveGlobe } from "./live-globe";
+import { Select } from "../select";
 
 const SPRING = { type: "spring", stiffness: 420, damping: 36 } as const;
 
@@ -328,18 +329,7 @@ function Feed({
             aria-label="Search live events"
             className="field h-8 w-44 py-0 text-sm"
           />
-          <select
-            value={kind}
-            onChange={(e) => isFeedKind(e.target.value) && setKind(e.target.value)}
-            aria-label="Event type"
-            className="field h-8 py-0 text-sm"
-          >
-            {FEED_KINDS.map((k) => (
-              <option key={k.value} value={k.value}>
-                {k.label}
-              </option>
-            ))}
-          </select>
+          <Select value={kind} onChange={(v) => isFeedKind(v) && setKind(v)} aria-label="Event type" size="sm" options={FEED_KINDS} className="w-40" />
         </div>
       </div>
       {feed.length === 0 && filtering && all.length > 0 ? (

@@ -1,4 +1,5 @@
 import { installSnippet, REVENUE_PROVIDERS, SHARE_CARDS } from "@logbeam/sites";
+import { PageHeader } from "@/components/shell/page-header";
 import Link from "next/link";
 import { Notice } from "@/components/card";
 import { CodeBlock } from "@/components/code-block";
@@ -60,6 +61,7 @@ export default async function SiteSettingsPage({
   const section = "card p-5 sm:p-6";
   return (
     <div className="max-w-3xl space-y-5">
+      <PageHeader title="Settings" />
       {created && (
         <Notice tone="good" title={`${site.domain} is added.`}>
           Copy the prompt below into your coding agent, then open your site. The check turns green as soon as the first visit arrives.

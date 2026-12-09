@@ -12,6 +12,7 @@ import { BrandMark } from "@/components/brand-chip";
 import { BranchIcon, LinkIcon, SparkleIcon, TerminalIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
 import type { MarkId } from "@/lib/icons/brands";
+import { Select } from "@/components/select";
 
 interface Choice {
   value: string;
@@ -81,13 +82,7 @@ export function CreateTokenForm({
         </fieldset>
         <label className="block">
           <span className="text-sm font-medium">Expires</span>
-          <select name="expiry" defaultValue="90" className="field mt-1.5">
-            {expiryChoices.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+          <Select name="expiry" aria-label="Expires" defaultValue="90" options={expiryChoices.map((c) => ({ value: String(c.value), label: c.label }))} className="mt-1.5 w-full" />
         </label>
         {state.error && (
           <p role="alert" className="text-sm text-critical">

@@ -1,12 +1,11 @@
 import { redirect } from "next/navigation";
-import { AppHeader, PageContainer } from "@/components/app-header";
+import { WorkspaceShell } from "@/components/app-header";
 import { ErrorPanel, Notice } from "@/components/card";
-import { EyeIcon, GridIcon, PeopleIcon } from "@/components/icons";
-import { SectionTitle } from "@/components/section-title";
+import { EyeIcon, PeopleIcon } from "@/components/icons";
 import { Kpi } from "@/components/kpi";
-import { RangePicker } from "@/components/range-picker";
+import { RangeMenu } from "@/components/range-menu";
+import { PageHeader } from "@/components/shell/page-header";
 import { RefreshButton } from "@/components/refresh-button";
-import { SiteSwitcher } from "@/components/site-switcher";
 import { UsageBanner } from "@/components/usage-banner";
 import { AllSitesToolbar } from "@/components/all-sites/toolbar";
 import { SiteCardRow, SiteCardTile } from "@/components/all-sites/site-card";
@@ -55,18 +54,21 @@ export default async function AllSitesPage({ searchParams }: { searchParams: Sea
 
   return (
     <>
-      <AppHeader email={user.email}>
-        <SiteSwitcher current={null} sites={list} />
-      </AppHeader>
-      <PageContainer>
+      <WorkspaceShell email={user.email}>
         <UsageBanner workspaceId={workspace.id} />
-        <SectionTitle as="h1" icon={<GridIcon />} tone="accent" className="mb-4">
-          All websites <span className="font-normal text-muted">· {list.length}</span>
-        </SectionTitle>
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
-          <RangePicker range={pickerRange} basePath={basePath} params={query} />
-          <RefreshButton />
-        </div>
+        <PageHeader
+          title={
+            <>
+              All websites <span className="font-normal text-muted">{list.length}</span>
+            </>
+          }
+          actions={
+            <>
+              <RangeMenu range={pickerRange} basePath={basePath} params={query} />
+              <RefreshButton />
+            </>
+          }
+        />
 
         {error || !view ? (
           <ErrorPanel>{error}</ErrorPanel>
@@ -112,7 +114,7 @@ export default async function AllSitesPage({ searchParams }: { searchParams: Sea
             )}
           </>
         )}
-      </PageContainer>
+      </WorkspaceShell>
     </>
   );
 }

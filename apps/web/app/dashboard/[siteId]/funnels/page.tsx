@@ -3,7 +3,8 @@ import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { CalendarIcon, ClockIcon, FilterIcon, FunnelIcon, PlusIcon } from "@/components/icons";
 import { FunnelChart } from "@/components/funnel-chart";
 import { FunnelForm } from "@/components/funnel-form";
-import { RangePicker } from "@/components/range-picker";
+import { RangeMenu } from "@/components/range-menu";
+import { PageHeader } from "@/components/shell/page-header";
 import { Segmented } from "@/components/segmented";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { formatRate, formatSpan } from "@/lib/format";
@@ -44,9 +45,7 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
 
   return (
     <>
-      <div className="mb-5">
-        <RangePicker range={range} basePath={BASE_PATH} params={params} />
-      </div>
+      <PageHeader title="Funnels" actions={<RangeMenu range={range} basePath={BASE_PATH} params={params} />} />
       <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-5">
           {funnels.length > 1 && (

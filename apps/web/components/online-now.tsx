@@ -53,13 +53,13 @@ export function OnlineNow({ siteId }: { siteId: string }) {
       href={`/dashboard/${siteId}/realtime`}
       title="Visitors active in the last 5 minutes"
       aria-label={`${visitors} online`}
-      className="inline-flex shrink-0 items-center gap-2 rounded-full border border-good/30 bg-good/10 px-2.5 py-1 text-xs font-medium text-good transition-colors hover:bg-good/15"
+      className="chip shrink-0 !gap-1.5 transition-colors hover:!text-ink"
     >
-      <span className="relative flex size-2" aria-hidden>
-        <span className="absolute inline-flex size-full animate-ping rounded-full bg-good opacity-60 motion-reduce:hidden" />
+      <span className="relative flex size-1.5 [&>*]:size-1.5" aria-hidden>
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-good opacity-50 motion-reduce:hidden" />
         <span className="relative inline-flex size-2 rounded-full bg-good" />
       </span>
-      {visitors}
+      <span className="tabular font-medium text-ink">{visitors}</span>
       <span className="max-[460px]:hidden">online</span>
     </Link>
   );

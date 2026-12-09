@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/shell/page-header";
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { CodeBlock } from "@/components/code-block";
 import { PersonIcon, SearchIcon } from "@/components/icons";
@@ -41,6 +42,7 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
 
   return (
     <>
+      <PageHeader title="People" />
       {error || !rows ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : (

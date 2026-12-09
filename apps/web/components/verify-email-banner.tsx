@@ -2,13 +2,18 @@
 
 import { useActionState } from "react";
 import { resendVerification, type ResendVerificationState } from "@/app/login/actions";
+import { IconTile } from "./icon-tile";
+import { MailIcon } from "./icons";
 
 /** Asks an unverified user to confirm their address. Shown only where email does not really go out (a server without a mailer): elsewhere the app waits on the confirm-email page instead. */
 export function VerifyEmailBanner({ email }: { email: string }) {
   const [state, action, pending] = useActionState<ResendVerificationState>(resendVerification, {});
   return (
-    <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/25 bg-accent/5 px-4 py-3 text-sm">
-      <div>
+    <div role="status" className="card mb-5 flex flex-wrap items-center gap-3 px-3.5 py-3 text-sm">
+      <IconTile>
+        <MailIcon />
+      </IconTile>
+      <div className="min-w-0 flex-1">
         <p className="font-medium">Confirm your email</p>
         <p className="text-muted">
           {state.sent
