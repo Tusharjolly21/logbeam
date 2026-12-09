@@ -17,7 +17,7 @@ export function siteUrl(env: Env): URL {
 
 /**
  * Metadata for every page. Icons, the apple-touch icon and the share image come from the files in
- * app/ (icon.svg, favicon.ico, apple-icon.png, opengraph-image.png), which Next.js links itself.
+ * app/ (icon.svg, favicon.ico, apple-icon.png, opengraph-image.tsx), which Next.js links itself.
  */
 export function siteMetadata(env: Env): Metadata {
   return {

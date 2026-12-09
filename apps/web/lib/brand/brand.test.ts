@@ -118,7 +118,6 @@ describe("committed logo files", () => {
 
   it.each([
     ["app/apple-icon.png", 180, 180],
-    ["app/opengraph-image.png", 1200, 630],
     ["public/icons/icon-192.png", 192, 192],
     ["public/icons/icon-512.png", 512, 512],
     ["public/icons/icon-maskable-512.png", 512, 512],
