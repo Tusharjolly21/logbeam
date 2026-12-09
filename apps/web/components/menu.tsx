@@ -31,7 +31,7 @@ export function Menu({ summary, summaryClassName, panelClassName, label, childre
   }, []);
 
   return (
-    <details ref={ref} className="group relative">
+    <details ref={ref} data-menu className="group relative">
       <summary aria-label={label} className={`list-none [&::-webkit-details-marker]:hidden cursor-pointer ${summaryClassName ?? ""}`}>
         {summary}
       </summary>

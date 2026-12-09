@@ -1,7 +1,7 @@
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import { ErrorPanel } from "@/components/card";
-import { ArrowRightIcon, TrashIcon } from "@/components/icons";
+import { TrashIcon } from "@/components/icons";
 import { AutoRefresh } from "@/components/launch/auto-refresh";
 import { ConfirmDelete } from "@/components/confirm-dialog";
 import { ConfirmButton } from "@/components/launch/confirm-button";
@@ -50,10 +50,9 @@ export default async function LaunchRoomPage({ params }: { params: Promise<{ sit
         sentence={sentence}
         now={now}
         eyebrow={
-          <Link href={`/dashboard/${site.id}/launch`} className="mb-1 inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-ink">
-            <ArrowRightIcon width={12} height={12} className="rotate-180" />
+          <BackLink href={`/dashboard/${site.id}/launch`} className="mb-1">
             All launches
-          </Link>
+          </BackLink>
         }
         actions={
           canEdit && (

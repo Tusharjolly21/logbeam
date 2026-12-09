@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import { BarList } from "@/components/bar-list";
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
@@ -53,9 +54,9 @@ export default async function GoalPage({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <Link href={hrefWith(`/dashboard/${site.id}/goals`, keep, {})} className="mb-3 inline-flex items-center gap-1 rounded-lg text-sm text-muted transition-colors hover:text-ink">
-        ← All goals
-      </Link>
+      <BackLink href={hrefWith(`/dashboard/${site.id}/goals`, keep, {})} className="mb-3">
+        All goals
+      </BackLink>
       <PageHeader
         title={goal.name}
         actions={

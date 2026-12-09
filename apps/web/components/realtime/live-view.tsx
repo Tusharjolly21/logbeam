@@ -403,8 +403,8 @@ function FeedRow({ siteId, events, now }: { siteId: string; events: LiveEvent[];
   const visits = events.find((e) => e.visits)?.visits;
   const who = visitorWho(latest.visitorId, person);
   const href = person
-    ? `/dashboard/${encodeURIComponent(siteId)}/people/${encodeURIComponent(person.id)}`
-    : `/dashboard/${encodeURIComponent(siteId)}/visitors/${encodeURIComponent(latest.visitorId)}`;
+    ? `/dashboard/${encodeURIComponent(siteId)}/people/${encodeURIComponent(person.id)}?back=realtime`
+    : `/dashboard/${encodeURIComponent(siteId)}/visitors/${encodeURIComponent(latest.visitorId)}?back=realtime`;
   const referrer = groupReferrer(events);
   const device = latest.device ? latest.device.charAt(0).toUpperCase() + latest.device.slice(1) : "";
   const meta = [latest.browser, device, referrer && `via ${referrer}`, visitLabel(visits)].filter(Boolean);

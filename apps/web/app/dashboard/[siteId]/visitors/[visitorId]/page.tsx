@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
+import { backTarget } from "@/lib/dashboard/back";
 import { notFound } from "next/navigation";
 import { ErrorPanel } from "@/components/card";
 import { CoinIcon } from "@/components/icons";
@@ -11,7 +13,7 @@ import { peopleOfVisitors } from "@/lib/realtime";
 import { loadJourney, LOOKBACK_DAYS } from "@/lib/journeys/load";
 import { getSiteForPage } from "@/lib/sites";
 import { getStatsSource } from "@/lib/stats";
-import { firstValues, hrefWith } from "@/lib/dashboard/href";
+import { firstValues } from "@/lib/dashboard/href";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Visitor · LogBeam" };
@@ -45,13 +47,15 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load this visitor. Check the server logs.";
   }
   if (!error && !journey) notFound();
+  // A purchase opened from Revenue goes back there; other links name their page in `?back=`.
+  const back = backTarget(site.id, query, query.payment ? "revenue" : "visitors");
   const who = visitorWho(visitorId, (await peopleOfVisitors(site.id, [visitorId]))[visitorId]);
 
   return (
     <>
-      <Link href={hrefWith(`/dashboard/${site.id}/${query.payment ? "revenue" : "visitors"}`, { range: query.range, from: query.from, to: query.to }, {})} className="mb-5 inline-flex items-center gap-1 rounded-lg text-sm text-muted transition-colors hover:text-ink">
-        {query.payment ? "← Revenue" : "← All visitors"}
-      </Link>
+      <BackLink href={back.href} className="mb-5">
+        {back.label}
+      </BackLink>
       {error || !journey ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : (

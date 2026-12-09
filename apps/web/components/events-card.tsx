@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "./back-link";
 import { hrefWith, type SearchParams } from "@/lib/dashboard/href";
 import type { EventsReport } from "@/lib/dashboard/events";
 import type { EventRow } from "@/lib/stats";
@@ -64,9 +64,9 @@ export function EventsCard({ report, params, basePath, setupPrompt }: { report: 
   }));
   return (
     <Card title={`Custom events / ${eventLabel(report.name) ?? report.name}`} tabs={tabs.length > 1 ? tabs : []} icon={<TagIcon />} tone="green">
-      <Link href={hrefWith(basePath, params, { event: null, prop: null })} scroll={false} className="mt-1 inline-block text-xs text-muted hover:text-ink">
-        ← All events
-      </Link>
+      <BackLink href={hrefWith(basePath, params, { event: null, prop: null })} escape={false} className="mt-2">
+        All events
+      </BackLink>
       {report.prop === null ? (
         <p className="py-10 text-center text-sm text-muted">No properties sent with this event in this period</p>
       ) : (

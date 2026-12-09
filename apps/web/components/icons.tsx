@@ -208,6 +208,7 @@ export const BranchIcon = icon(
   </>,
 );
 export const ArrowRightIcon = icon(<path d="M2.5 8h11M9.5 4l4 4-4 4" />);
+export const ArrowLeftIcon = icon(<path d="M13.5 8h-11M6.5 4l-4 4 4 4" />);
 export const TerminalIcon = icon(
   <>
     <rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.8" />

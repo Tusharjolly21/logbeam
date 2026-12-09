@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
+import { backTarget } from "@/lib/dashboard/back";
+import { firstValues } from "@/lib/dashboard/href";
 import { notFound } from "next/navigation";
 import { ErrorPanel } from "@/components/card";
 import { DownloadIcon, FileIcon, LayersIcon, LockIcon, MonitorIcon, PulseIcon, TagIcon } from "@/components/icons";
@@ -22,7 +25,7 @@ export const metadata = { title: "Person · LogBeam" };
 /** The newest events shown on the page; the API pages through the rest. */
 const SHOWN_EVENTS = 200;
 
-export default async function PersonPage({ params }: { params: Promise<{ siteId: string; personId: string }> }) {
+export default async function PersonPage({ params, searchParams }: { params: Promise<{ siteId: string; personId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { siteId, personId: rawId } = await params;
   const personId = decodeURIComponent(rawId);
   const { site } = await getSiteForPage(siteId);
@@ -40,11 +43,12 @@ export default async function PersonPage({ params }: { params: Promise<{ siteId:
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load this person. Check the server logs.";
   }
   if (!error && !person) notFound();
+  const target = backTarget(site.id, firstValues(await searchParams), "people");
 
   const back = (
-    <Link href={`/dashboard/${site.id}/people`} className="mb-5 inline-flex items-center gap-1 rounded-lg text-sm text-muted transition-colors hover:text-ink">
-      ← All people
-    </Link>
+    <BackLink href={target.href} className="mb-5">
+      {target.label}
+    </BackLink>
   );
   if (error || !person) {
     return (

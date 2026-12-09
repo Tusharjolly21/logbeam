@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Card, ErrorPanel } from "@/components/card";
-import { PeopleIcon, RouteIcon } from "@/components/icons";
+import { PeopleIcon, RouteIcon, TargetIcon } from "@/components/icons";
 import { ParamPicker } from "@/components/param-picker";
 import { RangeMenu } from "@/components/range-menu";
+import { ActiveFilters } from "@/components/active-filters";
 import { PageHeader } from "@/components/shell/page-header";
 import { SessionDrawer } from "@/components/session-drawer";
 import { SessionsTable } from "@/components/sessions-table";
@@ -99,6 +100,15 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
       <PageHeader title="Visitors" actions={<RangeMenu range={range} basePath={basePath} params={{ ...query, limit: undefined, session: undefined }} />}>
         Everyone who came by, newest first. Open one to see every page they viewed.
       </PageHeader>
+      {view === "visitors" && goal && (
+        <ActiveFilters
+          items={[
+            { key: "goal", name: "Completed", op: <></>, value: goal.name, mark: <TargetIcon width={15} height={15} className="text-muted" />, removeHref: hrefWith(basePath, query, { goal: null, limit: null }), removeLabel: `Remove filter: completed ${goal.name}` },
+          ]}
+          clearHref={hrefWith(basePath, query, { goal: null, limit: null })}
+          clearLabel="Show all visitors"
+        />
+      )}
       {error || !rows ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : (

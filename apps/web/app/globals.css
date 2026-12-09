@@ -687,6 +687,139 @@ html[data-focus-source="pointer"] :focus-visible:not(.field) {
       flex-direction: column;
     }
   }
+  /* "← All goals": the way back from a detail page or a drilled-in card. */
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 999px;
+    padding: 0.25rem 0.7rem 0.25rem 0.55rem;
+    margin-left: -0.55rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    transition:
+      color 150ms ease,
+      background-color 150ms ease;
+  }
+  .back-link svg {
+    width: 14px;
+    height: 14px;
+    transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .back-link:hover {
+    color: var(--text-primary);
+    background: var(--nav-hover);
+  }
+  .back-link:hover svg {
+    transform: translateX(-2px);
+  }
+
+  /*
+   * What a view is narrowed to, right under the page header: one chip per filter with its ×, and
+   * "Clear" (or Escape) to get the full view back.
+   */
+  .filter-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 1rem;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+    font-size: 0.8125rem;
+    animation: filter-strip-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes filter-strip-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .filter-strip {
+      animation: none;
+    }
+  }
+  .filter-strip-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--text-secondary);
+  }
+  .filter-strip-label svg {
+    width: 14px;
+    height: 14px;
+  }
+  .filter-chip {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-1);
+    padding: 0.2rem 0.25rem 0.2rem 0.6rem;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.03);
+  }
+  .filter-chip-mark {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  .filter-chip-x {
+    display: inline-flex;
+    width: 1.375rem;
+    height: 1.375rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    color: var(--text-secondary);
+    transition:
+      color 150ms ease,
+      background-color 150ms ease;
+  }
+  .filter-chip-x svg {
+    width: 12px;
+    height: 12px;
+  }
+  .filter-chip-x:hover {
+    color: var(--text-primary);
+    background: var(--nav-hover);
+  }
+  .filter-strip-clear {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    border-radius: 0.625rem;
+    padding: 0.3rem 0.4rem 0.3rem 0.65rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    transition: background-color 150ms ease;
+  }
+  .filter-strip-clear:hover {
+    background: var(--nav-hover);
+  }
+  /* Phones and tablets have no Escape key to hint at. */
+  @media (hover: none) {
+    .filter-strip-clear kbd {
+      display: none;
+    }
+  }
+  .filter-strip-clear kbd {
+    border-radius: 0.375rem;
+    border: 1px solid var(--border);
+    background: var(--surface-1);
+    padding: 0 0.35rem;
+    font-family: inherit;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.1rem;
+    color: var(--text-secondary);
+  }
   .nav-label {
     margin-bottom: 0.25rem;
     padding: 0 0.625rem;
