@@ -1,4 +1,4 @@
-import { FRAMEWORKS, INSTALL_SNIPPET, INSTALL_STEPS, SOURCE_URL, TRACK_SNIPPET } from "@/lib/marketing/content";
+import { FRAMEWORKS, INSTALL_SNIPPET, INSTALL_STEPS, SOURCE_PUBLIC, SOURCE_URL, TRACK_SNIPPET } from "@/lib/marketing/content";
 import { BrandChip } from "../brand-chip";
 import { CodeBlock } from "../code-block";
 import { IconTile } from "../icon-tile";
@@ -8,7 +8,7 @@ import { Icon } from "./icon";
 import { Reveal } from "./reveal";
 import { SectionHeading } from "./section-heading";
 
-/** Three steps to the first event, the snippet itself, and the open source band. */
+/** Three steps to the first event, the snippet itself, and (once the code is public) the open source band. */
 export function Install() {
   return (
     <section id="install" className="scroll-mt-20 border-y border-line bg-surface-1 py-20 sm:py-28">
@@ -46,26 +46,28 @@ export function Install() {
           </Reveal>
         </div>
 
-        <Reveal>
-          <div className="tray mt-20">
-            <div className="tray-body flex flex-col items-start gap-6 p-7 sm:flex-row sm:items-center sm:p-9">
-              <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-ink text-surface-1">
-                <LogoMark height="22px" />
-              </span>
-              <div className="flex-1">
-                <h3 className="font-display text-xl font-semibold tracking-tight">Open source, MIT licensed</h3>
-                <p className="mt-1.5 max-w-2xl leading-relaxed text-muted">
-                  Read every line that touches your visitors&apos; data. Host it yourself for free, or let us run it for you on LogBeam Cloud. Same code either way.
-                </p>
+        {SOURCE_PUBLIC && (
+          <Reveal>
+            <div className="tray mt-20">
+              <div className="tray-body flex flex-col items-start gap-6 p-7 sm:flex-row sm:items-center sm:p-9">
+                <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-ink text-surface-1">
+                  <LogoMark height="22px" />
+                </span>
+                <div className="flex-1">
+                  <h3 className="font-display text-xl font-semibold tracking-tight">Open source, MIT licensed</h3>
+                  <p className="mt-1.5 max-w-2xl leading-relaxed text-muted">
+                    Read every line that touches your visitors&apos; data. Host it yourself for free, or let us run it for you on LogBeam Cloud. Same code either way.
+                  </p>
+                </div>
+                <a href={SOURCE_URL} className="btn h-11 shrink-0 rounded-full !px-5" rel="noopener">
+                  <BranchIcon />
+                  View the source
+                  <ExternalIcon width={13} height={13} className="text-muted" />
+                </a>
               </div>
-              <a href={SOURCE_URL} className="btn h-11 shrink-0 rounded-full !px-5" rel="noopener">
-                <BranchIcon />
-                View the source
-                <ExternalIcon width={13} height={13} className="text-muted" />
-              </a>
             </div>
-          </div>
-        </Reveal>
+          </Reveal>
+        )}
       </div>
     </section>
   );

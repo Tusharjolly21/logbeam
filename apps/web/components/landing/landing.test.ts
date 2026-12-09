@@ -2,7 +2,9 @@ import { DEFAULT_CATALOG } from "@logbeam/billing";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AI_CLIENTS, FAQ, FRAMEWORKS, NAV, PAYMENT_PROVIDERS, SOURCE_URL } from "@/lib/marketing/content";
+import { AI_CLIENTS, FAQ, FRAMEWORKS, NAV, PAYMENT_PROVIDERS, SOURCE_PUBLIC, SOURCE_URL } from "@/lib/marketing/content";
+import { HOME_DESCRIPTION } from "@/lib/marketing/seo";
+import { SiteFooter } from "./site-footer";
 import { pricingView } from "@/lib/marketing/pricing";
 import { Landing } from "./landing";
 
@@ -34,6 +36,18 @@ describe("Landing (server render)", () => {
     const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!);
     expect(hrefs.length).toBeGreaterThan(10);
     for (const h of hrefs) expect(allowed).toContain(h);
+  });
+
+  it.runIf(!SOURCE_PUBLIC)("makes no open source claim and links no code while the repository is private", () => {
+    const footer = renderToStaticMarkup(createElement(SiteFooter));
+    for (const page of [html, footer]) {
+      expect(page).not.toContain(SOURCE_URL);
+      const words = page.replace(/<[^>]+>/g, " ");
+      expect(words).not.toMatch(/open source|open-source|self-host|host it yourself|host it myself/i);
+      expect(words).not.toMatch(/\bMIT\b/);
+    }
+    expect(HOME_DESCRIPTION).not.toMatch(/open source/i);
+    expect(FAQ.map((f) => f.q)).not.toContain("Can I host it myself?");
   });
 
   it("prices the default plan from the billing catalog", () => {

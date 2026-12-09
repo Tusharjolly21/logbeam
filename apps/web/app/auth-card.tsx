@@ -4,11 +4,14 @@ import type { ReactNode } from "react";
 import { BrandMark } from "@/components/brand-chip";
 import { IconTile } from "@/components/icon-tile";
 import { AuthScene, AuthSun } from "@/components/auth-scene";
-import { BranchIcon, ShieldIcon } from "@/components/icons";
+import { BranchIcon, CoinIcon, ShieldIcon } from "@/components/icons";
+import { SOURCE_PUBLIC } from "@/lib/marketing/content";
 
 const POINTS: readonly { text: string; icon: ReactNode }[] = [
   { text: "No cookies or stored ids in Private mode", icon: <ShieldIcon /> },
-  { text: "Open source: self-host it or use the cloud", icon: <BranchIcon /> },
+  SOURCE_PUBLIC
+    ? { text: "Open source: self-host it or use the cloud", icon: <BranchIcon /> }
+    : { text: "Revenue per source from Stripe, Dodo or Polar", icon: <CoinIcon /> },
   { text: "Ask Claude questions about your traffic", icon: <BrandMark id="claude" size={15} /> },
 ];
 

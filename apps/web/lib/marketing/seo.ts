@@ -2,12 +2,14 @@ import type { Metadata, MetadataRoute } from "next";
 import type { PlanCatalog } from "@logbeam/billing";
 import type { LegalDoc } from "../legal/content";
 import { siteUrl } from "../site-metadata";
+import { SOURCE_PUBLIC } from "./content";
 
 type Env = Record<string, string | undefined>;
 
 export const HOME_TITLE = "LogBeam: privacy-friendly web and product analytics";
 export const HOME_DESCRIPTION =
-  "Open source analytics with a script under 2 KB and no cookies. Realtime, goals, funnels, revenue attribution for Stripe, Dodo Payments and Polar, AI crawler tracking and an MCP server for your AI assistant.";
+  (SOURCE_PUBLIC ? "Open source analytics" : "Privacy-friendly analytics") +
+  " with a script under 2 KB and no cookies. Realtime, goals, funnels, revenue attribution for Stripe, Dodo Payments and Polar, AI crawler tracking and an MCP server for your AI assistant.";
 
 /**
  * The home page and the legal pages are the only pages search engines should index: everything else is
