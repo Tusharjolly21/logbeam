@@ -1,6 +1,6 @@
 import { DOCS_HUB } from "@/lib/docs/seo";
 import { pageImage } from "@/lib/og/page-images";
-import { OG_SIZE } from "@/lib/og/spike-card";
+import { OG_SIZE } from "@/lib/og/size";
 
 export const alt = `${DOCS_HUB.title} · LogBeam docs`;
 export const size = OG_SIZE;
