@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { comparePath, COMPETITORS } from "@/lib/compare/competitors";
 import { NAV, SOURCE_PUBLIC, SOURCE_URL, type IconName } from "@/lib/marketing/content";
 import { Logo, LogoMark } from "../logo";
 import { Icon } from "./icon";
@@ -41,6 +42,10 @@ export function SiteFooter() {
         { href: "/login", label: "Sign in", icon: "enter" },
       ],
     },
+    {
+      title: "Compare",
+      links: COMPETITORS.map((c) => ({ href: comparePath(c), label: `vs ${c.name}`, icon: "layers" as const })),
+    },
     ...(SOURCE_PUBLIC ? [{ title: "Open source", links: [{ href: SOURCE_URL, label: "Source code", icon: "branch" as const }] }] : []),
     {
       title: "Legal",
@@ -53,7 +58,7 @@ export function SiteFooter() {
   ];
   return (
     <footer className="border-t border-line">
-      <div className={`mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 sm:grid-cols-2 ${SOURCE_PUBLIC ? "md:grid-cols-[1.5fr_repeat(4,1fr)]" : "md:grid-cols-[1.5fr_repeat(3,1fr)]"}`}>
+      <div className={`mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 sm:grid-cols-2 ${SOURCE_PUBLIC ? "md:grid-cols-[1.5fr_repeat(5,1fr)]" : "md:grid-cols-[1.5fr_repeat(4,1fr)]"}`}>
         <div>
           <Logo href="/" />
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">Privacy-friendly web and product analytics.{SOURCE_PUBLIC && " Open source, or hosted by us."}</p>

@@ -1,6 +1,6 @@
 import type { ComponentType, SVGProps } from "react";
 import type { BrandId, MarkId, MonogramId } from "@/lib/icons/brands";
-import { CardIcon, CoinIcon } from "./icons";
+import { CardIcon, ChartIcon, CoinIcon } from "./icons";
 import { BrandGlyph } from "./row-glyph";
 
 /**
@@ -10,6 +10,7 @@ import { BrandGlyph } from "./row-glyph";
 const MONOGRAMS: Record<MonogramId, { icon: ComponentType<SVGProps<SVGSVGElement>>; color: string }> = {
   dodo: { icon: CoinIcon, color: "var(--tone-teal)" },
   polar: { icon: CardIcon, color: "var(--tone-blue)" },
+  fathom: { icon: ChartIcon, color: "var(--tone-purple)" },
 };
 
 const isMonogram = (id: MarkId): id is MonogramId => id in MONOGRAMS;
