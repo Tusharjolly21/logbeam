@@ -25,4 +25,13 @@ describe("installSiteProps", () => {
     expect(p.modeLabel).toBe("Product mode");
     expect(p.snippet).toContain('data-mode="product"');
   });
+  it("gives the set-up-everything prompt the deployment's hosts and the site's own settings links", () => {
+    const p = installSiteProps(site, null, { ...env, LOGBEAM_CRAWLER_URL: "https://bots.example.com" });
+    expect(p.productMode).toBe(false);
+    expect(p.setup.snippet).toBe(p.snippet);
+    expect(p.setup.scriptSrc).toBe("https://cdn.example.com/lb/script.js");
+    expect(p.setup.collector).toBe("https://in.example.com");
+    expect(p.setup.crawlerUrl).toBe("https://bots.example.com");
+    expect(p.setup.settingsUrls).toEqual({ revenue: "https://app.example.com/dashboard/s1/settings/revenue", crawlers: "https://app.example.com/dashboard/s1/settings/crawlers" });
+  });
 });

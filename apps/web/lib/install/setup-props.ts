@@ -4,6 +4,7 @@ import { siteUrl } from "@/lib/site-metadata";
 import { addonScriptUrl, collectorUrl, crawlerUrl, scriptUrl } from "@/lib/sites-core";
 import { addonTag, agentAddonPrompt } from "./agent-prompt";
 import { crawlersPrompt, eventsPrompt, identifyPrompt, revenuePrompt } from "./feature-prompts";
+import { setupEverythingPath } from "./paths";
 
 type Env = Record<string, string | undefined>;
 
@@ -11,6 +12,8 @@ type Env = Record<string, string | undefined>;
 export interface FeatureSetup {
   prompt: string;
   settingsPath?: string;
+  /** Install settings with this feature ticked, to set it up together with others in one prompt. */
+  everythingHref: string;
 }
 
 type SiteInfo = Pick<Site, "id" | "domain">;
@@ -18,11 +21,11 @@ type SiteInfo = Pick<Site, "id" | "domain">;
 const absolute = (path: string, env: Env) => new URL(path, siteUrl(env)).toString();
 
 export function identifySetup(site: SiteInfo, env: Env = process.env): FeatureSetup {
-  return { prompt: identifyPrompt({ domain: site.domain, scriptSrc: scriptUrl(env) }) };
+  return { prompt: identifyPrompt({ domain: site.domain, scriptSrc: scriptUrl(env) }), everythingHref: setupEverythingPath(site.id, "identify") };
 }
 
 export function eventsSetup(site: SiteInfo, env: Env = process.env): FeatureSetup {
-  return { prompt: eventsPrompt({ domain: site.domain, scriptSrc: scriptUrl(env) }) };
+  return { prompt: eventsPrompt({ domain: site.domain, scriptSrc: scriptUrl(env) }), everythingHref: setupEverythingPath(site.id, "events") };
 }
 
 export function revenueSetup(site: SiteInfo, env: Env = process.env): FeatureSetup {
@@ -30,6 +33,7 @@ export function revenueSetup(site: SiteInfo, env: Env = process.env): FeatureSet
   return {
     prompt: revenuePrompt({ domain: site.domain, scriptSrc: scriptUrl(env), collector: new URL(collectorUrl(env)).origin, settingsUrl: absolute(settingsPath, env) }),
     settingsPath,
+    everythingHref: setupEverythingPath(site.id, "revenue"),
   };
 }
 
@@ -38,10 +42,11 @@ export function crawlersSetup(site: SiteInfo, env: Env = process.env): FeatureSe
   return {
     prompt: crawlersPrompt({ domain: site.domain, crawlerUrl: new URL(crawlerUrl(env)).origin, settingsUrl: absolute(settingsPath, env) }),
     settingsPath,
+    everythingHref: setupEverythingPath(site.id, "crawlers"),
   };
 }
 
 export function vitalsSetup(site: SiteInfo, env: Env = process.env): FeatureSetup & { tag: string } {
   const src = addonScriptUrl("vitals", env);
-  return { prompt: agentAddonPrompt({ domain: site.domain, addon: "vitals", src, scriptSrc: scriptUrl(env) }), tag: addonTag(src) };
+  return { prompt: agentAddonPrompt({ domain: site.domain, addon: "vitals", src, scriptSrc: scriptUrl(env) }), tag: addonTag(src), everythingHref: setupEverythingPath(site.id, "vitals") };
 }

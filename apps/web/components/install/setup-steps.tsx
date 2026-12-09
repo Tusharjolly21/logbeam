@@ -9,6 +9,7 @@ import {
   ChevronDownIcon,
   CodeIcon,
   CopyIcon,
+  LayersIcon,
   EyeIcon,
   PersonIcon,
   SettingsIcon,
@@ -43,6 +44,8 @@ export interface SetupStepsProps {
   byHand?: ReactNode;
   /** For a half-width card: the copy button and the agents on two lines instead of the numbered steps. */
   compact?: boolean;
+  /** Install settings with this feature ticked: set it up together with others in one prompt. */
+  moreHref?: string;
 }
 
 /** Step 1 on People and Revenue: let the script keep an anonymous id, so visits can join up with an account. */
@@ -112,6 +115,7 @@ export function SetupSteps({
   finish,
   byHand,
   compact = false,
+  moreHref,
 }: SetupStepsProps) {
   const [preview, setPreview] = useState(false);
   const [openByHand, setOpenByHand] = useState(false);
@@ -262,7 +266,18 @@ export function SetupSteps({
             )}
           </ol>
         </div>
-        {byHandBlock}
+        {(byHandBlock || moreHref) && (
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+            {byHandBlock}
+            {moreHref && (
+              <Link href={moreHref} className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-ink">
+                <LayersIcon width={14} height={14} />
+                Set up more in one prompt
+                <ArrowRightIcon width={14} height={14} />
+              </Link>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

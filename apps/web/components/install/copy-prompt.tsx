@@ -4,11 +4,12 @@ import { useState } from "react";
 import { CheckIcon, CopyIcon } from "@/components/icons";
 
 /** "Copy prompt", which turns into a check for a moment. */
-export function CopyPrompt({ text }: { text: string }) {
+export function CopyPrompt({ text, disabled = false }: { text: string; disabled?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);

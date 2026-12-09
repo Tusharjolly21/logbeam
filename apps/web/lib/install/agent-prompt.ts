@@ -9,6 +9,8 @@
  * agent to decide and report instead of asking questions.
  */
 
+import { listPhrase, type PromptSection, soloPrompt } from "./prompt-builder";
+
 export type InstallAddon = "vitals" | "scroll";
 
 export const INSTALL_ADDONS: readonly InstallAddon[] = ["vitals", "scroll"];
@@ -38,55 +40,59 @@ const PLACES = [
 
 /** "https://a.com and https://www.a.com", or "https://a.com, https://b.com and https://c.com". */
 function listOrigins(origins: readonly string[]): string {
-  if (origins.length <= 1) return origins[0] ?? "your site's own domain";
-  return `${origins.slice(0, -1).join(", ")} and ${origins[origins.length - 1]}`;
+  return origins.length ? listPhrase(origins) : "your site's own domain";
 }
 
 export function addonTag(src: string): string {
   return `<script defer src="${src}"></script>`;
 }
 
-/** The prompt, as plain text with line breaks, ready to paste. */
-export function agentInstallPrompt({ domain, snippet, addons, docsUrl, hosts, origins }: AgentPromptInput): string {
+/** The tracking script, with any chosen add-on tags right after it. */
+export function installSection({ domain, snippet, addons, docsUrl, hosts, origins }: AgentPromptInput): PromptSection {
   const tags = [snippet, ...addons.map((a) => addonTag(a.src))];
-  const lines = [
-    `Add LogBeam analytics to this project (the website ${domain}).`,
-    "",
-    `Load ${tags.length === 1 ? "this script" : "these scripts"} once, on every page, in the shared <head> or root layout:`,
-    "",
-    ...tags,
-    "",
-    "Where it goes:",
-    ...PLACES.map((p) => `- ${p}`),
-    "",
-    `If the site sets a Content Security Policy (a header, middleware or <meta> tag), allow LogBeam there too: add ${hosts.script} to script-src and ${hosts.events} to connect-src. Leave the rest of the policy as it is.`,
-    "",
-    "Rules:",
-    "- Don't ask me questions unless something truly blocks you. Pick the sensible option and tell me what you chose.",
-    "- Keep every attribute exactly as written. Don't install a package for this.",
-    "- Don't add cookies, a consent banner or router code: page views on client-side navigation are counted automatically.",
-    "- If the site already skips its other analytics for some visits (an opt-out), skip LogBeam the same way.",
-    "- Don't change anything else, and don't commit or push unless I ask.",
-    "",
-    `Checking it: LogBeam only accepts events from ${listOrigins(origins)}, so events from localhost are refused on purpose. Locally, just check that the script loads without errors; visits count once the change is live on ${domain}.`,
-    "",
-    `When you're done, tell me which files you changed. Guides: ${docsUrl}`,
-  ];
-  return lines.join("\n");
+  return {
+    label: tags.length === 1 ? "Add the tracking script" : `Add the tracking script, with ${listPhrase(addons.map((a) => ADDON_NAMES[a.name]))}`,
+    lead: (where) => `Add LogBeam analytics to ${where}.`,
+    before: [
+      `Load ${tags.length === 1 ? "this script" : "these scripts"} once, on every page, in the shared <head> or root layout. If a LogBeam script is already there, keep one copy and make it match:`,
+      "",
+      ...tags,
+      "",
+      "Where it goes:",
+      ...PLACES.map((p) => `- ${p}`),
+      "",
+      `If the site sets a Content Security Policy (a header, middleware or <meta> tag), allow LogBeam there too: add ${hosts.script} to script-src and ${hosts.events} to connect-src. Leave the rest of the policy as it is.`,
+      "",
+      `Checking it: LogBeam only accepts events from ${listOrigins(origins)}, so events from localhost are refused on purpose. Locally, just check that the script loads without errors; visits count once the change is live on ${domain}.`,
+    ],
+    rules: ["decide", "keepAttributes", "noPackage", "noCookies", "optOut", "nothingElse"],
+    footer: `Guides: ${docsUrl}`,
+  };
 }
 
+/** The install prompt, as plain text with line breaks, ready to paste. */
+export function agentInstallPrompt(input: AgentPromptInput): string {
+  return soloPrompt(installSection(input), { domain: input.domain, scriptSrc: "" });
+}
 
 const ADDON_NAMES: Record<InstallAddon, string> = { vitals: "web vitals", scroll: "scroll depth" };
 
+/** Add-on tags for a site whose LogBeam script is already installed: each goes right next to it. */
+export function addonsSection({ addons, scriptSrc }: { addons: readonly { name: InstallAddon; src: string }[]; scriptSrc: string }): PromptSection {
+  const names = listPhrase(addons.map((a) => ADDON_NAMES[a.name]));
+  return {
+    label: `Add ${names}`,
+    lead: (where) => `Add LogBeam ${names} to ${where}.`,
+    before: [
+      `Find where the LogBeam script (${scriptSrc}) is loaded and add ${addons.length === 1 ? "this tag" : "these tags"} right next to it, once, so ${addons.length === 1 ? "it loads" : "they load"} on every page:`,
+      "",
+      ...addons.map((a) => addonTag(a.src)),
+    ],
+    rules: ["keepAttributes", "nothingElse"],
+  };
+}
+
 /** A short prompt that adds one add-on next to a LogBeam script that is already installed. */
 export function agentAddonPrompt({ domain, addon, src, scriptSrc }: { domain: string; addon: InstallAddon; src: string; scriptSrc: string }): string {
-  return [
-    `Add LogBeam ${ADDON_NAMES[addon]} to this project (the website ${domain}).`,
-    "",
-    `Find where the LogBeam script (${scriptSrc}) is loaded and add this tag right next to it, once, so it loads on every page:`,
-    "",
-    addonTag(src),
-    "",
-    "Keep it exactly as written and don't change anything else. When you're done, tell me which file you changed.",
-  ].join("\n");
+  return soloPrompt(addonsSection({ addons: [{ name: addon, src }], scriptSrc }), { domain, scriptSrc });
 }

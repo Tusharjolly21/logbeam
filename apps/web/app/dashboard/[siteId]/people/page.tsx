@@ -88,6 +88,7 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
                 icon={<PersonIcon />}
                 title="No signed-in people yet"
                 prompt={identifySetup(site).prompt}
+                moreHref={identifySetup(site).everythingHref}
                 promptHint="It adds two small calls: one when someone signs in, one when they sign out."
                 turnOn={site.mode === "product" ? null : { siteId: site.id, canEdit: workspace.role !== "viewer" }}
                 byHand={

@@ -62,6 +62,7 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
             icon={<SparkleIcon />}
             title="No AI crawler visits yet"
             prompt={crawlers.prompt}
+            moreHref={crawlers.everythingHref}
             promptHint="AI crawlers skip the tracking script, so it reports them from your server, in the background."
             finish={{ title: "Create a crawler key", hint: "Your server sends it with each report.", href: crawlers.settingsPath ?? "", label: "Open settings" }}
           >

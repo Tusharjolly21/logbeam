@@ -1,9 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CODING_AGENTS } from "@/lib/install/agents";
 import { installView } from "@/lib/install-status/status";
-import { InstallSteps, type InstallStepsProps } from "./install-panel";
+import type { InstallStepsProps } from "./install-panel";
+
+vi.mock("@/app/dashboard/[siteId]/setup-actions", () => ({ turnOnVisitorIds: async () => ({ ok: true }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+const { InstallSteps } = await import("./install-panel");
 
 const TAG = '<script defer src="https://cdn.logbeam.io/script.js" data-key="lb_live_abc"></script>';
 const now = "2026-12-09T07:00:00.000Z";
@@ -16,8 +20,7 @@ function render(overrides: Partial<InstallStepsProps> = {}): string {
     publicKey: "lb_live_abc",
     modeLabel: "Private mode, no cookies",
     view: installView({ now, state: "on_hold", lastEventAt: null }, "nexus-ui.com"),
-    addons: { vitals: false, scroll: false },
-    onAddon: () => {},
+    promptHint: "It has your key and says where the script goes for your framework.",
     ...overrides,
   };
   return renderToStaticMarkup(createElement(InstallSteps, props));
@@ -58,17 +61,22 @@ describe("InstallSteps", () => {
     expect(live).not.toContain("Open nexus-ui.com");
   });
 
-  it("shows each add-on as a switch in its chosen state", () => {
-    const html = render({ addons: { vitals: true, scroll: false } });
-    expect(html).toMatch(/role="switch" aria-checked="true" aria-label="Web vitals"/);
-    expect(html).toMatch(/role="switch" aria-checked="false" aria-label="Scroll depth"/);
+  it("shows the picker under the steps on the full page", () => {
+    expect(render({ picker: createElement("div", { id: "picker-slot" }) })).toContain('id="picker-slot"');
+  });
+
+  it("can't copy or read the prompt while nothing is picked", () => {
+    const html = render({ prompt: null, promptHint: "Pick at least one thing below." });
+    expect(html).toContain("Pick at least one thing below.");
+    expect(html).toMatch(/<button type="button" disabled="" class="btn btn-primary/);
+    expect(html).toMatch(/<button type="button" disabled="" aria-expanded="false" aria-controls="install-prompt"/);
   });
 
   it("in compact form shows only the steps, with a link to the full setup", () => {
-    const html = render({ compact: true, moreHref: "/dashboard/s1/install" });
+    const html = render({ compact: true, moreHref: "/dashboard/s1/install", picker: createElement("div", { id: "picker-slot" }) });
     expect(html).toContain("Copy prompt");
     expect(html).toContain('href="/dashboard/s1/install"');
-    expect(html).not.toContain("Also measure");
+    expect(html).not.toContain("picker-slot");
     expect(html).not.toContain("Add it by hand instead");
   });
 
