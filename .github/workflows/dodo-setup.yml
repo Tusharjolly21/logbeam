@@ -1,0 +1,124 @@
+# Connects LogBeam Cloud to Dodo Payments in one run, started by hand from the Actions tab:
+#   1. creates LogBeam's 12 subscription products in Dodo (6 plans x monthly/yearly, 14-day card trial),
+#      or finds them if an earlier run made them (safe to run again; it never changes or deletes a product);
+#   2. puts DODO_API_KEY, DODO_WEBHOOK_SECRET, DODO_MODE and DODO_PRODUCTS on the logbeam-web Worker, which
+#      turns billing on (new workspaces start their trial at Dodo checkout);
+#   3. only when "enforce_limits" is ticked: LOGBEAM_BILLING=1 on logbeam-collector, so workspaces without a
+#      plan or trial stop being counted. Leave it off while testing, so live sites keep counting.
+#
+# Secrets (repository or "production" environment), per mode:
+#   DODO_TEST_API_KEY, DODO_TEST_WEBHOOK_SECRET   test mode (test.dodopayments.com, test cards only)
+#   DODO_LIVE_API_KEY, DODO_LIVE_WEBHOOK_SECRET   live mode (real payments)
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID   already there for Deploy
+# How it fits together: packages/billing/README.md ("Creating the products").
+name: Dodo setup
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Dodo mode: test first, live when ready to take real payments"
+        type: choice
+        options: [test, live]
+        default: test
+      enforce_limits:
+        description: "Also stop counting events for workspaces without a plan or trial (LOGBEAM_BILLING=1 on the collector)"
+        type: boolean
+        default: false
+concurrency:
+  group: dodo-setup
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check the secrets are there
+        env:
+          MODE: ${{ inputs.mode }}
+          # Both modes' secrets, picked below: an a && b || c expression would fall back to the test key when the
+          # live one is missing.
+          TEST_API_KEY: ${{ secrets.DODO_TEST_API_KEY }}
+          LIVE_API_KEY: ${{ secrets.DODO_LIVE_API_KEY }}
+          TEST_WEBHOOK_SECRET: ${{ secrets.DODO_TEST_WEBHOOK_SECRET }}
+          LIVE_WEBHOOK_SECRET: ${{ secrets.DODO_LIVE_WEBHOOK_SECRET }}
+        run: |
+          up=$(echo "$MODE" | tr a-z A-Z)
+          if [ "$MODE" = live ]; then API_KEY=$LIVE_API_KEY; WEBHOOK_SECRET=$LIVE_WEBHOOK_SECRET; else API_KEY=$TEST_API_KEY; WEBHOOK_SECRET=$TEST_WEBHOOK_SECRET; fi
+          [ -n "$API_KEY" ] || { echo "::error::Add the secret DODO_${up}_API_KEY (Dodo dashboard, $MODE mode: Developer > API Keys)."; exit 1; }
+          [ -n "$WEBHOOK_SECRET" ] || { echo "::error::Add the secret DODO_${up}_WEBHOOK_SECRET (Dodo dashboard, $MODE mode: Developer > Webhooks, the endpoint's signing secret)."; exit 1; }
+          case "$WEBHOOK_SECRET" in whsec_*) ;; *) echo "::error::DODO_${up}_WEBHOOK_SECRET should start with whsec_. Copy the endpoint's signing secret, not its id."; exit 1;; esac
+
+      - name: Create or find the Dodo products
+        id: products
+        env:
+          DODO_MODE: ${{ inputs.mode }}
+          TEST_API_KEY: ${{ secrets.DODO_TEST_API_KEY }}
+          LIVE_API_KEY: ${{ secrets.DODO_LIVE_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ "$DODO_MODE" = live ]; then export DODO_API_KEY=$LIVE_API_KEY; else export DODO_API_KEY=$TEST_API_KEY; fi
+          node packages/billing/src/dodo/products-cli.ts > "$RUNNER_TEMP/dodo-products.json"
+          echo "DODO_PRODUCTS=$(cat "$RUNNER_TEMP/dodo-products.json")"
+
+      # Written to a file only the runner sees, handed to wrangler, then deleted. Nothing secret is echoed.
+      - name: Turn billing on for the website
+        working-directory: apps/web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DODO_MODE: ${{ inputs.mode }}
+          TEST_API_KEY: ${{ secrets.DODO_TEST_API_KEY }}
+          LIVE_API_KEY: ${{ secrets.DODO_LIVE_API_KEY }}
+          TEST_WEBHOOK_SECRET: ${{ secrets.DODO_TEST_WEBHOOK_SECRET }}
+          LIVE_WEBHOOK_SECRET: ${{ secrets.DODO_LIVE_WEBHOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ "$DODO_MODE" = live ]; then export DODO_API_KEY=$LIVE_API_KEY DODO_WEBHOOK_SECRET=$LIVE_WEBHOOK_SECRET; else export DODO_API_KEY=$TEST_API_KEY DODO_WEBHOOK_SECRET=$TEST_WEBHOOK_SECRET; fi
+          file="$RUNNER_TEMP/dodo-web-secrets.json"
+          trap 'rm -f "$file"' EXIT
+          node -e '
+            const fs = require("node:fs");
+            const products = fs.readFileSync(process.env.RUNNER_TEMP + "/dodo-products.json", "utf8").trim();
+            fs.writeFileSync(process.argv[1], JSON.stringify({
+              DODO_API_KEY: process.env.DODO_API_KEY.trim(),
+              DODO_WEBHOOK_SECRET: process.env.DODO_WEBHOOK_SECRET.trim(),
+              DODO_MODE: process.env.DODO_MODE,
+              DODO_PRODUCTS: products,
+            }), { mode: 0o600 });
+          ' "$file"
+          # Refused when the newest version of the Worker is not the one live (settings edited in the dashboard
+          # since the last deploy). Running Deploy once makes them the same again.
+          pnpm exec wrangler secret bulk "$file" --name logbeam-web || {
+            echo "::error::Cloudflare refused the settings. Run the Deploy workflow once (Actions > Deploy > Run workflow), then run Dodo setup again."
+            exit 1
+          }
+
+      - name: Enforce plan limits on the collector
+        if: inputs.enforce_limits
+        working-directory: apps/collector
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: printf '1' | pnpm exec wrangler secret put LOGBEAM_BILLING --name logbeam-collector
+
+      - name: Summary
+        env:
+          MODE: ${{ inputs.mode }}
+          LIMITS: ${{ inputs.enforce_limits }}
+        run: |
+          {
+            echo "### Dodo $MODE mode connected"
+            echo "- 12 products ready, billing on at https://logbeam.io/billing"
+            if [ "$LIMITS" = true ]; then echo "- Plan limits enforced on the collector"; else echo "- Plan limits NOT enforced yet: every site keeps counting"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
