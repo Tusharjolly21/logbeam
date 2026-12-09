@@ -1,8 +1,14 @@
 # Deploys LogBeam Cloud to Cloudflare: database migrations, then the website, the events queues and the
 # ingestion service that drains them, then the collector, the tracking script (cdn.logbeam.io), the cron
 # Worker (its service binding needs the website) and the AI crawler and import service containers.
-# Runs after CI passes on main, or by hand from the Actions tab. Nothing runs until the repository
-# variable DEPLOY_ENABLED is "true".
+# Runs on every merge to main (not for docs-only merges), or by hand from the Actions tab. Nothing runs
+# until the repository variable DEPLOY_ENABLED is "true". Pull requests already ran every test (ci.yml,
+# go.yml, cloudflare.yml); here the merged code is typechecked again before anything ships.
+#
+# Kept cheap, because every minute comes out of the monthly GitHub Actions allowance:
+# - Merges that land while a deploy is running wait, and only the newest one deploys (it includes the rest).
+# - The three Go services (each a Docker build, about 5 of the 7 minutes) are only rebuilt when their files
+#   changed since the last successful deploy. A deploy started by hand rebuilds everything.
 #
 # Repository (or "production" environment) settings, see the launch checklist:
 #   secrets   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
@@ -12,30 +18,30 @@
 # The Workers' own settings are Worker secrets, set once with `wrangler secret put`.
 name: Deploy
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [main]
+    paths-ignore:
+      - "docs/spec/**"
+      - "docs/design-system.md"
+      - "**/README.md"
+      - "**/AGENTS.md"
+      - "**/NOTICE.md"
+      - "LICENSE"
   workflow_dispatch:
 concurrency:
   group: deploy-production
   cancel-in-progress: false
 permissions:
   contents: read
+  actions: read # to find the last successful deploy
 jobs:
   deploy:
-    if: >-
-      vars.DEPLOY_ENABLED == 'true' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    if: vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     # Add required reviewers to this environment in GitHub to approve each deploy by hand.
     environment: production
     steps:
       - uses: actions/checkout@v4
-        with:
-          # The commit CI passed on, not whatever main is by now.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -43,6 +49,30 @@ jobs:
           cache: pnpm
       # The Cloudflare token is only given to the deploy steps below, not to installs or builds of dependencies.
       - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+
+      # Decides which Go services to rebuild: those whose files changed since the last successful deploy.
+      # When in doubt (started by hand, no earlier deploy, history not found, this file changed) all of them.
+      - name: Find what changed since the last deploy
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          all() { for s in ingestd crawlerd importd; do echo "$s=true" >> "$GITHUB_OUTPUT"; done; echo "Rebuilding every Go service: $1"; exit 0; }
+          [ "$EVENT" = push ] || all "deploy started by hand"
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // ""') || all "could not look up the last deploy"
+          [ -n "$last" ] || all "no earlier successful deploy"
+          git fetch --quiet --depth=1 origin "$last" || all "could not fetch $last"
+          changed=$(git diff --name-only "$last" "$GITHUB_SHA") || all "could not compare with $last"
+          if grep -qxE 'pnpm-lock.yaml|\.github/workflows/deploy.yml' <<< "$changed"; then all "dependencies or this workflow changed"; fi
+          for s in ingestd crawlerd importd; do
+            if grep -qE "^(services/$s|apps/$s-worker)/" <<< "$changed"; then v=true; else v=false; fi
+            echo "$s=$v" >> "$GITHUB_OUTPUT"
+            echo "$s: $v (compared with $last)"
+          done
 
       - name: Fill in the Hyperdrive id
         env:
@@ -86,6 +116,7 @@ jobs:
       # Builds services/ingestd/Dockerfile with the runner's Docker. Deployed before the collector, so events
       # the new collector queues are drained at once.
       - name: Deploy ingestion service
+        if: steps.changes.outputs.ingestd == 'true'
         run: pnpm --filter @logbeam/ingestd-worker cf:deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -108,12 +139,14 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       # Builds services/crawlerd/Dockerfile with the runner's Docker and pushes it to Cloudflare.
       - name: Deploy AI crawler service
+        if: steps.changes.outputs.crawlerd == 'true'
         run: pnpm --filter @logbeam/crawlerd-worker cf:deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       # Builds services/importd/Dockerfile the same way.
       - name: Deploy import service
+        if: steps.changes.outputs.importd == 'true'
         run: pnpm --filter @logbeam/importd-worker cf:deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
