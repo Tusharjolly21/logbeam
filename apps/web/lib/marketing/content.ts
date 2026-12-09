@@ -33,7 +33,7 @@ export const HERO = {
   eyebrow: SOURCE_PUBLIC ? "Open source Google Analytics alternative" : "Privacy-friendly Google Analytics alternative",
   title: "See which visits turn into revenue.",
   lead: "LogBeam is privacy-friendly analytics with a script under 2 KB. Follow every visitor from the first click to the paid plan, without cookies.",
-  proof: ["Script under 2 KB", "No cookies by default", "Free trial, no card"],
+  proof: ["Script under 2 KB", "No cookies by default", "Free trial on any plan"],
 } as const;
 
 export const INSTALL_SNIPPET = `<script defer src="https://cdn.logbeam.io/script.js"
@@ -142,6 +142,12 @@ const ALL_FAQ: readonly { icon: IconName; q: string; a: string; needsPublicSourc
     icon: "tag",
     q: "What counts as an event?",
     a: "A page view, a custom event, an identify call or a revenue event. Properties never multiply the count, and a retried request is not counted twice. Events are pooled across all of your sites.",
+  },
+  {
+    icon: "card",
+    q: "How does the free trial work?",
+    // Client components read this file, so the length is written out; marketing.test.ts ties it to the billing catalog.
+    a: `Pick any plan and add a card at checkout to start a 14-day free trial with every feature. Nothing is charged until the trial ends; then the plan renews monthly or yearly. Cancel from the Billing page before the trial ends and you pay nothing.`,
   },
   {
     icon: "bell",

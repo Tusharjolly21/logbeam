@@ -263,10 +263,10 @@ describe.skipIf(!url)("collector server", () => {
     expect((await app.send(site.publicKey)).status).toBe(402);
     await app.close();
 
+    // A card trial on the 300K plan, as the Dodo webhook stores it after checkout.
     await pool.query(
-      `INSERT INTO subscriptions (workspace_id, plan_id, billing_interval, status, trial_ends_at, last_event_at)
-       SELECT 'w1', plan_id, 'month', 'trialing', now() + interval '7 days', now() FROM (SELECT $1::text AS plan_id) p`,
-      [(await import("@logbeam/billing")).DEFAULT_CATALOG.trial.planId],
+      `INSERT INTO subscriptions (workspace_id, plan_id, billing_interval, status, provider, provider_subscription_id, trial_ends_at, current_period_end, last_event_at)
+       VALUES ('w1', '300k', 'month', 'active', 'dodo', 'sub_1', now() + interval '14 days', now() + interval '14 days', now())`,
     );
     const app2 = await start({ billing: true });
     expect((await app2.send(site.publicKey)).status).toBe(202);
@@ -274,7 +274,7 @@ describe.skipIf(!url)("collector server", () => {
 
     // The website saved a count past the trial's hard cap: events are refused, from Postgres alone.
     const { DEFAULT_CATALOG, SOFT_LIMIT_POLICY, usagePeriod } = await import("@logbeam/billing");
-    const trialPlan = DEFAULT_CATALOG.plans.find((p) => p.id === DEFAULT_CATALOG.trial.planId)!;
+    const trialPlan = DEFAULT_CATALOG.plans.find((p) => p.id === "300k")!;
     const cap = Math.floor(trialPlan.monthlyEvents * SOFT_LIMIT_POLICY.hardCapAt);
     await pool.query("INSERT INTO workspace_usage (workspace_id, period_start, events, counted_at) VALUES ('w1', $1, $2, now())", [usagePeriod(new Date()).start.toISOString().slice(0, 10), cap]);
     const app3 = await start({ billing: true });

@@ -4,7 +4,6 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { auth, requireUser } from "@/lib/auth";
-import { billing } from "@/lib/billing";
 import { CONFIRM_EMAIL_PATH } from "@/lib/email-confirmation";
 import { mail } from "@/lib/mail";
 import { authErrorMessage, clientIp, SESSION_COOKIE, signupEnabled } from "@/lib/auth-core";
@@ -51,7 +50,6 @@ export async function signup(_prev: AuthFormState, form: FormData): Promise<Auth
   const result = await auth().service.signUp(email, password, ip);
   if (!result.ok) return { error: authErrorMessage(result.error), email };
   await setSessionCookie(result.value.token, result.value.expiresAt);
-  await startTrial(result.value.token);
   const userId = result.value.user.id;
   after(async () => {
     const sent = await auth().service.sendEmailVerification(userId);
@@ -108,18 +106,6 @@ export async function resendVerification(_prev: ResendVerificationState): Promis
   const r = await auth().service.sendEmailVerification(user.id);
   if (!r.ok) return { error: authErrorMessage(r.error) };
   return { sent: true };
-}
-
-/** Starts the new workspace's trial. Best effort: the dashboard starts it too if this fails. */
-async function startTrial(token: string): Promise<void> {
-  try {
-    const b = billing();
-    if (!b.enabled) return;
-    const session = await auth().service.resolveSession(token);
-    if (session) await b.service.startTrial(session.workspace.id);
-  } catch (e) {
-    console.error("[billing] could not start trial at sign-up", e);
-  }
 }
 
 /** Revokes the session in the database, not just the cookie. A `next` field comes back after the next login. */

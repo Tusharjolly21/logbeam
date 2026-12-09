@@ -7,6 +7,8 @@ export interface Notice {
   tone: Tone;
   title: string;
   body: string;
+  /** Button text when the notice asks for something other than viewing or upgrading plans. */
+  action?: string;
 }
 
 const DAY_MS = 86_400_000;
@@ -32,18 +34,28 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  * Mirrors the soft limit: 80% heads-up, 100% over plan but still collecting, 120% paused.
  */
 export function billingNotice(status: BillingStatus, now: Date): Notice | null {
-  const { entitlement, usage, subscription, period } = status;
+  const { entitlement, usage, subscription, period, trialOfferDays } = status;
   const resets = formatDate(period.end);
 
   if (entitlement.source === "none") {
     const trialOver = subscription?.status === "trialing";
     const onHold = subscription?.status === "on_hold";
+    if (!subscription && trialOfferDays > 0) {
+      return {
+        tone: "info",
+        title: `Start your ${trialOfferDays}-day free trial`,
+        body: "Pick a plan and add a card to start collecting events. Nothing is charged until the trial ends, and you can cancel any time before.",
+        action: "Start free trial",
+      };
+    }
     return {
       tone: "critical",
       title: trialOver ? "Your free trial has ended" : onHold ? "Your payment did not go through" : "No active plan",
       body: onHold
         ? "Event collection is paused until the payment method is updated."
-        : "Event collection is paused. Choose a plan to start collecting again.",
+        : trialOfferDays > 0
+          ? `Event collection is paused. Pick a plan and add a card to start a ${trialOfferDays}-day free trial.`
+          : "Event collection is paused. Choose a plan to start collecting again.",
     };
   }
   if (usage.level === "blocked") {
@@ -68,6 +80,19 @@ export function billingNotice(status: BillingStatus, now: Date): Notice | null {
     return { tone: "info", title: `${pct}% of this month's events used`, body: `${formatCount(usage.used)} of ${formatCount(usage.limit)} events. Usage resets on ${resets}.` };
   }
   if (entitlement.source === "trial" && subscription?.trialEndsAt) {
+    const ends = formatDate(subscription.trialEndsAt);
+    // A card trial: the card on file is charged when it ends, unless the customer cancelled.
+    if (subscription.provider) {
+      if (subscription.cancelAtPeriodEnd) {
+        return { tone: "info", title: "Your trial ends without a charge", body: `It stays active until ${ends}. Your card won't be charged.` };
+      }
+      const left = daysLeft(subscription.trialEndsAt, now);
+      if (left <= 3 && entitlement.plan) {
+        const price = `${formatPrice(entitlement.plan.priceCents[subscription.interval])}${subscription.interval === "year" ? "/yr" : "/mo"}`;
+        return { tone: "info", title: `Your trial ends in ${plural(left, "day")}`, body: `Your card is charged ${price} on ${ends}. Cancel before then to pay nothing.` };
+      }
+      return null;
+    }
     const left = daysLeft(subscription.trialEndsAt, now);
     if (left <= 3) {
       return { tone: "info", title: `Your trial ends in ${plural(left, "day")}`, body: "Choose a plan to keep collecting events after the trial." };
@@ -112,37 +137,56 @@ export interface PlanCard {
   /** The downgrade already waiting for the renewal, if this is its plan. */
   scheduled: boolean;
   /**
-   * What the button does: buy through checkout, change the running subscription now (upgrade), or at the
-   * renewal (downgrade). Null on the current plan.
+   * What the button does: buy through checkout (with the free trial when the workspace still has it), change the
+   * running subscription now (upgrade), at the renewal (downgrade), or now without a charge during a card trial
+   * (switch). Null on the current plan.
    */
-  action: "checkout" | "upgrade" | "downgrade" | null;
+  action: "checkout" | "upgrade" | "downgrade" | "switch" | null;
   /** Button text. */
   cta: string;
+  /** One line under the button: what it costs and when. */
+  hint: string | null;
 }
 
-export function planCards(catalog: PlanCatalog, interval: BillingInterval, status: BillingStatus): PlanCard[] {
-  const paid = status.entitlement.source === "paid" ? status.subscription : null;
+/** Whether the workspace is in a card trial: a provider subscription whose card is charged when the trial ends. */
+export const inCardTrialView = (status: BillingStatus) => status.entitlement.source === "trial" && !!status.subscription?.provider;
+
+export function planCards(catalog: PlanCatalog, interval: BillingInterval, status: BillingStatus, now: Date = new Date()): PlanCard[] {
   const sub = status.subscription;
+  const cardTrial = inCardTrialView(status);
+  const holder = status.entitlement.source === "paid" || cardTrial ? sub : null;
   const inPlace = canChangeInPlace(status) && sub ? sub : null;
+  const trialDays = status.trialOfferDays;
+  const firstCharge = formatDate(new Date(now.getTime() + trialDays * DAY_MS));
   return catalog.plans.map((plan) => {
-    const current = !!paid && paid.planId === plan.id && paid.interval === interval;
+    const current = !!holder && holder.planId === plan.id && holder.interval === interval;
     const scheduled = !!sub?.scheduledChange && sub.scheduledChange.planId === plan.id && sub.scheduledChange.interval === interval;
     const kind = inPlace ? classifyPlanChange(catalog, inPlace, { planId: plan.id, interval }) : null;
-    const action: PlanCard["action"] = current ? null : !inPlace ? "checkout" : kind === "downgrade" ? "downgrade" : "upgrade";
+    const action: PlanCard["action"] = current ? null : !inPlace ? "checkout" : cardTrial ? "switch" : kind === "downgrade" ? "downgrade" : "upgrade";
+    const price = formatPrice(plan.priceCents[interval]);
+    const per = interval === "month" ? "/mo" : "/yr";
     const cta =
-      action === "checkout" ? `Choose ${plan.name}`
+      action === "checkout" ? (trialDays > 0 ? `Start ${trialDays}-day free trial` : `Choose ${plan.name}`)
       : action === "upgrade" ? `Upgrade to ${plan.name}`
+      : action === "switch" ? `Switch to ${plan.name}`
       : action === "downgrade" ? (scheduled ? `Starts ${formatDate(sub!.scheduledChange!.effectiveAt)}` : `Switch to ${plan.name} at renewal`)
       : "Current plan";
+    const hint =
+      action === "checkout" && trialDays > 0 ? `Card needed. $0 today, then ${price}${per} from ${firstCharge}.`
+      : action === "switch" ? `Starts now. Your trial still ends ${sub?.trialEndsAt ? formatDate(sub.trialEndsAt) : "on the same day"}, then ${price}${per}.`
+      : action === "upgrade" ? "Starts now. You pay the prorated difference."
+      : action === "downgrade" && !scheduled ? "Starts at renewal. Nothing to pay now."
+      : null;
     return {
       plan,
-      price: formatPrice(plan.priceCents[interval]),
-      per: interval === "month" ? "/mo" : "/yr",
+      price,
+      per,
       note: interval === "year" ? `${formatPrice(Math.round(plan.priceCents.year / 12))}/mo billed yearly` : null,
       current,
       scheduled,
       action,
       cta,
+      hint,
     };
   });
 }

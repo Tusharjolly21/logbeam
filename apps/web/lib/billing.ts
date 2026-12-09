@@ -46,14 +46,12 @@ export function billing(): BillingRuntime {
 }
 
 /**
- * Billing status for a workspace, starting its trial first if it never had one (workspaces created before
- * billing existed). Null on self-hosted builds, which have no plans or limits.
+ * Billing status for a workspace. Null on self-hosted builds, which have no plans or limits. A new workspace has
+ * no plan until it starts the free trial at checkout, which takes a card (status.trialOfferDays says how long).
  */
 export async function workspaceBilling(workspaceId: string) {
   const b = billing();
   if (!b.enabled) return null;
-  // Idempotent and cheap (INSERT ... ON CONFLICT DO NOTHING), so it is safe on every page load.
-  await b.service.startTrial(workspaceId);
   return b.service.getStatus(workspaceId);
 }
 
@@ -61,7 +59,6 @@ export async function workspaceBilling(workspaceId: string) {
 export async function siteLimit(workspaceId: string): Promise<number> {
   const b = billing();
   if (!b.enabled) return selfHostedSiteLimit();
-  await b.service.startTrial(workspaceId);
   return (await b.service.getEntitlement(workspaceId)).sites;
 }
 
@@ -72,6 +69,5 @@ export async function siteLimit(workspaceId: string): Promise<number> {
 export async function seatLimit(workspaceId: string): Promise<number | null> {
   const b = billing();
   if (!b.enabled) return selfHostedSeatLimit();
-  await b.service.startTrial(workspaceId);
   return (await b.service.getEntitlement(workspaceId)).seats;
 }

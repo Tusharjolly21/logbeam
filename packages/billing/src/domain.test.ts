@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CatalogError, DEFAULT_CATALOG, classifyPlanChange, createCatalog, findPlan, type Plan } from "./plans";
-import { resolveEntitlement, retentionMonthsFor, stillBilling, type Subscription } from "./subscription";
+import { inCardTrial, resolveEntitlement, retentionMonthsFor, stillBilling, trialEligible, type Subscription } from "./subscription";
 import { evaluateUsage, usagePeriod } from "./usage";
 
 const plan = (id: string, monthlyEvents: number): Plan => ({
@@ -21,29 +21,29 @@ describe("plan catalog", () => {
       ["5m", 5_000_000, 4900], ["10m", 10_000_000, 7900], ["20m", 20_000_000, 14900],
     ]);
     expect(DEFAULT_CATALOG.plans.every((p) => p.priceCents.year === p.priceCents.month * 10)).toBe(true);
-    expect(DEFAULT_CATALOG.trial).toEqual({ days: 7, planId: "300k" });
+    expect(DEFAULT_CATALOG.trial).toEqual({ days: 14 });
     expect(DEFAULT_CATALOG.free).toBeUndefined();
   });
 
   it("rejects bad config at construction", () => {
-    const trial = { days: 7, planId: "a" };
+    const trial = { days: 14 };
     expect(() => createCatalog({ plans: [], trial })).toThrow(CatalogError);
     expect(() => createCatalog({ plans: [plan("a", 10), plan("a", 20)], trial })).toThrow(/duplicate/);
     expect(() => createCatalog({ plans: [plan("a", 20), plan("b", 10)], trial })).toThrow(/increasing/);
-    expect(() => createCatalog({ plans: [plan("a", 10)], trial: { days: 7, planId: "zzz" } })).toThrow(/trial plan/);
+    expect(() => createCatalog({ plans: [plan("a", 10)], trial: { days: -1 } })).toThrow(/trial days/);
     expect(() => createCatalog({ plans: [plan("A B", 10)], trial })).toThrow(/invalid plan id/);
     expect(() => createCatalog({ plans: [plan("a", 1.5)], trial })).toThrow(/non-integer/);
   });
 
   it("supports an optional free plan and finds it by id", () => {
-    const c = createCatalog({ plans: [plan("a", 100)], trial: { days: 7, planId: "a" }, free: plan("free", 10) });
+    const c = createCatalog({ plans: [plan("a", 100)], trial: { days: 14 }, free: plan("free", 10) });
     expect(findPlan(c, "free")?.monthlyEvents).toBe(10);
     expect(findPlan(c, "nope")).toBeUndefined();
   });
 });
 
 describe("resolveEntitlement", () => {
-  const withFree = createCatalog({ plans: [plan("1m", 1_000_000)], trial: { days: 7, planId: "1m" }, free: plan("free", 10_000) });
+  const withFree = createCatalog({ plans: [plan("1m", 1_000_000)], trial: { days: 14 }, free: plan("free", 10_000) });
 
   it("gives nothing without a subscription unless a free plan exists", () => {
     expect(resolveEntitlement(null, DEFAULT_CATALOG, NOW)).toMatchObject({ source: "none", monthlyEvents: 0 });
@@ -54,6 +54,22 @@ describe("resolveEntitlement", () => {
     const t = sub({ status: "trialing", planId: "300k", provider: null, providerSubscriptionId: null, trialEndsAt: new Date(NOW.getTime() + DAY) });
     expect(resolveEntitlement(t, DEFAULT_CATALOG, NOW)).toMatchObject({ source: "trial", monthlyEvents: 300_000 });
     expect(resolveEntitlement(t, DEFAULT_CATALOG, new Date(NOW.getTime() + 2 * DAY)).source).toBe("none");
+  });
+
+  it("calls a provider subscription a trial until its first charge, with the plan's full limits", () => {
+    const card = sub({ status: "active", trialEndsAt: new Date(NOW.getTime() + DAY) });
+    expect(inCardTrial(card, NOW)).toBe(true);
+    expect(resolveEntitlement(card, DEFAULT_CATALOG, NOW)).toMatchObject({ source: "trial", monthlyEvents: 1_000_000 });
+    // After the trial end the provider has charged (or will move it to on_hold/past_due): it is paid.
+    expect(resolveEntitlement(card, DEFAULT_CATALOG, new Date(NOW.getTime() + 2 * DAY)).source).toBe("paid");
+    expect(inCardTrial(sub({ status: "past_due", trialEndsAt: new Date(NOW.getTime() + DAY) }), NOW)).toBe(false);
+    expect(inCardTrial(sub({ status: "trialing", provider: null, trialEndsAt: new Date(NOW.getTime() + DAY) }), NOW)).toBe(false);
+  });
+
+  it("offers the card trial only to a workspace that never had a provider subscription", () => {
+    expect(trialEligible(null)).toBe(true);
+    expect(trialEligible(sub({ status: "trialing", provider: null }))).toBe(true);
+    expect(trialEligible(sub({ status: "expired" }))).toBe(false);
   });
 
   it("keeps access while active or past due, and until the paid period ends after cancelling", () => {
@@ -98,7 +114,7 @@ describe("usagePeriod", () => {
 describe("retentionMonthsFor", () => {
   const withFree = createCatalog({
     plans: [{ ...plan("1m", 1_000_000), retentionMonths: 24 }],
-    trial: { days: 7, planId: "1m" },
+    trial: { days: 14 },
     free: { ...plan("free", 10_000), retentionMonths: 6 },
   });
 
@@ -131,6 +147,8 @@ describe("stillBilling", () => {
     const paid = { provider: "dodo", providerSubscriptionId: "s1" };
     expect(stillBilling(null)).toBe(false);
     expect(stillBilling(sub({ status: "trialing", provider: null }))).toBe(false);
+    // A card trial counts: the provider charges the card when it ends.
+    expect(stillBilling(sub({ ...paid, status: "active", trialEndsAt: new Date(NOW.getTime() + DAY) }))).toBe(true);
     for (const status of ["active", "past_due", "on_hold"] as const) expect(stillBilling(sub({ ...paid, status }))).toBe(true);
     for (const status of ["cancelled", "expired"] as const) expect(stillBilling(sub({ ...paid, status }))).toBe(false);
   });

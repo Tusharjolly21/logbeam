@@ -36,7 +36,7 @@ describe("pricingView", () => {
   it("says no months are free when yearly costs twelve months", () => {
     const flat = createCatalog({
       plans: [{ id: "a", name: "A", monthlyEvents: 1, sites: 1, seats: 1, retentionMonths: 12, priceCents: { month: 1000, year: 12000 } }],
-      trial: { days: 0, planId: "a" },
+      trial: { days: 0 },
     });
     expect(pricingView(flat).yearlyMonthsFree).toBe(0);
   });
@@ -122,6 +122,11 @@ describe("SEO", () => {
     expect(app.offers.map((o) => o.price)).toEqual(["9.00", "15.00", "29.00", "49.00", "79.00", "149.00"]);
     expect(app.publisher["@id"]).toBe(node("Organization")["@id"]);
     expect(node("Organization")).toMatchObject({ url: "https://logbeam.io", email: "hello@logbeam.io", logo: { url: "https://logbeam.io/icons/icon-512.png" } });
+  });
+
+  it("states the trial length the billing catalog gives", () => {
+    const trial = FAQ.find((f) => f.q === "How does the free trial work?")!;
+    expect(trial.a).toContain(`${DEFAULT_CATALOG.trial.days}-day free trial`);
   });
 
   it("puts exactly the visible FAQ in the FAQPage, and leaves it out when there is none", () => {

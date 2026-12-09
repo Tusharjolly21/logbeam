@@ -42,7 +42,7 @@ export function llmsTxt(env: Env, catalog: PlanCatalog): string {
     "",
     "## Pricing",
     "",
-    `Every feature is on every plan; plans differ in monthly events, sites, seats and data retention. ${pricing.trialDays}-day free trial, no card needed. Paying yearly gives ${pricing.yearlyMonthsFree} months free.`,
+    `Every feature is on every plan; plans differ in monthly events, sites, seats and data retention. ${pricing.trialDays}-day free trial on any plan: a card is taken at checkout and charged only when the trial ends. Paying yearly gives ${pricing.yearlyMonthsFree} months free.`,
     "",
     ...pricing.tiers.map(
       (t) =>

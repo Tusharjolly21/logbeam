@@ -43,9 +43,20 @@ describe("Dodo provider: webhooks", () => {
       event: {
         kind: "subscription", eventId: "msg_1", occurredAt: NOW, workspaceId: "w1", providerSubscriptionId: "sub_1",
         providerCustomerId: "cus_1", planId: "1m", interval: "month", status: "active",
-        currentPeriodEnd: new Date("2027-01-04T10:00:00Z"), cancelAtPeriodEnd: false, scheduledChange: null,
+        currentPeriodEnd: new Date("2027-01-04T10:00:00Z"), trialEndsAt: null, cancelAtPeriodEnd: false, scheduledChange: null,
       },
     });
+  });
+
+  it("reads the free trial's end from created_at plus trial_period_days", async () => {
+    const body = subscriptionEvent({ created_at: "2026-12-04T09:00:00Z", trial_period_days: 14, next_billing_date: "2026-12-18T09:00:00Z" });
+    const r = await provider().parseWebhook(await signedHeaders(body), body);
+    expect(r.ok && r.event.kind === "subscription" && r.event.trialEndsAt).toEqual(new Date("2026-12-18T09:00:00Z"));
+    for (const over of [{ trial_period_days: 0 }, { trial_period_days: 14, created_at: null }, { trial_period_days: "14", created_at: "2026-12-04T09:00:00Z" }]) {
+      const b = subscriptionEvent(over);
+      const parsed = await provider().parseWebhook(await signedHeaders(b), b);
+      expect(parsed.ok && parsed.event.kind === "subscription" && parsed.event.trialEndsAt).toBeNull();
+    }
   });
 
   it.each([
@@ -111,7 +122,7 @@ describe("Dodo provider: checkout", () => {
       calls.push({ url, init });
       return new Response(JSON.stringify({ session_id: "cks_1", checkout_url: "https://checkout.dodopayments.com/cks_1" }), { status: 200 });
     }) as unknown as typeof fetch;
-    const r = await provider(fake).createCheckout({ workspaceId: "w1", planId: "1m", interval: "year", customerEmail: "ada@example.com", returnUrl: "https://logbeam.io/billing" });
+    const r = await provider(fake).createCheckout({ workspaceId: "w1", planId: "1m", interval: "year", customerEmail: "ada@example.com", returnUrl: "https://logbeam.io/billing", trialDays: 14 });
     expect(r).toEqual({ url: "https://checkout.dodopayments.com/cks_1" });
     expect(calls[0]!.url).toBe("https://test.dodopayments.com/checkouts");
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer test_key");
@@ -119,13 +130,24 @@ describe("Dodo provider: checkout", () => {
       product_cart: [{ product_id: "pdt_1m_year", quantity: 1 }],
       customer: { email: "ada@example.com" },
       return_url: "https://logbeam.io/billing",
+      subscription_data: { trial_period_days: 14 },
       metadata: { workspace_id: "w1", plan_id: "1m", interval: "year" },
     });
   });
 
+  it("sends trial_period_days 0 when the workspace already had its trial", async () => {
+    let sent: Record<string, unknown> = {};
+    const fake = (async (_url: string, init: RequestInit) => {
+      sent = JSON.parse(init.body as string);
+      return new Response(JSON.stringify({ checkout_url: "https://checkout.dodopayments.com/cks_2" }), { status: 200 });
+    }) as unknown as typeof fetch;
+    await provider(fake).createCheckout({ workspaceId: "w1", planId: "1m", interval: "month", customerEmail: "a@b.co", returnUrl: "https://x", trialDays: 0 });
+    expect(sent.subscription_data).toEqual({ trial_period_days: 0 });
+  });
+
   it("throws on API errors, responses without a url, and unconfigured plans", async () => {
     const status = (s: number, body = "{}") => (async () => new Response(body, { status: s })) as unknown as typeof fetch;
-    const req = { workspaceId: "w1", planId: "1m", interval: "month" as const, customerEmail: "a@b.co", returnUrl: "https://x" };
+    const req = { workspaceId: "w1", planId: "1m", interval: "month" as const, customerEmail: "a@b.co", returnUrl: "https://x", trialDays: 14 };
     await expect(provider(status(401)).createCheckout(req)).rejects.toThrow(/401/);
     await expect(provider(status(200)).createCheckout(req)).rejects.toThrow(/checkout_url/);
     await expect(provider(status(200)).createCheckout({ ...req, planId: "20m" })).rejects.toThrow(/no Dodo product/);
@@ -160,6 +182,12 @@ describe("Dodo provider: managing a subscription", () => {
     const { calls, p } = recorder();
     await p.changePlan({ providerSubscriptionId: "sub_1", planId: "1m", interval: "month", timing: "period_end" });
     expect(calls[0]!.body).toMatchObject({ product_id: "pdt_1m_month", proration_billing_mode: "full_immediately", effective_at: "next_billing_date" });
+  });
+
+  it("changes plan during a trial now, charging nothing and keeping the trial end", async () => {
+    const { calls, p } = recorder();
+    await p.changePlan({ providerSubscriptionId: "sub_1", planId: "1m", interval: "year", timing: "trial" });
+    expect(calls[0]!.body).toMatchObject({ product_id: "pdt_1m_year", proration_billing_mode: "prorated_immediately_keep_cycle", effective_at: "immediately" });
   });
 
   it("reports 409 and 422 as conflicts and other failures as API errors", async () => {

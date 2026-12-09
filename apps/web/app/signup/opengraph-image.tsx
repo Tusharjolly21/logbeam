@@ -7,5 +7,5 @@ export const size = OG_SIZE;
 export const contentType = "image/png";
 
 export default function Image() {
-  return pageImage({ eyebrow: "Privacy-friendly analytics, script under 2 KB", title: `Start your ${DEFAULT_CATALOG.trial.days}-day`, subtitle: "free trial. No card." });
+  return pageImage({ eyebrow: "Privacy-friendly analytics, script under 2 KB", title: `Start your ${DEFAULT_CATALOG.trial.days}-day`, subtitle: "free trial on any plan." });
 }

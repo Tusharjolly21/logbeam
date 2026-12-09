@@ -20,8 +20,9 @@ Self-hosted builds skip all of it: create the service without a `provider` and d
 
 ## Lifecycle
 
-1. Workspace created: call `startTrial(workspaceId)`. 7 days on the 300K plan, no card. One trial per workspace.
-2. Customer picks a plan: `startCheckout(...)` returns the Dodo checkout URL. The workspace id travels in checkout metadata.
+1. Workspace created: no plan yet (`entitlement.source` is `none`, so the collector accepts no events). `getStatus` reports `trialOfferDays` (14) while the workspace never had a provider subscription.
+2. Customer picks a plan: `startCheckout(...)` returns the Dodo checkout URL. The customer enters a card there. A first subscription gets the free trial (`subscription_data.trial_period_days`, always sent explicitly, 0 when the trial was used): Dodo saves the card with a $0 authorization, reports the subscription `active`, and charges it automatically when the trial ends. The workspace id travels in checkout metadata.
+   During the trial the subscription is `active` with `trialEndsAt` (Dodo `created_at` + `trial_period_days`) in the future, and `resolveEntitlement` reports source `trial` with the chosen plan's limits (`inCardTrial`). Cancelling then ends it at the trial end with no charge. A plan change during the trial applies at once with no charge and keeps the trial end (`prorated_immediately_keep_cycle`, which needs every product to carry the trial too). Old no-card `trialing` rows (before Dec 2026) keep working until they end; nothing creates new ones.
 3. Dodo calls the webhook route: pass the raw body and headers to `handleWebhook`. Answer 401 for `invalid_signature`, 400 for other errors (Dodo retries), 200 otherwise.
 4. Collector: `allowCollection: gate.allows`, where `gate = createQuotaGate({ workspaceOfSite, status: billing.getStatus })`. A blocked workspace gets 402 `plan_limit_reached`.
 
@@ -40,4 +41,4 @@ Webhook handling is idempotent and ordered: state only moves forward by event ti
 | `DODO_MODE` | `test` or `live`. |
 | `DODO_PRODUCTS` | JSON array mapping Dodo products to plans: `[{"productId":"pdt_...","planId":"1m","interval":"month"}, ...]`. Parse with `parseDodoProducts`. |
 
-Create one Dodo subscription product per plan and interval (12 for the launch ladder), priced to match the catalog.
+Create one Dodo subscription product per plan and interval (12 for the launch ladder), priced to match the catalog, each with the catalog's trial days on its price.

@@ -28,12 +28,17 @@ async function setup(opts: { failSends?: number } = {}) {
     },
     onError: (e) => errors.push(e),
   });
-  await billing.startTrial("w1");
-  await billing.startTrial("w2");
+  for (const workspaceId of ["w1", "w2"]) {
+    await billingStore.insertIfAbsent({
+      workspaceId, planId: "300k", interval: "month", status: "active", provider: "dodo", providerSubscriptionId: `sub_${workspaceId}`,
+      providerCustomerId: null, trialEndsAt: null, currentPeriodEnd: new Date("2027-06-01T00:00:00Z"), cancelAtPeriodEnd: false,
+      scheduledChange: null, lastEventAt: T0,
+    });
+  }
   return { alerts, usage, sent, errors, billing, advance: (ms: number) => void (t += ms) };
 }
 
-// The trial plan (300K) allows 300,000 events a month.
+// The 300K plan allows 300,000 events a month.
 describe("usage alerts", () => {
   it("sends nothing below 80%", async () => {
     const { alerts, usage, sent } = await setup();
@@ -73,16 +78,15 @@ describe("usage alerts", () => {
     const { alerts, usage, sent, advance } = await setup();
     usage.set("w1", 240_000);
     await alerts.checkWorkspace("w1");
-    advance(25 * DAY); // January 1st: a new metering period (the trial has lapsed, so pay first)
-    expect(await alerts.checkWorkspace("w1")).toBe("none");
-    expect(sent).toHaveLength(1);
+    advance(25 * DAY); // January 1st: a new metering period
+    expect(await alerts.checkWorkspace("w1")).toBe("sent");
+    expect(sent).toHaveLength(2);
   });
 
   it("never alerts a workspace without a plan, whose limit is 0", async () => {
-    const { alerts, usage, sent, advance } = await setup();
-    advance(8 * DAY); // trial over, nothing paid
-    usage.set("w1", 10);
-    expect(await alerts.checkWorkspace("w1")).toBe("none");
+    const { alerts, usage, sent } = await setup();
+    usage.set("w3", 10); // never started a trial or paid
+    expect(await alerts.checkWorkspace("w3")).toBe("none");
     expect(sent).toHaveLength(0);
   });
 

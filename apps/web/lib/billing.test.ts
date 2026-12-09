@@ -14,7 +14,7 @@ const PRODUCTS = JSON.stringify(
 const DODO_ENV = { DODO_API_KEY: "test_key", DODO_WEBHOOK_SECRET: SECRET, DODO_PRODUCTS: PRODUCTS };
 const headers = (h: Record<string, string>) => ({ get: (k: string) => h[k] ?? null });
 
-function status(over: { sub?: Partial<Subscription> | null; used?: number; source?: BillingStatus["entitlement"]["source"] } = {}): BillingStatus {
+function status(over: { sub?: Partial<Subscription> | null; used?: number; source?: BillingStatus["entitlement"]["source"]; trialOfferDays?: number } = {}): BillingStatus {
   const plan = DEFAULT_CATALOG.plans[1]!;
   const source = over.source ?? "paid";
   const limit = source === "none" ? 0 : plan.monthlyEvents;
@@ -33,8 +33,13 @@ function status(over: { sub?: Partial<Subscription> | null; used?: number; sourc
     entitlement: { source, plan: source === "none" ? null : plan, monthlyEvents: limit, sites: 5, seats: 1, retentionMonths: 12 },
     usage: { used, limit, hardCap: Math.floor(limit * 1.2), level },
     period: { start: new Date("2026-12-01T00:00:00Z"), end: new Date("2027-01-01T00:00:00Z") },
+    trialOfferDays: over.trialOfferDays ?? 0,
   };
 }
+
+/** A card trial: Dodo subscription, card on file, first charge on trialEndsAt. */
+const cardTrial = (days: number, sub: Partial<Subscription> = {}) =>
+  status({ source: "trial", sub: { trialEndsAt: new Date(NOW.getTime() + days * DAY), currentPeriodEnd: new Date(NOW.getTime() + days * DAY), ...sub } });
 
 describe("dodoConfigFromEnv", () => {
   it("is null on self-hosted builds and complete on Cloud", () => {
@@ -123,6 +128,8 @@ describe("billing actions core", () => {
     expect(changeOutcome({ timing: "now", effectiveAt: NOW }, false)).toBe("upgraded");
     expect(changeOutcome({ timing: "now", effectiveAt: NOW }, true)).toBe("kept");
     expect(changeOutcome({ timing: "period_end", effectiveAt: NOW }, false)).toBe("scheduled");
+    expect(changeOutcome({ timing: "trial", effectiveAt: NOW }, false)).toBe("switched_in_trial");
+    expect(changeOutcomeMessage("switched_in_trial")?.body).toMatch(/Nothing is charged/);
     expect(changeOutcomeMessage("scheduled")?.title).toBe("Plan change scheduled");
     expect(changeOutcomeMessage("toString")).toBeNull();
     expect(changeOutcomeMessage(undefined)).toBeNull();
@@ -145,6 +152,21 @@ describe("billingNotice", () => {
     expect(billingNotice(status({ source: "none", sub: { status: "on_hold" } }), NOW)?.title).toBe("Your payment did not go through");
     expect(billingNotice(status({ source: "none", sub: null }), NOW)?.title).toBe("No active plan");
   });
+  it("invites a new workspace to start the card trial, and an old no-card trial to take it", () => {
+    const fresh = billingNotice(status({ source: "none", sub: null, trialOfferDays: 14 }), NOW)!;
+    expect(fresh).toMatchObject({ tone: "info", title: "Start your 14-day free trial", action: "Start free trial" });
+    expect(fresh.body).toMatch(/add a card/);
+    const lapsed = billingNotice(status({ source: "none", sub: { status: "trialing", provider: null }, trialOfferDays: 14 }), NOW)!;
+    expect(lapsed).toMatchObject({ tone: "critical", title: "Your free trial has ended" });
+    expect(lapsed.body).toContain("14-day free trial");
+  });
+  it("tells a card trial what it will be charged, or that a cancelled one will not be", () => {
+    expect(billingNotice(cardTrial(10), NOW)).toBeNull();
+    expect(billingNotice(cardTrial(2), NOW)).toEqual({
+      tone: "info", title: "Your trial ends in 2 days", body: "Your card is charged $15/mo on Dec 6, 2026. Cancel before then to pay nothing.",
+    });
+    expect(billingNotice(cardTrial(10, { cancelAtPeriodEnd: true }), NOW)).toMatchObject({ title: "Your trial ends without a charge" });
+  });
   it("warns on a failed renewal, a trial about to end, and a cancelled plan", () => {
     expect(billingNotice(status({ sub: { status: "past_due" } }), NOW)?.tone).toBe("warning");
     const trial = (days: number) => status({ source: "trial", sub: { status: "trialing", trialEndsAt: new Date(NOW.getTime() + days * DAY) } });
@@ -161,12 +183,13 @@ describe("plan cards and formatting", () => {
     expect(month.find((c) => c.current)?.plan.id).toBe("1m");
     const year = planCards(DEFAULT_CATALOG, "year", status());
     expect(year[0]).toMatchObject({ price: "$90", per: "/yr", note: "$7.50/mo billed yearly", current: false });
-    expect(planCards(DEFAULT_CATALOG, "month", status({ source: "trial" })).some((c) => c.current)).toBe(false);
+    // An old no-card trial has nothing to change in place: every plan is bought through checkout.
+    expect(planCards(DEFAULT_CATALOG, "month", status({ source: "trial", sub: { status: "trialing", provider: null } })).some((c) => c.current)).toBe(false);
   });
   it("buys through checkout without a running subscription, and changes in place with one", () => {
     const trial = planCards(DEFAULT_CATALOG, "month", status({ source: "trial", sub: { status: "trialing", provider: null, providerSubscriptionId: null } }));
     expect(trial.map((c) => c.action)).toEqual(Array(6).fill("checkout"));
-    expect(trial[1]!.cta).toBe("Choose 1M");
+    expect(trial[1]).toMatchObject({ cta: "Choose 1M", hint: null });
     const paying = planCards(DEFAULT_CATALOG, "month", status());
     expect(paying.map((c) => c.action)).toEqual(["downgrade", null, "upgrade", "upgrade", "upgrade", "upgrade"]);
     expect(paying.map((c) => c.cta).slice(0, 3)).toEqual(["Switch to 300K at renewal", "Current plan", "Upgrade to 2M"]);
@@ -174,6 +197,16 @@ describe("plan cards and formatting", () => {
     expect(planCards(DEFAULT_CATALOG, "year", status())[1]!.action).toBe("upgrade");
     // A plan cancelled and past its period is bought again through checkout.
     expect(planCards(DEFAULT_CATALOG, "month", status({ source: "none", sub: { status: "expired" } }))[0]!.action).toBe("checkout");
+  });
+  it("starts the free trial from checkout while the workspace still has it", () => {
+    const cards = planCards(DEFAULT_CATALOG, "year", status({ source: "none", sub: null, trialOfferDays: 14 }), NOW);
+    expect(cards[0]).toMatchObject({ action: "checkout", cta: "Start 14-day free trial", hint: "Card needed. $0 today, then $90/yr from Dec 18, 2026." });
+  });
+  it("switches plans during a card trial now, without a charge, and marks the trial's plan", () => {
+    const cards = planCards(DEFAULT_CATALOG, "month", cardTrial(10), NOW);
+    expect(cards.map((c) => c.action)).toEqual(["switch", null, "switch", "switch", "switch", "switch"]);
+    expect(cards[2]).toMatchObject({ cta: "Switch to 2M", hint: "Starts now. Your trial still ends Dec 14, 2026, then $29/mo." });
+    expect(cards[1]).toMatchObject({ current: true, cta: "Current plan" });
   });
   it("marks the downgrade waiting for the renewal and describes it", () => {
     const effectiveAt = new Date("2027-01-04T00:00:00Z");

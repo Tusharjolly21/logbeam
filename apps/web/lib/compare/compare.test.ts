@@ -43,7 +43,7 @@ describe("comparisons", () => {
     const ours = logbeamColumn(DEFAULT_CATALOG);
     const first = DEFAULT_CATALOG.plans[0]!;
     expect(ours.price).toBe(`$${first.priceCents.month / 100} a month for ${first.name} events and ${first.sites} sites`);
-    expect(ours.trial).toBe(`${DEFAULT_CATALOG.trial.days} days, no card`);
+    expect(ours.trial).toBe(`${DEFAULT_CATALOG.trial.days} days on any plan, nothing charged until it ends`);
   });
 
   it.runIf(!SOURCE_PUBLIC)("claim nothing about open source or self-hosting for LogBeam while the code is private", () => {

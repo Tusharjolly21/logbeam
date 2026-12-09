@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata = authMetadata({
   path: "/signup",
   title: "Sign up",
-  description: "Create a LogBeam account: privacy-friendly analytics with a script under 2 KB. Free trial, no card needed.",
+  description: "Create a LogBeam account: privacy-friendly analytics with a script under 2 KB. Free trial on any plan, nothing charged until it ends.",
 });
 
 export default async function SignupPage() {

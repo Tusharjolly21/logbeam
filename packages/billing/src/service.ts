@@ -1,9 +1,7 @@
 import { classifyPlanChange, findPlan, type BillingInterval, type PlanCatalog } from "./plans";
 import { ProviderConflictError, type BillingStore, type ChangeTiming, type PaymentProvider, type UsageSource, type WebhookError } from "./ports";
-import { resolveEntitlement, retentionMonthsFor, stillBilling, type Entitlement, type Subscription } from "./subscription";
+import { inCardTrial, resolveEntitlement, retentionMonthsFor, stillBilling, trialEligible, type Entitlement, type Subscription } from "./subscription";
 import { evaluateUsage, usagePeriod, type LimitPolicy, type UsageReport } from "./usage";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type Result<T, E extends string> = { ok: true; value: T } | { ok: false; error: E };
 
@@ -29,7 +27,7 @@ export type SubscriptionChangeError =
 
 export interface PlanChangeAccepted {
   timing: ChangeTiming;
-  /** When the new plan starts: now for upgrades, the renewal date for downgrades. */
+  /** When the new plan starts: now for upgrades and any change during a trial, the renewal date for downgrades. */
   effectiveAt: Date;
 }
 
@@ -40,6 +38,8 @@ export interface BillingStatus {
   entitlement: Entitlement;
   usage: UsageReport;
   period: { start: Date; end: Date };
+  /** Free trial days a checkout from here would start with: the catalog's trial for a first subscription, else 0. */
+  trialOfferDays: number;
 }
 
 export interface BillingDeps {
@@ -65,8 +65,10 @@ export function createBillingService(deps: BillingDeps) {
     const entitlement = resolveEntitlement(subscription, catalog, at);
     const period = usagePeriod(at);
     const used = await usage.countEvents(workspaceId, period.start, period.end);
-    return { subscription, entitlement, usage: evaluateUsage(used, entitlement.monthlyEvents, deps.policy), period };
+    return { subscription, entitlement, usage: evaluateUsage(used, entitlement.monthlyEvents, deps.policy), period, trialOfferDays: trialOfferDays(subscription) };
   }
+
+  const trialOfferDays = (sub: Subscription | null): number => (trialEligible(sub) ? catalog.trial.days : 0);
 
   type Changeable = { provider: PaymentProvider; sub: Subscription & { providerSubscriptionId: string } };
 
@@ -112,45 +114,32 @@ export function createBillingService(deps: BillingDeps) {
       return retentionMonthsFor(await store.getSubscription(workspaceId), catalog, now());
     },
 
-    /** Starts the no-card trial. Idempotent: a workspace gets one trial, ever. Call when the workspace is created. */
-    async startTrial(workspaceId: string): Promise<Subscription> {
-      const at = now();
-      const trial: Subscription = {
-        workspaceId,
-        planId: catalog.trial.planId,
-        interval: "month",
-        status: "trialing",
-        provider: null,
-        providerSubscriptionId: null,
-        providerCustomerId: null,
-        trialEndsAt: new Date(at.getTime() + catalog.trial.days * DAY_MS),
-        currentPeriodEnd: null,
-        cancelAtPeriodEnd: false,
-        scheduledChange: null,
-        lastEventAt: at,
-      };
-      if (await store.insertIfAbsent(trial)) return trial;
-      return (await store.getSubscription(workspaceId))!;
-    },
-
+    /**
+     * Starts the provider's checkout for a plan. The customer always enters a card there. A workspace that never
+     * had a subscription gets the free trial: nothing is charged until it ends, then the plan renews as paid.
+     */
     async startCheckout(input: {
       workspaceId: string;
       planId: string;
       interval: BillingInterval;
       customerEmail: string;
       returnUrl: string;
-    }): Promise<Result<{ url: string }, CheckoutError>> {
+    }): Promise<Result<{ url: string; trialDays: number }, CheckoutError>> {
       if (!deps.provider) return { ok: false, error: "billing_disabled" };
       if (!catalog.plans.some((p) => p.id === input.planId)) return { ok: false, error: "unknown_plan" };
-      // A workspace still paying must change plans, not buy a second subscription.
-      if (stillBilling(await store.getSubscription(input.workspaceId))) return { ok: false, error: "already_subscribed" };
-      return { ok: true, value: await deps.provider.createCheckout(input) };
+      const sub = await store.getSubscription(input.workspaceId);
+      // A workspace still paying (or in a card trial) must change plans, not buy a second subscription.
+      if (stillBilling(sub)) return { ok: false, error: "already_subscribed" };
+      const trialDays = trialOfferDays(sub);
+      const { url } = await deps.provider.createCheckout({ ...input, trialDays });
+      return { ok: true, value: { url, trialDays } };
     },
 
     /**
      * Moves a paying workspace to another plan. Upgrades apply now with a prorated charge; downgrades wait
-     * for the renewal, so the customer keeps the limits they already paid for. A new request replaces a
-     * change that was scheduled before.
+     * for the renewal, so the customer keeps the limits they already paid for. During a free trial any change
+     * applies now and charges nothing: the trial ends on the same day, then the new plan is charged.
+     * A new request replaces a change that was scheduled before.
      */
     async changePlan(input: { workspaceId: string; planId: string; interval: BillingInterval }): Promise<Result<PlanChangeAccepted, SubscriptionChangeError>> {
       if (!catalog.plans.some((p) => p.id === input.planId)) return { ok: false, error: "unknown_plan" };
@@ -166,7 +155,7 @@ export function createBillingService(deps: BillingDeps) {
         return dropped.ok ? { ok: true, value: { timing: "now", effectiveAt: now() } } : dropped;
       }
       // Only a known downgrade waits. Leaving a plan retired from the catalog (kind null) starts now.
-      const timing: ChangeTiming = kind === "downgrade" && sub.currentPeriodEnd ? "period_end" : "now";
+      const timing: ChangeTiming = inCardTrial(sub, now()) ? "trial" : kind === "downgrade" && sub.currentPeriodEnd ? "period_end" : "now";
       const accepted = await guarded(() =>
         provider.changePlan({ providerSubscriptionId: sub.providerSubscriptionId, planId: input.planId, interval: input.interval, timing }),
       );
@@ -253,7 +242,8 @@ export function createBillingService(deps: BillingDeps) {
         provider: provider.name,
         providerSubscriptionId: event.providerSubscriptionId,
         providerCustomerId: event.providerCustomerId ?? previous?.providerCustomerId ?? null,
-        trialEndsAt: previous?.trialEndsAt ?? null,
+        // The provider's own trial. An old no-card trial's end is not carried over: this subscription replaced it.
+        trialEndsAt: event.trialEndsAt,
         currentPeriodEnd: event.currentPeriodEnd,
         cancelAtPeriodEnd: event.cancelAtPeriodEnd,
         scheduledChange: event.scheduledChange,

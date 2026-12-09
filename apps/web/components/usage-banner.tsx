@@ -34,7 +34,7 @@ export async function UsageBanner({ workspaceId }: { workspaceId: string }) {
         <p className="text-muted">{notice.body}</p>
       </div>
       <Link href="/billing" className="btn btn-primary btn-sm">
-        {notice.tone === "info" ? "View plans" : "Upgrade"}
+        {notice.action ?? (notice.tone === "info" ? "View plans" : "Upgrade")}
       </Link>
     </div>
   );
