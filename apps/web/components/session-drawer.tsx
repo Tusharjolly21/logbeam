@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { countryFlag, countryName } from "@/lib/dashboard/labels";
 import { formatSpan } from "@/lib/format";
-import { visitorLabel } from "@/lib/journeys/label";
+import { visitorWho, type KnownPerson } from "@/lib/journeys/who";
 import type { JourneyVisit } from "@/lib/journeys/types";
 import type { SessionRow } from "@/lib/stats/types";
 import { Drawer } from "./drawer";
@@ -28,6 +28,7 @@ export function SessionDrawer({
   closeHref,
   journeyHref,
   timeZone,
+  person,
 }: {
   session: SessionRow;
   visit: JourneyVisit | null;
@@ -35,8 +36,10 @@ export function SessionDrawer({
   closeHref: string;
   journeyHref: string;
   timeZone: string;
+  /** The signed-in person behind the visitor, if any. */
+  person?: KnownPerson;
 }) {
-  const label = visitorLabel(session.visitorId);
+  const who = visitorWho(session.visitorId, person);
   const flag = countryFlag(session.country);
   return (
     <Drawer
@@ -44,9 +47,9 @@ export function SessionDrawer({
       closeHref={closeHref}
       header={
         <div className="flex min-w-0 items-center gap-3">
-          <VisitorAvatar label={label} size={36} />
+          <VisitorAvatar label={who.avatarSeed} size={36} />
           <div className="min-w-0">
-            <h2 className="truncate font-display text-base font-semibold tracking-tight">{label}</h2>
+            <h2 className="truncate font-display text-base font-semibold tracking-tight">{who.name}</h2>
             <p className="text-xs text-muted">
               {session.pageviews} {session.pageviews === 1 ? "page view" : "page views"}
               {session.events > 0 && ` · ${session.events} ${session.events === 1 ? "event" : "events"}`} · {formatSpan(session.durationSeconds)}

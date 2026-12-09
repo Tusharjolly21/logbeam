@@ -29,7 +29,7 @@ describe("realtime window", () => {
   });
 
   it("names visitors the way the Visitors page does", () => {
-    expect(visitorLabel("0123456789abcdef")).toMatch(/^Visitor \d{4}$/);
+    expect(visitorLabel("0123456789abcdef")).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
     expect(visitorLabel("0123456789abcdef")).toBe(visitorLabel("0123456789abcdef"));
   });
 });

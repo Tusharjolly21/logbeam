@@ -105,6 +105,7 @@ export class MemoryRealtime implements RealtimeSource {
         device: e.device,
         browser: e.browser,
         visitor: visitorLabel(e.visitor_id),
+        visitorId: e.visitor_id,
       }));
 
     return {

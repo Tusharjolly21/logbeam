@@ -3,7 +3,7 @@ import { filterFeed, isFeedKind } from "./filter";
 import type { LiveEvent } from "./types";
 
 const ev = (over: Partial<LiveEvent>): LiveEvent => ({
-  id: "1", ts: "2026-12-05T10:00:00Z", type: "pageview", name: "", path: "/", referrer: "", country: "US", device: "desktop", browser: "Chrome", visitor: "ab12cd34", ...over,
+  id: "1", ts: "2026-12-05T10:00:00Z", type: "pageview", name: "", path: "/", referrer: "", country: "US", device: "desktop", browser: "Chrome", visitor: "ab12cd34", visitorId: "ab12cd34ef", ...over,
 });
 
 const feed = [
