@@ -17,7 +17,7 @@ import { loadExplanation } from "@/lib/insights/load";
 import type { Explanation } from "@/lib/insights/explain";
 import { RangeMenu } from "@/components/range-menu";
 import { PageHeader } from "@/components/shell/page-header";
-import { CardColumns } from "@/components/card-columns";
+import { CardColumns, type ColumnCard } from "@/components/card-columns";
 import { RefreshButton } from "@/components/refresh-button";
 import { DownloadIcon } from "@/components/icons";
 import { exportHref } from "@/lib/export/link";
@@ -122,6 +122,30 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   const installStatus = await readInstallStatus(site.id);
   const onHold = installStatus?.state === "on_hold";
 
+  // The breakdown, events and scroll cards, with rough heights in table rows so the two columns come out even.
+  const listWeight = (rows: number) => 3 + Math.max(Math.min(rows, CARD_LIMIT), 4) + (rows > CARD_LIMIT ? 1 : 0);
+  const overviewCards = (): ColumnCard[] => {
+    const ov = overview;
+    const ev = events;
+    if (!ov || !ev) return [];
+    const sc = scroll && scroll.all.views > 0 ? scroll : null;
+    const eventsEmpty = ev.kind === "names" && ev.rows.length === 0;
+    return [
+      ...panels.map(({ panel, tab }) => {
+        const rows = ov.breakdowns[tab.dimension] ?? [];
+        return {
+          key: panel.id,
+          weight: listWeight(rows.length) + (tab.dimension === "country" && rows.length > 0 ? 7 : 0),
+          node: <BreakdownCard panel={panel} tab={tab} rows={rows} params={query} basePath={basePath} filterable viewAll />,
+        };
+      }),
+      // Its setup steps read best across the full width when nothing sits beside it.
+      { key: "events", weight: eventsEmpty ? 8 : listWeight(ev.rows.length), wide: eventsEmpty && !sc, node: <EventsCard report={ev} params={query} basePath={basePath} setupPrompt={eventsSetup(site).prompt} /> },
+      // From the optional scroll add-on: only once it sends data.
+      ...(sc ? [{ key: "scroll", weight: listWeight(sc.rows.length) + 1, node: <ScrollDepthCard report={sc} /> }] : []),
+    ];
+  };
+
   return (
     <>
       <PageHeader
@@ -182,14 +206,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             timeZone={site.timezone}
           />
           {explanation && <ChangeInsight explanation={explanation} previous={previousRange(range, new Date())} basePath={basePath} params={query} />}
-          <CardColumns>
-            {panels.map(({ panel, tab }) => (
-              <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} filterable viewAll />
-            ))}
-            <EventsCard report={events} params={query} basePath={basePath} setupPrompt={eventsSetup(site).prompt} />
-            {/* From the optional scroll add-on: only once it sends data. */}
-            {scroll && scroll.all.views > 0 && <ScrollDepthCard report={scroll} />}
-          </CardColumns>
+          <CardColumns cards={overviewCards()} />
           <ActiveTimesCard data={activeTimes} />
         </div>
       )}
