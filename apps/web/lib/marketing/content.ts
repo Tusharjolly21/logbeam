@@ -24,6 +24,7 @@ export type IconName =
 export const NAV: readonly { href: string; label: string; icon: IconName }[] = [
   { href: "/#features", label: "Features", icon: "sparkle" },
   { href: "/#install", label: "Install", icon: "code" },
+  { href: "/docs", label: "Docs", icon: "file" },
   { href: "/#pricing", label: "Pricing", icon: "card" },
   { href: "/#faq", label: "FAQ", icon: "help" },
 ];
@@ -42,7 +43,7 @@ export const TRACK_SNIPPET = `logbeam("track", "signup_completed", { plan: "pro"
 
 export const INSTALL_STEPS: readonly { icon: IconName; title: string; body: string }[] = [
   { icon: "globe", title: "Add your site", body: "Sign up and add a domain. You get a project key and a one-line snippet." },
-  { icon: "code", title: "Paste one line", body: "Put the script in your page head, or install @logbeam/script for React, Next.js, Vue, Svelte or Astro." },
+  { icon: "code", title: "Paste one line", body: "Put the script in your page head. The docs show where it goes in Next.js, React, Vue, Nuxt, Svelte and Astro." },
   { icon: "pulse", title: "Watch it arrive", body: "LogBeam checks for your first event and the dashboard fills in live." },
 ];
 

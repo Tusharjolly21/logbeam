@@ -1,4 +1,6 @@
 import type { MetadataRoute } from "next";
+import { GUIDES, guidePath } from "../docs/guides";
+import { DOCS_HUB, guideTitle } from "../docs/seo";
 import { LEGAL_UPDATED } from "../legal/content";
 
 /**
@@ -28,7 +30,13 @@ export const CORE_PAGES: readonly PublicPage[] = [
   { path: "/terms", name: "Terms of Service", summary: "The terms for using LogBeam.", changeFrequency: "yearly", priority: 0.3, lastModified: LEGAL_UPDATED },
 ];
 
+/** The install docs: the hub, then one guide per framework. */
+export const DOC_PAGES: readonly PublicPage[] = [
+  { path: DOCS_HUB.path, name: "Install docs", summary: DOCS_HUB.description, changeFrequency: "monthly", priority: 0.7 },
+  ...GUIDES.map((g): PublicPage => ({ path: guidePath(g), name: guideTitle(g), summary: g.description, changeFrequency: "monthly", priority: 0.6 })),
+];
+
 /** All public pages, in sitemap order. */
 export function publicPages(): readonly PublicPage[] {
-  return CORE_PAGES;
+  return [...CORE_PAGES, ...DOC_PAGES];
 }

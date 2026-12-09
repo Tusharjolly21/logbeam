@@ -170,13 +170,15 @@ describe("llms.txt", () => {
   });
 
   it("makes no open-source claim while the source is private", () => {
-    expect(txt.toLowerCase()).not.toMatch(/open source|self-host|mit license|github/);
+    expect(txt.toLowerCase()).not.toMatch(/open source|self-host|mit license|github|@logbeam\/script/);
   });
 });
 
 describe("content", () => {
-  it("links the header only to sections on the page", () => {
-    for (const n of NAV) expect(n.href).toMatch(/^\/#[a-z]+$/);
+  it("links the header to sections on the home page and to public pages", () => {
+    const pages = new Set(publicPages().map((p) => p.path));
+    for (const n of NAV) expect(/^\/#[a-z]+$/.test(n.href) || pages.has(n.href)).toBe(true);
+    expect(NAV.some((n) => n.href === "/docs")).toBe(true);
   });
 
   it("has distinct FAQ questions", () => {
