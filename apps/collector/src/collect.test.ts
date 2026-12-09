@@ -127,6 +127,13 @@ describe("handleCollect", () => {
     expect(queued[0]).toMatchObject({ path: "/landing", utm: { utm_source: "ads" }, referrer: "google.com" });
   });
 
+  it("shortens a very long path to what the ingestion service stores, instead of losing the request", async () => {
+    const { deps, queued } = setup();
+    const res = await handleCollect(post({ schema_version: 1, events: [{ ...pv(), url: `${ORIGIN}/${"p".repeat(5000)}` }] }), deps);
+    expect(res.status).toBe(202);
+    expect(queued[0]!.path).toHaveLength(2048);
+  });
+
   it("private mode ignores a product tag's ids and keeps counting; product mode keeps the browser's ids", async () => {
     // The site was switched to Private mode while its tag still says data-mode="product".
     const priv = setup();

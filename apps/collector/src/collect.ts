@@ -87,6 +87,8 @@ export interface CollectorDeps {
 }
 
 const MAX_BODY_BYTES = 256 * 1024;
+/** The longest text field the ingestion service stores (services/ingestd, maxText). */
+const MAX_STORED_TEXT = 2048;
 
 function cors(origin: string | null, allowed: boolean): Record<string, string> {
   const h: Record<string, string> = { "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type, x-logbeam-key", "access-control-max-age": "86400", vary: "origin" };
@@ -193,7 +195,9 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
       type: e.type === "event" && e.name && Object.hasOwn(ADDON_EVENTS, e.name) ? ADDON_EVENTS[e.name]!.type : e.type,
       name: e.type === "event" ? (e.name ?? "") : e.type === "pageview" ? "page_view" : "identify",
       host: clean.host,
-      path: clean.path,
+      // The ingestion service refuses text over 2,048 bytes, and would refuse every row of the request with it.
+      // A path that long is a generated one; its first 2,048 characters still group it (percent-encoded, so ASCII).
+      path: clean.path.slice(0, MAX_STORED_TEXT),
       referrer,
       utm: clean.utm,
       country,
