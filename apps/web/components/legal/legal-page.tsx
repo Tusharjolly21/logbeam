@@ -1,30 +1,11 @@
 import Link from "next/link";
-import { Fragment } from "react";
-import { formatLegalDate, LEGAL_DOCS, LEGAL_UPDATED, parseInline, type LegalBlock, type LegalDoc } from "@/lib/legal/content";
+import { formatLegalDate, LEGAL_DOCS, LEGAL_UPDATED, type LegalBlock, type LegalDoc } from "@/lib/legal/content";
+import { Rich } from "../rich-text";
 import { Icon } from "../landing/icon";
 import { SiteFooter } from "../landing/site-footer";
 import { SiteHeader } from "../landing/site-header";
 
 const DOC_ICON = { "/privacy": "shield", "/terms": "file" } as const;
-
-/** Text with the inline marks lib/legal allows (bold, code, links). */
-function Rich({ text }: { text: string }) {
-  return (
-    <>
-      {parseInline(text).map((r, i) => {
-        if (r.kind === "bold") return <strong key={i} className="font-semibold text-ink">{r.text}</strong>;
-        if (r.kind === "code") return <code key={i} className="rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-[0.85em] text-ink">{r.text}</code>;
-        if (r.kind === "link")
-          return (
-            <Link key={i} href={r.href} className="font-medium text-accent underline-offset-4 hover:underline">
-              {r.text}
-            </Link>
-          );
-        return <Fragment key={i}>{r.text}</Fragment>;
-      })}
-    </>
-  );
-}
 
 function Block({ block }: { block: LegalBlock }) {
   if (block.kind === "p")

@@ -25,9 +25,9 @@ describe("Landing (server render)", () => {
     expect(text).toContain("IP addresses are never stored");
   });
 
-  it("has a section for every header link", () => {
-    // "/#features": the header and footer also work from the legal pages.
-    for (const n of NAV) expect(html).toContain(`id="${n.href.slice(2)}"`);
+  it("has a section for every header link to the home page", () => {
+    // "/#features": the header and footer also work from the legal pages and the docs.
+    for (const n of NAV.filter((l) => l.href.startsWith("/#"))) expect(html).toContain(`id="${n.href.slice(2)}"`);
   });
 
   it("only links to pages that exist, to sections on the page, or to the source", () => {

@@ -29,7 +29,7 @@ export function llmsTxt(env: Env, catalog: PlanCatalog): string {
     "",
     `> ${HOME_DESCRIPTION}`,
     "",
-    `LogBeam is a hosted web and product analytics service at ${base}. Sites add one script tag (or the @logbeam/script npm package) and see visitors, sources, pages, events, goals, funnels and revenue in a dashboard.`,
+    `LogBeam is a hosted web and product analytics service at ${base}. Sites add one script tag and see visitors, sources, pages, events, goals, funnels and revenue in a dashboard.`,
     "",
     "## Privacy",
     "",
