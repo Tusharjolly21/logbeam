@@ -180,7 +180,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             timeZone={site.timezone}
           />
           {explanation && <ChangeInsight explanation={explanation} previous={previousRange(range, new Date())} basePath={basePath} params={query} />}
-          <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
+          <div className="grid items-start gap-5 md:grid-cols-2 [&>*]:min-w-0">
             {panels.map(({ panel, tab }) => (
               <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} filterable viewAll />
             ))}

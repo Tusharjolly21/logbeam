@@ -46,6 +46,7 @@
   --nav-hover: rgba(0, 0, 0, 0.045);
   --nav-active: #ffffff;
   --canvas-raised: #fbfbfc;
+  --bar-fill: rgba(0, 0, 0, 0.055);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -84,6 +85,7 @@
     --nav-hover: rgba(255, 255, 255, 0.05);
     --nav-active: #1f1f22;
     --canvas-raised: #131315;
+    --bar-fill: rgba(255, 255, 255, 0.075);
   }
 }
 :root[data-theme="dark"] {
@@ -122,6 +124,7 @@
   --nav-hover: rgba(255, 255, 255, 0.05);
   --nav-active: #1f1f22;
   --canvas-raised: #131315;
+  --bar-fill: rgba(255, 255, 255, 0.075);
 }
 
 @theme inline {

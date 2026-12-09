@@ -57,11 +57,7 @@ function FaviconOrLetter({
   return (
     <span
       aria-hidden
-      className="flex size-5 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold leading-none"
-      style={{
-        background: `color-mix(in srgb, var(--tone-${mark.tone}) 20%, var(--surface-1))`,
-        color: `var(--tone-${mark.tone})`,
-      }}
+      className="icon-tile flex size-5 shrink-0 items-center justify-center rounded-md"
     >
       <GlobeIcon width={12} height={12} strokeWidth={1.6} />
     </span>

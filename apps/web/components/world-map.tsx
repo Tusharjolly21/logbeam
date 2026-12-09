@@ -10,13 +10,12 @@ const LEVEL_OPACITY = [0, 0.32, 0.55, 0.78, 1] as const;
 const HEIGHT = flatHeight(MAP_WIDTH);
 
 /**
- * Dotted world map, drawn on the server as plain SVG. Countries with a value are tinted in `tone`,
+ * Dotted world map, drawn on the server as plain SVG. Countries with a value are tinted in the accent,
  * darker for more; every other country is a quiet grey dot. With `href`, a country is a link (the
  * Countries panel uses it to filter the report). With `pin`, one country gets a pulsing pin.
  */
 export function WorldMap({
   values = [],
-  tone = "teal",
   label,
   unit = "visitors",
   href,
@@ -25,6 +24,7 @@ export function WorldMap({
   className = "",
 }: {
   values?: ReadonlyArray<{ country: string; value: number }>;
+  /** Ignored: maps use the accent. */
   tone?: Tone;
   /** What the map shows, for screen readers. */
   label: string;
@@ -38,7 +38,8 @@ export function WorldMap({
   className?: string;
 }) {
   const { base, countries } = dotMapLayers(values);
-  const color = `var(--tone-${tone})`;
+  // One colour for every map: the accent, so maps match the chart line instead of a panel tint.
+  const color = "var(--accent)";
   const pinAt = pin ? pinPoint(pin) : null;
   return (
     <figure className={className}>

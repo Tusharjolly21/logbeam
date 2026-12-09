@@ -37,7 +37,7 @@ export function ScrollDepthCard({ report }: { report: ScrollReport }) {
             return (
               <tr key={r.key} title={`${formatCount(r.views)} page views measured`}>
                 <td className="relative max-w-0 py-1 pr-3">
-                  <div aria-hidden className="absolute inset-y-1 left-0 rounded-lg" style={{ width: `${Math.max(2, depth)}%`, background: "color-mix(in srgb, var(--tone-teal) var(--bar-mix), transparent)" }} />
+                  <div aria-hidden className="absolute inset-y-1 left-0 rounded-lg" style={{ width: `${Math.max(2, depth)}%`, background: "var(--bar-fill)" }} />
                   <span className="relative block truncate px-2.5 py-1.5 font-mono text-[0.8rem]">{r.key}</span>
                 </td>
                 <td className="tabular text-right font-medium">{depth}%</td>

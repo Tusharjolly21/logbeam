@@ -22,7 +22,7 @@ export interface DetailsTableRow {
 const HEAD = "inline-flex items-center gap-1.5 [&>svg]:size-[13px] [&>svg]:shrink-0";
 
 /** The full ranked list of one breakdown, with a search box that narrows it as you type. */
-export function DetailsTable({ rows, keyLabel, emptyLabel, tone }: { rows: DetailsTableRow[]; keyLabel: string; emptyLabel: string; tone: Tone }) {
+export function DetailsTable({ rows, keyLabel, emptyLabel }: { rows: DetailsTableRow[]; keyLabel: string; emptyLabel: string; /** Ignored: bars share one quiet fill. */ tone?: Tone }) {
   const [query, setQuery] = useState("");
   const labels = useMemo(() => new Map(rows.map((r) => [r.key, r.label ?? emptyLabel])), [rows, emptyLabel]);
   const shown = useMemo(() => searchRows(rows, query, (key) => labels.get(key) ?? ""), [rows, query, labels]);
@@ -66,7 +66,7 @@ export function DetailsTable({ rows, keyLabel, emptyLabel, tone }: { rows: Detai
                     <span
                       aria-hidden
                       className="absolute inset-y-1 left-1 rounded-md"
-                      style={{ width: `calc(${Math.max(1, (r.visitors / max) * 100)}% - 0.5rem)`, background: `color-mix(in srgb, var(--tone-${tone}) var(--bar-mix), transparent)` }}
+                      style={{ width: `calc(${Math.max(1, (r.visitors / max) * 100)}% - 0.5rem)`, background: "var(--bar-fill)" }}
                     />
                     <span className="relative flex min-w-0 items-center gap-2">
                       {r.mark}

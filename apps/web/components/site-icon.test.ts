@@ -22,10 +22,11 @@ describe("SiteIcon", () => {
 });
 
 describe("MarkTile", () => {
-  it("falls back to a tinted globe instead of a letter", () => {
+  it("falls back to a quiet monochrome globe instead of a letter", () => {
     const html = render(createElement(MarkTile, { mark: { tone: "teal" } }));
     expect(html).toContain("<svg");
-    expect(html).toContain("var(--tone-teal)");
+    expect(html).toContain("icon-tile");
+    expect(html).not.toContain("var(--tone-");
     expect(html).not.toMatch(/>[A-Z]<\/span>/);
   });
 });

@@ -34,7 +34,7 @@ export function GoalsTable({ report, siteId, detailHref }: { report: GoalsReport
                 <div className="relative">
                   <div
                     className="anim-bar absolute inset-y-0 left-0 rounded-lg transition-[width] duration-500 ease-out"
-                    style={{ width: `${Math.max(2, (g.visitors / max) * 100)}%`, background: "color-mix(in srgb, var(--tone-green) var(--bar-mix), transparent)" }}
+                    style={{ width: `${Math.max(2, (g.visitors / max) * 100)}%`, background: "var(--bar-fill)" }}
                   />
                   <div className="relative px-2.5 py-1.5">
                     <Link href={detailHref(g.id)} className="block truncate font-medium hover:underline" title={`Open ${g.name}: trend, sources and rate`}>
