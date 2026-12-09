@@ -2,8 +2,9 @@ import { installSnippet, REVENUE_PROVIDERS, SHARE_CARDS } from "@logbeam/sites";
 import Link from "next/link";
 import { Notice } from "@/components/card";
 import { CodeBlock } from "@/components/code-block";
-import { CopyButton } from "@/components/copy-button";
-import { InstallCheck } from "@/components/install-check";
+import { InstallPanel } from "@/components/install/install-panel";
+import { DOCS_HUB } from "@/lib/docs/seo";
+import { siteUrl } from "@/lib/site-metadata";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { readInstallStatus } from "@/lib/install-status";
 import { addonScriptUrl, scriptUrl } from "@/lib/sites-core";
@@ -61,37 +62,23 @@ export default async function SiteSettingsPage({
     <div className="max-w-3xl space-y-5">
       {created && (
         <Notice tone="good" title={`${site.domain} is added.`}>
-          Paste the snippet below into every page, then open your site. The check under the snippet turns green as soon as the first visit arrives.
+          Copy the prompt below into your coding agent, then open your site. The check turns green as soon as the first visit arrives.
         </Notice>
       )}
 
       <section id="install" className={`${section} scroll-mt-24`}>
         <SectionTitle icon={<CodeIcon />} tone="blue">Install</SectionTitle>
-        <p className="mt-1 text-sm text-muted">
-          Add this to the <code className="rounded bg-surface-0 px-1 py-0.5 text-[0.8rem] text-ink ring-1 ring-line">&lt;head&gt;</code> of every page on {site.domain}.
-        </p>
-        <div className="mt-4">
-          <CodeBlock label="Tracking script" text={snippet} copyLabel="Copy snippet" />
-        </div>
-        <InstallCheck siteId={site.id} domain={site.domain} initial={installStatus} />
-        <dl className="mt-5 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">
-          <dt className="text-muted">Project key</dt>
-          <dd className="flex min-w-0 items-center gap-2">
-            <code className="truncate">{site.publicKey}</code>
-            <CopyButton text={site.publicKey} />
-          </dd>
-          <dt className="text-muted">Mode</dt>
-          <dd>{site.mode === "product" ? "Product (anonymous id in the browser)" : "Private (no cookies or storage)"}</dd>
-        </dl>
-        <p className="mt-4 text-xs leading-relaxed text-muted">The project key is public: it only lets the listed origins send events. It cannot read data.</p>
-        <div className="mt-5 border-t border-line pt-4">
-          <h3 className="text-sm font-medium">Optional add-ons</h3>
-          <p className="mt-1 text-sm text-muted">Add either next to the tracking script. Their measurements don&apos;t count toward your plan&apos;s events.</p>
-          <div className="mt-3 grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
-            <CodeBlock label="Web vitals: page speed for real visitors (Web vitals tab)" text={`<script defer src="${addonScriptUrl("vitals")}"></script>`} />
-            <CodeBlock label="Scroll depth: how far down each page visitors get (Overview)" text={`<script defer src="${addonScriptUrl("scroll")}"></script>`} />
-          </div>
-        </div>
+        <p className="mt-1 text-sm text-muted">Let your coding agent add LogBeam to {site.domain}. The prompt tells it where the script goes for your framework.</p>
+        <InstallPanel
+          siteId={site.id}
+          domain={site.domain}
+          snippet={snippet}
+          publicKey={site.publicKey}
+          modeLabel={site.mode === "product" ? "Product mode" : "Private mode, no cookies"}
+          addonSrc={{ vitals: addonScriptUrl("vitals"), scroll: addonScriptUrl("scroll") }}
+          docsUrl={new URL(DOCS_HUB.path, siteUrl(process.env)).toString()}
+          initialStatus={installStatus}
+        />
       </section>
 
       <section className={section}>

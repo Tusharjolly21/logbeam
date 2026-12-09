@@ -68,6 +68,8 @@ const BRANDS = {
   amazon: ["legacy", "amazon"],
   bytedance: ["latest", "bytedance"],
   cursor: ["latest", "cursor"],
+  githubcopilot: ["latest", "githubcopilot"],
+  windsurf: ["latest", "windsurf"],
   mcp: ["latest", "modelcontextprotocol"],
   stripe: ["latest", "stripe"],
   html: ["latest", "html5"],
