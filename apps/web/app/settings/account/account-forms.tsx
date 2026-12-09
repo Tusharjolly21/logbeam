@@ -1,10 +1,10 @@
 "use client";
 
+import { ConfirmDelete } from "@/components/confirm-dialog";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { WorkspaceTile } from "@/components/team/avatars";
-import { HoldButton } from "@/components/team/hold-button";
 import { MatchCheck } from "@/components/team/match-check";
 import { PasswordMeter } from "@/components/team/password-meter";
 import { changePassword, deleteAccount, saveProfile, type AccountFormState } from "./actions";
@@ -204,20 +204,37 @@ export function DeleteAccountPanel({ deletes, leaves, blockers }: { deletes: Del
                   </button>
                 </div>
               ) : (
-                <form action={action} className="space-y-4">
+                <div className="space-y-4">
                   <label className="block">
                     <span className="text-sm font-medium">Your password</span>
-                    <input name="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="field mt-1.5 sm:max-w-sm" />
+                    <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="field mt-1.5 sm:max-w-sm" />
                   </label>
-                  <input type="hidden" name="understood" value="on" />
                   <div className="flex flex-wrap items-center gap-3">
-                    <HoldButton label="Hold to delete my account" holdingLabel="Keep holding…" busyLabel="Deleting…" busy={pending} disabled={!password} />
+                    <ConfirmDelete
+                      action={action}
+                      title="Delete your account?"
+                      description={
+                        <>
+                          You, {deletes.length === 1 ? "the workspace only you are in" : deletes.length > 1 ? `the ${deletes.length} workspaces only you are in` : "your sign-in"} and everything in {deletes.length === 1 ? "it" : "them"} are deleted for good. <span className="font-medium text-ink">This cannot be undone.</span>
+                        </>
+                      }
+                      confirmLabel="Delete my account"
+                      typeToConfirm="delete my account"
+                      trigger={
+                        <button disabled={!password || pending} className="btn btn-danger">
+                          {pending ? "Deleting…" : "Delete my account…"}
+                        </button>
+                      }
+                    >
+                      <input type="hidden" name="password" value={password} />
+                      <input type="hidden" name="understood" value="on" />
+                    </ConfirmDelete>
                     <button type="button" onClick={() => setOpen(false)} className="btn">
                       Cancel
                     </button>
                   </div>
                   <Feedback state={state} />
-                </form>
+                </div>
               )}
             </div>
           </motion.div>

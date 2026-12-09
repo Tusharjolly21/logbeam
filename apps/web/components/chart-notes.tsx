@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmDelete } from "@/components/confirm-dialog";
 import { useActionState, useEffect, useRef } from "react";
 import { createNote, deleteNote, type NoteFormState } from "@/app/dashboard/[siteId]/notes-actions";
 import { MAX_NOTE_LENGTH } from "@/lib/notes/types";
@@ -41,13 +42,21 @@ export function ChartNotes({ siteId, notes, canEdit, today }: { siteId: string; 
                 {n.text}
               </span>
               {canEdit && (
-                <form action={deleteNote}>
+                <ConfirmDelete
+                  action={deleteNote}
+                  title="Delete this note?"
+                  subject={n.text}
+                  description="The marker on the chart for this day goes away. Nothing else changes."
+                  confirmLabel="Delete note"
+                  trigger={
+                    <button aria-label={`Delete note: ${n.text}`} className="text-xs text-muted hover:text-critical">
+                      Delete
+                    </button>
+                  }
+                >
                   <input type="hidden" name="siteId" value={siteId} />
                   <input type="hidden" name="id" value={n.id} />
-                  <button type="submit" aria-label={`Delete note: ${n.text}`} className="text-xs text-muted hover:text-critical">
-                    Delete
-                  </button>
-                </form>
+                </ConfirmDelete>
               )}
             </li>
           ))}

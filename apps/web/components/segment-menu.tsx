@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmDelete } from "./confirm-dialog";
 import Link from "next/link";
 import { useActionState, useEffect, useId, useRef } from "react";
 import { createSegment, deleteSegment, type SegmentFormState } from "@/app/dashboard/[siteId]/segment-actions";
@@ -65,18 +66,27 @@ export function SegmentMenu({ siteId, segments, filtersQuery, canEdit }: { siteI
                 {s.active && <CheckIcon className="shrink-0 text-accent" aria-label="Applied" />}
               </Link>
               {canEdit && (
-                <form action={deleteSegment} className="pr-1.5">
-                  <input type="hidden" name="siteId" value={siteId} />
-                  <input type="hidden" name="id" value={s.id} />
-                  <button
-                    type="submit"
-                    aria-label={`Delete segment ${s.name}`}
-                    title="Delete segment"
-                    className="rounded-md p-1.5 text-muted opacity-60 transition hover:bg-surface-1 hover:text-critical group-hover/row:opacity-100"
+                <span className="pr-1.5">
+                  <ConfirmDelete
+                    action={deleteSegment}
+                    title="Delete this segment?"
+                    subject={s.name}
+                    description="The saved filters go away. Your data stays, and you can save the same filters again."
+                    confirmLabel="Delete segment"
+                    trigger={
+                      <button
+                        aria-label={`Delete segment ${s.name}`}
+                        title="Delete segment"
+                        className="rounded-md p-1.5 text-muted opacity-60 transition hover:bg-surface-1 hover:text-critical group-hover/row:opacity-100"
+                      >
+                        <TrashIcon width={14} height={14} aria-hidden />
+                      </button>
+                    }
                   >
-                    <TrashIcon width={14} height={14} aria-hidden />
-                  </button>
-                </form>
+                    <input type="hidden" name="siteId" value={siteId} />
+                    <input type="hidden" name="id" value={s.id} />
+                  </ConfirmDelete>
+                </span>
               )}
             </li>
           ))}

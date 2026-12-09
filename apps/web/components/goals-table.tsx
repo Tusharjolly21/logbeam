@@ -1,3 +1,4 @@
+import { ConfirmDelete } from "@/components/confirm-dialog";
 import Link from "next/link";
 import { deleteGoal } from "@/app/dashboard/[siteId]/goals/actions";
 import { formatCount, formatRate } from "@/lib/format";
@@ -54,13 +55,21 @@ export function GoalsTable({ report, siteId, detailHref, empty }: { report: Goal
               <td className="tabular text-right text-muted">{formatCount(g.conversions)}</td>
               <td className="tabular text-right font-medium">{formatRate(g.rate)}</td>
               <td className="text-right">
-                <form action={deleteGoal}>
+                <ConfirmDelete
+                  action={deleteGoal}
+                  title="Delete this goal?"
+                  subject={g.name}
+                  description="It disappears from Goals and the dashboard. Your visitors and their activity stay, and you can add the goal again later."
+                  confirmLabel="Delete goal"
+                  trigger={
+                    <button className="icon-btn ml-auto size-8 hover:!bg-critical/10 hover:!text-critical" aria-label={`Delete goal ${g.name}`} title="Delete goal">
+                      <TrashIcon width={15} height={15} aria-hidden />
+                    </button>
+                  }
+                >
                   <input type="hidden" name="siteId" value={siteId} />
                   <input type="hidden" name="id" value={g.id} />
-                  <button type="submit" className="icon-btn ml-auto size-8 hover:!bg-critical/10 hover:!text-critical" aria-label={`Delete goal ${g.name}`} title="Delete goal">
-                    <TrashIcon width={15} height={15} aria-hidden />
-                  </button>
-                </form>
+                </ConfirmDelete>
               </td>
             </tr>
           ))}

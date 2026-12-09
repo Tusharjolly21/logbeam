@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useActionState, useState } from "react";
 import { Notice } from "@/components/card";
+import { ConfirmDelete } from "@/components/confirm-dialog";
 import { IconTile } from "@/components/icon-tile";
 import { DownloadIcon, EyeIcon, PersonIcon, TrashIcon } from "@/components/icons";
 import { Segmented } from "@/components/segmented";
@@ -29,12 +30,10 @@ const SPRING = { type: "spring", stiffness: 400, damping: 34, mass: 0.75 } as co
 export function PrivacyRequestForm({ siteId, initialKind, initialId }: { siteId: string; initialKind: Kind; initialId: string }) {
   const [kind, setKind] = useState<Kind>(initialKind);
   const [id, setId] = useState(initialId);
-  const [confirm, setConfirm] = useState("");
   const [state, remove, deleting] = useActionState<PrivacyDeleteState, FormData>(deleteSubjectData, {});
   const reduce = useReducedMotion();
   const trimmed = id.trim();
   const exportHref = `/api/sites/${encodeURIComponent(siteId)}/privacy/export?kind=${kind}&id=${encodeURIComponent(trimmed)}`;
-  const matches = trimmed !== "" && confirm.trim() === trimmed;
 
   return (
     <div className="mt-5 space-y-5">
@@ -83,10 +82,7 @@ export function PrivacyRequestForm({ siteId, initialKind, initialId }: { siteId:
           )}
         </div>
 
-        <form action={remove} className="inset flex flex-col gap-3 p-4 ring-1 ring-critical/20">
-          <input type="hidden" name="siteId" value={siteId} />
-          <input type="hidden" name="kind" value={kind} />
-          <input type="hidden" name="id" value={trimmed} />
+        <div className="inset flex flex-col gap-3 p-4 ring-1 ring-critical/20">
           <div className="flex items-center gap-2.5">
             <IconTile size="sm" tone="red">
               <TrashIcon />
@@ -94,21 +90,25 @@ export function PrivacyRequestForm({ siteId, initialKind, initialId }: { siteId:
             <p className="text-sm font-medium">Delete their data</p>
           </div>
           <p className="text-xs leading-relaxed text-muted">For an erasure request. Removes their events, device links and traits from every report. This cannot be undone.</p>
-          <input
-            name="confirm"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            placeholder="Type the id again to confirm"
-            aria-label="Type the id again to confirm"
-            className="field w-full font-mono text-sm"
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <button type="submit" disabled={deleting || !matches} className="btn btn-sm btn-danger self-start">
-            <TrashIcon width={14} height={14} />
-            {deleting ? "Deleting…" : "Delete permanently"}
-          </button>
-        </form>
+          <ConfirmDelete
+            action={remove}
+            title="Delete all of their data?"
+            subject={trimmed}
+            description="Their events, device links and traits are removed from every report for good. This cannot be undone."
+            confirmLabel="Delete permanently"
+            typeToConfirm={trimmed}
+            trigger={
+              <button disabled={deleting || trimmed === ""} className="btn btn-sm btn-danger self-start">
+                <TrashIcon width={14} height={14} />
+                {deleting ? "Deleting…" : "Delete permanently…"}
+              </button>
+            }
+          >
+            <input type="hidden" name="siteId" value={siteId} />
+            <input type="hidden" name="kind" value={kind} />
+            <input type="hidden" name="id" value={trimmed} />
+          </ConfirmDelete>
+        </div>
       </div>
 
       <AnimatePresence initial={false} mode="wait">

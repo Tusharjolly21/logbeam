@@ -1,3 +1,4 @@
+import { ConfirmDelete } from "@/components/confirm-dialog";
 import type { Connection } from "@logbeam/oauth";
 import { EmptyState } from "@/components/card";
 import { AppMark } from "@/components/app-mark";
@@ -74,12 +75,22 @@ export function ConnectedApps({ connections, mcpUrl, userId, siteName, lastUsed 
                   </td>
                   <td className="hidden whitespace-nowrap sm:table-cell">{lastUsed(c.lastUsedAt)}</td>
                   <td className="text-right">
-                    <form action={disconnectApp}>
+                    <ConfirmDelete
+                      action={disconnectApp}
+                      title="Disconnect this app?"
+                      subject={c.clientName}
+                      description="It can no longer read your analytics or add notes. You can connect it again by signing in from the app."
+                      confirmLabel="Disconnect"
+                      pendingLabel="Disconnecting…"
+                      icon={<LinkIcon />}
+                      trigger={
+                        <button aria-label={`Disconnect ${c.clientName}`} className="btn btn-danger btn-sm">
+                          Disconnect
+                        </button>
+                      }
+                    >
                       <input type="hidden" name="grantId" value={c.id} />
-                      <button type="submit" aria-label={`Disconnect ${c.clientName}`} className="btn btn-danger btn-sm">
-                        Disconnect
-                      </button>
-                    </form>
+                    </ConfirmDelete>
                   </td>
                 </tr>
               ))}

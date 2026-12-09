@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ErrorPanel } from "@/components/card";
 import { ArrowRightIcon, TrashIcon } from "@/components/icons";
 import { AutoRefresh } from "@/components/launch/auto-refresh";
+import { ConfirmDelete } from "@/components/confirm-dialog";
 import { ConfirmButton } from "@/components/launch/confirm-button";
 import { LaunchBody } from "@/components/launch/launch-body";
 import { LaunchHero } from "@/components/launch/launch-hero";
@@ -63,13 +64,21 @@ export default async function LaunchRoomPage({ params }: { params: Promise<{ sit
                   <ConfirmButton confirm="Yes, end it now">End now</ConfirmButton>
                 </form>
               )}
-              <form action={deleteLaunch}>
+              <ConfirmDelete
+                action={deleteLaunch}
+                title="Delete this launch?"
+                subject={launch.name}
+                description="Its page and recap go away for good. The visits themselves stay in your reports."
+                confirmLabel="Delete launch"
+                trigger={
+                  <button className="btn btn-sm gap-1.5">
+                    <TrashIcon width={13} height={13} />
+                    Delete
+                  </button>
+                }
+              >
                 {hidden}
-                <ConfirmButton confirm="Delete for good" tone="critical">
-                  <TrashIcon width={13} height={13} />
-                  Delete
-                </ConfirmButton>
-              </form>
+              </ConfirmDelete>
             </div>
           )
         }
