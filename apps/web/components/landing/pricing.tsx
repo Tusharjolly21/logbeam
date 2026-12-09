@@ -125,7 +125,7 @@ export function Pricing({ view }: { view: PricingView }) {
 
         <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
           <p className="text-sm text-muted">
-            {view.trialDays}-day free trial. No card needed.
+            {view.trialDays}-day free trial on any plan. Add a card to start; cancel before it ends and pay nothing.
           </p>
           <Link href="/signup" className="btn btn-primary h-11 w-full rounded-full !px-6 sm:w-auto">
             Start free trial

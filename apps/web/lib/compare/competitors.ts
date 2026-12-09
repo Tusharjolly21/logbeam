@@ -57,7 +57,7 @@ export function logbeamColumn(catalog: PlanCatalog): Record<RowKey, string> {
   const first = catalog.plans[0]!;
   return {
     price: `${formatPrice(first.priceCents.month)} a month for ${first.name} events and ${first.sites} sites`,
-    trial: `${catalog.trial.days} days, no card`,
+    trial: `${catalog.trial.days} days on any plan, nothing charged until it ends`,
     cookies: "None in the default Private mode, so no banner for analytics",
     script: "Under 2 KB",
     funnels: "On every plan",
@@ -171,7 +171,7 @@ export const COMPETITORS: readonly Competitor[] = [
     },
     theirStrengths: ["50 sites and unlimited team members on every plan.", "EU traffic is routed through European-owned infrastructure.", "100,000 pageviews on the first plan."],
     ourStrengths: [
-      "A trial with no card, and a lower starting price.",
+      "A trial twice as long, and a lower starting price.",
       "Funnels with time-to-finish windows.",
       "Revenue from Stripe, Dodo Payments and Polar matched to the visit, refunds included.",
       "An MCP server for Claude, Cursor and other assistants.",
@@ -246,7 +246,7 @@ export const COMPETITORS: readonly Competitor[] = [
       "Session replays and heatmaps on its Business plan.",
     ],
     ourStrengths: [
-      "A trial with no card, and every feature on every plan from $9 a month.",
+      "A free trial on any plan, and every feature on every plan from $9 a month.",
       "Webhooks from Stripe, Dodo Payments and Polar, refunds included.",
       "AI crawler visits reported from your own server, next to an AI search report.",
       "Funnels with time-to-finish windows.",

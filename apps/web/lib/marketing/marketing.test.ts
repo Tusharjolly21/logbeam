@@ -124,6 +124,11 @@ describe("SEO", () => {
     expect(node("Organization")).toMatchObject({ url: "https://logbeam.io", email: "hello@logbeam.io", logo: { url: "https://logbeam.io/icons/icon-512.png" } });
   });
 
+  it("states the trial length the billing catalog gives", () => {
+    const trial = FAQ.find((f) => f.q === "How does the free trial work?")!;
+    expect(trial.a).toContain(`${DEFAULT_CATALOG.trial.days}-day free trial`);
+  });
+
   it("puts exactly the visible FAQ in the FAQPage, and leaves it out when there is none", () => {
     const faq = node("FAQPage") as unknown as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
     expect(faq.mainEntity.map((q) => [q.name, q.acceptedAnswer.text])).toEqual(FAQ.map((f) => [f.q, f.a]));

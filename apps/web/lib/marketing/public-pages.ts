@@ -28,7 +28,7 @@ export interface PublicPage {
 
 export const CORE_PAGES: readonly PublicPage[] = [
   { path: "/", name: "Home", summary: "What LogBeam does, how to install it, pricing and FAQ.", changeFrequency: "weekly", priority: 1 },
-  { path: "/signup", name: "Sign up", summary: "Create an account and start a free trial, no card needed.", changeFrequency: "monthly", priority: 0.6 },
+  { path: "/signup", name: "Sign up", summary: "Create an account and start a free trial on any plan.", changeFrequency: "monthly", priority: 0.6 },
   { path: "/login", name: "Log in", summary: "Log in to an existing LogBeam account.", changeFrequency: "yearly", priority: 0.2 },
   { path: "/privacy", name: "Privacy Policy", summary: "What LogBeam collects, about its customers and their visitors, and why.", changeFrequency: "yearly", priority: 0.3, lastModified: LEGAL_UPDATED },
   { path: "/terms", name: "Terms of Service", summary: "The terms for using LogBeam.", changeFrequency: "yearly", priority: 0.3, lastModified: LEGAL_UPDATED },

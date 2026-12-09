@@ -207,7 +207,7 @@ export const TERMS: LegalDoc = {
   title: "Terms of Service",
   lead: "The agreement between you and LogBeam when you use LogBeam Cloud at logbeam.io.",
   summary: [
-    { icon: "card", text: "Start with a free trial, no card needed. Paid plans renew monthly or yearly; cancel any time." },
+    { icon: "card", text: "Start with a free trial: add a card at checkout, and nothing is charged until it ends. Plans then renew monthly or yearly; cancel any time." },
     { icon: "file", text: "Your data stays yours. We only process it to run LogBeam for you." },
     { icon: "ban", text: "Don't use LogBeam to break the law, spy on people or send sensitive data." },
     SOURCE_PUBLIC
@@ -242,7 +242,7 @@ export const TERMS: LegalDoc = {
       title: "Trial, plans and payment",
       blocks: [
         list(
-          "**Trial.** A new workspace gets a free trial once, with no card. When it ends, LogBeam stops recording new events until you choose a plan. Your data is kept for the trial plan's retention period, so you can pick up where you left off.",
+          "**Trial.** A workspace gets one free trial, on the plan you choose at checkout. You enter a card to start it and nothing is charged during the trial. When it ends, the card is charged for that plan, which then renews monthly or yearly until you cancel. Cancel before the trial ends and you pay nothing. If you cancel, LogBeam stops recording new events when the trial ends, and your data is kept for the plan's retention period, so you can pick up where you left off.",
           "**Plans** are priced by the events your sites send each month, shown in US dollars on the pricing page. We email you at 80% and 100% of your plan; well past the limit, new events stop being recorded until you upgrade or the next month starts.",
           "**Payment.** Dodo Payments sells LogBeam plans to you as our merchant of record: it takes the payment, issues the invoice and handles sales tax or VAT. Its own terms apply to the payment.",
           "**Renewal.** Plans renew automatically each month or year until you cancel. You can cancel or change plans any time from the Billing page; a cancellation takes effect at the end of the period you paid for.",

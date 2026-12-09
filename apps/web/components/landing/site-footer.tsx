@@ -20,7 +20,7 @@ export function ClosingCta({ trialDays }: { trialDays: number }) {
         <h2 className="font-display text-[clamp(2.25rem,5.5vw,3.75rem)] font-semibold leading-[1.04] tracking-[-0.035em]">
           Start seeing what works.
         </h2>
-        <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted">Add one line to your site and watch the first visitors arrive. {trialDays} days free, no card.</p>
+        <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted">Add one line to your site and watch the first visitors arrive. {trialDays} days free, and nothing is charged until the trial ends.</p>
         <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link href="/signup" className="btn btn-primary h-12 w-full rounded-full !px-7 text-[0.95rem] sm:w-auto">
             Start free trial
