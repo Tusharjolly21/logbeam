@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { WorkspaceShell } from "@/components/app-header";
 import { CheckIcon, MailIcon, PeopleIcon, PersonIcon, ShieldIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
-import { Kpi } from "@/components/kpi";
+import { Kpi, KpiStrip } from "@/components/kpi";
 import { PageHeader } from "@/components/shell/page-header";
 import { confirmEmailFirst, currentSession } from "@/lib/auth";
 import { teams } from "@/lib/teams";
@@ -78,7 +78,7 @@ export default async function MembersPage() {
       <WorkspaceShell email={user.email}>
         <PageHeader title="Members" />
 
-        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 lg:grid-cols-4">
+        <KpiStrip standalone columns={4}>
           <Kpi label="Members" icon={<PeopleIcon />} value={members.length} change={null} />
           <Kpi label="Can make changes" icon={<ShieldIcon />} value={editors} change={null} hint="The owner and admins" />
           <Kpi label="Open invitations" icon={<MailIcon />} value={pendingInvites} change={null} />
@@ -89,7 +89,7 @@ export default async function MembersPage() {
             change={null}
             hint="Members plus open invitations"
           />
-        </div>
+        </KpiStrip>
         <p className="mb-5 mt-2 text-xs text-muted">Everyone in {workspace.name} sees every site and report. Roles decide who can change things.</p>
 
         <TeamView workspaceName={workspace.name} members={members} invites={invites} inviteRoles={inviteRoles} seats={{ limit: seats.limit }} roles={<RolesCard actor={actor} />} />

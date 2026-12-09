@@ -4,7 +4,7 @@ import { WorkspaceShell } from "@/components/app-header";
 import { Notice } from "@/components/card";
 import { dimensionMark } from "@/components/dimension-mark";
 import { Drawer } from "@/components/drawer";
-import { Kpi } from "@/components/kpi";
+import { Kpi, KpiStrip } from "@/components/kpi";
 import { Segmented } from "@/components/segmented";
 import { PageHeader } from "@/components/shell/page-header";
 import { confirmEmailFirst, currentSession } from "@/lib/auth";
@@ -67,12 +67,12 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       <WorkspaceShell email={user.email}>
         <PageHeader title="Notifications" />
 
-        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 lg:grid-cols-4">
+        <KpiStrip standalone columns={4}>
           <Kpi label="Reports on" icon={<BellIcon />} value={active.length} change={null} hint="Weekly and monthly reports you get, across this workspace's websites" />
           <Kpi label="Websites" icon={<GlobeIcon />} value={sites.length} change={null} hint={`Websites in ${workspace.name}`} />
           <Kpi label="Next weekly report" icon={<CalendarIcon />} value={next("weekly")} change={null} hint="Every Monday at 8 AM in each website's time zone, for the week before" />
           <Kpi label="Next monthly report" icon={<CalendarIcon />} value={next("monthly")} change={null} hint="On the 1st at 8 AM in each website's time zone, for the month before" />
-        </div>
+        </KpiStrip>
         <p className="mb-5 mt-2 text-xs text-muted">
           Reports go to <span className="font-medium text-ink">{user.email}</span>. Everyone in {workspace.name} picks their own, and nobody else sees your choices.
         </p>

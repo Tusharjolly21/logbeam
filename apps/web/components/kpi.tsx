@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { ArrowDownIcon, ArrowUpIcon } from "./icons";
 
 /** Change against the previous period as a small coloured figure. `lowerIsBetter` flips which direction is green. */
@@ -28,7 +28,7 @@ interface KpiProps {
   /** Makes the figure a toggle (the chart metric). `active` then marks it. */
   onSelect?: () => void;
   active?: boolean;
-  /** card: a figure on its own card. cell: a figure inside a KpiStrip, which draws the card and the dividers. */
+  /** card: a figure on its own card. cell: a figure inside a KpiStrip, which draws the card and the dividers. Inside a KpiStrip the default is cell. */
   variant?: "card" | "cell";
 }
 
@@ -37,8 +37,10 @@ interface KpiProps {
  * against the previous period. Figures that can be selected mark the chosen one with a thin
  * accent rule, which slides between them.
  */
-export function Kpi({ label, icon, value, change, hint, lowerIsBetter = false, onSelect, active = false, variant = "card" }: KpiProps) {
+export function Kpi({ label, icon, value, change, hint, lowerIsBetter = false, onSelect, active = false, variant: asked }: KpiProps) {
   const reduce = useReducedMotion();
+  const inStrip = useContext(InStrip);
+  const variant = asked ?? (inStrip ? "cell" : "card");
   const body = (
     <>
       <span className="flex items-center gap-1.5 text-xs font-medium text-muted [&>svg]:size-[13px] [&>svg]:shrink-0">
@@ -64,8 +66,29 @@ export function Kpi({ label, icon, value, change, hint, lowerIsBetter = false, o
   );
 }
 
-/** A row of figures on one card, divided by hairlines. Two per row on phones. */
-export function KpiStrip({ children, columns }: { children: ReactNode; /** Figures per row from `lg` up. */ columns: 3 | 4 | 5 | 6 }) {
-  const lg = { 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "lg:grid-cols-6" }[columns];
-  return <div className={`grid grid-cols-2 gap-px border-b border-line bg-[var(--border)] ${lg}`}>{children}</div>;
+/** Set by KpiStrip, so the figures inside it draw as cells without each one saying so. */
+const InStrip = createContext(false);
+
+const LG = { 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "lg:grid-cols-6" } as const;
+const SM = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4", 5: "sm:grid-cols-5", 6: "sm:grid-cols-6" } as const;
+
+/**
+ * A row of figures divided by hairlines. Inside a card (the chart card of Overview and a goal) it sits on top
+ * with a rule under it; `standalone` makes it its own card, for pages whose figures stand above the content.
+ * Two per row on phones. With `stack` (for an odd count) they stack on phones and sit in one row from `sm`.
+ */
+export function KpiStrip({ children, columns, standalone = false, stack = false, className = "" }: { children: ReactNode; /** Figures per row from `lg` up. */ columns: 2 | 3 | 4 | 5 | 6; standalone?: boolean; stack?: boolean; className?: string }) {
+  const base = stack ? `grid-cols-1 ${SM[columns]}` : "grid-cols-2";
+  const grid = `grid gap-px bg-[var(--border)] ${base} ${LG[columns]}`;
+  return (
+    <InStrip.Provider value>
+      {standalone ? (
+        <div className={`card overflow-hidden ${className}`}>
+          <div className={grid}>{children}</div>
+        </div>
+      ) : (
+        <div className={`${grid} border-b border-line ${className}`}>{children}</div>
+      )}
+    </InStrip.Provider>
+  );
 }

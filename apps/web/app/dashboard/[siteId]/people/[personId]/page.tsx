@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ErrorPanel } from "@/components/card";
 import { DownloadIcon, FileIcon, LayersIcon, LockIcon, MonitorIcon, PulseIcon, TagIcon } from "@/components/icons";
 import { IconTile } from "@/components/icon-tile";
-import { Kpi } from "@/components/kpi";
+import { Kpi, KpiStrip } from "@/components/kpi";
 import { Reveal } from "@/components/landing/reveal";
 import { SectionTitle } from "@/components/section-title";
 import { TechMarks } from "@/components/tech-marks";
@@ -88,12 +88,12 @@ export default async function PersonPage({ params }: { params: Promise<{ siteId:
         )}
       </header>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <KpiStrip standalone columns={4} className="mb-6">
         <Kpi label="Page views" icon={<FileIcon />} value={formatCount(person.activity.pageviews)} change={null} />
         <Kpi label="Events" icon={<PulseIcon />} value={formatCount(person.activity.events)} change={null} />
         <Kpi label="Devices" icon={<MonitorIcon />} value={formatCount(person.deviceCount)} change={null} />
         <Kpi label="First seen" icon={<LayersIcon />} value={<span className="text-lg">{formatDateTime(person.activity.firstEvent ?? person.firstSeen, site.timezone)}</span>} change={null} />
-      </div>
+      </KpiStrip>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section className="card min-w-0 p-5">

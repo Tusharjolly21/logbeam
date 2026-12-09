@@ -5,7 +5,7 @@ import { WorkspaceShell } from "@/components/app-header";
 import { EmptyState, Notice } from "@/components/card";
 import { ClockIcon, HelpIcon, KeyIcon, NoteIcon, PlusIcon, PulseIcon, SparkleIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
-import { Kpi } from "@/components/kpi";
+import { Kpi, KpiStrip } from "@/components/kpi";
 import { PageHeader } from "@/components/shell/page-header";
 import { confirmEmailFirst, currentSession } from "@/lib/auth";
 import { accessTokens } from "@/lib/mcp";
@@ -70,7 +70,7 @@ export default async function AiAccessPage() {
           </>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 lg:grid-cols-4">
+            <KpiStrip standalone columns={4}>
               <Kpi label="Active tokens" icon={<KeyIcon />} value={active.length} change={null} hint="Not revoked or expired" />
               <Kpi label="Can add things" icon={<NoteIcon />} value={active.filter((t) => canAdd(t.scopes)).length} change={null} hint="Read and add, or notes only" />
               <Kpi label="Used this week" icon={<PulseIcon />} value={active.filter((t) => t.lastUsedAt && now.getTime() - t.lastUsedAt.getTime() < 7 * DAY).length} change={null} hint="Active tokens used in the last 7 days" />
@@ -81,7 +81,7 @@ export default async function AiAccessPage() {
                 change={null}
                 hint="Make a new one before they stop working"
               />
-            </div>
+            </KpiStrip>
             <p className="mb-5 mt-2 text-xs text-muted">Ask Claude, Cursor or Codex about your traffic, or add chart notes from your deploys. Nothing a token does can delete data.</p>
 
             <div className="grid items-start gap-5 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1fr)_360px]">
