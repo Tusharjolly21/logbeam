@@ -1,6 +1,6 @@
 import { DEFAULT_CATALOG } from "@logbeam/billing";
 import { pageImage } from "@/lib/og/page-images";
-import { OG_SIZE } from "@/lib/og/spike-card";
+import { OG_SIZE } from "@/lib/og/size";
 
 export const alt = "Sign up for LogBeam";
 export const size = OG_SIZE;

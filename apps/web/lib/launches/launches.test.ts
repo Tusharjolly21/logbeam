@@ -289,32 +289,82 @@ describe("recap text", () => {
 });
 
 describe("recapCard", () => {
-  const series = [5, 40, 12].map((v, i) => ({ t: `2026-12-08T0${i}:00:00.000Z`, visitors: v, pageviews: v }));
-  const base: LaunchRoom = { phase: "ended", elapsedMs: 24 * H, durationMs: 24 * H, visitors: 1240, pageviews: 2100, platformVisitors: 812, baselinePerHour: 8, lift: 6.23, series, peak: null, sources: [], countries: [], devices: [], landingPages: [], signups: { name: "Sign up", visitors: 41, conversions: 44 }, revenue: null };
-  const site = { name: "Acme", domain: "acme.com" };
-  it("leads with visitors, then the most telling numbers and the spike", () => {
-    expect(recapCard(launch(), site, base)).toEqual({
-      title: "Show HN",
-      subtitle: "acme.com on Hacker News",
-      hero: { value: "1,240", label: "visitors in 24 hours" },
-      stats: [
-        { value: "6.2×", label: "the usual pace" },
-        { value: "812", label: "from Hacker News" },
-        { value: "41", label: "signed up" },
-      ],
-      series: [5, 40, 12],
-      peak: { index: 1, label: "Peak: 40 an hour" },
-    });
+  const series = Array.from({ length: 8 }, (_, i) => ({ t: new Date(T0.getTime() + i * H).toISOString(), visitors: [5, 40, 12, 9, 7, 6, 4, 3][i]!, pageviews: 10 }));
+  const base: LaunchRoom = {
+    phase: "ended",
+    elapsedMs: 24 * H,
+    durationMs: 24 * H,
+    visitors: 1240,
+    pageviews: 2100,
+    platformVisitors: 812,
+    baselinePerHour: 8.4,
+    lift: 6.23,
+    series,
+    peak: null,
+    sources: [
+      { key: "news.ycombinator.com", visitors: 812, pageviews: 900 },
+      { key: "", visitors: 203, pageviews: 300 },
+      { key: "www.google.com", visitors: 101, pageviews: 150 },
+      { key: "obscure-blog.example", visitors: 40, pageviews: 50 },
+      { key: "t.co", visitors: 20, pageviews: 30 },
+      { key: "reddit.com", visitors: 10, pageviews: 12 },
+    ],
+    countries: [{ key: "US", visitors: 500, pageviews: 800 }, { key: "", visitors: 90, pageviews: 100 }, { key: "de", visitors: 124, pageviews: 200 }],
+    devices: [{ key: "desktop", visitors: 900, pageviews: 1500 }, { key: "", visitors: 3, pageviews: 3 }, { key: "mobile", visitors: 300, pageviews: 500 }],
+    landingPages: [{ key: "/", visitors: 700, pageviews: 800 }, { key: "/pricing", visitors: 90, pageviews: 120 }, { key: "/docs", visitors: 40, pageviews: 50 }],
+    signups: { name: "Sign up", visitors: 41, conversions: 44 },
+    revenue: null,
+  };
+  const site = { domain: "acme.com", timezone: "UTC" };
+
+  it("leads with visitors, then pace, the platform and sign-ups, each with a note", () => {
+    const c = recapCard(launch(), site, base);
+    expect(c.title).toBe("Show HN");
+    expect(c.domain).toBe("acme.com");
+    expect(c.window).toBe("Dec 8, 8:00 AM – Dec 9, 8:00 AM UTC");
+    expect(c.stats).toEqual([
+      { kind: "visitors", label: "Visitors", value: "1,240", note: "in 24 hours" },
+      { kind: "pace", label: "Pace", value: "6.2×", note: "vs 8 an hour before" },
+      { kind: "platform", label: "From Hacker News", value: "812", note: "65% of visitors" },
+      { kind: "goal", label: "Signed up", value: "41", note: "3.3% of visitors" },
+    ]);
   });
-  it("fills in with pageviews and shortens a long name", () => {
-    const c = recapCard(launch({ platform: "other", name: "x".repeat(60) }), site, { ...base, lift: null, signups: null, series: [], elapsedMs: 3 * 24 * H });
+  it("labels every sixth hour and marks the busiest one", () => {
+    const c = recapCard(launch(), site, base);
+    expect(c.hours.map((h) => h.label)).toEqual(["8 AM", null, null, null, null, null, "2 PM", null]);
+    expect(c.hours.map((h) => h.visitors)).toEqual([5, 40, 12, 9, 7, 6, 4, 3]);
+    expect(c.peak).toEqual({ index: 1, value: "40", label: "9 AM" });
+    expect(recapCard(launch(), { domain: "acme.com", timezone: "Asia/Kolkata" }, base).peak?.label).toBe("2 PM");
+  });
+  it("lists five sources with their logos, a globe for the rest and direct traffic by name", () => {
+    const c = recapCard(launch(), site, base);
+    expect(c.sources.map(({ label, brand }) => [label, brand])).toEqual([
+      ["news.ycombinator.com", "hackernews"],
+      ["Direct / none", null],
+      ["google.com", "google"],
+      ["obscure-blog.example", null],
+      ["t.co", "x"],
+    ]);
+    expect(c.sources[0]!.share).toBe(1);
+    expect(c.sources[1]!.share).toBeCloseTo(203 / 812);
+  });
+  it("lists countries with a code, by name, with their share of visitors", () => {
+    expect(recapCard(launch(), site, base).countries).toEqual([
+      { code: "US", name: "United States", visitors: 500, share: "40%" },
+      { code: "DE", name: "Germany", visitors: 124, share: "10%" },
+    ]);
+  });
+  it("fills in with pageviews, shortens a long name and has no peak without visitors", () => {
+    const c = recapCard(launch({ platform: "other", name: "x".repeat(60) }), site, { ...base, visitors: 0, lift: null, signups: null, series: [], sources: [], elapsedMs: 3 * 24 * H });
     expect(c.title).toHaveLength(48);
-    expect(c.subtitle).toBe("acme.com");
-    expect(c.hero.label).toBe("visitors in 3 days");
-    expect(c.stats.map((f) => f.label)).toEqual(["pageviews"]);
+    expect(c.stats.map((s) => s.kind)).toEqual(["visitors", "pageviews"]);
+    expect(c.stats[0]!.note).toBe("in 3 days");
+    expect(c.stats[1]!.note).toBe("no visits yet");
     expect(c.peak).toBeNull();
+    expect(c.sources).toEqual([]);
   });
-  it("names another goal", () => {
-    expect(recapCard(launch(), site, { ...base, signups: { name: "Start trial", visitors: 3, conversions: 3 } }).stats[2]).toEqual({ value: "3", label: "reached Start trial" });
+  it("names another goal and leaves out a small lift", () => {
+    const c = recapCard(launch(), site, { ...base, lift: 1.2, signups: { name: "Start trial", visitors: 3, conversions: 3 } });
+    expect(c.stats.map((s) => s.label)).toEqual(["Visitors", "From Hacker News", "Start trial", "Pageviews"]);
   });
 });

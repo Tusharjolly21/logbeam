@@ -1,7 +1,7 @@
 import { MARK } from "../brand/brand";
 import { WORLD_SAMPLE } from "../marketing/content";
 import { globeDotLayers } from "./globe-dots";
-import { OG_SIZE } from "./spike-card";
+import { OG_SIZE } from "./size";
 
 export interface PageCardProps {
   /** Small line above the title, such as "Install guide" or "Compare". */
