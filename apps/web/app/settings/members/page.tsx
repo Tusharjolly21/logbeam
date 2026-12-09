@@ -6,7 +6,7 @@ import { SectionTitle } from "@/components/section-title";
 import { Kpi } from "@/components/kpi";
 import { SettingsTabs } from "@/components/settings-tabs";
 import { WorkspaceTile } from "@/components/team/avatars";
-import { currentSession } from "@/lib/auth";
+import { confirmEmailFirst, currentSession } from "@/lib/auth";
 import { teams } from "@/lib/teams";
 import { ROLE_HELP, ROLE_LABEL } from "@/lib/teams-core";
 import { TeamView, type InviteRowData, type MemberRowData } from "./team-view";
@@ -34,6 +34,7 @@ const ABILITIES: { label: string; roles: Role[] }[] = [
 export default async function MembersPage() {
   const session = await currentSession();
   if (!session) redirect("/login");
+  confirmEmailFirst(session.user);
   const { user, workspace } = session;
   const me = { userId: user.id, workspaceId: workspace.id };
   const [roster, seats] = await Promise.all([teams().roster(me), teams().seatUsage(workspace.id)]);

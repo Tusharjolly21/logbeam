@@ -8,7 +8,7 @@ import { Kpi } from "@/components/kpi";
 import { Segmented } from "@/components/segmented";
 import { SettingsTabs } from "@/components/settings-tabs";
 import { PersonAvatar } from "@/components/team/avatars";
-import { currentSession } from "@/lib/auth";
+import { confirmEmailFirst, currentSession } from "@/lib/auth";
 import { emailBaseUrl } from "@/lib/auth-emails";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
@@ -38,6 +38,7 @@ const INSIDE = [
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await currentSession();
   if (!session) redirect("/login");
+  confirmEmailFirst(session.user);
   const { user, workspace } = session;
   const query = firstValues(await searchParams);
   const [sites, subs] = await Promise.all([siteStore().listForWorkspace(workspace.id), reportStore().listForUser(user.id)]);

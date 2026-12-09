@@ -1,4 +1,4 @@
-import { currentSession } from "@/lib/auth";
+import { confirmEmailFirst, currentSession } from "@/lib/auth";
 import { privacyStore } from "@/lib/privacy";
 import { handlePrivacyExport } from "@/lib/privacy/handler";
 import { sites } from "@/lib/sites";
@@ -10,6 +10,7 @@ export const runtime = "nodejs";
 export async function GET(request: Request, { params }: { params: Promise<{ siteId: string }> }): Promise<Response> {
   const { siteId } = await params;
   const session = await currentSession();
+  if (session) confirmEmailFirst(session.user);
   return handlePrivacyExport({
     role: session?.workspace.role ?? null,
     siteId,

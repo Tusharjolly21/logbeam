@@ -8,7 +8,7 @@ import { SectionTitle } from "@/components/section-title";
 import { Kpi } from "@/components/kpi";
 import { SettingsTabs } from "@/components/settings-tabs";
 import { WorkspaceTile } from "@/components/team/avatars";
-import { currentSession } from "@/lib/auth";
+import { confirmEmailFirst, currentSession } from "@/lib/auth";
 import { accessTokens } from "@/lib/mcp";
 import { ACCESS_CHOICES, accessLabel, canAdd, EXPIRY_CHOICES, mcpUrl, notesApiUrl } from "@/lib/mcp-core";
 import { sites } from "@/lib/sites";
@@ -40,6 +40,7 @@ const RULES = [
 export default async function AiAccessPage() {
   const session = await currentSession();
   if (!session) redirect("/login");
+  confirmEmailFirst(session.user);
   const { user, workspace } = session;
   const canManage = workspace.role === "owner" || workspace.role === "admin";
   const [allSites, tokens, allConnections] = await Promise.all([

@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { auth, requireUser } from "@/lib/auth";
 import { billing } from "@/lib/billing";
+import { CONFIRM_EMAIL_PATH } from "@/lib/email-confirmation";
+import { mail } from "@/lib/mail";
 import { authErrorMessage, clientIp, SESSION_COOKIE, signupEnabled } from "@/lib/auth-core";
 import { safeNextPath } from "@/lib/teams-core";
 import { TURNSTILE_FIELD, turnstileConfig, turnstileMessage, verifyTurnstile } from "@/lib/turnstile";
@@ -55,7 +57,8 @@ export async function signup(_prev: AuthFormState, form: FormData): Promise<Auth
     const sent = await auth().service.sendEmailVerification(userId);
     if (!sent.ok) console.warn(`[auth] verification email after sign-up not sent: ${sent.error}`);
   });
-  redirect("/dashboard");
+  // Where email really goes out, the app waits for the confirmed address (see lib/email-confirmation.ts).
+  redirect(mail().delivers ? CONFIRM_EMAIL_PATH : "/dashboard");
 }
 
 export interface ForgotPasswordState {

@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { currentSession } from "@/lib/auth";
+import { confirmEmailFirst, currentSession } from "@/lib/auth";
 import { oauth } from "@/lib/oauth";
 import { APPROVE_ERRORS } from "@/lib/oauth-core";
 import { pickParams } from "./params";
@@ -18,6 +18,7 @@ export interface DecideState {
 export async function decide(_prev: DecideState, form: FormData): Promise<DecideState> {
   const session = await currentSession();
   if (!session) return { error: "Your session ended. Reload the page and log in again." };
+  confirmEmailFirst(session.user);
   const service = oauth();
   const check = await service.checkAuthorize(pickParams((k) => form.get(k)));
   if (!check.ok) {
