@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmDelete } from "@/components/confirm-dialog";
 import type { AccessLevel } from "@logbeam/access-tokens";
 import { useActionState, useState, type ReactNode } from "react";
 import { Notice } from "@/components/card";
@@ -9,7 +10,7 @@ import { Segmented } from "@/components/segmented";
 import { setupSnippets, type Snippet } from "@/lib/ai-access-snippets";
 import { createToken, revokeToken, type TokenFormState } from "./actions";
 import { BrandMark } from "@/components/brand-chip";
-import { BranchIcon, LinkIcon, SparkleIcon, TerminalIcon } from "@/components/icons";
+import { BranchIcon, KeyIcon, LinkIcon, SparkleIcon, TerminalIcon } from "@/components/icons";
 import { SectionTitle } from "@/components/section-title";
 import type { MarkId } from "@/lib/icons/brands";
 import { Select } from "@/components/select";
@@ -170,11 +171,21 @@ export function ConnectGuide({ mcpUrl, notesUrl }: { mcpUrl: string; notesUrl: s
 
 export function RevokeButton({ tokenId, name }: { tokenId: string; name: string }) {
   return (
-    <form action={revokeToken}>
+    <ConfirmDelete
+      action={revokeToken}
+      title="Revoke this token?"
+      subject={name}
+      description="Any app or script using it loses access right away. This cannot be undone, but you can make a new token."
+      confirmLabel="Revoke token"
+      icon={<KeyIcon />}
+      pendingLabel="Revoking…"
+      trigger={
+        <button aria-label={`Revoke ${name}`} className="btn btn-danger btn-sm">
+          Revoke
+        </button>
+      }
+    >
       <input type="hidden" name="tokenId" value={tokenId} />
-      <button type="submit" aria-label={`Revoke ${name}`} className="btn btn-danger btn-sm">
-        Revoke
-      </button>
-    </form>
+    </ConfirmDelete>
   );
 }

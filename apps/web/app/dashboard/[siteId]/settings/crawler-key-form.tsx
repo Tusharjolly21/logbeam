@@ -1,5 +1,7 @@
 "use client";
 
+import { ConfirmDelete } from "@/components/confirm-dialog";
+import { KeyIcon } from "@/components/icons";
 import { useActionState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { revokeCrawlerKey, rotateCrawlerKey, type CrawlerKeyState } from "./crawler-actions";
@@ -38,12 +40,21 @@ export function CrawlerKeyForm({ siteId, existing }: { siteId: string; existing:
           </button>
         </form>
         {has && (
-          <form action={revoke}>
+          <ConfirmDelete
+            action={revoke}
+            title="Remove the crawler key?"
+            description="Your server stops being able to send AI crawler visits within a minute. Crawler visits already recorded stay."
+            confirmLabel="Remove key"
+            icon={<KeyIcon />}
+            pendingLabel="Removing…"
+            trigger={
+              <button disabled={revoking} className="btn btn-danger">
+                {revoking ? "Removing…" : "Remove key"}
+              </button>
+            }
+          >
             <input type="hidden" name="siteId" value={siteId} />
-            <button type="submit" disabled={revoking} className="btn btn-danger">
-              {revoking ? "Removing…" : "Remove key"}
-            </button>
-          </form>
+          </ConfirmDelete>
         )}
       </div>
       {has && <p className="text-xs text-muted">Replacing or removing the key stops the old one within a minute.</p>}

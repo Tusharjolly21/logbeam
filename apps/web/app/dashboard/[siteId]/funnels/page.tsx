@@ -1,3 +1,4 @@
+import { ConfirmDelete } from "@/components/confirm-dialog";
 import Link from "next/link";
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { CalendarIcon, ClockIcon, FilterIcon, FunnelIcon, PlusIcon, TrashIcon } from "@/components/icons";
@@ -87,14 +88,22 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
                     {windowLabel(selected.windowDays)}
                   </span>
                 </div>
-                <form action={deleteFunnel}>
+                <ConfirmDelete
+                  action={deleteFunnel}
+                  title="Delete this funnel?"
+                  subject={selected.name}
+                  description="Its steps and chart go away. Your visitors and their activity stay, so you can build it again any time."
+                  confirmLabel="Delete funnel"
+                  trigger={
+                    <button className="btn btn-sm gap-1.5 text-muted hover:!border-critical/40 hover:!text-critical">
+                      <TrashIcon width={14} height={14} aria-hidden />
+                      Delete funnel
+                    </button>
+                  }
+                >
                   <input type="hidden" name="siteId" value={site.id} />
                   <input type="hidden" name="id" value={selected.id} />
-                  <button type="submit" className="btn btn-sm gap-1.5 text-muted hover:!border-critical/40 hover:!text-critical">
-                    <TrashIcon width={14} height={14} aria-hidden />
-                    Delete funnel
-                  </button>
-                </form>
+                </ConfirmDelete>
               </div>
               <FunnelChart report={report} />
             </Card>

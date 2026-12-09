@@ -9,7 +9,8 @@ import { PersonAvatar } from "@/components/team/avatars";
 import { RolePicker, type RoleOption } from "@/components/team/role-picker";
 import { SeatMeter } from "@/components/team/seat-meter";
 import { changeRole, inviteMember, leaveWorkspace, removeMember, resendInvite, revokeInvite, transferOwnership, type MemberActionState } from "./actions";
-import { MailIcon, PeopleIcon } from "@/components/icons";
+import { MailIcon, PeopleIcon, PersonIcon } from "@/components/icons";
+import { ConfirmDialog, DialogActions } from "@/components/confirm-dialog";
 import { SectionTitle } from "@/components/section-title";
 
 export interface MemberRowData {
@@ -267,7 +268,7 @@ function InviteComposer({ roles, members, pending, limit, onSent }: { roles: Rol
   );
 }
 
-type Confirm = { text: string; label: string; run: () => void } | null;
+type Confirm = { title: string; subject?: string; text: string; label: string; run: () => void } | null;
 
 const FADE = {
   initial: { opacity: 0, y: -6 },
@@ -275,7 +276,7 @@ const FADE = {
   exit: { opacity: 0, transition: { duration: 0.15 } },
 };
 
-/** One table row, then (when asked) a confirm strip under it that unfolds in place. */
+/** One table row, an inline error under it when an action fails, and the "are you sure?" dialog. */
 function Row({ children, confirm, onCancel, busy, error }: { children: ReactNode; confirm: Confirm; onCancel: () => void; busy: boolean; error?: string }) {
   const reduce = useReducedMotion();
   const fade = reduce ? {} : FADE;
@@ -285,33 +286,19 @@ function Row({ children, confirm, onCancel, busy, error }: { children: ReactNode
         {children}
       </motion.tr>
       <AnimatePresence initial={false}>
-        {(confirm || error) && (
+        {error && (
           <motion.tr key="more" {...fade} transition={ROW}>
             <td colSpan={4} className="!border-t-0 !pt-0">
-              <motion.div initial={reduce ? false : { height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} transition={ROW} className="overflow-hidden">
-                {confirm && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-0 px-3.5 py-2.5 ring-1 ring-line">
-                    <p className="text-sm">{confirm.text}</p>
-                    <div className="flex gap-2">
-                      <button type="button" onClick={onCancel} className="btn btn-sm">
-                        Cancel
-                      </button>
-                      <button type="button" disabled={busy} onClick={confirm.run} className="btn btn-sm !border-critical !bg-critical !text-white">
-                        {busy ? "Working…" : confirm.label}
-                      </button>
-                    </div>
-                  </div>
-                )}
-                {error && (
-                  <p role="alert" className="pt-1.5 text-xs text-critical">
-                    {error}
-                  </p>
-                )}
-              </motion.div>
+              <p role="alert" className="pt-1.5 text-xs text-critical">
+                {error}
+              </p>
             </td>
           </motion.tr>
         )}
       </AnimatePresence>
+      <ConfirmDialog open={confirm !== null && !error} onClose={onCancel} title={confirm?.title ?? ""} subject={confirm?.subject} description={confirm?.text} icon={<PersonIcon />}>
+        {() => <DialogActions onCancel={onCancel} onConfirm={confirm?.run} confirmLabel={confirm?.label ?? ""} busy={busy} />}
+      </ConfirmDialog>
     </>
   );
 }
@@ -330,7 +317,9 @@ function MemberRow({ m, workspaceName, toast }: { m: MemberRowData; workspaceNam
       label: "Make owner",
       onSelect: () =>
         ask({
-          text: `Make ${who} the owner? You become an admin.`,
+          title: "Make them the owner?",
+          subject: who,
+          text: "They get full control of the workspace, including billing. You become an admin.",
           label: "Make owner",
           run: () => run(transferOwnership, { userId: m.userId }, () => setConfirm(null)),
         }),
@@ -342,7 +331,9 @@ function MemberRow({ m, workspaceName, toast }: { m: MemberRowData; workspaceNam
       danger: true,
       onSelect: () =>
         ask({
-          text: `Remove ${who}? They lose access right away.`,
+          title: "Remove from the workspace?",
+          subject: who,
+          text: "They lose access to every website here right away. You can invite them again later.",
           label: "Remove",
           run: () => run(removeMember, { userId: m.userId }),
         }),
@@ -354,7 +345,9 @@ function MemberRow({ m, workspaceName, toast }: { m: MemberRowData; workspaceNam
       danger: true,
       onSelect: () =>
         ask({
-          text: `Leave ${workspaceName}? You need a new invitation to come back.`,
+          title: "Leave this workspace?",
+          subject: workspaceName,
+          text: "You lose access to its websites right away, and need a new invitation to come back.",
           label: "Leave",
           run: () => run(leaveWorkspace, {}),
         }),
@@ -439,7 +432,9 @@ function InviteRow({ i, toast }: { i: InviteRowData; toast: (s: string) => void 
           danger: true,
           onSelect: () =>
             setConfirm({
-              text: `Withdraw the invitation to ${i.email}? The link stops working.`,
+              title: "Withdraw this invitation?",
+              subject: i.email,
+              text: "The link in their email stops working. You can invite them again any time.",
               label: "Withdraw",
               run: () => run(revokeInvite, { inviteId: i.id }),
             }),

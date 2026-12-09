@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmDelete } from "@/components/confirm-dialog";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { IconTile } from "@/components/icon-tile";
@@ -131,12 +132,23 @@ export function ExclusionsForm({ siteId, rules, yourIp, canEdit }: { siteId: str
 function RemoveButton({ siteId, id, label }: { siteId: string; id: string; label: string }) {
   const [state, remove, removing] = useActionState<ExclusionState, FormData>(removeExclusion, {});
   return (
-    <form action={remove} className="shrink-0">
-      <input type="hidden" name="siteId" value={siteId} />
-      <input type="hidden" name="id" value={id} />
-      <button type="submit" disabled={removing} className="btn btn-sm text-muted hover:text-critical" aria-label={`Remove ${label}`} title={state.error ?? "Remove"}>
-        <TrashIcon width={14} height={14} />
-      </button>
-    </form>
+    <span className="shrink-0">
+      <ConfirmDelete
+        action={remove}
+        title="Remove this rule?"
+        subject={label}
+        description="Visits that match it will count again from now on. The ones it already left out were never stored, so they do not come back."
+        confirmLabel="Remove"
+        pendingLabel="Removing…"
+        trigger={
+          <button disabled={removing} className="btn btn-sm text-muted hover:text-critical" aria-label={`Remove ${label}`} title={state.error ?? "Remove"}>
+            <TrashIcon width={14} height={14} />
+          </button>
+        }
+      >
+        <input type="hidden" name="siteId" value={siteId} />
+        <input type="hidden" name="id" value={id} />
+      </ConfirmDelete>
+    </span>
   );
 }

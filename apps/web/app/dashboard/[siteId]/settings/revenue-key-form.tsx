@@ -1,5 +1,7 @@
 "use client";
 
+import { ConfirmDelete } from "@/components/confirm-dialog";
+import { KeyIcon } from "@/components/icons";
 import { useActionState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { revokeRevenueKey, rotateRevenueKey, type RevenueKeyState } from "./revenue-actions";
@@ -38,12 +40,21 @@ export function RevenueKeyForm({ siteId, existing }: { siteId: string; existing:
           </button>
         </form>
         {has && (
-          <form action={revoke}>
+          <ConfirmDelete
+            action={revoke}
+            title="Remove the revenue key?"
+            description="Payment webhooks that use it stop being accepted within a minute, so new sales stop showing until you add a new key. Sales already recorded stay."
+            confirmLabel="Remove key"
+            icon={<KeyIcon />}
+            pendingLabel="Removing…"
+            trigger={
+              <button disabled={revoking} className="btn btn-danger">
+                {revoking ? "Removing…" : "Remove key"}
+              </button>
+            }
+          >
             <input type="hidden" name="siteId" value={siteId} />
-            <button type="submit" disabled={revoking} className="btn btn-danger">
-              {revoking ? "Removing…" : "Remove key"}
-            </button>
-          </form>
+          </ConfirmDelete>
         )}
       </div>
       {has && <p className="text-xs text-muted">Replacing or removing the key stops the old one within a minute.</p>}

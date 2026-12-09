@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmDelete } from "@/components/confirm-dialog";
 import { useActionState } from "react";
 import { deleteSite, updateSite, type SiteFormState } from "../../../sites/actions";
 import { Select } from "@/components/select";
@@ -77,20 +78,31 @@ export function SiteSettingsForm({ site }: { site: { id: string; name: string; m
 export function DeleteSiteForm({ siteId, domain }: { siteId: string; domain: string }) {
   const [state, action, pending] = useActionState<SiteFormState, FormData>(deleteSite, {});
   return (
-    <form action={action} className="mt-4 flex flex-wrap items-end gap-3">
-      <input type="hidden" name="siteId" value={siteId} />
-      <label className="block min-w-56 flex-1">
-        <span className="text-xs text-muted">Type {domain} to confirm</span>
-        <input name="confirm" autoComplete="off" required className={input} />
-      </label>
-      <button type="submit" disabled={pending} className="btn btn-danger">
-        {pending ? "Deleting…" : "Delete site"}
-      </button>
+    <div className="mt-4 space-y-3">
+      <ConfirmDelete
+        action={action}
+        title="Delete this website?"
+        subject={domain}
+        description={
+          <>
+            Every visit, page view, goal, funnel and report for {domain} is deleted for good, and new visits stop being counted. <span className="font-medium text-ink">This cannot be undone.</span>
+          </>
+        }
+        confirmLabel="Delete website"
+        typeToConfirm={domain}
+        trigger={
+          <button disabled={pending} className="btn btn-danger">
+            {pending ? "Deleting…" : "Delete website…"}
+          </button>
+        }
+      >
+        <input type="hidden" name="siteId" value={siteId} />
+      </ConfirmDelete>
       {state.error && (
-        <p role="alert" className="w-full text-sm text-critical">
+        <p role="alert" className="text-sm text-critical">
           {state.error}
         </p>
       )}
-    </form>
+    </div>
   );
 }
