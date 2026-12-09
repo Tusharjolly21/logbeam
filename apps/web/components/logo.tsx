@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import Link from "next/link";
 import { LOCKUP, MARK, WORDMARK } from "@/lib/brand/brand";
+import { LogoLink } from "./logo-link";
 
 /**
  * Sizes of the mark next to live text, in em of that text, from the lockup's proportions
@@ -37,13 +37,13 @@ const TEXT_SIZE = { md: "text-[1.1rem]", lg: "text-[1.3rem]" } as const;
 /** Mark plus wordmark, linking home. The mark sits on the wordmark's baseline, as in the lockup. */
 export function Logo({ href = "/dashboard", size = "md", collapse = false }: { href?: string; size?: keyof typeof TEXT_SIZE; /** Show only the mark on small screens. */ collapse?: boolean }) {
   return (
-    <Link href={href} className={`inline-flex items-center rounded-lg ${TEXT_SIZE[size]}`} aria-label="LogBeam home">
+    <LogoLink href={href} className={`inline-flex items-center rounded-lg ${TEXT_SIZE[size]}`}>
       <span className="whitespace-nowrap font-display font-semibold leading-none tracking-tight">
         <LogoMark style={{ verticalAlign: em(MARK_EM.baselineShift) }} />
         <span className={collapse ? "hidden sm:inline" : ""} style={{ marginLeft: em(MARK_EM.gap) }}>
           LogBeam
         </span>
       </span>
-    </Link>
+    </LogoLink>
   );
 }
