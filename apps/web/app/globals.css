@@ -122,8 +122,8 @@
   --color-good: var(--good);
   --color-critical: var(--critical);
   --color-warning: var(--warning);
-  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-  --font-display: "Inter Variable", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--font-inter), "Inter Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-inter), "Inter Variable", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
   --color-tray: var(--tray);
   --radius-card: 1.25rem;
   --radius-control: 0.75rem;
