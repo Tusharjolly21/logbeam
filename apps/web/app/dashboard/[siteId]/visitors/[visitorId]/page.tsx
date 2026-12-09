@@ -6,7 +6,8 @@ import { JourneyView } from "@/components/journey-view";
 import { VisitorAvatar } from "@/components/visitor-avatar";
 import { formatDateTime } from "@/lib/format";
 import { getGoalStore } from "@/lib/goals";
-import { visitorLabel } from "@/lib/journeys/label";
+import { visitorWho } from "@/lib/journeys/who";
+import { peopleOfVisitors } from "@/lib/realtime";
 import { loadJourney, LOOKBACK_DAYS } from "@/lib/journeys/load";
 import { spanRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
@@ -31,7 +32,6 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
   const { site } = await getSiteForPage(siteId);
   const query = firstValues(await searchParams);
   const until = parseUntil(query.until);
-  const label = visitorLabel(visitorId);
 
   let journey = null;
   let error: string | null = null;
@@ -48,6 +48,7 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load this visitor. Check the server logs.";
   }
   if (!error && !journey) notFound();
+  const who = visitorWho(visitorId, (await peopleOfVisitors(site.id, [visitorId]))[visitorId]);
 
   return (
     <>
@@ -60,9 +61,17 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
         <>
           <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <VisitorAvatar label={label} size={52} />
+              <VisitorAvatar label={who.avatarSeed} size={52} />
               <div>
-                <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight">{label}</h1>
+                <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight">{who.name}</h1>
+                {who.person && (
+                  <p className="mt-0.5 text-sm text-muted">
+                    Signed in on this device ·{" "}
+                    <Link href={`/dashboard/${site.id}/people/${encodeURIComponent(who.person.id)}`} className="font-medium text-ink underline-offset-2 hover:underline">
+                      See them on People
+                    </Link>
+                  </p>
+                )}
                 <p className="mt-0.5 text-sm text-muted">
                   {journey.conversion ? `Converted ${formatDateTime(journey.conversion.ts, site.timezone)}` : `Last seen ${formatDateTime(journey.visits.at(-1)!.steps.at(-1)!.ts, site.timezone)}`}
                 </p>

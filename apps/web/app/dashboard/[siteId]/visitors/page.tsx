@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { SessionDrawer } from "@/components/session-drawer";
 import { SessionsTable } from "@/components/sessions-table";
 import { VisitorsTable } from "@/components/visitors-table";
+import { peopleOfVisitors } from "@/lib/realtime";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { getGoalStore, type Goal } from "@/lib/goals";
 import { PAGE_SIZE, parseLimit } from "@/lib/dashboard/limit";
@@ -81,6 +82,8 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : `Could not load ${view}. Check the server logs.`;
   }
   const rows = visitors ?? sessions;
+  // Signed-in people show under their own name. Only the rows on screen are looked up.
+  const people = rows ? await peopleOfVisitors(site.id, [...rows.slice(0, limit).map((r) => r.visitorId), ...(open ? [open.session.visitorId] : [])]) : {};
   const more = rows !== null && rows.length > limit;
   const tabs = [
     { label: "Visitors", href: hrefWith(basePath, query, { view: null, limit: null, session: null }), active: view === "visitors" },
@@ -101,7 +104,7 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
       ) : (
         <Card title={view === "sessions" ? "Sessions" : "Visitors"} icon={view === "sessions" ? <RouteIcon /> : <PeopleIcon />} tone="purple" tabs={tabs} hint={hint}>
           {sessions ? (
-            <SessionsTable rows={sessions.slice(0, limit)} href={(r) => hrefWith(basePath, query, { session: sessionKey(r.start, r.visitorId) })} timeZone={site.timezone} />
+            <SessionsTable rows={sessions.slice(0, limit)} href={(r) => hrefWith(basePath, query, { session: sessionKey(r.start, r.visitorId) })} timeZone={site.timezone} people={people} />
           ) : (
             <>
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -126,7 +129,7 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
                   keep={{ ...query, limit: undefined }}
                 />
               </div>
-              <VisitorsTable rows={visitors!.slice(0, limit)} basePath={basePath} query={keep} timeZone={site.timezone} goalName={goal?.name} />
+              <VisitorsTable rows={visitors!.slice(0, limit)} basePath={basePath} query={keep} timeZone={site.timezone} goalName={goal?.name} people={people} />
             </>
           )}
           {more && (
@@ -146,6 +149,7 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
           closeHref={hrefWith(basePath, query, { session: null })}
           journeyHref={hrefWith(`${basePath}/${encodeURIComponent(open.session.visitorId)}`, keepRange, { until: open.session.end })}
           timeZone={site.timezone}
+          person={people[open.session.visitorId]}
         />
       )}
     </>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { countryFlag, countryName } from "@/lib/dashboard/labels";
 import { formatCount, formatDateTime, formatSpan } from "@/lib/format";
-import { visitorLabel } from "@/lib/journeys/label";
+import { visitorWho, type KnownPerson } from "@/lib/journeys/who";
 import type { SessionRow } from "@/lib/stats/types";
 import { EmptyState } from "./card";
 import { ClockIcon } from "./icons";
@@ -10,7 +10,7 @@ import { TechMarks } from "./tech-marks";
 import { VisitorAvatar } from "./visitor-avatar";
 
 /** Sessions of the period, newest first. A row opens that session's timeline in the drawer. */
-export function SessionsTable({ rows, href, timeZone = "UTC" }: { rows: SessionRow[]; href: (row: SessionRow) => string; timeZone?: string }) {
+export function SessionsTable({ rows, href, timeZone = "UTC", people = {} }: { rows: SessionRow[]; href: (row: SessionRow) => string; timeZone?: string; people?: Record<string, KnownPerson> }) {
   if (rows.length === 0)
     return (
       <EmptyState icon={<ClockIcon />} title="No sessions in this period">
@@ -33,7 +33,7 @@ export function SessionsTable({ rows, href, timeZone = "UTC" }: { rows: SessionR
         </thead>
         <tbody>
           {rows.map((r) => {
-            const label = visitorLabel(r.visitorId);
+            const who = visitorWho(r.visitorId, people[r.visitorId]);
             const flag = countryFlag(r.country);
             const campaign = [r.utmSource, r.utmMedium, r.utmCampaign].filter(Boolean).join(" / ");
             return (
@@ -45,8 +45,8 @@ export function SessionsTable({ rows, href, timeZone = "UTC" }: { rows: SessionR
                 </td>
                 <td>
                   <span className="flex items-center gap-2">
-                    <VisitorAvatar label={label} />
-                    <span className="truncate">{label}</span>
+                    <VisitorAvatar label={who.avatarSeed} />
+                    <span className="truncate">{who.name}</span>
                   </span>
                 </td>
                 <td className="max-w-64 truncate" title={`${r.source || "Direct"} · ${r.entryPath || "(no page view)"}${campaign ? ` · ${campaign}` : ""}`}>

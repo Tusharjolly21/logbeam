@@ -2,7 +2,7 @@ import { clickHouseClient, type ClickHouseClient } from "../clickhouse-client";
 import { LABEL_TRAITS } from "../persons/types";
 import { personTitle } from "../persons/view";
 import { ClickHouseRealtime } from "./clickhouse";
-import { CachedVisitorContext, DemoVisitorContext, withVisitorContext } from "./context";
+import { CachedVisitorContext, DemoVisitorContext, withVisitorContext, type VisitorContextSource } from "./context";
 import { ClickHouseVisitorContext } from "./context-clickhouse";
 import { demoLiveEvents } from "./demo";
 import { MemoryRealtime } from "./memory";
@@ -35,14 +35,42 @@ function demoPeople(env: NodeJS.ProcessEnv): Promise<{ id: string; name: string 
   return samplePeople;
 }
 
+let visitorContext: VisitorContextSource | null = null;
+
+/**
+ * Who visitors are beyond their events (signed-in person, number of visits), looked up in batches
+ * and cached: for the live feed, the Visitors and Sessions lists and a visitor's page.
+ */
+export function getVisitorContext(env: NodeJS.ProcessEnv = process.env): VisitorContextSource {
+  if (visitorContext) return visitorContext;
+  if (env.CLICKHOUSE_URL) visitorContext = new CachedVisitorContext(new ClickHouseVisitorContext(fastClickHouseClient(env)));
+  else if (env.LOGBEAM_DEMO_DATA === "1") visitorContext = new DemoVisitorContext(() => demoPeople(env));
+  else throw new Error("No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data");
+  return visitorContext;
+}
+
+/**
+ * The signed-in people behind some visitors, by visitor id. Empty when the lookup fails: the
+ * lists still show every visitor, under their visitor name.
+ */
+export async function peopleOfVisitors(siteId: string, visitorIds: readonly string[], now = new Date()): Promise<Record<string, { id: string; name: string }>> {
+  const out: Record<string, { id: string; name: string }> = {};
+  if (visitorIds.length === 0) return out;
+  try {
+    for (const [id, c] of await getVisitorContext().lookup(siteId, [...new Set(visitorIds)], now)) if (c.person) out[id] = c.person;
+  } catch (e) {
+    console.error("visitor people lookup failed", e);
+  }
+  return out;
+}
+
 /** Same store selection as getStatsSource: ClickHouse when CLICKHOUSE_URL is set, live sample data when LOGBEAM_DEMO_DATA=1. */
 export function getRealtimeSource(env: NodeJS.ProcessEnv = process.env): RealtimeSource {
   if (source) return source;
   if (env.CLICKHOUSE_URL) {
-    const client = fastClickHouseClient(env);
-    source = withVisitorContext(new ClickHouseRealtime(client), new CachedVisitorContext(new ClickHouseVisitorContext(client)));
+    source = withVisitorContext(new ClickHouseRealtime(fastClickHouseClient(env)), getVisitorContext(env));
   } else if (env.LOGBEAM_DEMO_DATA === "1") {
-    source = withVisitorContext(new MemoryRealtime(demoLiveEvents), new DemoVisitorContext(() => demoPeople(env)));
+    source = withVisitorContext(new MemoryRealtime(demoLiveEvents), getVisitorContext(env));
   } else throw new Error("No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data");
   return source;
 }

@@ -10,6 +10,7 @@ import Link from "next/link";
 import { countryFlag, countryName } from "@/lib/dashboard/labels";
 import { describeEvent, groupFeed, groupReferrer, timeAgo, visitLabel } from "@/lib/realtime/format";
 import { VisitorAvatar } from "../visitor-avatar";
+import { visitorWho } from "@/lib/journeys/who";
 import { FEED_KINDS, filterFeed, isFeedKind, type FeedKind } from "@/lib/realtime/filter";
 import { newIds, nextPollDelay } from "@/lib/realtime/poll";
 import type {
@@ -400,7 +401,7 @@ function FeedRow({ siteId, events, now }: { siteId: string; events: LiveEvent[];
   const { verb, target } = describeEvent(latest);
   const person = events.find((e) => e.person)?.person;
   const visits = events.find((e) => e.visits)?.visits;
-  const name = person?.name ?? latest.visitor;
+  const who = visitorWho(latest.visitorId, person);
   const href = person
     ? `/dashboard/${encodeURIComponent(siteId)}/people/${encodeURIComponent(person.id)}`
     : `/dashboard/${encodeURIComponent(siteId)}/visitors/${encodeURIComponent(latest.visitorId)}`;
@@ -412,13 +413,13 @@ function FeedRow({ siteId, events, now }: { siteId: string; events: LiveEvent[];
   return (
     <div className="flex items-start gap-3">
       <Link href={href} className="shrink-0" tabIndex={-1} aria-hidden>
-        <VisitorAvatar label={person?.id ?? latest.visitor} size={36} />
+        <VisitorAvatar label={who.avatarSeed} size={36} />
       </Link>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
           <p className="min-w-0 truncate">
             <Link href={href} className="font-medium text-ink underline-offset-2 hover:underline">
-              {name}
+              {who.name}
             </Link>
             {person && <span className="chip ml-2 align-[1px] !py-0 text-[0.7rem]">Signed in</span>}
           </p>

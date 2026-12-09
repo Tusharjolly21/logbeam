@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { countryFlag, countryName } from "@/lib/dashboard/labels";
 import { formatCount, formatDateTime } from "@/lib/format";
-import { visitorLabel } from "@/lib/journeys/label";
+import { visitorWho, type KnownPerson } from "@/lib/journeys/who";
 import type { VisitorRow } from "@/lib/journeys/types";
 import { EmptyState } from "./card";
 import { PersonIcon } from "./icons";
@@ -16,8 +16,11 @@ export function VisitorsTable({
   query,
   timeZone = "UTC",
   goalName,
+  people = {},
 }: {
   rows: VisitorRow[];
+  /** Signed-in people behind some of the visitors, by visitor id: shown by their real name. */
+  people?: Record<string, KnownPerson>;
   basePath: string;
   query: string;
   timeZone?: string;
@@ -49,7 +52,7 @@ export function VisitorsTable({
         </thead>
         <tbody>
           {rows.map((r) => {
-            const label = visitorLabel(r.visitorId);
+            const who = visitorWho(r.visitorId, people[r.visitorId]);
             const flag = countryFlag(r.country);
             return (
               <tr key={r.visitorId}>
@@ -58,8 +61,9 @@ export function VisitorsTable({
                     href={`${basePath}/${encodeURIComponent(r.visitorId)}${query}`}
                     className="flex items-center gap-2.5 rounded-lg hover:underline"
                   >
-                    <VisitorAvatar label={label} />
-                    <span className="font-medium">{label}</span>
+                    <VisitorAvatar label={who.avatarSeed} />
+                    <span className="font-medium">{who.name}</span>
+                    {who.person && <span className="chip !py-0 text-[0.7rem]">Signed in</span>}
                   </Link>
                 </td>
                 <td
