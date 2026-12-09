@@ -1,6 +1,6 @@
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { ArrowRightIcon, EnterIcon, FileIcon, RouteIcon } from "@/components/icons";
-import { JourneyExplorer, type ExplorerColumnView } from "@/components/journey-explorer";
+import { JourneyExplorer, PageName, type ExplorerColumnView } from "@/components/journey-explorer";
 import { RangeMenu } from "@/components/range-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import { Segmented } from "@/components/segmented";
@@ -44,7 +44,7 @@ export default async function JourneysPage({ params, searchParams }: { params: P
   const href = (patch: Record<string, string | null>) => hrefWith(basePath, query, patch);
   const columns: ExplorerColumnView[] = (report?.columns ?? []).map((col, i) => ({
     id: `${i}:${col.prefix.join("\n")}`,
-    title: i === 0 ? (anchor === "entry" ? "Entry page" : "Any page") : `Step ${i + 1}`,
+    title: i === 0 ? (anchor === "entry" ? "Landed on" : "Viewed") : "Then went to",
     total: col.total,
     exits: col.exits,
     others: col.others,
@@ -54,28 +54,25 @@ export default async function JourneysPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <PageHeader title="Journeys" actions={<RangeMenu range={range} basePath={basePath} params={query} />} />
+      <PageHeader title="Journeys" actions={<RangeMenu range={range} basePath={basePath} params={query} />}>
+        How people move through {site.domain}: the page they land on, where they click next, and where they leave.
+      </PageHeader>
       {error || !report ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : (
         <div className="space-y-5">
-          <Card
-            title="Explore journeys"
-            icon={<RouteIcon />}
-            tone="blue"
-            hint="Pick a page to see where sessions went next, step by step. A reload of the same page counts once."
-          >
+          <Card title="Follow a journey" icon={<RouteIcon />} hint="Pick a page, then keep picking, to follow where people went step by step. A reload of the same page counts once.">
             <div className="mb-4 mt-3 flex flex-wrap items-center justify-between gap-3">
               <Segmented
                 label="Start from"
                 value={anchor}
                 items={[
-                  { key: "entry", label: "Entry page", icon: <EnterIcon />, href: href({ start: null, path: null }) },
-                  { key: "any", label: "Any page", icon: <FileIcon />, href: href({ start: "any", path: null }) },
+                  { key: "entry", label: "Start where they landed", icon: <EnterIcon />, href: href({ start: null, path: null }) },
+                  { key: "any", label: "Start from any page", icon: <FileIcon />, href: href({ start: "any", path: null }) },
                 ]}
               />
               {path.length > 0 && (
-                <Link href={href({ path: null })} scroll={false} className="text-sm text-muted transition-colors hover:text-ink">
+                <Link href={href({ path: null })} scroll={false} className="btn btn-sm">
                   Start over
                 </Link>
               )}
@@ -89,9 +86,10 @@ export default async function JourneysPage({ params, searchParams }: { params: P
             )}
           </Card>
 
-          <Card title="Top journeys" icon={<RouteIcon />} tone="purple" hint={`The most common paths from the entry page, cut to the first ${length} pages. Out of the ${formatCount(report.top.total)} sessions that viewed more than one page.`}>
-            <div className="mb-3 mt-3">
-              <Segmented label="Pages per journey" value={String(length)} scroll={false} items={PATH_LENGTHS.map((n) => ({ key: String(n), label: `${n} pages`, href: href({ steps: String(n) }) }))} />
+          <Card title="Most common paths" icon={<RouteIcon />} hint={`The routes people take most often from the page they landed on, out of ${formatCount(report.top.total)} visits that viewed more than one page.`}>
+            <div className="mb-3 mt-3 flex flex-wrap items-center gap-3">
+              <span className="text-sm text-muted">Show the first</span>
+              <Segmented label="Pages per path" value={String(length)} scroll={false} items={PATH_LENGTHS.map((n) => ({ key: String(n), label: `${n} pages`, href: href({ steps: String(n) }) }))} />
             </div>
             {report.top.rows.length === 0 ? (
               <EmptyState icon={<RouteIcon />} title="No journeys in this period">
@@ -106,20 +104,15 @@ export default async function JourneysPage({ params, searchParams }: { params: P
                       <Link
                         href={href({ start: null, path: formatExplorePath(r.path) })}
                         scroll={false}
-                        title="Open this journey in the explorer"
-                        className="group flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-surface-2/70"
+                        title="Follow this path above"
+                        className="group -mx-2 flex items-center gap-4 rounded-xl px-2 py-3 transition-colors hover:bg-surface-2/70"
                       >
-                        <span className="tabular w-5 shrink-0 text-right text-xs text-muted">{i + 1}</span>
-                        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                          {r.path.map((p, j) => (
-                            <span key={j} className="flex min-w-0 items-center gap-1.5">
-                              {j > 0 && <ArrowRightIcon width={12} height={12} className="shrink-0 text-muted" aria-hidden />}
-                              <span className="chip max-w-[16rem] truncate font-mono text-[0.78rem]">{p}</span>
-                            </span>
-                          ))}
+                        <span className="tabular w-5 shrink-0 text-right text-sm text-muted">{i + 1}</span>
+                        <PathFlow path={r.path} />
+                        <span className="flex shrink-0 flex-col items-end leading-tight">
+                          <span className="tabular text-sm font-medium">{formatCount(r.sessions)} visits</span>
+                          <span className="tabular text-xs text-muted">{formatRate(share)}</span>
                         </span>
-                        <span className="tabular w-16 shrink-0 text-right text-sm font-medium">{formatCount(r.sessions)}</span>
-                        <span className="tabular w-14 shrink-0 text-right text-xs text-muted">{formatRate(share)}</span>
                       </Link>
                     </li>
                   );
@@ -130,5 +123,24 @@ export default async function JourneysPage({ params, searchParams }: { params: P
         </div>
       )}
     </>
+  );
+}
+
+/** One path as steps in order: each page on a quiet chip, arrows between, names in normal type that wrap. */
+function PathFlow({ path }: { path: readonly string[] }) {
+  return (
+    <ol className="flex min-w-0 flex-1 flex-wrap items-center gap-y-2">
+      {path.map((p, j) => (
+        <li key={j} className="flex min-w-0 items-center">
+          {j > 0 && <ArrowRightIcon aria-hidden width={14} height={14} className="mx-2 shrink-0 text-muted" />}
+          <span className="flex min-w-0 items-center gap-2 rounded-lg bg-[var(--surface-2)] px-2.5 py-1 ring-1 ring-line">
+            <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${j === 0 ? "bg-accent" : "bg-[var(--text-secondary)] opacity-60"}`} />
+            <span className="min-w-0 text-sm">
+              <PageName path={p} />
+            </span>
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }

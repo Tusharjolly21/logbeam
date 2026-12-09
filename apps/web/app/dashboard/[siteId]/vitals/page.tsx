@@ -4,6 +4,7 @@ import { dimensionMark } from "@/components/dimension-mark";
 import { BoltIcon, FileIcon, GlobeIcon, MonitorIcon } from "@/components/icons";
 import { RangeMenu } from "@/components/range-menu";
 import { PageHeader } from "@/components/shell/page-header";
+import { pageLabel } from "@/lib/journeys/page-label";
 import { RatingBar, VitalsOverview } from "@/components/vitals-overview";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { dimensionLabel } from "@/lib/dashboard/labels";
@@ -40,8 +41,8 @@ function VitalsTable({ rows, metric, dimension, keyLabel, remote }: { rows: Vita
         <tr className="text-left text-xs text-muted">
           <th className="pb-2 font-medium">{keyLabel}</th>
           <th className="w-24 pb-2 text-right font-medium">Loads</th>
-          <th className="w-24 pb-2 text-right font-medium">p75</th>
-          <th className="hidden w-28 pb-2 pl-4 font-medium sm:table-cell">Split</th>
+          <th className="w-24 pb-2 text-right font-medium" title="What 3 in 4 visits beat (75th percentile)">Typical</th>
+          <th className="hidden w-28 pb-2 pl-4 font-medium sm:table-cell" title="Share of page loads rated good, needs work and poor">Good / poor</th>
         </tr>
       </thead>
       <tbody>
@@ -53,7 +54,7 @@ function VitalsTable({ rows, metric, dimension, keyLabel, remote }: { rows: Vita
               <td className="max-w-0 py-2 pr-2">
                 <span className="flex min-w-0 items-center gap-2">
                   {mark}
-                  <span className={`truncate ${dimension === "page" ? "font-mono text-[0.8rem]" : ""}`}>{r.key === "" ? "(unknown)" : dimension === "page" ? r.key : dimensionLabel(dimension, r.key)}</span>
+                  <span className="truncate" title={dimension === "page" ? r.key : undefined}>{r.key === "" ? "(unknown)" : dimension === "page" ? pageLabel(r.key) : dimensionLabel(dimension, r.key)}</span>
                 </span>
               </td>
               <td className="tabular py-2 text-right text-muted">{formatCount(r.samples)}</td>
@@ -97,7 +98,9 @@ export default async function VitalsPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <PageHeader title="Web vitals" actions={<RangeMenu range={range} basePath={basePath} params={query} />} />
+      <PageHeader title="Web vitals" actions={<RangeMenu range={range} basePath={basePath} params={query} />}>
+        How fast and steady your pages feel to real visitors, scored with Google&apos;s thresholds. Green is good.
+      </PageHeader>
       {error || !report ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : report.pageLoads === 0 ? (
@@ -115,7 +118,7 @@ export default async function VitalsPage({ params, searchParams }: { params: Pro
           <VitalsOverview summary={report.summary} metric={metric} series={report.series} hrefFor={hrefFor} interval={range.interval} timeZone={site.timezone} />
           <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
             {TABLES.map((t) => (
-              <Card key={t.dimension} title={t.title} icon={t.icon} tone={t.tone} hint={`${VITAL_NAMES[metric].short} at the 75th percentile, most measured first.`}>
+              <Card key={t.dimension} title={t.title} icon={t.icon} tone={t.tone} hint={`${VITAL_NAMES[metric].plain} that 3 in 4 visits beat, most visited first.`}>
                 <VitalsTable rows={report.breakdowns[t.dimension]} metric={metric} dimension={t.dimension} keyLabel={t.keyLabel} remote={remote} />
               </Card>
             ))}

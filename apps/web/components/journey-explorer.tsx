@@ -2,8 +2,10 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
+import { Fragment } from "react";
 import { formatCount, formatRate } from "@/lib/format";
-import { ArrowRightIcon, EnterIcon, FileIcon, LogoutIcon, RouteIcon } from "./icons";
+import { pageLabel } from "@/lib/journeys/page-label";
+import { ArrowRightIcon, LogoutIcon, RouteIcon } from "./icons";
 
 export interface ExplorerColumnView {
   /** Stable per position and prefix, so a column re-animates only when what it follows changes. */
@@ -18,16 +20,19 @@ export interface ExplorerColumnView {
 const SPRING = { type: "spring", stiffness: 420, damping: 36, mass: 0.8 } as const;
 
 /**
- * The journeys explorer: a column of pages per step. Picking a page opens a column of what sessions
- * did next; picking it again closes the columns after it. Columns slide in from the left and the
- * share bars grow from zero, both off under reduced motion.
+ * The journeys explorer: one column per step, side by side across the card. Picking a page opens a
+ * column of what people did next; picking it again closes the columns after it. Until a page is
+ * picked, a dashed column says what picking does. Pages read as names ("Home page") in normal type,
+ * wrapping instead of being cut off, with the visit count and share beside each.
  */
 export function JourneyExplorer({ columns }: { columns: ExplorerColumnView[] }) {
   const reduce = useReducedMotion();
-  const last = columns.length - 1;
+  const last = columns[columns.length - 1];
+  const canGoOn = !!last && last.rows.length > 0 && !last.rows.some((r) => r.selected);
+  const slots = columns.length + (canGoOn ? 1 : 0);
   return (
     <div className="-mx-5 overflow-x-auto px-5 pb-2 [scrollbar-width:thin]">
-      <ol className="flex min-w-max items-stretch gap-3">
+      <ol className="grid gap-3" style={{ gridTemplateColumns: `repeat(${Math.max(3, slots)}, minmax(15.5rem, 1fr))` }}>
         <AnimatePresence initial={false} mode="popLayout">
           {columns.map((col, i) => (
             <motion.li
@@ -37,17 +42,13 @@ export function JourneyExplorer({ columns }: { columns: ExplorerColumnView[] }) 
               animate={{ opacity: 1, x: 0 }}
               exit={reduce ? { opacity: 0 } : { opacity: 0, x: -12, transition: { duration: 0.15 } }}
               transition={SPRING}
-              className="flex items-stretch gap-3"
+              className="min-w-0"
             >
-              {i > 0 && (
-                <span aria-hidden className="flex items-center text-muted">
-                  <ArrowRightIcon width={14} height={14} />
-                </span>
-              )}
-              <section aria-label={col.title} className={`inset flex w-[14.5rem] flex-col rounded-2xl p-3 ${i === last ? "ring-1 ring-accent/30" : ""}`}>
-                <header className="mb-2 flex items-baseline justify-between gap-2 px-1">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{col.title}</h3>
-                  <span className="tabular text-xs text-muted">{formatCount(col.total)} sessions</span>
+              <section aria-label={col.title} className="inset flex h-full flex-col rounded-2xl p-3">
+                <header className="mb-2.5 flex items-center gap-2 px-1">
+                  <span className="tabular flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-1)] text-[0.7rem] font-semibold text-ink ring-1 ring-line">{i + 1}</span>
+                  <h3 className="flex-1 truncate text-sm font-semibold">{col.title}</h3>
+                  <span className="tabular shrink-0 text-xs text-muted">{formatCount(col.total)} visits</span>
                 </header>
                 <ul className="space-y-1">
                   {col.rows.map((r, j) => {
@@ -58,39 +59,45 @@ export function JourneyExplorer({ columns }: { columns: ExplorerColumnView[] }) 
                           href={r.href}
                           scroll={false}
                           aria-current={r.selected ? "step" : undefined}
-                          title={r.selected ? `Close the steps after ${r.key}` : `See where sessions went after ${r.key}`}
-                          className={`group relative flex items-center gap-2 overflow-hidden rounded-xl px-2.5 py-2 text-sm transition-colors ${r.selected ? "bg-accent text-white shadow-sm" : "hover:bg-surface-2/80"}`}
+                          title={r.selected ? `Close the steps after ${pageLabel(r.key)}` : `See where people went after ${pageLabel(r.key)}`}
+                          className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors ${r.selected ? "bg-accent text-white shadow-sm" : "hover:bg-surface-2/80"}`}
                         >
-                          {!r.selected && (
-                            <motion.span
-                              aria-hidden
-                              className="absolute inset-y-0 left-0 rounded-xl"
-                              style={{ background: "var(--bar-fill)" }}
-                              initial={reduce ? false : { width: 0 }}
-                              animate={{ width: `${Math.max(1, share * 100)}%` }}
-                              transition={reduce ? { duration: 0 } : { ...SPRING, delay: Math.min(j, 8) * 0.02 }}
-                            />
-                          )}
-                          <span className={`relative shrink-0 [&>svg]:size-[13px] ${r.selected ? "text-white" : "text-muted"}`}>{i === 0 ? <EnterIcon /> : <FileIcon />}</span>
-                          <span className="relative min-w-0 flex-1 truncate font-mono text-[0.8rem]">{r.key}</span>
-                          <span className={`tabular relative shrink-0 text-xs font-medium ${r.selected ? "text-white/90" : "text-muted"}`}>{formatRate(share)}</span>
+                          <span className="relative min-w-0 flex-1">
+                            <span className="line-clamp-2 text-sm font-medium leading-snug">
+                              <PageName path={r.key} />
+                            </span>
+                            {!r.selected && (
+                              <span aria-hidden className="mt-1.5 block h-1 overflow-hidden rounded-full bg-[var(--bar-fill)]">
+                                <motion.span
+                                  className="block h-full rounded-full bg-[var(--text-secondary)] opacity-45"
+                                  initial={reduce ? false : { width: 0 }}
+                                  animate={{ width: `${Math.max(2, share * 100)}%` }}
+                                  transition={reduce ? { duration: 0 } : { ...SPRING, delay: Math.min(j, 8) * 0.02 }}
+                                />
+                              </span>
+                            )}
+                          </span>
+                          <span className="relative flex shrink-0 flex-col items-end leading-tight">
+                            <span className={`tabular text-sm font-medium ${r.selected ? "text-white" : "text-ink"}`}>{formatCount(r.sessions)}</span>
+                            <span className={`tabular text-[0.7rem] ${r.selected ? "text-white/80" : "text-muted"}`}>{formatRate(share)}</span>
+                          </span>
                         </Link>
                       </li>
                     );
                   })}
                 </ul>
                 {(col.others > 0 || col.exits !== null) && (
-                  <div className="mt-2 space-y-1 border-t border-line pt-2 text-xs text-muted">
+                  <div className="mt-auto space-y-0.5 border-t border-line pt-2 text-[0.8125rem] text-muted [&:not(:first-child)]:mt-2">
                     {col.others > 0 && (
-                      <p className="flex items-center gap-2 px-2.5 py-1">
-                        <RouteIcon width={13} height={13} className="shrink-0" />
+                      <p className="flex items-center gap-2 px-3 py-1">
+                        <RouteIcon width={14} height={14} className="shrink-0" />
                         <span className="flex-1">Other pages</span>
                         <span className="tabular">{formatRate(col.others / col.total)}</span>
                       </p>
                     )}
                     {col.exits !== null && (
-                      <p className="flex items-center gap-2 px-2.5 py-1">
-                        <LogoutIcon width={13} height={13} className="shrink-0 text-critical" />
+                      <p className="flex items-center gap-2 px-3 py-1">
+                        <LogoutIcon width={14} height={14} className="shrink-0" />
                         <span className="flex-1">Left the site</span>
                         <span className="tabular">{formatRate(col.exits / col.total)}</span>
                       </p>
@@ -100,8 +107,32 @@ export function JourneyExplorer({ columns }: { columns: ExplorerColumnView[] }) 
               </section>
             </motion.li>
           ))}
+          {canGoOn && (
+            <motion.li key="next" layout={!reduce} initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} className="min-w-0">
+              <div className="flex h-full min-h-40 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line px-6 text-center">
+                <ArrowRightIcon width={18} height={18} className="text-muted" aria-hidden />
+                <p className="text-sm font-medium">Pick a page</p>
+                <p className="max-w-[15rem] text-[0.8125rem] leading-relaxed text-muted">to see where people went next.</p>
+              </div>
+            </motion.li>
+          )}
         </AnimatePresence>
       </ol>
     </div>
+  );
+}
+
+/** A page's name that may wrap after a slash or a dash, never in the middle of a word. */
+export function PageName({ path }: { path: string }) {
+  const parts = pageLabel(path).split(/(?<=[/-])/);
+  return (
+    <>
+      {parts.map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 && <wbr />}
+          {part}
+        </Fragment>
+      ))}
+    </>
   );
 }

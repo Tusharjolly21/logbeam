@@ -69,7 +69,9 @@ export function VitalsOverview({
               className={`relative flex min-w-0 flex-col px-4 py-4 transition-colors sm:px-5 ${active ? "bg-surface-2" : "bg-surface-1 hover:bg-surface-2"}`}
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-muted">{VITAL_NAMES[m].short}</span>
+                <span className="truncate text-xs font-medium text-muted">
+                  {VITAL_NAMES[m].plain} <span className="opacity-70">· {VITAL_NAMES[m].short}</span>
+                </span>
                 {r && (
                   <span className={`inline-flex items-center gap-1 text-[0.7rem] font-medium ${RATING[r].text}`}>
                     <span aria-hidden className={`size-1.5 rounded-full ${RATING[r].bg}`} />
@@ -89,9 +91,9 @@ export function VitalsOverview({
       <div className="p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-sm font-semibold">
-              {VITAL_NAMES[metric].long} <span className="font-normal text-muted">· 75th percentile</span>
+              {VITAL_NAMES[metric].plain} <span className="font-normal text-muted">· {VITAL_NAMES[metric].long}</span>
             </h2>
-            <p className="text-xs text-muted">{VITAL_NAMES[metric].about}</p>
+            <p className="text-xs text-muted">{VITAL_NAMES[metric].about} Each bar is what 3 in 4 visits beat that day.</p>
           </div>
           <div className="relative mt-5 h-56">
             {(
