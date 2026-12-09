@@ -37,7 +37,7 @@ export function ShellFrame({ sidebar, mobileBar, children }: { sidebar: ReactNod
       <button type="button" tabIndex={-1} aria-hidden data-open={open || undefined} className="shell-scrim" onClick={() => setOpen(false)} />
       <div className="shell-main">
         <div className="shell-topbar">
-          <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="app-sidebar" aria-label="Open menu" className="icon-btn">
+          <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} aria-controls="app-sidebar" aria-label="Open menu" className="icon-btn">
             <MenuIcon />
           </button>
           <div className="flex min-w-0 flex-1 items-center justify-between gap-2">{mobileBar}</div>

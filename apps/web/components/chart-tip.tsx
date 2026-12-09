@@ -33,6 +33,8 @@ export function useScrub<T extends HTMLElement = HTMLDivElement>(n: number, layo
       if (e.pointerType === "mouse") setIndex(null);
     },
     onBlur: () => setIndex(null),
+    // While a point is read, Escape only hides its card instead of stepping the page back.
+    "data-own-escape": index !== null ? "" : undefined,
     onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
       if (e.key === "Escape") return setIndex(null);
       const next = stepIndex(index, e.key, n);

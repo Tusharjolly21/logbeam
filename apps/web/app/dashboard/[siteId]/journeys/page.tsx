@@ -1,3 +1,4 @@
+import { ActiveFilters } from "@/components/active-filters";
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { ArrowRightIcon, EnterIcon, FileIcon, RouteIcon } from "@/components/icons";
 import { JourneyExplorer, PageName, type ExplorerColumnView } from "@/components/journey-explorer";
@@ -57,6 +58,36 @@ export default async function JourneysPage({ params, searchParams }: { params: P
       <PageHeader title="Journeys" actions={<RangeMenu range={range} basePath={basePath} params={query} />}>
         How people move through {site.domain}: the page they land on, where they click next, and where they leave.
       </PageHeader>
+      <ActiveFilters
+        label="Following"
+        items={
+          path.length > 0
+            ? [
+                {
+                  key: "path",
+                  name: anchor === "entry" ? "Landed on" : "Viewed",
+                  op: <></>,
+                  value: (
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      {path.map((p, i) => (
+                        <span key={i} className="inline-flex min-w-0 items-center gap-1.5">
+                          {i > 0 && <ArrowRightIcon aria-hidden width={12} height={12} className="shrink-0 text-muted" />}
+                          <span className="truncate">
+                            <PageName path={p} />
+                          </span>
+                        </span>
+                      ))}
+                    </span>
+                  ),
+                  removeHref: href({ path: null }),
+                  removeLabel: "Stop following this path",
+                },
+              ]
+            : []
+        }
+        clearHref={href({ path: null })}
+        clearLabel="Start over"
+      />
       {error || !report ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : (
@@ -71,11 +102,6 @@ export default async function JourneysPage({ params, searchParams }: { params: P
                   { key: "any", label: "Start from any page", icon: <FileIcon />, href: href({ start: "any", path: null }) },
                 ]}
               />
-              {path.length > 0 && (
-                <Link href={href({ path: null })} scroll={false} className="btn btn-sm">
-                  Start over
-                </Link>
-              )}
             </div>
             {columns.length === 0 ? (
               <EmptyState icon={<RouteIcon />} title="No page views in this period">

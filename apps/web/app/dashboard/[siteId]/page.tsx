@@ -9,6 +9,8 @@ import { eventsSetup } from "@/lib/install/setup-props";
 import { ScrollDepthCard } from "@/components/scroll-depth-card";
 import type { ScrollReport } from "@/lib/stats/scroll";
 import { FilterBar } from "@/components/filter-bar";
+import { FilterChips } from "@/components/filter-chips";
+import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import { filterSuggestions } from "@/lib/dashboard/add-filter";
 import { getSegmentStore, type Segment } from "@/lib/segments";
 import { OverviewChart } from "@/components/overview-chart";
@@ -153,13 +155,11 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         actions={
           <>
             <FilterBar
-              className=""
               filters={filters}
               basePath={basePath}
               params={query}
               suggestions={overview ? filterSuggestions(overview.breakdowns) : {}}
               segments={{ siteId: site.id, list: segments, canEdit }}
-              note="Custom events, scroll depth, active times and revenue are not filtered yet."
             />
             <RangeMenu range={range} basePath={basePath} params={query} />
             {/* A plain link: the browser downloads the ZIP the export route sends, for this range and these filters. */}
@@ -170,6 +170,8 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
           </>
         }
       />
+
+      <FilterChips filters={filters} basePath={basePath} params={query} remote={remoteIconsEnabled()} note="Custom events, scroll depth, active times and revenue are not filtered yet." />
 
       {onHold && (
         <section className="card mb-5 p-5 sm:p-6" aria-labelledby="finish-setup">
@@ -220,7 +222,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
           interval={range.interval}
           closeHref={hrefWith(basePath, query, { event_detail: null })}
           propertiesHref={hrefWith(basePath, query, { event_detail: null, event: eventName, prop: null })}
-          visitorHref={(id) => hrefWith(`${basePath}/visitors/${encodeURIComponent(id)}`, { range: query.range, from: query.from, to: query.to }, {})}
+          visitorHref={(id) => hrefWith(`${basePath}/visitors/${encodeURIComponent(id)}`, { range: query.range, from: query.from, to: query.to }, { back: "overview" })}
           timeZone={site.timezone}
         />
       )}

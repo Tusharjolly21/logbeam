@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ActiveFilters } from "@/components/active-filters";
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { CrawlerChart } from "@/components/crawler-chart";
 import { CrawlerTable } from "@/components/crawler-table";
@@ -54,6 +55,18 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
       <PageHeader title="AI crawlers" actions={<RangeMenu range={range} basePath={here} params={{ ...query, limit: undefined }} />}>
         Which AI companies&apos; bots read your pages, how often and why.
       </PageHeader>
+      <ActiveFilters
+        items={[
+          ...(filter.purpose
+            ? [{ key: "purpose", name: "Purpose", value: PURPOSE_LABELS[filter.purpose], removeHref: hrefWith(here, query, { purpose: null, limit: null }), removeLabel: `Remove filter: Purpose is ${PURPOSE_LABELS[filter.purpose]}` }]
+            : []),
+          ...(filter.provider
+            ? [{ key: "provider", name: "Provider", value: filter.provider, removeHref: hrefWith(here, query, { provider: null, limit: null }), removeLabel: `Remove filter: Provider is ${filter.provider}` }]
+            : []),
+        ]}
+        clearHref={hrefWith(here, query, { purpose: null, provider: null, limit: null })}
+        clearLabel={filter.purpose && filter.provider ? "Clear all" : "Clear filter"}
+      />
       {error || !report ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : nothingYet ? (
