@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { OnlineNow } from "@/components/online-now";
 import { AppShell } from "@/components/shell/app-shell";
 import { SiteStatusChip } from "@/components/site-status-chip";
 import { UsageBanner } from "@/components/usage-banner";
@@ -26,7 +25,6 @@ export default async function SiteLayout({ children, params }: { children: React
           <Suspense>
             <SiteStatusChip siteId={site.id} />
           </Suspense>
-          <OnlineNow siteId={site.id} />
           {demo && <span className="chip">Sample data</span>}
         </>
       }

@@ -6,7 +6,10 @@ import { useEffect, useState } from "react";
 /** Slow on purpose: this is a header badge, the Realtime page has the 5 second view. */
 const POLL_MS = 30_000;
 
-/** "N online" pill: visitors active in the last 5 minutes, linking to the Realtime page. Hidden until the first answer. */
+/**
+ * "N online" pill next to the page title: visitors active in the last 5 minutes, linking to the Realtime page.
+ * Green and pulsing while someone is on the site, quiet at zero. Hidden until the first answer.
+ */
 export function OnlineNow({ siteId }: { siteId: string }) {
   const [visitors, setVisitors] = useState<number | null>(null);
 
@@ -48,19 +51,20 @@ export function OnlineNow({ siteId }: { siteId: string }) {
   }, [siteId]);
 
   if (visitors === null) return null;
+  const live = visitors > 0;
   return (
     <Link
       href={`/dashboard/${siteId}/realtime`}
-      title="Visitors active in the last 5 minutes"
-      aria-label={`${visitors} online`}
-      className="chip shrink-0 !gap-1.5 transition-colors hover:!text-ink"
+      title="Visitors active in the last 5 minutes. Open Realtime."
+      aria-label={`${visitors} online now`}
+      className={`online-pill ${live ? "online-pill-live" : ""}`}
     >
-      <span className="relative flex size-1.5 [&>*]:size-1.5" aria-hidden>
-        <span className="absolute inline-flex size-full animate-ping rounded-full bg-good opacity-50 motion-reduce:hidden" />
-        <span className="relative inline-flex size-2 rounded-full bg-good" />
+      <span className="relative flex size-2" aria-hidden>
+        {live && <span className="absolute inline-flex size-full animate-ping rounded-full bg-good opacity-60 motion-reduce:hidden" />}
+        <span className={`relative inline-flex size-2 rounded-full ${live ? "bg-good" : "bg-[var(--text-secondary)] opacity-50"}`} />
       </span>
-      <span className="tabular font-medium text-ink">{visitors}</span>
-      <span className="max-[460px]:hidden">online</span>
+      <span className="tabular font-semibold">{visitors}</span>
+      <span>online</span>
     </Link>
   );
 }

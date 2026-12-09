@@ -16,6 +16,7 @@ import { loadExplanation } from "@/lib/insights/load";
 import type { Explanation } from "@/lib/insights/explain";
 import { RangeMenu } from "@/components/range-menu";
 import { PageHeader } from "@/components/shell/page-header";
+import { CardColumns } from "@/components/card-columns";
 import { RefreshButton } from "@/components/refresh-button";
 import { DownloadIcon } from "@/components/icons";
 import { exportHref } from "@/lib/export/link";
@@ -180,14 +181,14 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             timeZone={site.timezone}
           />
           {explanation && <ChangeInsight explanation={explanation} previous={previousRange(range, new Date())} basePath={basePath} params={query} />}
-          <div className="grid items-start gap-5 md:grid-cols-2 [&>*]:min-w-0">
+          <CardColumns>
             {panels.map(({ panel, tab }) => (
               <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} filterable viewAll />
             ))}
             <EventsCard report={events} params={query} basePath={basePath} />
             {/* From the optional scroll add-on: only once it sends data. */}
             {scroll && scroll.all.views > 0 && <ScrollDepthCard report={scroll} />}
-          </div>
+          </CardColumns>
           <ActiveTimesCard data={activeTimes} />
         </div>
       )}
