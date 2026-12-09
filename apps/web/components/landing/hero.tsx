@@ -1,45 +1,32 @@
-import Link from "next/link";
-import { HERO } from "@/lib/marketing/content";
-import { CheckIcon } from "../icons";
-import { HeroShowcase } from "./hero-showcase";
+import { HeroCopy } from "./hero-copy";
+import { FiguresCard, LiveVisitsCard } from "./hero-cards";
+import { WorldGlobe } from "./world-globe";
 
-const rise = (ms: number) => ({ ["--delay" as string]: `${ms}ms` });
+/** Fades the globe out towards the bottom of the hero. */
+const FADE_DOWN = "linear-gradient(to bottom, #000 55%, transparent)";
 
-/** Headline, the two calls to action, three proof points, then the live product. */
+/**
+ * The top of the landing page: the words centred, then the dotted globe rising from the bottom
+ * edge like the half-sun in the logo, turning, with live visits and two figures resting on it.
+ * No app window, no glow: the product's own parts on sample data, labelled as such.
+ */
 export function Hero({ trialDays }: { trialDays: number }) {
   return (
-    <section className="relative overflow-hidden pb-10 pt-12 sm:pt-20">
-      <div className="mx-auto max-w-4xl px-5 text-center">
-        <p className="anim-rise chip mx-auto !px-3 !py-1" style={rise(0)}>
-          <span className="size-1.5 rounded-full bg-accent" aria-hidden />
-          {HERO.eyebrow}
-        </p>
-        <h1 className="anim-rise mt-6 font-display text-[clamp(2.5rem,7vw,4.75rem)] font-semibold leading-[1.02] tracking-[-0.035em]" style={rise(80)}>
-          See which visits
-          <br />
-          <span className="text-muted">turn into revenue.</span>
-        </h1>
-        <p className="anim-rise mx-auto mt-6 max-w-2xl text-[1.0625rem] leading-relaxed text-muted sm:text-lg" style={rise(160)}>
-          {HERO.lead}
-        </p>
-        <div className="anim-rise mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row" style={rise(240)}>
-          <Link href="/signup" className="btn btn-primary h-12 w-full rounded-full !px-7 text-[0.95rem] sm:w-auto">
-            Start your {trialDays}-day free trial
-          </Link>
-          <a href="#features" className="btn h-12 w-full rounded-full !px-7 text-[0.95rem] sm:w-auto">
-            See what it does
-          </a>
-        </div>
-        <ul className="anim-rise mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted" style={rise(320)}>
-          {HERO.proof.map((p) => (
-            <li key={p} className="inline-flex items-center gap-1.5">
-              <CheckIcon width={14} height={14} className="text-good" strokeWidth={2} />
-              {p}
-            </li>
-          ))}
-        </ul>
+    <section className="relative overflow-hidden pt-14 sm:pt-20">
+      <div className="px-5">
+        <HeroCopy trialDays={trialDays} align="center" />
       </div>
-      <HeroShowcase />
+      <div className="anim-rise relative mx-auto mt-14 h-[26rem] max-w-6xl [--delay:300ms] sm:h-[32rem]">
+        <div className="absolute left-1/2 top-0 w-[min(62rem,170vw)] -translate-x-1/2" style={{ maskImage: FADE_DOWN, WebkitMaskImage: FADE_DOWN }}>
+          <WorldGlobe tone="blue" />
+        </div>
+        <LiveVisitsCard
+          count={3}
+          sampleNote="md:hidden"
+          className="absolute left-1/2 top-28 w-[min(20rem,calc(100%-2.5rem))] -translate-x-1/2 md:left-5 md:top-16 md:w-72 md:translate-x-0 lg:left-6"
+        />
+        <FiguresCard className="absolute right-5 top-28 hidden w-64 md:block lg:right-6" />
+      </div>
     </section>
   );
 }
