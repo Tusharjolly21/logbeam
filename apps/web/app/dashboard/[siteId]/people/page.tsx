@@ -10,6 +10,10 @@ import { personStore, type PersonSummary } from "@/lib/persons";
 import { LABEL_TRAITS, MAX_SEARCH_LENGTH } from "@/lib/persons/types";
 import { personTitle } from "@/lib/persons/view";
 import { getSiteForPage } from "@/lib/sites";
+import { getCurrentWorkspace } from "@/lib/auth";
+import { SetupSteps } from "@/components/install/setup-steps";
+import { IDENTIFY_CALL, RESET_CALL } from "@/lib/install/feature-prompts";
+import { identifySetup } from "@/lib/install/setup-props";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "People · LogBeam" };
@@ -21,6 +25,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 export default async function PeoplePage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
+  const workspace = await getCurrentWorkspace();
   const query = firstValues(await searchParams);
   const search = (query.q ?? "").trim().slice(0, MAX_SEARCH_LENGTH);
   const shown = Math.min(Math.max(Number.parseInt(query.limit ?? "", 10) || PAGE, PAGE), 500);
@@ -39,6 +44,8 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load people. Check the server logs.";
   }
   const more = rows !== null && rows.length > shown;
+  // Nobody signed in yet: only the setup steps, without a search box or a hint that explains an empty list.
+  const nobodyYet = rows !== null && rows.length === 0 && !search;
 
   return (
     <>
@@ -50,40 +57,49 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
           title="People"
           icon={<PersonIcon />}
           tone="teal"
-          hint={`Signed-in users of ${site.domain}, most recently active first, times in ${site.timezone}. Each person joins every device they signed in on, so visits before sign-in and on other devices count as theirs.`}
+          hint={nobodyYet ? undefined : `Signed-in users of ${site.domain}, most recently active first, times in ${site.timezone}. Each person joins every device they signed in on, so visits before sign-in and on other devices count as theirs.`}
         >
-          <form action={basePath} className="mt-3 flex max-w-md items-center gap-2" role="search">
-            <label className="relative min-w-0 flex-1">
-              <SearchIcon width={14} height={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-              <input name="q" defaultValue={search} placeholder="Search by user id, name, email or any trait" maxLength={MAX_SEARCH_LENGTH} aria-label="Search people" className="field w-full pl-8 text-sm" />
-            </label>
-            <button type="submit" className="btn btn-sm">
-              Search
-            </button>
-            {search && (
-              <Link href={basePath} className="btn btn-sm">
-                Clear
-              </Link>
-            )}
-          </form>
+          {!nobodyYet && (
+            <form action={basePath} className="mt-3 flex max-w-md items-center gap-2" role="search">
+              <label className="relative min-w-0 flex-1">
+                <SearchIcon width={14} height={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+                <input name="q" defaultValue={search} placeholder="Search by user id, name, email or any detail" maxLength={MAX_SEARCH_LENGTH} aria-label="Search people" className="field w-full pl-8 text-sm" />
+              </label>
+              <button type="submit" className="btn btn-sm">
+                Search
+              </button>
+              {search && (
+                <Link href={basePath} className="btn btn-sm">
+                  Clear
+                </Link>
+              )}
+            </form>
+          )}
 
           {rows.length === 0 ? (
             search ? (
               <EmptyState icon={<SearchIcon />} title={`No one matches “${search}”`}>
-                Search looks in user ids and in the current value of every trait.
+                Search looks in user ids and in every detail your app sends about a person.
               </EmptyState>
             ) : (
-              <EmptyState
+              <SetupSteps
                 icon={<PersonIcon />}
                 title="No signed-in people yet"
-                action={
-                  <div className="w-[min(32rem,80vw)] text-left">
-                    <CodeBlock label="After sign-in" text={'logbeam("identify", user.id, { name: user.name, plan: user.plan });'} />
-                  </div>
+                prompt={identifySetup(site).prompt}
+                promptHint="It adds two small calls: one when someone signs in, one when they sign out."
+                turnOn={site.mode === "product" ? null : { siteId: site.id, canEdit: workspace.role !== "viewer" }}
+                byHand={
+                  <>
+                    <CodeBlock label="After sign-in, and on load when already signed in" text={IDENTIFY_CALL} />
+                    <CodeBlock label="On sign-out" text={RESET_CALL} />
+                    <p className="text-xs leading-relaxed text-muted">
+                      Your LogBeam script tag needs <code className="font-mono text-ink">data-mode=&quot;product&quot;</code>. The first argument is your own user id; the rest is shown on each person and can be searched.
+                    </p>
+                  </>
                 }
               >
-                Set the site to Product mode in Site settings, then tell LogBeam who signed in. Their earlier anonymous visits join them automatically.
-              </EmptyState>
+                See each of your users by name, with every visit they made before and after signing in.
+              </SetupSteps>
             )
           ) : (
             <div className="tray mt-4 overflow-x-auto">

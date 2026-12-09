@@ -2,16 +2,19 @@ import Link from "next/link";
 import { deleteGoal } from "@/app/dashboard/[siteId]/goals/actions";
 import { formatCount, formatRate } from "@/lib/format";
 import type { GoalsReport } from "@/lib/goals/report";
+import type { ReactNode } from "react";
 import { EmptyState } from "./card";
 import { FlagIcon, TrashIcon } from "./icons";
 
 /** Goals with converting visitors, conversions and conversion rate. Each goal's name opens its goal page. */
-export function GoalsTable({ report, siteId, detailHref }: { report: GoalsReport; siteId: string; detailHref: (goalId: string) => string }) {
+export function GoalsTable({ report, siteId, detailHref, empty }: { report: GoalsReport; siteId: string; detailHref: (goalId: string) => string; empty?: ReactNode }) {
   if (report.rows.length === 0) {
     return (
-      <EmptyState icon={<FlagIcon />} title="No goals yet">
-        Add a page visit or a custom event above to start counting conversions.
-      </EmptyState>
+      empty ?? (
+        <EmptyState icon={<FlagIcon />} title="No goals yet">
+          Add a page visit or a custom event above to start counting conversions.
+        </EmptyState>
+      )
     );
   }
   const max = Math.max(1, ...report.rows.map((r) => r.visitors));

@@ -5,6 +5,7 @@ import { BreakdownDetails } from "@/components/breakdown-details";
 import { CARD_LIMIT, DETAILS_LIMIT, parseDetails } from "@/lib/dashboard/details";
 import { EventDrawer } from "@/components/event-drawer";
 import { EventsCard } from "@/components/events-card";
+import { eventsSetup } from "@/lib/install/setup-props";
 import { ScrollDepthCard } from "@/components/scroll-depth-card";
 import type { ScrollReport } from "@/lib/stats/scroll";
 import { FilterBar } from "@/components/filter-bar";
@@ -185,7 +186,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             {panels.map(({ panel, tab }) => (
               <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} filterable viewAll />
             ))}
-            <EventsCard report={events} params={query} basePath={basePath} />
+            <EventsCard report={events} params={query} basePath={basePath} setupPrompt={eventsSetup(site).prompt} />
             {/* From the optional scroll add-on: only once it sends data. */}
             {scroll && scroll.all.views > 0 && <ScrollDepthCard report={scroll} />}
           </CardColumns>

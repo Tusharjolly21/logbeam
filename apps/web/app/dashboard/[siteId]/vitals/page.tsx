@@ -1,5 +1,6 @@
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
-import { AddonPrompt } from "@/components/install/addon-prompt";
+import { CodeBlock } from "@/components/code-block";
+import { SetupSteps } from "@/components/install/setup-steps";
 import { dimensionMark } from "@/components/dimension-mark";
 import { BoltIcon, FileIcon, GlobeIcon, MonitorIcon } from "@/components/icons";
 import { RangeMenu } from "@/components/range-menu";
@@ -12,8 +13,7 @@ import { formatCount } from "@/lib/format";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import { resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
-import { addonTag, agentAddonPrompt } from "@/lib/install/agent-prompt";
-import { addonScriptUrl, scriptUrl } from "@/lib/sites-core";
+import { vitalsSetup } from "@/lib/install/setup-props";
 import { getStatsSource } from "@/lib/stats";
 import { formatVital, isVitalMetric, rate, VITAL_METRICS, VITAL_NAMES, type VitalMetric, type VitalsDimension, type VitalsRow } from "@/lib/stats/vitals";
 import { loadVitalsReport, type VitalsReport } from "@/lib/vitals/report";
@@ -94,7 +94,7 @@ export default async function VitalsPage({ params, searchParams }: { params: Pro
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load web vitals. Check the server logs.";
   }
   const hrefFor = Object.fromEntries(VITAL_METRICS.map((m) => [m, hrefWith(basePath, query, { metric: m === "lcp" ? null : m })])) as Record<VitalMetric, string>;
-  const prompt = agentAddonPrompt({ domain: site.domain, addon: "vitals", src: addonScriptUrl("vitals"), scriptSrc: scriptUrl() });
+  const vitals = vitalsSetup(site);
 
   return (
     <>
@@ -105,13 +105,15 @@ export default async function VitalsPage({ params, searchParams }: { params: Pro
         <ErrorPanel>{error}</ErrorPanel>
       ) : report.pageLoads === 0 ? (
         <Card title="Web vitals" icon={<BoltIcon />} tone="orange">
-          <EmptyState
+          <SetupSteps
             icon={<BoltIcon />}
             title="No web vitals in this period"
-            action={<AddonPrompt prompt={prompt} tag={addonTag(addonScriptUrl("vitals"))} />}
+            prompt={vitals.prompt}
+            promptHint="It adds one small script next to LogBeam's. Under 1 KB, never counted toward your plan."
+            byHand={<CodeBlock label="Next to your LogBeam script tag" text={vitals.tag} />}
           >
-            Turn on the web vitals add-on to see how fast your pages load and respond for real visitors. It is under 1 KB and never counts toward your plan.
-          </EmptyState>
+            See how fast your pages load and respond for real visitors, page by page.
+          </SetupSteps>
         </Card>
       ) : (
         <div className="space-y-5">
