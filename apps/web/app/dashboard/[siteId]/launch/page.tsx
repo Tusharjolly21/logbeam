@@ -44,7 +44,9 @@ export default async function LaunchesPage({ params }: { params: Promise<{ siteI
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Launch" />
+      <PageHeader title="Launch">
+        Watch a launch live: visitors by the minute, where they came from and who signed up.
+      </PageHeader>
       {live && (
         <Link href={`/dashboard/${site.id}/launch/${live.id}`} className="card group relative flex items-center justify-between gap-4 overflow-hidden p-4 transition-shadow hover:shadow-[0_0_0_1.5px_var(--accent)]">
           <span aria-hidden className="anim-beam pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--accent)_10%,transparent),transparent)]" />

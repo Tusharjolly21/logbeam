@@ -51,7 +51,9 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <PageHeader title="AI crawlers" actions={<RangeMenu range={range} basePath={here} params={{ ...query, limit: undefined }} />} />
+      <PageHeader title="AI crawlers" actions={<RangeMenu range={range} basePath={here} params={{ ...query, limit: undefined }} />}>
+        Which AI companies&apos; bots read your pages, how often and why.
+      </PageHeader>
       {error || !report ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : nothingYet ? (

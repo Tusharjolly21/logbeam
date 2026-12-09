@@ -93,7 +93,9 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <PageHeader title="Visitors" actions={<RangeMenu range={range} basePath={basePath} params={{ ...query, limit: undefined, session: undefined }} />} />
+      <PageHeader title="Visitors" actions={<RangeMenu range={range} basePath={basePath} params={{ ...query, limit: undefined, session: undefined }} />}>
+        Everyone who came by, newest first. Open one to see every page they viewed.
+      </PageHeader>
       {error || !rows ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : (

@@ -49,7 +49,9 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <PageHeader title="People" />
+      <PageHeader title="People">
+        Signed-in users your site tells LogBeam about, with everything each one did.
+      </PageHeader>
       {error || !rows ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : (

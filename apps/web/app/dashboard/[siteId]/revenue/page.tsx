@@ -57,7 +57,9 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <PageHeader title="Revenue" actions={<RangeMenu range={range} basePath={here} params={{ ...query, limit: undefined }} />} />
+      <PageHeader title="Revenue" actions={<RangeMenu range={range} basePath={here} params={{ ...query, limit: undefined }} />}>
+        What you earned, who paid, and which visits led to each sale.
+      </PageHeader>
       {error || !report ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : noRevenue ? (
