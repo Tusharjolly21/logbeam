@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { comparePath, COMPETITORS } from "@/lib/compare/competitors";
 import { NAV, SOURCE_PUBLIC, SOURCE_URL, type IconName } from "@/lib/marketing/content";
+import { UTM_PAGE } from "@/lib/tools/utm-guide";
 import { Logo, LogoMark } from "../logo";
 import { Icon } from "./icon";
 import { Reveal } from "./reveal";
@@ -34,7 +35,7 @@ export function ClosingCta({ trialDays }: { trialDays: number }) {
 
 export function SiteFooter() {
   const columns: { title: string; links: { href: string; label: string; icon: IconName }[] }[] = [
-    { title: "Product", links: NAV.map((n) => ({ href: n.href, label: n.label, icon: n.icon })) },
+    { title: "Product", links: [...NAV.map((n) => ({ href: n.href, label: n.label, icon: n.icon })), { href: UTM_PAGE.path, label: "UTM builder", icon: "link" }] },
     {
       title: "Account",
       links: [
