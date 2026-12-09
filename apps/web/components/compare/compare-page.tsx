@@ -4,6 +4,7 @@ import { ROW_KEYS, ROW_LABELS, type Competitor, type RowKey } from "@/lib/compar
 import { alternativeTitle } from "@/lib/compare/seo";
 import type { IconName } from "@/lib/marketing/content";
 import { BrandMark } from "../brand-chip";
+import { FeatureLinks } from "../features/feature-links";
 import { Icon } from "../landing/icon";
 import { SiteFooter } from "../landing/site-footer";
 import { SiteHeader } from "../landing/site-header";
@@ -151,6 +152,8 @@ export function ComparePage({ c, ours, title }: { c: Competitor; ours: Record<Ro
             </Link>
           </div>
         </section>
+
+        <FeatureLinks title="See each LogBeam feature" className="mt-12" />
 
         <footer className="mt-12 max-w-3xl text-sm leading-relaxed text-muted">
           <h2 className="flex items-center gap-2 font-semibold text-ink">

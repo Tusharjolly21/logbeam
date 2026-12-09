@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { DocBlock, DocSection } from "@/lib/docs/guides";
 import { CodeBlock } from "../code-block";
+import { FeatureLinks } from "../features/feature-links";
 import { Icon } from "../landing/icon";
 import { SiteFooter } from "../landing/site-footer";
 import { SiteHeader } from "../landing/site-header";
@@ -175,6 +176,7 @@ export function DocsShell({
                 Start free trial
               </Link>
             </section>
+            <FeatureLinks />
           </article>
         </div>
       </main>
