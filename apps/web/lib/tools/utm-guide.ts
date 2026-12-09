@@ -83,7 +83,7 @@ export const UTM_SECTIONS: readonly DocSection[] = [
     blocks: [
       {
         kind: "p",
-        text: "LogBeam keeps the UTM tags of every visit, without cookies. The Sources panel on your dashboard has **UTM source**, **Medium** and **Campaign** tabs, and you can filter the whole dashboard to one campaign. Connect Stripe, Dodo Payments or Polar and you also see the revenue each campaign brought in.",
+        text: "LogBeam keeps the UTM tags of every visit, without cookies. The Sources panel on your dashboard has **UTM source**, **Medium** and **Campaign** tabs, and you can filter the whole dashboard to one campaign. Connect Stripe, Dodo Payments or Polar and you also see the [revenue each campaign brought in](/features/revenue-attribution).",
       },
       { kind: "p", text: "[Install LogBeam](/docs) in one line, or [compare it with Google Analytics](/compare/google-analytics)." },
     ],

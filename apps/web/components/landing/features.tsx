@@ -1,4 +1,6 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { feature, featurePath } from "@/lib/features/pages";
 import type { Tone } from "@/lib/dashboard/marks";
 import { MORE_FEATURES, PAYMENT_PROVIDERS, type IconName, type NamedTool } from "@/lib/marketing/content";
 import { BrandChip } from "../brand-chip";
@@ -16,6 +18,7 @@ function Feature({
   children,
   visual,
   logos,
+  page,
   className = "",
 }: {
   icon: IconName;
@@ -26,8 +29,11 @@ function Feature({
   visual: ReactNode;
   /** Products the feature works with, shown as logo chips under the text. */
   logos?: readonly NamedTool[];
+  /** Slug of the feature's own page, linked under the text with its search phrase. */
+  page?: string;
   className?: string;
 }) {
+  const more = page ? feature(page) : undefined;
   return (
     <article className={`card flex h-full flex-col p-6 sm:p-7 ${className}`}>
       <div className="flex items-center gap-2.5">
@@ -38,6 +44,12 @@ function Feature({
       </div>
       <h3 className="mt-4 font-display text-xl font-semibold tracking-tight">{title}</h3>
       <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">{children}</p>
+      {more && (
+        <Link href={featurePath(more)} className="group/more mt-2 inline-flex w-fit items-center gap-1.5 text-sm font-medium text-accent">
+          Learn about {more.keyword}
+          <Icon name="arrow" width={13} height={13} aria-hidden className="transition-transform duration-300 group-hover/more:translate-x-0.5" />
+        </Link>
+      )}
       {logos && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {logos.map((l) => (
@@ -61,34 +73,34 @@ export function Features() {
 
         <div className="mt-14 grid gap-4 lg:grid-cols-6 [&>*]:min-w-0">
           <Reveal className="lg:col-span-4">
-            <Feature icon="pulse" tone="green" kicker="Realtime" title="Watch it happen" visual={<RealtimeVisual />}>
-              Who is on your site right now, what they are reading, the events they fire and the purchases they make, as it happens.
+            <Feature icon="pulse" tone="green" kicker="Realtime" page="realtime-analytics" title="Watch it happen" visual={<RealtimeVisual />}>
+              Who is on your site right now, what they are reading and the events they fire, as it happens.
             </Feature>
           </Reveal>
           <Reveal className="lg:col-span-2" delay={0.08}>
-            <Feature icon="shield" tone="teal" kicker="Privacy" title="Private by default" visual={<PrivacyVisual />}>
+            <Feature icon="shield" tone="teal" kicker="Privacy" page="cookieless-analytics" title="Private by default" visual={<PrivacyVisual />}>
               Visitors are counted with a hash that changes daily. Nothing personal is kept.
             </Feature>
           </Reveal>
 
           <Reveal className="lg:col-span-2">
-            <Feature icon="coin" tone="green" kicker="Revenue" title="Know which channel pays" visual={<RevenueVisual />} logos={PAYMENT_PROVIDERS}>
+            <Feature icon="coin" tone="green" kicker="Revenue" page="revenue-attribution" title="Know which channel pays" visual={<RevenueVisual />} logos={PAYMENT_PROVIDERS}>
               Connect Stripe, Dodo Payments or Polar. Every sale and refund is tied to the visit that earned it.
             </Feature>
           </Reveal>
           <Reveal className="lg:col-span-2" delay={0.08}>
-            <Feature icon="funnel" tone="blue" kicker="Goals and funnels" title="Find where people drop off" visual={<FunnelVisual />}>
+            <Feature icon="funnel" tone="blue" kicker="Goals and funnels" page="funnel-analysis" title="Find where people drop off" visual={<FunnelVisual />}>
               Turn pages and events into goals, then line them up into funnels.
             </Feature>
           </Reveal>
           <Reveal className="lg:col-span-2" delay={0.16}>
-            <Feature icon="bot" tone="orange" kicker="AI crawlers" title="See which AI reads you" visual={<CrawlerVisual />}>
+            <Feature icon="bot" tone="orange" kicker="AI crawlers" page="ai-crawler-tracking" title="See which AI reads you" visual={<CrawlerVisual />}>
               GPTBot, ClaudeBot, PerplexityBot and more, reported from your own server.
             </Feature>
           </Reveal>
 
           <Reveal className="lg:col-span-4">
-            <Feature icon="sparkle" tone="purple" kicker="MCP server" title="Ask your AI assistant" visual={<AskAiVisual />}>
+            <Feature icon="sparkle" tone="purple" kicker="MCP server" page="mcp-analytics" title="Ask your AI assistant" visual={<AskAiVisual />}>
               Connect Claude, Claude Code, Cursor or any MCP client and ask about your traffic in plain words. Tokens can be read only, or allowed to add goals, funnels and chart notes.
             </Feature>
           </Reveal>

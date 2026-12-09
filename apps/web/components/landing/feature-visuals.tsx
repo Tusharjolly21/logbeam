@@ -30,12 +30,12 @@ interface FeedItem {
 const FEED: readonly FeedItem[] = [
   { who: "maple-otter", place: "Berlin", what: "/pricing", kind: "view", brand: "google" },
   { who: "quiet-heron", place: "Austin", what: "signup_completed", kind: "event", brand: "chatgpt" },
-  { who: "amber-fox", place: "Bengaluru", what: "Paid $29", kind: "purchase", brand: "hackernews" },
+  { who: "amber-fox", place: "Bengaluru", what: "checkout_completed", kind: "event", brand: "hackernews" },
   { who: "lunar-moth", place: "Toronto", what: "/docs/install", kind: "view", brand: "github" },
   { who: "brisk-lynx", place: "London", what: "/blog/cookieless-analytics", kind: "view", brand: "x" },
   { who: "coral-wren", place: "São Paulo", what: "trial_started", kind: "event", brand: null },
   { who: "tidal-crane", place: "Tokyo", what: "/", kind: "view", brand: "google" },
-  { who: "ember-yak", place: "Paris", what: "Paid $15", kind: "purchase", brand: "claude" },
+  { who: "ember-yak", place: "Paris", what: "invite_sent", kind: "event", brand: "claude" },
 ];
 
 const KIND: Record<FeedItem["kind"], { label: string; tone: string }> = {

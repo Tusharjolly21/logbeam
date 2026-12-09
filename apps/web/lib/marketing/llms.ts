@@ -9,7 +9,7 @@ type Env = Record<string, string | undefined>;
 
 /** The headline features as the landing page names them, in one line each. Only shipped things. */
 export const HEADLINE_FEATURES: readonly string[] = [
-  "Realtime: who is on the site now, what they read, the events they fire and the purchases they make.",
+  "Realtime: who is on the site now, what they read and the events they fire.",
   "Revenue attribution: Stripe, Dodo Payments and Polar webhooks tie every sale and refund to the visit that earned it.",
   "Goals and funnels: pages and events as goals, lined up into funnels with drop-off per step.",
   "AI crawler tracking: GPTBot, ClaudeBot, PerplexityBot and others, reported from the site's own server.",

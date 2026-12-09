@@ -128,3 +128,25 @@ describe("feature page view", () => {
     for (const f of FEATURES) expect(footer).toContain(`href="${featurePath(f)}"`);
   });
 });
+
+describe("links into the feature pages", () => {
+  it("are on the landing page's feature cards, with the search phrase as the link text", async () => {
+    const { Features } = await import("@/components/landing/features");
+    const html = renderToStaticMarkup(createElement(Features));
+    for (const slug of ["realtime-analytics", "cookieless-analytics", "revenue-attribution", "funnel-analysis", "ai-crawler-tracking", "mcp-analytics"]) {
+      const f = feature(slug)!;
+      expect(html).toContain(`href="${featurePath(f)}"`);
+      expect(decode(html.replace(/<!-- -->/g, ""))).toContain(`Learn about ${f.keyword}`);
+    }
+  });
+
+  it("are on every docs, tool and comparison page", async () => {
+    const { FeatureLinks } = await import("@/components/features/feature-links");
+    const html = renderToStaticMarkup(createElement(FeatureLinks));
+    for (const f of FEATURES) expect(html).toContain(`href="${featurePath(f)}"`);
+    const { readFileSync } = await import("node:fs");
+    for (const file of ["components/docs/docs-page.tsx", "components/compare/compare-page.tsx"]) {
+      expect(readFileSync(file, "utf8")).toContain("<FeatureLinks");
+    }
+  });
+});
