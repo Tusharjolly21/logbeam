@@ -20,6 +20,11 @@ describe("Hero", () => {
     for (const p of HERO.proof) expect(text).toContain(p);
   });
 
+  it("serves the globe as a placeholder disc, so its code never holds up the headline", () => {
+    expect(html).toContain("aspect-square w-full rounded-full");
+    expect(html).not.toContain("<canvas");
+  });
+
   it("draws no fake browser window around the product", () => {
     expect(text).not.toContain("logbeam.io/dashboard");
     expect(html).not.toMatch(/radial-gradient/);

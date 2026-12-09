@@ -80,3 +80,20 @@ export function useTicker(active: boolean, ms: number, tick: () => void) {
     return () => window.clearInterval(id);
   }, [active, ms]);
 }
+
+/**
+ * False until the browser has painted the page and has a quiet moment (or `timeout` ms pass). Heavy
+ * decoration, like the globe, waits for it so it never holds up the first paint of the text.
+ */
+export function useAfterIdle(timeout = 1500): boolean {
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(() => setIdle(true), { timeout });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(() => setIdle(true), 200);
+    return () => window.clearTimeout(id);
+  }, [timeout]);
+  return idle;
+}
