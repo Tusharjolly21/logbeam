@@ -128,5 +128,6 @@ function toLiveEvent(r: FeedRow): LiveEvent {
     device: r.device,
     browser: r.browser,
     visitor: visitorLabel(r.visitor_id),
+    visitorId: r.visitor_id,
   };
 }

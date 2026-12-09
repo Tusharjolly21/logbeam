@@ -1,3 +1,4 @@
+import { countryName } from "../dashboard/labels";
 import type { LiveEvent } from "./types";
 
 export type FeedKind = "all" | "pageview" | "event";
@@ -14,7 +15,7 @@ export function isFeedKind(value: string): value is FeedKind {
 
 /** The text a search matches against: everything the feed row shows for the event. */
 function haystack(e: LiveEvent): string {
-  return [e.name, e.path, e.referrer, e.country, e.device, e.browser, e.visitor].join("\n").toLowerCase();
+  return [e.name, e.path, e.referrer, e.country, countryName(e.country), e.device, e.browser, e.visitor, e.person?.name ?? ""].join("\n").toLowerCase();
 }
 
 /**

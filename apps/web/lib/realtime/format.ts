@@ -39,3 +39,43 @@ export function visitorHue(label: string): number {
   for (let i = 0; i < label.length; i++) h = (h * 31 + label.charCodeAt(i)) % 360;
   return h;
 }
+
+/** One visitor's events in the feed, newest first, shown as one row. */
+export interface FeedGroup {
+  /** The visitor id, so the row stays put while the visitor keeps acting. */
+  key: string;
+  events: LiveEvent[];
+}
+
+/**
+ * One group per visitor, so each person shows once: groups are ordered by the visitor's latest
+ * event (the feed is newest first, and so is each group).
+ */
+export function groupFeed(feed: readonly LiveEvent[]): FeedGroup[] {
+  const groups = new Map<string, LiveEvent[]>();
+  for (const e of feed) {
+    const list = groups.get(e.visitorId);
+    if (list) list.push(e);
+    else groups.set(e.visitorId, [e]);
+  }
+  return [...groups].map(([key, events]) => ({ key, events }));
+}
+
+/** "1st", "2nd", "3rd", "11th", "22nd". */
+export function ordinal(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+}
+
+/** "First visit" or "3rd visit"; null when the number of visits is not known. */
+export function visitLabel(visits: number | undefined): string | null {
+  if (!visits || visits < 1) return null;
+  return visits === 1 ? "First visit" : `${ordinal(visits)} visit`;
+}
+
+/** The site the visitor came from, from the earliest event in the group that has one, without "www.". */
+export function groupReferrer(events: readonly LiveEvent[]): string {
+  for (let i = events.length - 1; i >= 0; i--) if (events[i]!.referrer) return events[i]!.referrer.replace(/^www\./, "");
+  return "";
+}

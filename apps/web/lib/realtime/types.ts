@@ -18,9 +18,18 @@ export interface LiveEvent {
   country: string;
   device: string;
   browser: string;
-  /** Short stable name for the visitor, like "Visitor 1845" (from the rotating, hashed visitor id). */
+  /** Friendly stable name for the visitor, like "Teal Fox" (from the hashed visitor id). */
   visitor: string;
+  /** The hashed visitor id, for links to the visitor's timeline. */
+  visitorId: string;
+  /** Signed-in person behind the visitor, when the site identifies its users. */
+  person?: { id: string; name: string };
+  /** Visits (sessions) by this visitor over the last 30 days, this one included, when known. */
+  visits?: number;
 }
+
+/** The extra detail a feed event can carry about its visitor. */
+export type VisitorContext = Pick<LiveEvent, "person" | "visits">;
 
 export interface ActivePage {
   path: string;

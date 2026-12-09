@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildJourney } from "./build";
-import { visitorLabel } from "./label";
+import { VISITOR_NAME_COUNT, visitorLabel } from "./label";
 import type { JourneyEvent } from "./types";
 
 let n = 0;
@@ -83,9 +83,14 @@ describe("buildJourney", () => {
 });
 
 describe("visitorLabel", () => {
-  it("is stable and four digits", () => {
+  it("is a stable colour-and-animal name", () => {
     expect(visitorLabel("abc")).toBe(visitorLabel("abc"));
-    expect(visitorLabel("abc")).toMatch(/^Visitor \d{4}$/);
+    expect(visitorLabel("abc")).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
     expect(visitorLabel("abc")).not.toBe(visitorLabel("abd"));
+  });
+
+  it("spreads ids across many names", () => {
+    const names = new Set(Array.from({ length: 2000 }, (_, i) => visitorLabel(`v${i}-${i * 7919}`)));
+    expect(names.size).toBeGreaterThan(VISITOR_NAME_COUNT * 0.55);
   });
 });

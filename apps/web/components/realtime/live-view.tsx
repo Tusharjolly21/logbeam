@@ -6,12 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { formatCount } from "@/lib/format";
 import { EmptyState } from "../card";
 import { FileIcon, InboxIcon, PulseIcon } from "../icons";
-import {
-  describeEvent,
-  timeAgo,
-  visitorDetails,
-  visitorHue,
-} from "@/lib/realtime/format";
+import Link from "next/link";
+import { countryFlag, countryName } from "@/lib/dashboard/labels";
+import { describeEvent, groupFeed, groupReferrer, timeAgo, visitLabel } from "@/lib/realtime/format";
+import { VisitorAvatar } from "../visitor-avatar";
 import { FEED_KINDS, filterFeed, isFeedKind, type FeedKind } from "@/lib/realtime/filter";
 import { newIds, nextPollDelay } from "@/lib/realtime/poll";
 import type {
@@ -169,7 +167,7 @@ export function LiveView({
           <LiveGlobe countries={snap?.countries ?? []} feed={snap?.feed ?? []} fresh={fresh} />
           <ActivePages pages={snap?.pages ?? []} total={snap?.visitors ?? 0} />
         </div>
-        <Feed feed={snap?.feed ?? []} fresh={fresh} now={now} />
+        <Feed siteId={siteId} feed={snap?.feed ?? []} fresh={fresh} now={now} />
       </div>
     </div>
   );
@@ -323,10 +321,12 @@ function ActivePages({
 }
 
 function Feed({
+  siteId,
   feed: all,
   fresh,
   now,
 }: {
+  siteId: string;
   feed: LiveEvent[];
   fresh: Set<string>;
   now: Date;
@@ -346,9 +346,9 @@ function Feed({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search events"
+            placeholder="Search people or pages"
             aria-label="Search live events"
-            className="field h-8 w-44 py-0 text-sm"
+            className="field h-8 w-48 py-0 text-sm"
           />
           <Select value={kind} onChange={(v) => isFeedKind(v) && setKind(v)} aria-label="Event type" size="sm" options={FEED_KINDS} className="w-40" />
         </div>
@@ -364,63 +364,99 @@ function Feed({
       ) : (
         <ol
           className="mt-3 max-h-[32rem] divide-y divide-line overflow-y-auto text-sm"
-          aria-label="Recent page views and events"
+          aria-label="Recent visitors and what they did"
         >
           <AnimatePresence initial={false} mode="popLayout">
-            {feed.map((e) => {
-              const { verb, target } = describeEvent(e);
-              const details = visitorDetails(e);
-              return (
-                <motion.li
-                  key={e.id}
-                  layout
-                  transition={SPRING}
-                  initial={{ opacity: 0, y: -14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className={`flex items-start gap-3 rounded-lg px-1 py-2.5 ${fresh.has(e.id) ? "anim-flash" : ""}`}
-                >
-                  <span
-                    className="mt-1.5 size-2 shrink-0 rounded-full"
-                    style={{
-                      background: `hsl(${visitorHue(e.visitor)} 65% 55%)`,
-                    }}
-                    title={e.visitor}
-                    aria-hidden
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate">
-                      <span className="text-muted">{verb} </span>
-                      {e.type === "event" && target ? (
-                        <span className="rounded bg-[var(--surface-0)] px-1.5 py-px font-mono text-xs text-ink">
-                          {target}
-                        </span>
-                      ) : (
-                        <span className="font-medium">{target}</span>
-                      )}
-                      {e.type === "event" && e.path && (
-                        <span className="text-muted"> on {pageLabel(e.path)}</span>
-                      )}
-                    </p>
-                    <p className="truncate text-xs text-muted">
-                      {e.visitor}
-                      {details && ` · ${details}`}
-                      {e.referrer && ` · from ${e.referrer}`}
-                    </p>
-                  </div>
-                  <time
-                    dateTime={e.ts}
-                    className="tabular shrink-0 text-xs text-muted"
-                    title={new Date(e.ts).toLocaleString()}
-                  >
-                    {timeAgo(e.ts, now)}
-                  </time>
-                </motion.li>
-              );
-            })}
+            {groupFeed(feed).map((g) => (
+              <motion.li
+                key={g.key}
+                layout
+                transition={SPRING}
+                initial={{ opacity: 0, y: -14 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className={`rounded-lg px-1 py-3 ${g.events.some((e) => fresh.has(e.id)) ? "anim-flash" : ""}`}
+              >
+                <FeedRow siteId={siteId} events={g.events} now={now} />
+              </motion.li>
+            ))}
           </AnimatePresence>
         </ol>
       )}
     </section>
+  );
+}
+
+/** How many earlier steps a feed row lists before it sums the rest up. */
+const EARLIER_SHOWN = 3;
+
+/**
+ * One visitor's recent run of activity: who they are (their name when signed in, otherwise their
+ * friendly visitor name and face), where they are and came from, how often they have been, and
+ * what they just did, with the steps before it. The name opens their full timeline.
+ */
+function FeedRow({ siteId, events, now }: { siteId: string; events: LiveEvent[]; now: Date }) {
+  const latest = events[0]!;
+  const { verb, target } = describeEvent(latest);
+  const person = events.find((e) => e.person)?.person;
+  const visits = events.find((e) => e.visits)?.visits;
+  const name = person?.name ?? latest.visitor;
+  const href = person
+    ? `/dashboard/${encodeURIComponent(siteId)}/people/${encodeURIComponent(person.id)}`
+    : `/dashboard/${encodeURIComponent(siteId)}/visitors/${encodeURIComponent(latest.visitorId)}`;
+  const referrer = groupReferrer(events);
+  const device = latest.device ? latest.device.charAt(0).toUpperCase() + latest.device.slice(1) : "";
+  const meta = [latest.browser, device, referrer && `via ${referrer}`, visitLabel(visits)].filter(Boolean);
+  const earlier = events.slice(1).reverse();
+  const hidden = Math.max(0, earlier.length - EARLIER_SHOWN);
+  return (
+    <div className="flex items-start gap-3">
+      <Link href={href} className="shrink-0" tabIndex={-1} aria-hidden>
+        <VisitorAvatar label={person?.id ?? latest.visitor} size={36} />
+      </Link>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="min-w-0 truncate">
+            <Link href={href} className="font-medium text-ink underline-offset-2 hover:underline">
+              {name}
+            </Link>
+            {person && <span className="chip ml-2 align-[1px] !py-0 text-[0.7rem]">Signed in</span>}
+          </p>
+          <time dateTime={latest.ts} className="tabular shrink-0 text-xs text-muted" title={new Date(latest.ts).toLocaleString()}>
+            {timeAgo(latest.ts, now)}
+          </time>
+        </div>
+        <p className="mt-0.5 truncate text-xs text-muted">
+          {latest.country && (
+            <>
+              <span aria-hidden>{countryFlag(latest.country)} </span>
+              {countryName(latest.country)}
+              {meta.length > 0 && " · "}
+            </>
+          )}
+          {meta.join(" · ")}
+        </p>
+        <p className="mt-1.5 truncate">
+          <span className="text-muted">{verb} </span>
+          {latest.type === "event" && target ? (
+            <span className="rounded bg-[var(--surface-0)] px-1.5 py-px font-mono text-xs text-ink">{target}</span>
+          ) : (
+            <span className="font-medium" title={latest.path}>{target}</span>
+          )}
+          {latest.type === "event" && latest.path && <span className="text-muted"> on {pageLabel(latest.path)}</span>}
+        </p>
+        {earlier.length > 0 && (
+          <p className="mt-1 truncate text-xs text-muted">
+            Before that: {hidden > 0 && `${hidden} more, `}
+            {earlier.slice(-EARLIER_SHOWN).map((e, i) => (
+              <span key={e.id}>
+                {i > 0 && <span aria-hidden> → </span>}
+                {e.type === "pageview" ? pageLabel(e.path || "/") : describeEvent(e).target || describeEvent(e).verb.toLowerCase()}
+              </span>
+            ))}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
