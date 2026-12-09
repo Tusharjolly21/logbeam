@@ -1,10 +1,33 @@
+# The TypeScript checks: typecheck, every test (with a real Postgres and ClickHouse) and a full build.
+# Runs on every pull request. Not re-run after the merge: the pull request was already checked against
+# main as it was then, and Deploy typechecks the merged code again before it ships anything.
+#
+# Kept small on purpose: the repository is private, so every minute here comes out of the monthly
+# GitHub Actions allowance. The Go services and the Cloudflare packaging check have their own workflows
+# (go.yml, cloudflare.yml) that only start when their files change. A newer push to the same pull
+# request stops the run still going for the older one, and draft pull requests wait until they are ready.
 name: CI
 on:
-  push:
-    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "docs/spec/**"
+      - "docs/design-system.md"
+      - "**/README.md"
+      - "**/AGENTS.md"
+      - "**/NOTICE.md"
+      - "LICENSE"
+      # Only the Go services; go.yml checks those. (Their Postgres migrations in db/ still run this.)
+      - "services/**"
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   test:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -40,96 +63,3 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-  crawlerd:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: logbeam_test
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/logbeam_test
-    defaults:
-      run:
-        working-directory: services/crawlerd
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: services/crawlerd/go.mod
-          cache-dependency-path: services/crawlerd/go.sum
-      - run: test -z "$(gofmt -l .)"
-      - run: go vet ./...
-      - run: go test -race ./...
-      - run: go build ./cmd/crawlerd
-  ingestd:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: services/ingestd
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: services/ingestd/go.mod
-          # No third-party modules yet, so there is no go.sum to key a cache on.
-          cache: false
-      - run: test -z "$(gofmt -l .)"
-      - run: go vet ./...
-      - run: go test -race ./...
-      - run: go build ./cmd/ingestd
-  importd:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: logbeam_test
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/logbeam_test
-    defaults:
-      run:
-        working-directory: services/importd
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: services/importd/go.mod
-          cache-dependency-path: services/importd/go.sum
-      - run: test -z "$(gofmt -l .)"
-      - run: go vet ./...
-      - run: go test -race ./...
-      - run: go build ./cmd/importd
-  # Every Cloudflare Worker is packaged exactly as the deploy does it, without uploading (wrangler --dry-run):
-  # a config Cloudflare would refuse, or a website that OpenNext cannot bundle, fails here instead of on deploy
-  # day. Container Workers build their Docker images too.
-  cloudflare:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Website (OpenNext bundle)
-        working-directory: apps/web
-        run: pnpm cf:build && pnpm exec wrangler deploy --dry-run --outdir "$RUNNER_TEMP/web"
-      - name: Tracking script files
-        run: pnpm --filter @logbeam/script build && pnpm --filter @logbeam/cdn build
-      - name: Every other Worker
-        run: |
-          for app in collector cron cdn ingestd-worker crawlerd-worker importd-worker; do
-            echo "::group::$app"
-            (cd "apps/$app" && pnpm exec wrangler deploy --dry-run --outdir "$RUNNER_TEMP/$app")
-            echo "::endgroup::"
-          done

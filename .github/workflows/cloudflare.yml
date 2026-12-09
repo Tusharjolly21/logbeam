@@ -1,0 +1,59 @@
+# Packages every Cloudflare Worker exactly as the deploy does it, without uploading (wrangler --dry-run):
+# a config Cloudflare would refuse, or a Worker that cannot be bundled, fails here instead of on deploy day.
+# Container Workers build their Docker images too.
+#
+# It takes about four minutes, so it only starts when a pull request touches what decides how the Workers
+# are packaged: the Worker apps, the website's Cloudflare and Next.js config, the tracking script (the CDN
+# Worker serves it), the services' Dockerfiles, or the dependencies. Ordinary website code is covered by
+# CI's typecheck, tests and Next.js build. Not re-run on main: Deploy packages everything for real.
+name: Cloudflare packaging
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "apps/collector/**"
+      - "apps/cron/**"
+      - "apps/cdn/**"
+      - "apps/ingestd-worker/**"
+      - "apps/crawlerd-worker/**"
+      - "apps/importd-worker/**"
+      - "apps/web/wrangler.jsonc"
+      - "apps/web/open-next.config.ts"
+      - "apps/web/next.config.ts"
+      - "apps/web/package.json"
+      - "packages/script/**"
+      - "services/*/Dockerfile"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/cloudflare.yml"
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  cloudflare:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Website (OpenNext bundle)
+        working-directory: apps/web
+        run: pnpm cf:build && pnpm exec wrangler deploy --dry-run --outdir "$RUNNER_TEMP/web"
+      - name: Tracking script files
+        run: pnpm --filter @logbeam/script build && pnpm --filter @logbeam/cdn build
+      - name: Every other Worker
+        run: |
+          for app in collector cron cdn ingestd-worker crawlerd-worker importd-worker; do
+            echo "::group::$app"
+            (cd "apps/$app" && pnpm exec wrangler deploy --dry-run --outdir "$RUNNER_TEMP/$app")
+            echo "::endgroup::"
+          done

@@ -1,0 +1,58 @@
+# The Go services (services/crawlerd, ingestd, importd): formatting, go vet, tests with the race detector,
+# and a build. One job for all three, so a change pays for one runner instead of three.
+# Starts only when a pull request touches the services or the Postgres migrations their tests run.
+# Not re-run on main: the pull request already checked the change, and Deploy builds the services anyway.
+name: Go services
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "services/**"
+      - "db/**"
+      - ".github/workflows/go.yml"
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  go:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    services:
+      # crawlerd and importd run their real migrations against it.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: logbeam_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/logbeam_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          # All three services pin the same Go version.
+          go-version-file: services/crawlerd/go.mod
+          cache-dependency-path: services/*/go.sum
+      - name: Check, test and build each service
+        run: |
+          set -euo pipefail
+          for svc in crawlerd ingestd importd; do
+            echo "::group::$svc"
+            cd "services/$svc"
+            unformatted=$(gofmt -l .)
+            if [ -n "$unformatted" ]; then
+              echo "::error::$svc: run gofmt on: $unformatted"
+              exit 1
+            fi
+            go vet ./...
+            go test -race ./...
+            go build -o /dev/null "./cmd/$svc"
+            cd "$GITHUB_WORKSPACE"
+            echo "::endgroup::"
+          done
