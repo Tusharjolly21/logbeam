@@ -43,8 +43,9 @@ jobs:
       clickhouse:
         image: clickhouse/clickhouse-server:25.8
         env:
-          # Keep the password-less default user reachable over the network; it only exists inside this job.
-          CLICKHOUSE_SKIP_USER_SETUP: "1"
+          # The password-less default user, reachable over the network (it only exists inside this job) and
+          # allowed to create users, so tests can insert as a narrow login like production's ingestion one.
+          CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
         ports: ["8123:8123"]
         options: >-
           --ulimit nofile=262144:262144
