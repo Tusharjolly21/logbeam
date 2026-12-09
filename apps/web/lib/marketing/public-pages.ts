@@ -1,0 +1,34 @@
+import type { MetadataRoute } from "next";
+import { LEGAL_UPDATED } from "../legal/content";
+
+/**
+ * Every page that search engines should find, in one list: the sitemap and llms.txt are built from it, and a
+ * test checks that each one's metadata says `index: true` with a matching canonical address. Pages behind a
+ * sign-in or reached from a one-off link never go here (the root layout marks every page `noindex` unless the
+ * page says otherwise).
+ */
+export interface PublicPage {
+  /** Absolute path, no trailing slash except the home page. */
+  path: string;
+  /** Short name for llms.txt and link lists. */
+  name: string;
+  /** One sentence on what the page holds, for llms.txt. */
+  summary: string;
+  changeFrequency: NonNullable<MetadataRoute.Sitemap[number]["changeFrequency"]>;
+  priority: number;
+  /** ISO date of the last change in substance, when the page knows it. */
+  lastModified?: string;
+}
+
+export const CORE_PAGES: readonly PublicPage[] = [
+  { path: "/", name: "Home", summary: "What LogBeam does, how to install it, pricing and FAQ.", changeFrequency: "weekly", priority: 1 },
+  { path: "/signup", name: "Sign up", summary: "Create an account and start a free trial, no card needed.", changeFrequency: "monthly", priority: 0.6 },
+  { path: "/login", name: "Log in", summary: "Log in to an existing LogBeam account.", changeFrequency: "yearly", priority: 0.2 },
+  { path: "/privacy", name: "Privacy Policy", summary: "What LogBeam collects, about its customers and their visitors, and why.", changeFrequency: "yearly", priority: 0.3, lastModified: LEGAL_UPDATED },
+  { path: "/terms", name: "Terms of Service", summary: "The terms for using LogBeam.", changeFrequency: "yearly", priority: 0.3, lastModified: LEGAL_UPDATED },
+];
+
+/** All public pages, in sitemap order. */
+export function publicPages(): readonly PublicPage[] {
+  return CORE_PAGES;
+}

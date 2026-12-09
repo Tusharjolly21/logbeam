@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import config from "../next.config";
+import { NOINDEX_HEADER, NOINDEX_SOURCES } from "./marketing/crawl-rules";
 import { EMBED_HEADERS, EMBED_PATH, FRAMED_NEVER, SECURITY_HEADERS } from "./security-headers";
 
 const header = (key: string) => SECURITY_HEADERS.find((h) => h.key === key)?.value;
@@ -17,6 +18,7 @@ describe("security headers", () => {
     expect(rules).toEqual([
       { source: FRAMED_NEVER, headers: [...SECURITY_HEADERS] },
       { source: EMBED_PATH, headers: [...EMBED_HEADERS] },
+      ...NOINDEX_SOURCES.map((source) => ({ source, headers: [NOINDEX_HEADER] })),
     ]);
   });
   it("only lift framing on the embed page", () => {

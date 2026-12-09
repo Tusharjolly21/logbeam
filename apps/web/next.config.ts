@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { NOINDEX_HEADER, NOINDEX_SOURCES } from "./lib/marketing/crawl-rules";
 import { EMBED_HEADERS, EMBED_PATH, FRAMED_NEVER, SECURITY_HEADERS } from "./lib/security-headers";
 
 const config: NextConfig = {
@@ -9,6 +10,7 @@ const config: NextConfig = {
     return [
       { source: FRAMED_NEVER, headers: [...SECURITY_HEADERS] },
       { source: EMBED_PATH, headers: [...EMBED_HEADERS] },
+      ...NOINDEX_SOURCES.map((source) => ({ source, headers: [NOINDEX_HEADER] })),
     ];
   },
 };
