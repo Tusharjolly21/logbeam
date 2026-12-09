@@ -4,8 +4,7 @@ import { getCurrentWorkspace, requireUser } from "@/lib/auth";
 import { siteLimit } from "@/lib/billing";
 import { sites } from "@/lib/sites";
 import { NewSiteForm } from "./new-site-form";
-import { IconTile } from "@/components/icon-tile";
-import { GlobeIcon } from "@/components/icons";
+import { GlobeTileMark } from "@/components/add-site-mark";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Add a site · LogBeam" };
@@ -15,6 +14,14 @@ export default async function NewSitePage() {
   const workspace = await getCurrentWorkspace();
   const [existing, limit] = await Promise.all([sites().list(workspace.id), siteLimit(workspace.id)]);
   const full = existing.length >= limit;
+  const heading = (
+    <>
+      <h1 className="mt-5 font-display text-[1.75rem] font-semibold leading-tight tracking-tight">{existing.length ? "Add a site" : "Add your first site"}</h1>
+      <p className="mt-1.5 text-sm text-muted">
+        {existing.length} of {limit} sites used in {workspace.name}.
+      </p>
+    </>
+  );
 
   return (
     <>
@@ -23,13 +30,8 @@ export default async function NewSitePage() {
       </AppHeader>
       <PageContainer width="max-w-xl">
         <div className="card p-6 sm:p-8">
-          <IconTile size="lg" tone="accent">
-            <GlobeIcon />
-          </IconTile>
-          <h1 className="mt-4 font-display text-[1.75rem] font-semibold leading-tight tracking-tight">{existing.length ? "Add a site" : "Add your first site"}</h1>
-          <p className="mt-1.5 text-sm text-muted">
-            {existing.length} of {limit} sites used in {workspace.name}.
-          </p>
+          {workspace.role === "viewer" || full ? <GlobeTileMark /> : null}
+          {workspace.role === "viewer" || full ? heading : null}
           {workspace.role === "viewer" ? (
             <div className="mt-6">
               <Notice title="Viewers cannot add sites.">
@@ -43,9 +45,7 @@ export default async function NewSitePage() {
               </Notice>
             </div>
           ) : (
-            <div className="mt-6">
-              <NewSiteForm />
-            </div>
+            <NewSiteForm heading={heading} />
           )}
         </div>
       </PageContainer>
