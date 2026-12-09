@@ -30,7 +30,7 @@ export const NAV: readonly { href: string; label: string; icon: IconName }[] = [
 ];
 
 export const HERO = {
-  eyebrow: SOURCE_PUBLIC ? "Open source web and product analytics" : "Privacy-friendly web and product analytics",
+  eyebrow: SOURCE_PUBLIC ? "Open source Google Analytics alternative" : "Privacy-friendly Google Analytics alternative",
   title: "See which visits turn into revenue.",
   lead: "LogBeam is privacy-friendly analytics with a script under 2 KB. Follow every visitor from the first click to the paid plan, without cookies.",
   proof: ["Script under 2 KB", "No cookies by default", "Free trial, no card"],
@@ -99,9 +99,44 @@ export const PRIVACY_POINTS: readonly string[] = [
 
 const ALL_FAQ: readonly { icon: IconName; q: string; a: string; needsPublicSource?: true }[] = [
   {
+    icon: "chart",
+    q: "Is LogBeam a good Google Analytics alternative?",
+    a: "Yes, for what most sites use Google Analytics for: visitors, page views, sources, UTM campaigns, countries, devices, goals and funnels, live and on one page. LogBeam does it without cookies, and adds revenue per source, traffic from AI assistants and an MCP server so Claude can read your numbers.",
+  },
+  {
     icon: "shield",
     q: "Do I need a cookie banner?",
     a: "In its default private mode LogBeam sets no cookies and stores nothing on the visitor's device, so it adds nothing to your cookie banner. Visitors are counted with a hash that changes every day, and IP addresses are never written to disk. Product mode, which follows signed-in users across visits, does use local storage, so check what your own rules ask for before turning it on.",
+  },
+  {
+    icon: "eye",
+    q: "How does LogBeam count visitors without cookies?",
+    a: "Each visit is given an id made from a keyed hash of the day, your site, the visitor's IP address and browser. The day is part of the hash, so the id changes every day and can't follow anyone across days. The IP address is only an input to the hash and is never stored.",
+  },
+  {
+    icon: "lock",
+    q: "Is LogBeam GDPR friendly?",
+    a: "It is built to be. In private mode it sets no cookies, stores nothing on the visitor's device and never stores IP addresses, which is why most sites run it without a consent banner. Whether you need consent also depends on the rest of your site, so check with your own adviser.",
+  },
+  {
+    icon: "pulse",
+    q: "Will the script slow down my site?",
+    a: "No. The script is under 2 KB gzipped and loads with defer, so it never blocks your page from showing. It counts page views in single-page apps built with Next.js, React, Vue, Nuxt, SvelteKit or Astro without extra code.",
+  },
+  {
+    icon: "route",
+    q: "Can I see traffic from ChatGPT, Perplexity and other AI assistants?",
+    a: "Yes. Visits that come from ChatGPT, Claude, Perplexity, Gemini, Copilot and other AI assistants are grouped in the AI search report, beside the pages AI crawlers read on your site.",
+  },
+  {
+    icon: "bot",
+    q: "Can I track AI crawlers like GPTBot and ClaudeBot?",
+    a: "Yes. AI crawlers don't run JavaScript, so no tracking script can see them. Send the requests your server handles to LogBeam with a crawler key, and it shows which AI companies read your site, which pages and why.",
+  },
+  {
+    icon: "inbox",
+    q: "Can I import my data from Plausible, Umami or PostHog?",
+    a: "Yes. Bring your history over from Plausible, Umami or PostHog, so your charts don't start from zero on the day you switch.",
   },
   {
     icon: "tag",
