@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { previousRange, resolveRange } from "../range";
 import { demoCrawlerEvents } from "./demo";
+import { ClickHouseCrawlerStats } from "./clickhouse";
 import { MemoryCrawlerStats, type CrawlerEvent } from "./memory";
 import { fillCrawlerSeries } from "./series";
 import { isPurpose } from "./types";
@@ -78,5 +79,26 @@ describe("demoCrawlerEvents", () => {
     expect(a.length).toBeGreaterThan(1000);
     expect(a.every((e) => Date.parse(e.ts) < now.getTime() && isPurpose(e.purpose))).toBe(true);
     expect(new Set(a.map((e) => e.eventId)).size).toBe(a.length);
+  });
+});
+
+describe("lastRequestAt", () => {
+  it("is the newest request of the site, whatever the period, or null for a site with none", async () => {
+    const stats = new MemoryCrawlerStats(events);
+    expect(await stats.lastRequestAt("s1")).toEqual(new Date("2026-12-05T11:00:00Z"));
+    expect(await stats.lastRequestAt("missing")).toBeNull();
+  });
+
+  it("reads one row in key order on ClickHouse, with the site bound as a parameter", async () => {
+    const calls: { query: string; query_params: Record<string, unknown> }[] = [];
+    const client = {
+      query: async (args: (typeof calls)[number]) => {
+        calls.push(args);
+        return { json: async () => [{ ts_ms: String(Date.parse("2026-12-09T08:00:00Z")) }] };
+      },
+    } as unknown as ConstructorParameters<typeof ClickHouseCrawlerStats>[0];
+    expect(await new ClickHouseCrawlerStats(client).lastRequestAt("s1")).toEqual(new Date("2026-12-09T08:00:00Z"));
+    expect(calls[0]!.query).toMatch(/WHERE site_id = \{site:String\} ORDER BY ts DESC LIMIT 1/);
+    expect(calls[0]!.query_params).toEqual({ site: "s1" });
   });
 });
