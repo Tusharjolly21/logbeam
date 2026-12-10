@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { BellIcon, CardIcon, GridIcon, PeopleIcon, PersonIcon, SparkleIcon } from "../icons";
+import { AssistantIcon, BellIcon, CardIcon, GridIcon, PeopleIcon, PersonIcon } from "../icons";
 import type { NavIcon } from "./nav";
 import { NavLink } from "./nav-link";
 
@@ -19,7 +19,7 @@ export const WORKSPACE_NAV: { label: string | null; items: WorkspaceLink[] }[] =
     items: [
       { href: "/settings/members", label: "Members", icon: PeopleIcon },
       { href: "/billing", label: "Billing", icon: CardIcon },
-      { href: "/settings/ai-access", label: "AI access", icon: SparkleIcon },
+      { href: "/settings/ai-access", label: "AI access", icon: AssistantIcon },
       { href: "/settings/notifications", label: "Notifications", icon: BellIcon },
     ],
   },

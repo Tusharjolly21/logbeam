@@ -7,7 +7,7 @@ import type { SearchParams } from "@/lib/dashboard/href";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import { trackingSinceLabel } from "@/lib/insights/period";
 import { dimensionMark } from "./dimension-mark";
-import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BagIcon, BrokenLinkIcon, CheckIcon, ClockIcon, FileIcon, FlagIcon, GlobeIcon, RageClickIcon, SparkleIcon } from "./icons";
+import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BagIcon, BrokenLinkIcon, BulbIcon, CheckIcon, ClockIcon, FileIcon, FlagIcon, GlobeIcon, RageClickIcon } from "./icons";
 import { IconTile } from "./icon-tile";
 
 const GLYPHS = { page: FileIcon, country: FlagIcon, buyers: BagIcon, broken_page: BrokenLinkIcon, rage_click: RageClickIcon } as const;
@@ -111,7 +111,7 @@ export function ThingsToKnow({
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="things-title" className="flex items-center gap-2.5 font-display text-base font-semibold tracking-tight">
           <IconTile size="sm">
-            <SparkleIcon />
+            <BulbIcon />
           </IconTile>
           {title}
         </h2>

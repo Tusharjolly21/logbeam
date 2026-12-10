@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ConnectPair } from "@/components/app-mark";
 import { Notice } from "@/components/card";
-import { SparkleIcon } from "@/components/icons";
+import { AssistantIcon } from "@/components/icons";
 import { confirmEmailFirst, currentSession } from "@/lib/auth";
 import { oauth } from "@/lib/oauth";
 import { sites } from "@/lib/sites";
@@ -25,7 +25,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
   if (!check.ok && "redirect" in check) redirect(check.redirect);
   if (!check.ok) {
     return (
-      <AuthCard icon={<SparkleIcon />} title="This connection can't continue" subtitle="Nothing was shared.">
+      <AuthCard icon={<AssistantIcon />} title="This connection can't continue" subtitle="Nothing was shared.">
         <Notice tone="warning">{check.show}</Notice>
       </AuthCard>
     );

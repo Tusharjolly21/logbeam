@@ -11,7 +11,7 @@ export function FeatureLinks({ title = "What LogBeam does", exclude, className =
   return (
     <nav aria-label={title} className={className}>
       <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-        <Icon name="sparkle" width={15} height={15} aria-hidden />
+        <Icon name="layers" width={15} height={15} aria-hidden />
         {title}
       </h2>
       <ul className="mt-3 flex flex-wrap gap-2 text-sm">

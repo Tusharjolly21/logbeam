@@ -9,7 +9,7 @@ export const GROUP_ORDER: readonly CommandGroup[] = ["This site", "Sites", "Work
 export type CommandIcon =
   | { kind: "section"; path: string }
   | { kind: "site"; domain: string }
-  | { kind: "named"; name: "grid" | "plus" | "person" | "people" | "bell" | "card" | "sparkle" | "theme" | "download" };
+  | { kind: "named"; name: "grid" | "plus" | "person" | "people" | "bell" | "card" | "assistant" | "theme" | "download" };
 
 export type CommandRun = { kind: "go"; href: string } | { kind: "theme" };
 
@@ -127,7 +127,7 @@ export function paletteItems({ sites, currentSiteId, sections, canEdit }: Palett
       group: "Workspace",
       label: "AI access",
       keywords: ["mcp", "claude", "cursor", "chatgpt", "token", "api"],
-      icon: { kind: "named", name: "sparkle" },
+      icon: { kind: "named", name: "assistant" },
       run: { kind: "go", href: "/settings/ai-access" },
     },
   );

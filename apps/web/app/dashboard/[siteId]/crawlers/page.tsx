@@ -3,7 +3,7 @@ import { ActiveFilters } from "@/components/active-filters";
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { CrawlerChart } from "@/components/crawler-chart";
 import { CrawlerTable } from "@/components/crawler-table";
-import { BotIcon, FileIcon, LayersIcon, PulseIcon, SparkleIcon } from "@/components/icons";
+import { BotIcon, FileIcon, LayersIcon, PulseIcon } from "@/components/icons";
 import { Kpi, KpiStrip } from "@/components/kpi";
 import { ParamPicker } from "@/components/param-picker";
 import { RangeMenu } from "@/components/range-menu";
@@ -95,7 +95,7 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
       ) : setup ? (
         <div className="card">
           <SetupSteps
-            icon={<SparkleIcon />}
+            icon={<BotIcon />}
             title="No AI crawler visits yet"
             prompt={crawlers.prompt}
             moreHref={crawlers.everythingHref}
