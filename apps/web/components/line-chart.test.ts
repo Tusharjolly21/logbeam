@@ -25,4 +25,12 @@ describe("LineChart", () => {
     expect(live).toContain('data-testid="in-progress"');
     expect(done).not.toContain('data-testid="in-progress"');
   });
+
+  it("shades and labels the points before counting began, and only when there are some", () => {
+    const early = renderToStaticMarkup(createElement(LineChart, { series, metric: "visitors", label, title: label, notCounted: 5 }));
+    const none = renderToStaticMarkup(createElement(LineChart, { series, metric: "visitors", label, title: label }));
+    expect(early).toContain('data-testid="not-counted"');
+    expect(early).toContain("Not counted yet");
+    expect(none).not.toContain('data-testid="not-counted"');
+  });
 });

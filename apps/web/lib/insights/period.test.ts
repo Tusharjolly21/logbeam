@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beforeTracking, comparedWith, trackingSinceLabel } from "./period";
+import { beforeTracking, comparedWith, notCountedPoints, trackingSinceLabel } from "./period";
 
 const range = (start: string, end: string, timeZone = "UTC") => ({ preset: "custom" as const, start: new Date(start), end: new Date(end), interval: "day" as const, timeZone });
 
@@ -35,5 +35,28 @@ describe("beforeTracking", () => {
 
   it("says when counting started, in the site's own time", () => {
     expect(trackingSinceLabel(new Date("2026-12-09T10:40:00Z"), "Asia/Kolkata")).toBe("Dec 9 at 4:10 PM");
+  });
+});
+
+describe("notCountedPoints", () => {
+  const days = ["2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"].map((d) => `${d}T00:00:00.000Z`);
+  const since = new Date("2026-12-09T10:41:00Z");
+
+  it("counts the days that ended before the first visit", () => {
+    expect(notCountedPoints(days, [0, 0, 0, 0, 0, 40, 73], since, "day")).toBe(5);
+  });
+
+  it("stops at the first point with data, such as imported history", () => {
+    expect(notCountedPoints(days, [0, 0, 12, 0, 0, 40, 73], since, "day")).toBe(2);
+  });
+
+  it("is 0 when the period starts after counting began, and covers a whole chart counted later", () => {
+    expect(notCountedPoints(days, [5, 3, 4, 2, 6, 40, 73], new Date("2026-12-01T00:00:00Z"), "day")).toBe(0);
+    expect(notCountedPoints(days, [0, 0, 0, 0, 0, 0, 0], new Date("2026-12-12T00:00:00Z"), "day")).toBe(7);
+  });
+
+  it("works on hours", () => {
+    const hours = ["08:00", "09:00", "10:00", "11:00"].map((h) => `2026-12-09T${h}:00.000Z`);
+    expect(notCountedPoints(hours, [0, 0, 3, 5], since, "hour")).toBe(2);
   });
 });

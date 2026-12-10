@@ -19,20 +19,25 @@ export class MemoryEventPresence implements EventPresenceSource {
   }
 
   lastEventAt(siteId: string): Promise<Date | null> {
-    return this.newest(siteId, (e) => e.type === "pageview" || e.type === "event");
+    return this.boundary(siteId, (e) => e.type === "pageview" || e.type === "event");
   }
 
   lastSeen(siteId: string, signal: FeatureSignal): Promise<Date | null> {
-    return this.newest(siteId, (e) => matchesSignal(signal, e.type, e.name ?? ""));
+    return this.boundary(siteId, (e) => matchesSignal(signal, e.type, e.name ?? ""));
   }
 
-  private async newest(siteId: string, keep: (e: PresenceStoredEvent) => boolean): Promise<Date | null> {
-    let latest: number | null = null;
+  firstEventAt(siteId: string): Promise<Date | null> {
+    return this.boundary(siteId, (e) => e.type === "pageview" || e.type === "event", true);
+  }
+
+  /** The newest (or, `oldest`, the oldest) matching event's time. */
+  private async boundary(siteId: string, keep: (e: PresenceStoredEvent) => boolean, oldest = false): Promise<Date | null> {
+    let found: number | null = null;
     for (const e of await this.load(siteId)) {
       if (e.site_id !== siteId || !keep(e)) continue;
       const t = Date.parse(e.ts);
-      if (latest === null || t > latest) latest = t;
+      if (found === null || (oldest ? t < found : t > found)) found = t;
     }
-    return latest === null ? null : new Date(latest);
+    return found === null ? null : new Date(found);
   }
 }

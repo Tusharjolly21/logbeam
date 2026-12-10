@@ -45,3 +45,13 @@ export async function readLastSeen(siteId: string, signal: FeatureSignal): Promi
     return undefined;
   }
 }
+
+/** When LogBeam counted the site's first visit, or null before it. Undefined when storage could not say; never throws. */
+export async function readFirstEventAt(siteId: string): Promise<Date | null | undefined> {
+  try {
+    return await getEventPresenceSource().firstEventAt(siteId);
+  } catch (e) {
+    console.error("first event read failed", e);
+    return undefined;
+  }
+}

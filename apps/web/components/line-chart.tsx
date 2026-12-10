@@ -38,6 +38,7 @@ export function LineChart({
   slots,
   inProgress = false,
   labelAnchor = 0,
+  notCounted = 0,
 }: {
   series: readonly ChartPoint[];
   metric: ChartMetric;
@@ -75,6 +76,11 @@ export function LineChart({
   inProgress?: boolean;
   /** A position whose label must show when labels are thinned out, like the midnight in "Last 24 hours". */
   labelAnchor?: number;
+  /**
+   * How many points at the start lie before LogBeam began counting the site: they are shaded and labelled "Not
+   * counted yet", and their hover card says so, so their zeros do not read as quiet days.
+   */
+  notCounted?: number;
 }) {
   const HEIGHT = height;
   const fillId = `chart-fill-${useId().replace(/:/g, "")}`;
@@ -115,6 +121,10 @@ export function LineChart({
   const solid = dashLast ? smoothPath(points.slice(0, -1)) : line;
   const tail = dashLast ? smoothPath(points.slice(-2)) : null;
   const ghost = before.length > 1 ? smoothPath(before.map((v, i) => ({ x: x(i), y: y(v) }))) : null;
+
+  // The "not counted yet" band runs from the left edge to halfway to the first counted point.
+  const uncounted = Math.min(Math.max(0, notCounted), n);
+  const bandEnd = uncounted === 0 ? 0 : uncounted < axis ? (x(uncounted - 1) + x(uncounted)) / 2 : PAD.left + plotW;
 
   // About 6-8 x labels regardless of bucket count.
   const labelEvery = Math.max(1, Math.ceil(axis / Math.max(2, Math.floor(plotW / 90))));
@@ -157,6 +167,17 @@ export function LineChart({
               {label(i)}
             </text>
           ) : null,
+        )}
+        {uncounted > 0 && (
+          <g pointerEvents="none" data-testid="not-counted">
+            <rect x={PAD.left} y={PAD.top} width={bandEnd - PAD.left} height={plotH} rx={6} fill="var(--surface-2)" opacity={0.7} />
+            {bandEnd < PAD.left + plotW && <line x1={bandEnd} x2={bandEnd} y1={PAD.top} y2={PAD.top + plotH} stroke="var(--border-strong)" strokeWidth={1} strokeDasharray="3 4" />}
+            {bandEnd - PAD.left >= 96 && (
+              <text x={PAD.left + 10} y={PAD.top + 16} fontSize={11} fontWeight={500} fill="var(--text-secondary)">
+                Not counted yet
+              </text>
+            )}
+          </g>
         )}
         {buckets && <RevenueBars buckets={buckets} geometry={bars} />}
         {ghost && (
@@ -245,20 +266,26 @@ export function LineChart({
           style={{ left: tipLeft }}
         >
           <div className="font-medium">{title(hover!)}</div>
-          <div className="tabular mt-1.5 flex items-center justify-between gap-6">
-            <span className="flex items-center gap-1.5 text-muted">
-              <span className="size-1.5 rounded-full bg-accent" aria-hidden />
-              {names.visitors}
-            </span>
-            <span className={metric === "visitors" ? "font-semibold" : ""}>{formatCount(hp.visitors)}</span>
-          </div>
-          <div className="tabular mt-0.5 flex items-center justify-between gap-6">
-            <span className="flex items-center gap-1.5 text-muted">
-              <span className="size-1.5 rounded-full bg-muted/50" aria-hidden />
-              {names.pageviews}
-            </span>
-            <span className={metric === "pageviews" ? "font-semibold" : ""}>{formatCount(hp.pageviews)}</span>
-          </div>
+          {hover! < uncounted ? (
+            <div className="mt-1.5 text-muted">Before LogBeam started counting this site</div>
+          ) : (
+            <>
+              <div className="tabular mt-1.5 flex items-center justify-between gap-6">
+                <span className="flex items-center gap-1.5 text-muted">
+                  <span className="size-1.5 rounded-full bg-accent" aria-hidden />
+                  {names.visitors}
+                </span>
+                <span className={metric === "visitors" ? "font-semibold" : ""}>{formatCount(hp.visitors)}</span>
+              </div>
+              <div className="tabular mt-0.5 flex items-center justify-between gap-6">
+                <span className="flex items-center gap-1.5 text-muted">
+                  <span className="size-1.5 rounded-full bg-muted/50" aria-hidden />
+                  {names.pageviews}
+                </span>
+                <span className={metric === "pageviews" ? "font-semibold" : ""}>{formatCount(hp.pageviews)}</span>
+              </div>
+            </>
+          )}
           {hpBefore && (
             <div className="mt-2 border-t border-line pt-2">
               <div className="text-muted">{compareTitle ? compareTitle(hover!) : "Previous period"}</div>
