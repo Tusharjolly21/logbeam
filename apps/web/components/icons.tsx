@@ -73,6 +73,12 @@ export const CheckIcon = icon(<path d="m3.5 8.5 3 3 6-7" />);
 export const ArrowUpIcon = icon(<path d="M8 12.5v-9M4 7l4-4 4 4" />);
 export const ArrowDownIcon = icon(<path d="M8 3.5v9M4 9l4 4 4-4" />);
 export const SparkleIcon = icon(<path d="M8 2.2c.5 3 1.8 4.3 4.8 4.8-3 .5-4.3 1.8-4.8 4.8-.5-3-1.8-4.3-4.8-4.8 3-.5 4.3-1.8 4.8-4.8ZM12.5 11.5v3M11 13h3" />);
+export const BagIcon = icon(
+  <>
+    <path d="M3 5.5h10l-.8 8H3.8Z" />
+    <path d="M5.8 7.5V4.6a2.2 2.2 0 0 1 4.4 0v2.9" />
+  </>,
+);
 export const CardIcon = icon(
   <>
     <rect x="1.8" y="3.2" width="12.4" height="9.6" rx="1.8" />
