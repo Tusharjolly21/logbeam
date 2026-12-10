@@ -21,17 +21,7 @@ import { SetupSteps } from "@/components/install/setup-steps";
 import { revenueSetup } from "@/lib/install/setup-props";
 import { getStatsSource } from "@/lib/stats";
 import { RevenueWaiting } from "@/components/revenue-waiting";
-import { getCurrentWorkspace } from "@/lib/auth";
-import { revenueEmptyState, type RevenueEmptyState } from "@/lib/revenue/readiness";
-import { revenueKeys } from "@/lib/revenue-keys";
-import { revenueWebhooks } from "@/lib/revenue-webhooks";
-
-/** With no sales yet: is anything connected that could send one? Read only then, so a page with sales skips it. */
-async function emptyStateOf(siteId: string): Promise<RevenueEmptyState> {
-  const workspace = await getCurrentWorkspace();
-  const [connections, key] = await Promise.all([revenueWebhooks()?.list(workspace.id, siteId) ?? null, revenueKeys().status(workspace.id, siteId)]);
-  return revenueEmptyState(connections?.ok ? connections.value : [], key.ok ? key.value : null);
-}
+import { readRevenueEmptyState } from "@/lib/revenue/read-readiness";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Revenue · LogBeam" };
@@ -64,7 +54,7 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
   }
   const noRevenue = report !== null && report.summary.currency === "" && report.previous.currency === "";
   const more = report !== null && report.journeys.length > limit;
-  const empty = noRevenue ? await emptyStateOf(site.id) : null;
+  const empty = noRevenue ? await readRevenueEmptyState(site.id) : null;
 
   return (
     <>
