@@ -1,8 +1,9 @@
-import Link from "next/link";
 import { BuyerBars, PurchaseTimes } from "@/components/buyers/buyer-charts";
 import { BigFigure, EventsBeforeBuying, RankCard, ShareSentence } from "@/components/buyers/buyer-cards";
-import { Card, EmptyState, ErrorPanel } from "@/components/card";
-import { BagIcon, BoltIcon, CalendarIcon, ClockIcon, CoinIcon, EnterIcon, FlagIcon, LinkIcon, RouteIcon } from "@/components/icons";
+import { BuyersEmpty } from "@/components/buyers/buyers-empty";
+import { Card, ErrorPanel } from "@/components/card";
+import { readRevenueEmptyState } from "@/lib/revenue/read-readiness";
+import { BoltIcon, CalendarIcon, ClockIcon, CoinIcon, EnterIcon, FlagIcon, LinkIcon, RouteIcon } from "@/components/icons";
 import { RangeMenu } from "@/components/range-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
@@ -42,6 +43,9 @@ export default async function BuyersPage({ params, searchParams }: { params: Pro
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load purchases. Check the server logs.";
   }
 
+  // No purchases in this period: whether payments are connected decides between "try a longer range" and "set up".
+  const empty = !error && !insights ? await readRevenueEmptyState(site.id) : null;
+
   return (
     <>
       <PageHeader title="What makes people buy" actions={<RangeMenu range={range} basePath={here} params={query} />}>
@@ -51,17 +55,7 @@ export default async function BuyersPage({ params, searchParams }: { params: Pro
         <ErrorPanel>{error}</ErrorPanel>
       ) : !insights ? (
         <div className="card">
-          <EmptyState
-            icon={<BagIcon />}
-            title="No purchases in this period"
-            action={
-              <Link href={hrefWith(`/dashboard/${site.id}/revenue`, { range: query.range, from: query.from, to: query.to }, {})} className="btn btn-sm">
-                Open Revenue
-              </Link>
-            }
-          >
-            Once purchases come in, this page shows what buyers have in common. Try a longer date range, or set up revenue first.
-          </EmptyState>
+          <BuyersEmpty state={empty ?? { kind: "setup" }} revenueHref={hrefWith(`/dashboard/${site.id}/revenue`, { range: query.range, from: query.from, to: query.to }, {})} />
         </div>
       ) : (
         <Insights insights={insights} remote={remote} />

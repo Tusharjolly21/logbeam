@@ -9,9 +9,9 @@ import { PersonAvatar } from "@/components/team/avatars";
 import { RolePicker, type RoleOption } from "@/components/team/role-picker";
 import { SeatMeter } from "@/components/team/seat-meter";
 import { changeRole, inviteMember, leaveWorkspace, removeMember, resendInvite, revokeInvite, transferOwnership, type MemberActionState } from "./actions";
-import { MailIcon, PeopleIcon, PersonIcon } from "@/components/icons";
+import { MailIcon, PersonIcon } from "@/components/icons";
 import { ConfirmDialog, DialogActions } from "@/components/confirm-dialog";
-import { SectionTitle } from "@/components/section-title";
+import { RowBody, RowTile, SettingsGroup, SettingsRow } from "@/components/settings/settings-ui";
 
 export interface MemberRowData {
   userId: string;
@@ -73,7 +73,6 @@ function useRun(toast: (s: string) => void) {
 
 export function TeamView({ workspaceName, members, invites, inviteRoles, seats, roles }: Props) {
   const [message, setMessage] = useState<string | null>(null);
-  const [tab, setTab] = useState<"people" | "invites">("people");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const toast = (m: string) => {
     setMessage(m);
@@ -81,91 +80,39 @@ export function TeamView({ workspaceName, members, invites, inviteRoles, seats, 
     timer.current = setTimeout(() => setMessage(null), 2800);
   };
   useEffect(() => () => clearTimeout(timer.current), []);
-  const shown = tab === "invites" && invites.length === 0 ? "people" : tab;
 
   return (
     <>
-      <div className="grid items-start gap-5 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        <div className="space-y-5">
-          <section className="card p-5">
-            <SectionTitle icon={<PeopleIcon />} tone="blue">Team</SectionTitle>
-            <div className="mt-3">
-              <Segmented
-                label="Team list"
-                items={[
-                  { key: "people", label: `People · ${members.length}` },
-                  { key: "invites", label: `Invitations · ${invites.length}` },
-                ]}
-                value={shown}
-                onChange={(k) => setTab(k as "people" | "invites")}
-              />
-            </div>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
-              {shown === "people" ? "The owner first, then by the day they joined." : "Each link works once, for its address only, for 7 days. Sending again replaces the link."}
-            </p>
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div key={shown} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.16 }} className="tray mt-4 overflow-x-auto">
-                {shown === "people" ? (
-                  <table className="dtable min-w-[560px]">
-                    <thead>
-                      <tr>
-                        <th className="text-left">Person</th>
-                        <th className="w-36 text-left">Role</th>
-                        <th className="w-32 text-right">Joined</th>
-                        <th className="w-12">
-                          <span className="sr-only">Actions</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <AnimatePresence initial={false}>
-                        {members.map((m) => (
-                          <MemberRow key={m.userId} m={m} workspaceName={workspaceName} toast={toast} />
-                        ))}
-                      </AnimatePresence>
-                    </tbody>
-                  </table>
-                ) : (
-                  <table className="dtable min-w-[560px]">
-                    <thead>
-                      <tr>
-                        <th className="text-left">Invited</th>
-                        <th className="w-36 text-left">Role</th>
-                        <th className="w-40 text-right">Link</th>
-                        <th className="w-12">
-                          <span className="sr-only">Actions</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <AnimatePresence initial={false}>
-                        {invites.map((i) => (
-                          <InviteRow key={i.id} i={i} toast={toast} />
-                        ))}
-                      </AnimatePresence>
-                    </tbody>
-                  </table>
-                )}
-              </motion.div>
-            </AnimatePresence>
-          </section>
-          {roles}
-        </div>
+      <div className="space-y-7 pb-4">
+        {inviteRoles.length > 0 && (
+          <InviteGroup
+            roles={inviteRoles}
+            members={members.length}
+            pending={invites.filter((i) => i.left > 0).length}
+            limit={seats.limit}
+            onSent={(m) => toast(m)}
+          />
+        )}
 
-        <div className="space-y-5 lg:sticky lg:top-24">
-          {inviteRoles.length > 0 && (
-            <InviteComposer
-              roles={inviteRoles}
-              members={members.length}
-              pending={invites.filter((i) => i.left > 0).length}
-              limit={seats.limit}
-              onSent={(m) => {
-                toast(m);
-                setTab("invites");
-              }}
-            />
-          )}
-        </div>
+        <SettingsGroup title={`People · ${members.length}`} hint="The owner first, then by the day they joined">
+          <AnimatePresence initial={false}>
+            {members.map((m) => (
+              <MemberRow key={m.userId} m={m} workspaceName={workspaceName} toast={toast} />
+            ))}
+          </AnimatePresence>
+        </SettingsGroup>
+
+        {invites.length > 0 && (
+          <SettingsGroup title={`Invitations · ${invites.length}`} hint="Each link works once, for its address only, for 7 days">
+            <AnimatePresence initial={false}>
+              {invites.map((i) => (
+                <InviteRow key={i.id} i={i} toast={toast} />
+              ))}
+            </AnimatePresence>
+          </SettingsGroup>
+        )}
+
+        {roles}
       </div>
 
       <AnimatePresence>
@@ -191,7 +138,7 @@ export function TeamView({ workspaceName, members, invites, inviteRoles, seats, 
   );
 }
 
-function InviteComposer({ roles, members, pending, limit, onSent }: { roles: RoleOption[]; members: number; pending: number; limit: number | null; onSent: (m: string) => void }) {
+function InviteGroup({ roles, members, pending, limit, onSent }: { roles: RoleOption[]; members: number; pending: number; limit: number | null; onSent: (m: string) => void }) {
   const [role, setRole] = useState(roles.at(-1)!.value);
   const [state, action, busy] = useActionState<MemberActionState, FormData>(inviteMember, {});
   const form = useRef<HTMLFormElement>(null);
@@ -209,62 +156,51 @@ function InviteComposer({ roles, members, pending, limit, onSent }: { roles: Rol
   }, [state]);
 
   return (
-    <section className="card p-5">
-      <SectionTitle icon={<MailIcon />}>Invite people</SectionTitle>
-      <p className="mt-1 text-xs leading-relaxed text-muted">They get an email with a link that works for 7 days.</p>
+    <SettingsGroup title="Invite someone" footer={<SeatMeter members={members} pending={pending} limit={limit} />}>
       {full ? (
-        <div className="mt-4 rounded-xl border border-warning/35 bg-warning/10 px-3.5 py-3 text-sm">
-          <p className="font-medium">Every seat is taken</p>
-          <p className="mt-0.5 text-muted">Remove someone, or move to a plan with more seats.</p>
-          <Link href="/billing" className="btn btn-sm mt-3">
-            See plans
-          </Link>
-        </div>
+        <SettingsRow
+          icon={<RowTile><MailIcon width={16} height={16} /></RowTile>}
+          title="Every seat is taken"
+          hint="Remove someone, or move to a plan with more seats."
+          control={
+            <Link href="/billing" className="btn btn-sm">
+              See plans
+            </Link>
+          }
+        />
       ) : (
-        <form ref={form} action={action} className="mt-4 space-y-3">
-          <input type="hidden" name="role" value={role} />
-          <label className="relative block">
-            <span className="sr-only">Email address</span>
-            <svg
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
-              width="16"
-              height="16"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              aria-hidden
-            >
-              <rect x="2" y="3.5" width="12" height="9" rx="2" />
-              <path d="m2.8 4.5 5.2 4 5.2-4" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <input name="email" type="email" required maxLength={254} placeholder="name@company.com" autoComplete="off" className="field !pl-10" />
-          </label>
-          <div>
-            <Segmented label="Role" items={roles.map((r) => ({ key: r.value, label: r.label }))} value={role} onChange={setRole} />
-            <div className="mt-1.5 min-h-8 text-xs leading-snug">
-              <AnimatePresence mode="wait" initial={false}>
-                {state.error && !busy ? (
-                  <motion.p key="err" role="alert" initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="text-critical">
-                    {state.error}
-                  </motion.p>
-                ) : (
-                  <motion.p key={role} initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 3 }} transition={{ duration: 0.16 }} className="text-muted">
-                    {help}
-                  </motion.p>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
-          <motion.button type="submit" disabled={busy} whileTap={reduce ? undefined : { scale: 0.97 }} className="btn btn-primary w-full">
-            {busy ? "Sending…" : "Send invite"}
-          </motion.button>
-        </form>
+        <SettingsRow icon={<RowTile><MailIcon width={16} height={16} /></RowTile>} title="Invite by email" hint="They get an email with a link that works for 7 days.">
+          <RowBody>
+            <form ref={form} action={action} className="space-y-2.5">
+              <input type="hidden" name="role" value={role} />
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="min-w-[12rem] flex-1">
+                  <span className="sr-only">Email address</span>
+                  <input name="email" type="email" required maxLength={254} placeholder="name@company.com" autoComplete="off" className="field h-[34px] text-sm" />
+                </label>
+                <Segmented label="Role" items={roles.map((r) => ({ key: r.value, label: r.label }))} value={role} onChange={setRole} />
+                <motion.button type="submit" disabled={busy} whileTap={reduce ? undefined : { scale: 0.97 }} className="btn btn-primary btn-sm">
+                  {busy ? "Sending…" : "Send invite"}
+                </motion.button>
+              </div>
+              <div className="min-h-5 text-xs leading-snug">
+                <AnimatePresence mode="wait" initial={false}>
+                  {state.error && !busy ? (
+                    <motion.p key="err" role="alert" initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="text-critical">
+                      {state.error}
+                    </motion.p>
+                  ) : (
+                    <motion.p key={role} initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 3 }} transition={{ duration: 0.16 }} className="text-muted">
+                      {help}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+              </div>
+            </form>
+          </RowBody>
+        </SettingsRow>
       )}
-      <div className="mt-4 border-t border-line pt-3.5">
-        <SeatMeter members={members} pending={pending} limit={limit} />
-      </div>
-    </section>
+    </SettingsGroup>
   );
 }
 
@@ -276,30 +212,49 @@ const FADE = {
   exit: { opacity: 0, transition: { duration: 0.15 } },
 };
 
-/** One table row, an inline error under it when an action fails, and the "are you sure?" dialog. */
-function Row({ children, confirm, onCancel, busy, error }: { children: ReactNode; confirm: Confirm; onCancel: () => void; busy: boolean; error?: string }) {
+/** One person's row, an inline error under it when an action fails, and the "are you sure?" dialog. */
+function Row({
+  avatar,
+  title,
+  hint,
+  control,
+  confirm,
+  onCancel,
+  busy,
+  error,
+}: {
+  avatar: ReactNode;
+  title: ReactNode;
+  hint?: ReactNode;
+  control: ReactNode;
+  confirm: Confirm;
+  onCancel: () => void;
+  busy: boolean;
+  error?: string;
+}) {
   const reduce = useReducedMotion();
   const fade = reduce ? {} : FADE;
   return (
-    <>
-      <motion.tr {...fade} transition={ROW} className={busy ? "opacity-60" : ""}>
-        {children}
-      </motion.tr>
-      <AnimatePresence initial={false}>
-        {error && (
-          <motion.tr key="more" {...fade} transition={ROW}>
-            <td colSpan={4} className="!border-t-0 !pt-0">
-              <p role="alert" className="pt-1.5 text-xs text-critical">
-                {error}
-              </p>
-            </td>
-          </motion.tr>
-        )}
-      </AnimatePresence>
+    <motion.div {...fade} transition={ROW} className={busy ? "opacity-60" : ""}>
+      <SettingsRow icon={avatar} title={title} hint={error ? <span role="alert" className="text-critical">{error}</span> : hint} control={control} />
       <ConfirmDialog open={confirm !== null && !error} onClose={onCancel} title={confirm?.title ?? ""} subject={confirm?.subject} description={confirm?.text} icon={<PersonIcon />}>
         {() => <DialogActions onCancel={onCancel} onConfirm={confirm?.run} confirmLabel={confirm?.label ?? ""} busy={busy} />}
       </ConfirmDialog>
-    </>
+    </motion.div>
+  );
+}
+
+/** A role as a quiet chip, with a small crown for the owner. */
+function RoleChip({ role, label }: { role: string; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-line bg-[var(--surface-2)] px-2.5 py-1 text-xs text-muted">
+      {role === "owner" && (
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+          <path d="M2 5.5 5 8l3-4.5L11 8l3-2.5-1.2 7H3.2Z" />
+        </svg>
+      )}
+      {label}
+    </span>
   );
 }
 
@@ -355,40 +310,30 @@ function MemberRow({ m, workspaceName, toast }: { m: MemberRowData; workspaceNam
   }
 
   return (
-    <Row confirm={confirm} onCancel={() => setConfirm(null)} busy={pending} error={error}>
-      <td>
-        <div className="flex min-w-0 items-center gap-2.5">
-          <PersonAvatar label={who} seed={m.userId} size={30} />
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 font-medium">
-              <span className="truncate">{who}</span>
-              {m.self && <span className="rounded-full bg-accent/10 px-1.5 py-px text-[0.6875rem] font-semibold text-accent">You</span>}
-            </p>
-            {m.name && <p className="truncate text-xs text-muted">{m.email}</p>}
-          </div>
-        </div>
-      </td>
-      <td>
-        {m.roleOptions.length > 0 ? (
-          <RolePicker value={m.role} options={m.roleOptions} disabled={pending} label={`Role of ${who}`} onChange={(role) => run(changeRole, { userId: m.userId, role })} />
-        ) : (
-          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[0.8125rem] font-medium ${m.role === "owner" ? "bg-accent/10 text-accent" : "bg-surface-0 text-muted"}`}>
-            {m.role === "owner" && (
-              <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
-                <path d="M2 5.5 5 8l3-4.5L11 8l3-2.5-1.2 7H3.2Z" />
-              </svg>
-            )}
-            {m.roleLabel}
-          </span>
-        )}
-      </td>
-      <td className="whitespace-nowrap text-right text-muted">{m.joined}</td>
-      <td>
-        <div className="flex justify-end">
+    <Row
+      avatar={<PersonAvatar label={who} seed={m.userId} size={36} />}
+      title={
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate">{who}</span>
+          {m.self && <span className="rounded-full border border-line px-1.5 py-px text-[0.6875rem] text-muted">You</span>}
+        </span>
+      }
+      hint={<span className="block truncate">{m.name ? `${m.email} · Joined ${m.joined}` : `Joined ${m.joined}`}</span>}
+      control={
+        <>
+          {m.roleOptions.length > 0 ? (
+            <RolePicker value={m.role} options={m.roleOptions} disabled={pending} label={`Role of ${who}`} onChange={(role) => run(changeRole, { userId: m.userId, role })} />
+          ) : (
+            <RoleChip role={m.role} label={m.roleLabel} />
+          )}
           <ActionsMenu label={`More for ${who}`} actions={actions} />
-        </div>
-      </td>
-    </Row>
+        </>
+      }
+      confirm={confirm}
+      onCancel={() => setConfirm(null)}
+      busy={pending}
+      error={error}
+    />
   );
 }
 
@@ -442,27 +387,25 @@ function InviteRow({ i, toast }: { i: InviteRowData; toast: (s: string) => void 
       ]
     : [];
   return (
-    <Row confirm={confirm} onCancel={() => setConfirm(null)} busy={pending} error={error}>
-      <td>
-        <div className="flex min-w-0 items-center gap-2.5">
-          <PersonAvatar label={i.email} seed={i.email} size={30} pending />
-          <span className="truncate font-medium">{i.email}</span>
-        </div>
-      </td>
-      <td>
-        <span className="inline-flex rounded-full bg-surface-0 px-2.5 py-0.5 text-[0.8125rem] font-medium text-muted">{i.roleLabel}</span>
-      </td>
-      <td className={`whitespace-nowrap text-right ${expired ? "text-critical" : "text-muted"}`}>
-        <span className="inline-flex items-center gap-1.5">
+    <Row
+      avatar={<PersonAvatar label={i.email} seed={i.email} size={36} pending />}
+      title={<span className="block truncate">{i.email}</span>}
+      hint={
+        <span className={`inline-flex items-center gap-1.5 ${expired ? "text-critical" : ""}`}>
           <ExpiryRing left={i.left} />
           {i.expiry}
         </span>
-      </td>
-      <td>
-        <div className="flex justify-end">
+      }
+      control={
+        <>
+          <RoleChip role={i.role} label={i.roleLabel} />
           <ActionsMenu label={`More for ${i.email}`} actions={actions} />
-        </div>
-      </td>
-    </Row>
+        </>
+      }
+      confirm={confirm}
+      onCancel={() => setConfirm(null)}
+      busy={pending}
+      error={error}
+    />
   );
 }
