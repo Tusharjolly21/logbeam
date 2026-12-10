@@ -1,20 +1,64 @@
 "use client";
 
 import { ConfirmDelete } from "@/components/confirm-dialog";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
 import { CodeBlock } from "@/components/code-block";
 import { deleteSite, updateSite, type SiteFormState } from "../../../sites/actions";
 import { Select } from "@/components/select";
-import { PersonIcon, ShieldIcon } from "@/components/icons";
+import { GlobeIcon, PersonIcon, ShieldIcon } from "@/components/icons";
+import { browserTimeZone } from "@/lib/browser-time-zone";
+import { sameZone, zoneLongName, zoneOffsetLabel, zoneOptions, zonePlace, zoneSummary } from "@/lib/timezone-names";
 
-/** Zone names the browser knows, with UTC first. Falls back to UTC alone on older runtimes. */
-const TIME_ZONES: string[] = (() => {
+/** Zone ids this runtime knows. Falls back to UTC alone on older runtimes. */
+function knownZones(): string[] {
   try {
-    return ["UTC", ...Intl.supportedValuesOf("timeZone").filter((z) => z !== "UTC")];
+    return Intl.supportedValuesOf("timeZone");
   } catch {
     return ["UTC"];
   }
-})();
+}
+
+/**
+ * The time zone picker: a searchable list ("kolkata", "india", "new york") with each zone's name and offset, and
+ * a one-click "Use my time zone" when the viewer's own zone differs from the chosen one.
+ */
+function TimeZoneField({ defaultValue }: { defaultValue: string }) {
+  const [value, setValue] = useState(defaultValue);
+  // The viewer's zone is only known in the browser, after the first paint.
+  const [mine, setMine] = useState<string | null>(null);
+  useEffect(() => setMine(browserTimeZone()), []);
+  const options = useMemo(() => {
+    const list = zoneOptions(knownZones(), new Date(), mine ? [mine] : []);
+    // The saved zone always shows by its own id, even when this runtime lists it under an alias.
+    return list.some((o) => o.value === value) ? list : [...list, { value, label: zonePlace(value), hint: `${zoneLongName(value)} · ${zoneOffsetLabel(value)}` }];
+  }, [mine, value]);
+  const differs = mine !== null && !sameZone(mine, value);
+  return (
+    <div>
+      <span className="text-sm font-medium">Time zone</span>
+      <Select
+        name="timezone"
+        aria-label="Time zone"
+        required
+        value={value}
+        onChange={setValue}
+        options={options}
+        icon={<GlobeIcon />}
+        searchPlaceholder="Search a city or time zone"
+        className="mt-1.5 w-full"
+      />
+      <span className="mt-1.5 block text-xs text-muted">
+        {zoneSummary(value)}. Every day on the dashboard starts at midnight here: &quot;Today&quot;, charts, visitor counts, sessions, email reports and exports, and every time
+        shown in lists. Changing it recounts past days in the new zone.
+      </span>
+      {differs && mine && (
+        <button type="button" onClick={() => setValue(mine)} className="btn btn-sm mt-2">
+          Use my time zone, {zonePlace(mine)} ({zoneOffsetLabel(mine)})
+        </button>
+      )}
+    </div>
+  );
+}
 
 const input = "field mt-1.5";
 
@@ -72,18 +116,7 @@ export function SiteSettingsForm({
         <textarea name="allowedOrigins" rows={3} required defaultValue={v.allowedOrigins} className={`${input} font-mono text-xs`} />
         <span className="mt-1.5 block text-xs text-muted">One per line, like https://example.com. Events from other origins are rejected. Visits from your own machine (localhost, 127.0.0.1, 192.168.x.x) are quietly skipped and never warned about; add one here to count it.</span>
       </label>
-      <label className="block">
-        <span className="text-sm font-medium">Time zone</span>
-        <input name="timezone" list="timezones" required defaultValue={v.timezone} autoComplete="off" className={input} />
-        <datalist id="timezones">
-          {TIME_ZONES.map((z) => (
-            <option key={z} value={z} />
-          ))}
-        </datalist>
-        <span className="mt-1 block text-xs text-muted">
-          Every day on the dashboard starts at midnight in this zone: "Today", charts, visitor counts, sessions, email reports and exports. Times in visitor lists and journeys use it too. Changing it recounts past days in the new zone; in Private mode, visitor ids start rotating at its midnight from then on.
-        </span>
-      </label>
+      <TimeZoneField defaultValue={v.timezone} />
       {state.error && (
         <p role="alert" className="text-sm text-critical">
           {state.error}

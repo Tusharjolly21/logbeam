@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { ZoneFootnote } from "./zone-footnote";
 import { bucketLabel, bucketTitle, formatCount, formatRate } from "@/lib/format";
 import type { GoalPoint } from "@/lib/goals/detail";
 import type { Interval } from "@/lib/range";
@@ -30,6 +31,8 @@ export function GoalOverview({
   change,
   interval,
   timeZone,
+  zoneLabel,
+  settingsHref,
 }: {
   series: GoalPoint[];
   visitors: number;
@@ -39,6 +42,10 @@ export function GoalOverview({
   change: { visitors: number | null; conversions: number | null; rate: number | null };
   interval: Interval;
   timeZone: string;
+  /** The time zone in words, "India Standard Time (UTC+5:30)", for the line under the chart. */
+  zoneLabel?: string;
+  /** Where the time zone is changed, for people who may change it. */
+  settingsHref?: string;
 }) {
   const [metric, setMetric] = useState<Metric>("visitors");
   const totals = { visitors, conversions };
@@ -86,7 +93,7 @@ export function GoalOverview({
           title={(i) => bucketTitle(series[i]!.t, interval, timeZone)}
         />
       </div>
-      <p className="border-t border-line px-5 py-3 text-xs text-muted">Change compares with the previous period, up to the same point in time. Days and hours are in the site's time zone.</p>
+      <ZoneFootnote zone={zoneLabel ?? "the site's time zone"} settingsHref={settingsHref} />
     </section>
   );
 }

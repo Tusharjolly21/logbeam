@@ -3,8 +3,8 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { edgeIndex, matchIndex, stepIndex } from "@/lib/ui/listbox";
-import { CheckIcon, ChevronsIcon } from "./icons";
+import { edgeIndex, filterOptions, matchIndex, stepIndex } from "@/lib/ui/listbox";
+import { CheckIcon, ChevronsIcon, SearchIcon } from "./icons";
 
 export interface SelectOption {
   value: string;
@@ -34,6 +34,8 @@ interface SelectProps {
   /** A line icon inside the field, before the value. */
   icon?: ReactNode;
   className?: string;
+  /** A search field at the top of the list, for long lists (time zones). Its text is the placeholder. */
+  searchPlaceholder?: string;
 }
 
 const POP = { type: "spring", stiffness: 520, damping: 36, mass: 0.6 } as const;
@@ -43,7 +45,10 @@ const POP = { type: "spring", stiffness: 520, damping: 36, mass: 0.6 } as const;
  * list, with check marks, icons and hints. Keyboard: arrows and Home/End move, Enter or Space
  * picks, Escape closes, letters jump. With `name` it posts like a native select.
  */
-export function Select({ options, value, defaultValue, onChange, name, required, placeholder = "Choose…", id, size = "md", icon, className = "", ...aria }: SelectProps) {
+export function Select({ options, value, defaultValue, onChange, name, required, placeholder = "Choose…", id, size = "md", icon, className = "", searchPlaceholder, ...aria }: SelectProps) {
+  const searchable = searchPlaceholder !== undefined;
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
   const [inner, setInner] = useState(defaultValue ?? "");
   const current = value ?? inner;
   const [open, setOpen] = useState(false);
@@ -57,20 +62,23 @@ export function Select({ options, value, defaultValue, onChange, name, required,
   const reduce = useReducedMotion();
   const autoId = useId();
   const listId = `${autoId}-list`;
-  const selectedIndex = options.findIndex((o) => o.value === current);
-  const selected = options[selectedIndex];
+  const selected = options.find((o) => o.value === current);
+  // What the list shows: every option, or those matching the search.
+  const shown = searchable && query ? filterOptions(options, query) : options;
 
   const place = useCallback(() => {
     const r = trigger.current?.getBoundingClientRect();
     if (!r) return;
-    const want = Math.min(320, options.length * 38 + 12);
+    const want = Math.min(320, options.length * 38 + 12) + (searchable ? 48 : 0);
     const up = window.innerHeight - r.bottom < want + 12 && r.top > want + 12;
     setRect({ left: r.left, top: up ? r.top - 6 : r.bottom + 6, width: r.width, up });
-  }, [options.length]);
+  }, [options.length, searchable]);
 
   const openList = () => {
     place();
-    setActive(selectedIndex >= 0 && !options[selectedIndex]?.disabled ? selectedIndex : edgeIndex(options, "first"));
+    setQuery("");
+    const at = options.findIndex((o) => o.value === current);
+    setActive(at >= 0 && !options[at]?.disabled ? at : edgeIndex(options, "first"));
     setOpen(true);
   };
   const close = (focus = true) => {
@@ -78,7 +86,7 @@ export function Select({ options, value, defaultValue, onChange, name, required,
     if (focus) trigger.current?.focus();
   };
   const choose = (i: number) => {
-    const o = options[i];
+    const o = shown[i];
     if (!o || o.disabled) return;
     if (value === undefined) setInner(o.value);
     if (o.value !== current) onChange?.(o.value);
@@ -100,7 +108,7 @@ export function Select({ options, value, defaultValue, onChange, name, required,
     if (!open) return;
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (!trigger.current?.contains(t) && !list.current?.contains(t)) close(false);
+      if (!trigger.current?.contains(t) && !list.current?.contains(t) && !search.current?.contains(t)) close(false);
     };
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
@@ -109,6 +117,10 @@ export function Select({ options, value, defaultValue, onChange, name, required,
   useEffect(() => {
     if (open && active >= 0) list.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [open, active]);
+
+  useEffect(() => {
+    if (open && searchable) search.current?.focus();
+  }, [open, searchable]);
 
   function onKeyDown(e: React.KeyboardEvent) {
     const key = e.key;
@@ -120,15 +132,15 @@ export function Select({ options, value, defaultValue, onChange, name, required,
       return;
     }
     const moves: Record<string, () => number> = {
-      ArrowDown: () => stepIndex(options, active, 1),
-      ArrowUp: () => stepIndex(options, active, -1),
-      Home: () => edgeIndex(options, "first"),
-      End: () => edgeIndex(options, "last"),
+      ArrowDown: () => stepIndex(shown, active, 1),
+      ArrowUp: () => stepIndex(shown, active, -1),
+      // In the search field Home and End move the caret, as in any text field.
+      ...(searchable ? {} : { Home: () => edgeIndex(shown, "first"), End: () => edgeIndex(shown, "last") }),
     };
     if (moves[key]) {
       e.preventDefault();
       setActive(moves[key]());
-    } else if (key === "Enter" || key === " ") {
+    } else if (key === "Enter" || (key === " " && !searchable)) {
       e.preventDefault();
       choose(active);
     } else if (key === "Escape") {
@@ -136,7 +148,7 @@ export function Select({ options, value, defaultValue, onChange, name, required,
       close();
     } else if (key === "Tab") {
       setOpen(false);
-    } else if (key.length === 1 && /\S/.test(key)) {
+    } else if (!searchable && key.length === 1 && /\S/.test(key)) {
       const now = Date.now();
       typed.current = { text: now - typed.current.at > 700 ? key : typed.current.text + key, at: now };
       const at = matchIndex(options, typed.current.text, active);
@@ -184,20 +196,41 @@ export function Select({ options, value, defaultValue, onChange, name, required,
         createPortal(
           <AnimatePresence>
             {open && rect && (
-              <motion.ul
-                ref={list}
-                id={listId}
-                role="listbox"
-                aria-label={aria["aria-label"]}
-                tabIndex={-1}
+              <motion.div
                 initial={reduce ? false : { opacity: 0, y: rect.up ? 4 : -4, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={reduce ? { opacity: 0 } : { opacity: 0, y: rect.up ? 4 : -4, scale: 0.98, transition: { duration: 0.12 } }}
                 transition={POP}
                 style={{ position: "fixed", left: rect.left, top: rect.top, minWidth: Math.max(rect.width, 180), transformOrigin: rect.up ? "bottom" : "top", translate: rect.up ? "0 -100%" : undefined }}
-                className="card z-[60] max-h-80 overflow-auto p-1 !shadow-[var(--shadow-pop)]"
+                className="card z-[60] flex max-h-80 flex-col overflow-hidden !shadow-[var(--shadow-pop)]"
               >
-                {options.map((o, i) => (
+                {searchable && (
+                  <label className="flex shrink-0 items-center gap-2 border-b border-line px-3">
+                    <SearchIcon width={15} height={15} className="shrink-0 text-muted" aria-hidden />
+                    <input
+                      ref={search}
+                      type="text"
+                      role="searchbox"
+                      value={query}
+                      placeholder={searchPlaceholder}
+                      aria-label={searchPlaceholder}
+                      aria-controls={listId}
+                      aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+                      onChange={(e) => {
+                        const q = e.currentTarget.value;
+                        setQuery(q);
+                        setActive(edgeIndex(q ? filterOptions(options, q) : options, "first"));
+                      }}
+                      onKeyDown={onKeyDown}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+                    />
+                  </label>
+                )}
+              <ul ref={list} id={listId} role="listbox" aria-label={aria["aria-label"]} tabIndex={-1} className="min-h-0 flex-1 overflow-auto p-1">
+                {searchable && shown.length === 0 && <li className="px-2.5 py-2 text-sm text-muted">Nothing matches “{query}”.</li>}
+                {shown.map((o, i) => (
                   <li
                     key={o.value}
                     id={`${listId}-${i}`}
@@ -217,7 +250,8 @@ export function Select({ options, value, defaultValue, onChange, name, required,
                     <CheckIcon width={14} height={14} className={`shrink-0 ${o.value === current ? "text-ink" : "invisible"}`} />
                   </li>
                 ))}
-              </motion.ul>
+              </ul>
+              </motion.div>
             )}
           </AnimatePresence>,
           document.body,
