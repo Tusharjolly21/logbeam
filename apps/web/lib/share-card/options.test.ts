@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseShareOptions, shareFileName, shareImageHref } from "./options";
+import { isStatsCard, parseShareOptions, SHARE_CARDS, shareFileName, shareImageHref } from "./options";
 
 describe("parseShareOptions", () => {
   it("needs a card it knows", () => {
@@ -16,8 +16,8 @@ describe("parseShareOptions", () => {
     expect(parseShareOptions({ card: "countries", tab: "browser" })?.dimension).toBe("country");
   });
 
-  it("gives the overview chart no tab", () => {
-    expect(parseShareOptions({ card: "overview", tab: "city" })?.dimension).toBeNull();
+  it("gives the overview chart and the report pages no tab", () => {
+    for (const card of ["overview", "realtime", "revenue"]) expect(parseShareOptions({ card, tab: "city" })?.dimension).toBeNull();
   });
 
   it("reads tall and hidden numbers, and nothing else as either", () => {
@@ -49,5 +49,11 @@ describe("shareFileName", () => {
   it("is a tidy slug of the site, card and range", () => {
     expect(shareFileName("nexus-ui.com", "Locations", "Last 30 days")).toBe("nexus-ui-com-locations-last-30-days.png");
     expect(shareFileName("a.io", "Sources", "Dec 1 – Dec 5")).toBe("a-io-sources-dec-1-dec-5.png");
+  });
+});
+
+describe("isStatsCard", () => {
+  it("tells the dashboard's cards from the report pages", () => {
+    expect(SHARE_CARDS.filter(isStatsCard)).toEqual(["overview", "pages", "sources", "devices", "countries"]);
   });
 });

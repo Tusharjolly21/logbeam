@@ -10,7 +10,7 @@ export interface ShareCardProps {
   siteId: string;
   domain: string;
   card: ShareCardId;
-  /** The card's open tab; null for the overview chart. */
+  /** The card's open tab; null for the overview chart and the report pages. */
   dimension: Dimension | null;
   /** The card's name, for the sheet's title and the file name: "Locations". */
   title: string;
@@ -19,14 +19,24 @@ export interface ShareCardProps {
   range: { range?: string; from?: string; to?: string };
 }
 
-/** The quiet share icon at the top right of a dashboard card. It opens the share sheet for that card. */
-export function ShareCardButton(props: ShareCardProps) {
+/**
+ * Opens the share sheet for a card. On a dashboard card it is the quiet icon at the card's top right; in a report
+ * page's header (realtime, revenue) it is a "Share" button beside the page's other controls.
+ */
+export function ShareCardButton({ variant = "icon", ...props }: ShareCardProps & { variant?: "icon" | "button" }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="icon-btn" aria-label={`Share ${props.title} as an image`} title="Share as an image" aria-haspopup="dialog">
-        <ShareIcon />
-      </button>
+      {variant === "icon" ? (
+        <button type="button" onClick={() => setOpen(true)} className="icon-btn" aria-label={`Share ${props.title} as an image`} title="Share as an image" aria-haspopup="dialog">
+          <ShareIcon />
+        </button>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className="btn h-9 gap-2 !px-3" title={`Share ${props.title} as an image`} aria-haspopup="dialog">
+          <ShareIcon className="text-muted" />
+          Share
+        </button>
+      )}
       <ShareSheet {...props} open={open} onClose={() => setOpen(false)} />
     </>
   );

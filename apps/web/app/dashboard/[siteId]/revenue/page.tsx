@@ -9,10 +9,12 @@ import { RangeMenu } from "@/components/range-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import { RevenueSummaryCard } from "@/components/revenue-summary";
 import { Segmented } from "@/components/segmented";
+import { ShareCardButton } from "@/components/share/share-card-button";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import { PAGE_SIZE, parseLimit } from "@/lib/dashboard/limit";
 import { resolveRange } from "@/lib/range";
+import { rangeLabel } from "@/lib/range-label";
 import { decodeRow, encodeRow, ROW_PARAM } from "@/lib/revenue/drilldown";
 import { loadRevenue, type RevenueReport } from "@/lib/revenue/load";
 import { isAttributionBy, type AttributionBy } from "@/lib/revenue/types";
@@ -70,6 +72,9 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
         title="Revenue"
         actions={
           <>
+            {report && !noRevenue && (
+              <ShareCardButton variant="button" siteId={site.id} domain={site.domain} card="revenue" dimension={null} title="Revenue" rangeLabel={rangeLabel(range)} range={{ range: query.range, from: query.from, to: query.to }} />
+            )}
             <Link href={hrefWith(`${basePath}/buyers`, { range: query.range, from: query.from, to: query.to }, {})} className="btn h-9 gap-2 !px-3">
               <BagIcon className="text-muted" />
               What makes people buy

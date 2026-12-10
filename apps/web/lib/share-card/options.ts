@@ -1,12 +1,18 @@
 import { PANELS, type Panel } from "../dashboard/panels";
 import type { Dimension } from "../stats/dimensions";
 
+/** The cards drawn from the visits of a period: the overview chart and each breakdown panel of the dashboard. */
+export const STATS_CARDS = ["overview", "pages", "sources", "devices", "countries"] as const;
+export type StatsCardId = (typeof STATS_CARDS)[number];
+
 /**
- * The dashboard cards that can be shared as an image: the overview chart and each breakdown panel. Each is the
- * card's own id, so the share button and the image route agree on what "sources" means.
+ * Everything that can be shared as an image: the dashboard's cards, then whole report pages (who is on the site right
+ * now, what it earned). Each is the card's own id, so the share button and the image route agree on what it means.
  */
-export const SHARE_CARDS = ["overview", "pages", "sources", "devices", "countries"] as const;
+export const SHARE_CARDS = [...STATS_CARDS, "realtime", "revenue"] as const;
 export type ShareCardId = (typeof SHARE_CARDS)[number];
+
+export const isStatsCard = (card: ShareCardId): card is StatsCardId => (STATS_CARDS as readonly string[]).includes(card);
 
 /**
  * The image sizes on offer. Wide is the link-preview shape X and LinkedIn show in full; tall is 4:5, the tallest
@@ -20,12 +26,15 @@ export type ShareSize = keyof typeof SHARE_SIZES;
 
 export interface ShareOptions {
   card: ShareCardId;
-  /** The tab of a breakdown card ("country", "city"...); null for the overview chart. */
+  /** The tab of a breakdown card ("country", "city"...); null for every other card. */
   dimension: Dimension | null;
   size: ShareSize;
   /** Leave out visitor counts and show shares only, for people who would rather not say how big they are. */
   hideNumbers: boolean;
 }
+
+/** The options of a dashboard card, drawn from the visits of a period. */
+export type StatsShareOptions = ShareOptions & { card: StatsCardId };
 
 /** Response header of the image carrying its headline, URI-encoded (headers are ASCII), for the text of a post. */
 export const HEADLINE_HEADER = "x-share-headline";
