@@ -213,6 +213,11 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
       [{ dimension: "prop", property: "location", op: "is_not", value: "hero" }],
       [{ dimension: "prop", property: "plan", op: "contains", value: "TE" }, { dimension: "country", op: "is_not", value: await top("country") }],
       [{ dimension: "prop", property: "method", op: "not_contains", value: "mail" }, { dimension: "page", op: "contains", value: "sign" }],
+      // New or returning, alone and with other filters (the demo has visitors who come back, see returningVisitor in demo.ts).
+      [{ dimension: "visitor", value: "returning" }],
+      [{ dimension: "visitor", op: "is_not", value: "returning" }],
+      [{ dimension: "visitor", value: "new" }, { dimension: "page", value: await top("page") }],
+      [{ dimension: "visitor", value: "returning" }, { dimension: "source", value: "" }, { dimension: "prop", property: "plan", op: "is_not", value: "pro" }],
     ];
     for (const filters of sets) {
       const label = JSON.stringify(filters);
@@ -224,6 +229,28 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
       for (const d of DIMENSIONS) expect(await ch.breakdown(SITE, range, d, 50, filters), `${label} ${d}`).toEqual(await memory.breakdown(SITE, range, d, 50, filters));
     }
    }, 120_000);
+
+  it.each(ranges.map((r) => [r.preset, r] as const))("new and returning visits over %s", async (_name, range) => {
+    const split = await memory.returningSplit(SITE, range);
+    expect(await ch.returningSplit(SITE, range)).toEqual(split);
+    expect(split.new + split.returning + split.unknown).toBe((await memory.summary(SITE, range)).visitors);
+    const filters: Filter[] = [{ dimension: "device", value: "desktop" }];
+    expect(await ch.returningSplit(SITE, range, filters)).toEqual(await memory.returningSplit(SITE, range, filters));
+  });
+
+  it("has returning visitors to compare", async () => {
+    const split = await memory.returningSplit(SITE, resolveRange({ range: "30d" }, now));
+    expect(split.returning).toBeGreaterThan(0);
+    expect(split.new).toBeGreaterThan(0);
+  });
+
+  it.each(["UTC", "America/Los_Angeles", "Asia/Kolkata"])("weekly retention in %s", async (zone) => {
+    for (const weeks of [1, 4, 12]) {
+      const cohorts = await memory.weeklyRetention(SITE, weeks, now, zone);
+      expect(await ch.weeklyRetention(SITE, weeks, now, zone), `${weeks} weeks`).toEqual(cohorts);
+    }
+    expect((await memory.weeklyRetention(SITE, 12, now, zone)).some((c) => c.returned.some((r) => r > 0))).toBe(true);
+  });
 
   it.each(ranges.map((r) => [r.preset, r] as const))("revenue over %s", async (_name, range) => {
     const summary = await memory.revenueSummary(SITE, range);

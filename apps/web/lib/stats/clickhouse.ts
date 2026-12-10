@@ -6,7 +6,8 @@ import { AI_HOSTS } from "./ai-sources";
 import { channelSql } from "./channels";
 import { CITY_SQL, REGION_SQL } from "./places";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
-import { isNegated, narrowsViews, PROP, type Filter } from "./filters";
+import { isDimensionFilter, isNegated, narrowsViews, PROP, VISITOR, type Filter } from "./filters";
+import { buildCohorts, EMPTY_SPLIT, retentionWindow, type Cohort, type ReturningSplit, type ReturningStats, type VisitKind } from "./returning";
 import { reachedPerStep } from "./funnel";
 import { fillEventSeries, fillGoalSeries, fillSeries, fillVitalsSeries } from "./series";
 import { DEEP_SCROLL, type ScrollReport, type ScrollStats } from "./scroll";
@@ -164,9 +165,15 @@ function filterPredicate(expr: string, f: Filter, i: number): string {
   }
 }
 
+/**
+ * Whether an id is Private mode's daily one (32 lowercase hex characters, see returning.ts). Written without a `{32}`
+ * so the query text never holds braces that look like a parameter.
+ */
+const dailyId = (col: string) => `(length(${col}) = 32 AND match(${col}, '^[0-9a-f]+$'))`;
+
 /** Condition a visit (visitor-day) must meet for dimension filter number `i`, as a HAVING clause over its page views. */
 function visitCondition(f: Filter, i: number): string {
-  if (f.dimension === PROP) throw new Error("property filters are checked over all events of a visit");
+  if (!isDimensionFilter(f)) throw new Error("property and visitor filters are checked over whole visits");
   const expr = COLUMN[f.dimension];
   switch (ATTRIBUTION[f.dimension]) {
     case "entry":
@@ -189,7 +196,7 @@ function propVisitCondition(f: Filter, i: number): string {
   return `countIf(${filterPredicate(value, positive, i)}) ${isNegated(f.op) ? "= 0" : "> 0"}`;
 }
 
-export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats {
+export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats, ReturningStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -201,14 +208,74 @@ export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats
   /** `AND ...` that keeps rows of the visits the filters pick (see filters.ts). Empty without filters. */
   private inVisits(filters: readonly Filter[]): string {
     const numbered = filters.map((f, i) => ({ f, i }));
-    const dims = numbered.filter(({ f }) => f.dimension !== PROP);
+    const dims = numbered.filter(({ f }) => isDimensionFilter(f));
     const props = numbered.filter(({ f }) => f.dimension === PROP);
+    const kinds = numbered.filter(({ f }) => f.dimension === VISITOR);
     const visits = (where: string, having: string[]) => ` AND (toDate(ts, {tz:String}), visitor_id) IN (
          SELECT toDate(ts, {tz:String}) AS d, visitor_id FROM ${this.table} WHERE ${where}
          GROUP BY d, visitor_id HAVING ${having.join(" AND ")})`;
     return (
       (dims.length ? visits(WHERE, dims.map(({ f, i }) => visitCondition(f, i))) : "") +
-      (props.length ? visits(`${IN_RANGE} AND type IN ('pageview', 'event')`, props.map(({ f, i }) => propVisitCondition(f, i))) : "")
+      (props.length ? visits(`${IN_RANGE} AND type IN ('pageview', 'event')`, props.map(({ f, i }) => propVisitCondition(f, i))) : "") +
+      (kinds.length
+        ? ` AND (toDate(ts, {tz:String}), visitor_id) IN (
+         SELECT d, visitor_id FROM (${this.visitKinds(WHERE)}) WHERE ${kinds.map(({ f, i }) => filterPredicate("kind", f, i)).join(" AND ")})`
+        : "")
+    );
+  }
+
+  /**
+   * Every visit (visitor-day) of the page views `where` picks, with its kind (see returning.ts) and its page views.
+   * A visitor's first day is their earliest page view before the range ends, at any time before it.
+   * Mirrors visitKinds in memory.ts.
+   */
+  private visitKinds(where: string): string {
+    return `SELECT v.d AS d, v.visitor_id AS visitor_id, v.pv AS pv,
+              if(${dailyId("v.visitor_id")}, 'unknown', if(fs.first_day < v.d, 'returning', 'new')) AS kind
+       FROM (
+         SELECT toDate(ts, {tz:String}) AS d, visitor_id, uniqExact(event_id) AS pv
+         FROM ${this.table} WHERE ${where} GROUP BY d, visitor_id
+       ) AS v
+       INNER JOIN (
+         SELECT visitor_id, toDate(min(ts), {tz:String}) AS first_day FROM ${this.table}
+         WHERE site_id = {site:String} AND type = 'pageview' AND ts < {end:DateTime64(3, 'UTC')}
+           AND visitor_id IN (SELECT visitor_id FROM ${this.table} WHERE ${WHERE})
+         GROUP BY visitor_id
+       ) AS fs ON v.visitor_id = fs.visitor_id`;
+  }
+
+  async returningSplit(siteId: string, range: DateRange, filters: readonly Filter[] = []): Promise<ReturningSplit> {
+    const rows = await this.rows<{ kind: VisitKind; visits: string }>(
+      `SELECT kind, count() AS visits FROM (${this.visitKinds(`${WHERE}${this.inVisits(filters)}`)}) GROUP BY kind`,
+      params(siteId, range, filterValues(filters)),
+    );
+    const out: ReturningSplit = { ...EMPTY_SPLIT };
+    for (const r of rows) out[r.kind] = Number(r.visits);
+    return out;
+  }
+
+  async weeklyRetention(siteId: string, weeks: number, now: Date, timeZone: string): Promise<Cohort[]> {
+    const window = retentionWindow(now, timeZone, weeks);
+    // Each remembered visitor active in the window, by week, joined with the week of their first page view ever.
+    const rows = await this.rows<{ first_week: string; week: string; visitors: string }>(
+      `SELECT toString(fs.first_week) AS first_week, toString(a.week) AS week, uniqExact(a.visitor_id) AS visitors
+       FROM (
+         SELECT DISTINCT visitor_id, toMonday(toDate(ts, {tz:String})) AS week FROM ${this.table}
+         WHERE ${WHERE} AND NOT ${dailyId("visitor_id")}
+       ) AS a
+       INNER JOIN (
+         SELECT visitor_id, toMonday(toDate(min(ts), {tz:String})) AS first_week FROM ${this.table}
+         WHERE site_id = {site:String} AND type = 'pageview' AND ts < {end:DateTime64(3, 'UTC')}
+           AND visitor_id IN (SELECT visitor_id FROM ${this.table} WHERE ${WHERE} AND NOT ${dailyId("visitor_id")})
+         GROUP BY visitor_id
+       ) AS fs ON a.visitor_id = fs.visitor_id
+       WHERE fs.first_week >= toDate({first:String})
+       GROUP BY first_week, week`,
+      { site: siteId, start: ts(window.start), end: ts(now), tz: timeZone, first: window.weeks[0] },
+    );
+    return buildCohorts(
+      window.weeks,
+      rows.map((r) => ({ firstWeek: r.first_week, week: r.week, visitors: Number(r.visitors) })),
     );
   }
 
@@ -217,7 +284,7 @@ export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats
     return (
       this.inVisits(filters) +
       filters
-        .map((f, i) => (narrowsViews(f) && f.dimension !== PROP ? ` AND ${filterPredicate(COLUMN[f.dimension], f, i)}` : ""))
+        .map((f, i) => (isDimensionFilter(f) && narrowsViews(f) ? ` AND ${filterPredicate(COLUMN[f.dimension], f, i)}` : ""))
         .join("")
     );
   }

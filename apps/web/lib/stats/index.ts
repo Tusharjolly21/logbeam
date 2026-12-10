@@ -13,6 +13,7 @@ import type { AnalyticsStore, EngagementStats, Overview, Row, StatsSource } from
 
 export { DIMENSIONS, isDimension, type Dimension } from "./dimensions";
 export { filterFor, filterKey, filterParam, filterPatch, filterValueParam, parseFilters, type Filter, type FilterDimension, type FilterOp } from "./filters";
+export type { ReturningSplit, Cohort } from "./returning";
 export type { ActivityStats, AnalyticsStore, EngagementStats, EventRow, EventStats, FunnelStats, GoalDetail, GoalResult, GoalStats, Overview, Point, Row, StatsSource, Summary, VisitorStats } from "./types";
 
 let source: AnalyticsStore | null = null;

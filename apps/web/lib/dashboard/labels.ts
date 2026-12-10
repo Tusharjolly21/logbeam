@@ -1,7 +1,8 @@
 import { CHANNEL_LABELS, isChannel } from "../stats/channels";
 import { parsePlace, placeName } from "../stats/places";
 import type { Dimension } from "../stats/dimensions";
-import { isContains, PROP, type Filter, type FilterDimension, type FilterOp } from "../stats/filters";
+import { isContains, PROP, VISITOR, type Filter, type FilterDimension, type FilterOp } from "../stats/filters";
+import type { VisitorKind } from "../stats/returning";
 
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 
@@ -67,6 +68,9 @@ export const FILTER_NAMES: Record<FilterDimension, string> = {
   city: "City",
 };
 
+/** How a visitor kind reads in a filter chip: "Visitor is returning". */
+export const VISITOR_KIND_LABELS: Record<VisitorKind, string> = { new: "new", returning: "returning" };
+
 /** How each operator reads between the dimension and the value. */
 export const FILTER_OP_LABELS: Record<FilterOp, string> = { is: "is", is_not: "is not", contains: "contains", not_contains: "does not contain" };
 
@@ -77,6 +81,7 @@ export const FILTER_OP_LABELS: Record<FilterOp, string> = { is: "is", is_not: "i
 export function filterText(f: Filter): { name: string; op: string; value: string } {
   const op = FILTER_OP_LABELS[f.op ?? "is"];
   if (f.dimension === PROP) return { name: f.property ?? "", op, value: isContains(f.op) ? `“${f.value}”` : f.value === "" ? "(not set)" : f.value };
+  if (f.dimension === VISITOR) return { name: "Visitor", op, value: VISITOR_KIND_LABELS[f.value as keyof typeof VISITOR_KIND_LABELS] ?? f.value };
   if (isContains(f.op)) return { name: FILTER_NAMES[f.dimension], op, value: `“${f.value}”` };
   const empty = f.dimension === "source" ? "Direct / none" : f.dimension.startsWith("utm_") ? "(none)" : "(unknown)";
   return { name: FILTER_NAMES[f.dimension], op, value: dimensionLabel(f.dimension, f.value) ?? empty };

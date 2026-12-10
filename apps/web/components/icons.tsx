@@ -64,6 +64,21 @@ export const PeopleIcon = icon(
     <path d="M10.2 3.3a2.4 2.4 0 0 1 0 4.5M12 9.9c1.2.5 2 1.7 2.2 3.6" />
   </>,
 );
+/** A visitor who has been here before: an arrow that loops back. */
+export const ReturnIcon = icon(
+  <>
+    <path d="M3.2 6.2h6.6a3.1 3.1 0 0 1 0 6.2H6.4" />
+    <path d="M5.8 3.6 3.2 6.2l2.6 2.6" />
+  </>,
+);
+/** A first-time visitor: a person with a small plus. */
+export const NewPersonIcon = icon(
+  <>
+    <circle cx="6.4" cy="5.6" r="2.5" />
+    <path d="M1.9 13.8c.4-2.5 2.2-3.9 4.5-3.9s4.1 1.4 4.5 3.9" />
+    <path d="M12.6 3.4v4.2M10.5 5.5h4.2" />
+  </>,
+);
 export const SunIcon = icon(
   <>
     <circle cx="8" cy="8" r="2.8" />
