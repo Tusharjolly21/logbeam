@@ -17,6 +17,8 @@ export interface ShareCardProps {
   /** The page's date range ("Last 30 days") and its URL parameters, so the picture shows the same period. */
   rangeLabel: string;
   range: { range?: string; from?: string; to?: string };
+  /** Which one a report page shows: the funnel's id, or the weeks of the returning grid. */
+  subject?: string | null;
 }
 
 /**

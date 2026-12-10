@@ -8,7 +8,7 @@ const row = (key: string, visitors: number): Row => ({ key, visitors, pageviews:
 
 function input(options: Partial<StatsShareOptions> & Pick<StatsShareOptions, "card">, rows: Row[], extra: Partial<ShotInput> = {}): ShotInput {
   return {
-    options: { dimension: null, size: "wide", hideNumbers: false, ...options },
+    options: { dimension: null, size: "wide", hideNumbers: false, subject: null, ...options },
     site,
     rangeLabel: "Last 30 days",
     summary: { visitors: rows.reduce((s, r) => s + r.visitors, 0), pageviews: 5000 },
