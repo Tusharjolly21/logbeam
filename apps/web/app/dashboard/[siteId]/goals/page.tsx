@@ -1,9 +1,8 @@
 import { Card, ErrorPanel } from "@/components/card";
+import { GoalsEmpty } from "@/components/goals-empty";
+import { readLastSeen } from "@/lib/install-status";
 import { GoalForm } from "@/components/goal-form";
-import { FlagIcon, PlusIcon, TargetIcon } from "@/components/icons";
-import { CodeBlock } from "@/components/code-block";
-import { SetupSteps } from "@/components/install/setup-steps";
-import { TRACK_CALL } from "@/lib/install/feature-prompts";
+import { PlusIcon, TargetIcon } from "@/components/icons";
 import { eventsSetup } from "@/lib/install/setup-props";
 import { GoalsTable } from "@/components/goals-table";
 import { RangeMenu } from "@/components/range-menu";
@@ -39,6 +38,10 @@ export default async function GoalsPage({ params, searchParams }: { params: Prom
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load goals. Check the server logs.";
   }
 
+  // No goals yet: what to say depends on who is looking and whether the site already sends custom events.
+  const noGoals = report !== null && report.rows.length === 0;
+  const sendsEvents = noGoals && canEdit ? (await readLastSeen(site.id, "custom_events")) instanceof Date : false;
+
   return (
     <>
       <PageHeader title="Goals" actions={<RangeMenu range={range} basePath={basePath} params={query} />}>
@@ -61,23 +64,7 @@ export default async function GoalsPage({ params, searchParams }: { params: Prom
               siteId={site.id}
               canEdit={canEdit}
               detailHref={(goalId) => hrefWith(`/dashboard/${site.id}/goals/${goalId}`, { range: query.range, from: query.from, to: query.to }, {})}
-              empty={
-                <SetupSteps
-                  icon={<FlagIcon />}
-                  title="No goals yet"
-                  prompt={eventsSetup(site).prompt}
-                  moreHref={eventsSetup(site).everythingHref}
-                  promptHint="It finds your key actions, like sign-ups and checkouts, and tracks each one."
-                  byHand={
-                    <>
-                      <CodeBlock label="Where the action succeeds" text={TRACK_CALL} />
-                      <p className="text-xs leading-relaxed text-muted">Then add the event&apos;s name as a goal above.</p>
-                    </>
-                  }
-                >
-                  A goal counts the visitors who do something that matters, like signing up or buying. Pick a page above, or let your coding agent track the actions you care about.
-                </SetupSteps>
-              }
+              empty={<GoalsEmpty canEdit={canEdit} sendsEvents={sendsEvents} prompt={eventsSetup(site).prompt} moreHref={eventsSetup(site).everythingHref} />}
             />
           </Card>
         )}
