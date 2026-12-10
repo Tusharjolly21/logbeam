@@ -8,6 +8,7 @@ import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isNegated, matchesFilter, narrowsViews, PROP, type Filter } from "./filters";
 import { fillEventSeries, fillGoalSeries, fillSeries, fillVitalsSeries } from "./series";
 import { scrollReport, type ScrollReport, type ScrollStats } from "./scroll";
+import { MAX_PROBLEM_GROUPS, problemKey, type ProblemGroup, type ProblemStats } from "./problems";
 import { score, p75, VITAL_METRICS, type VitalMetric, type VitalScore, type VitalsDimension, type VitalsPoint, type VitalsRow, type VitalsStats } from "./vitals";
 import { collapseRepeats, nextSteps, topPaths, type NextSteps, type PathAnchor, type PathStats, type TopPath } from "./paths";
 import { pathPatternToRegex } from "../goals/pattern";
@@ -95,7 +96,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per day (in the range's time zone) summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats {
+export class MemoryStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats, ProblemStats {
   constructor(private readonly events: StoredEvent[]) {}
 
   private select(siteId: string, range: Pick<DateRange, "start" | "end">, type = "pageview"): StoredEvent[] {
@@ -379,6 +380,28 @@ export class MemoryStats implements StatsSource, AiReferralStats, EventStats, Go
       .map((ev) => ({ path: ev.path, depth: Number(parseProps(ev.props).depth) }))
       .filter((p) => Number.isInteger(p.depth));
     return scrollReport(pages, limit);
+  }
+
+  async problemGroups(siteId: string, range: DateRange): Promise<ProblemGroup[]> {
+    const seen = new Set<string>();
+    const groups = new Map<string, ProblemGroup & { who: Set<string> }>();
+    for (const ev of this.select(siteId, range, "problem")) {
+      if (seen.has(ev.event_id)) continue;
+      seen.add(ev.event_id);
+      const { key, detail, clicks } = problemKey(ev.name, parseProps(ev.props));
+      const id = [ev.name, ev.path, key, detail].join("\u0000");
+      const g = groups.get(id) ?? { name: ev.name, path: ev.path, key, detail, count: 0, visitors: 0, clicks: 0, last: "", who: new Set<string>() };
+      g.count += 1;
+      g.clicks += clicks;
+      g.who.add(ev.visitor_id);
+      const last = new Date(ev.ts).toISOString().replace(/\.\d{3}Z$/, "Z");
+      if (last > g.last) g.last = last;
+      groups.set(id, g);
+    }
+    return [...groups.values()]
+      .map(({ who, ...g }) => ({ ...g, visitors: who.size }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, MAX_PROBLEM_GROUPS);
   }
 
   /** Vitals events in range, each once, with their metrics parsed. */

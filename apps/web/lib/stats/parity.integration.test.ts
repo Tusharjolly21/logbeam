@@ -7,6 +7,7 @@ import { demoEvents } from "./demo";
 import { DIMENSIONS } from "./dimensions";
 import type { Filter } from "./filters";
 import { MemoryStats, type StoredEvent } from "./memory";
+import { problemsReport } from "./problems";
 import { VISITOR_SORTS } from "./visitor-sort";
 import { ATTRIBUTION_BYS } from "../revenue/types";
 
@@ -109,6 +110,7 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
       const goals = [{ kind: "event" as const, match: "signup" }, { kind: "page" as const, match: "/docs/**" }];
       expect(await ch.goalConversions(SITE, range, goals)).toEqual(await memory.goalConversions(SITE, range, goals));
       expect(await ch.scrollDepth(SITE, range, 20)).toEqual(await memory.scrollDepth(SITE, range, 20));
+      expect(problemsReport(await ch.problemGroups(SITE, range), 20)).toEqual(problemsReport(await memory.problemGroups(SITE, range), 20));
       expect(await ch.vitalsSummary(SITE, range)).toEqual(await memory.vitalsSummary(SITE, range));
       for (const metric of ["lcp", "cls", "inp"] as const) {
         expect(await ch.vitalsSeries(SITE, range, metric, now), metric).toEqual(await memory.vitalsSeries(SITE, range, metric, now));
