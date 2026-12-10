@@ -3,7 +3,10 @@ import { countryFlag, countryName } from "@/lib/dashboard/labels";
 import { formatCount, formatDateTime, formatGap, formatSpan, formatTime } from "@/lib/format";
 import type { Journey, JourneyStep, JourneyVisit } from "@/lib/journeys/types";
 import { gapBetween, longestStay, sinceFirstVisit, stayRatio } from "@/lib/journeys/view";
+import { pageUrl } from "@/lib/dashboard/page-url";
+import { pageLabel } from "@/lib/journeys/page-label";
 import { IconTile } from "./icon-tile";
+import { PageOpenLink } from "./page-open-link";
 import { CalendarIcon, ClockIcon, CodeIcon, CoinIcon, CursorIcon, EnterIcon, GlobeIcon, MonitorIcon, PinIcon, TargetIcon } from "./icons";
 import { WorldMap } from "./world-map";
 import { SourceMark } from "./source-mark";
@@ -41,7 +44,7 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
 }
 
 /** Where the visitor came from, what they use, what they bought and which goals they reached. */
-function Facts({ journey, timeZone }: { journey: Journey; timeZone: string }) {
+function Facts({ journey, timeZone, siteDomain }: { journey: Journey; timeZone: string; siteDomain?: string }) {
   const bought = journey.purchase;
   const flag = countryFlag(journey.country);
   const system = journey.browser || journey.os;
@@ -54,7 +57,10 @@ function Facts({ journey, timeZone }: { journey: Journey; timeZone: string }) {
         </span>
       </Fact>
       <Fact icon={<EnterIcon />} label="Landed on">
-        {journey.landedOn || "No page view"}
+        <span className="group inline-flex max-w-full items-center gap-1">
+          <span className="min-w-0 break-all">{journey.landedOn || "No page view"}</span>
+          {siteDomain && journey.landedOn && <PageOpenLink url={pageUrl(siteDomain, journey.landedOn)} label={pageLabel(journey.landedOn)} />}
+        </span>
       </Fact>
       {bought && (
         <Fact icon={<CoinIcon />} label="Purchased">
@@ -188,10 +194,11 @@ function StepText({ step, first }: { step: JourneyStep; first: boolean }) {
   );
 }
 
-function Step({ step, longest, timeZone, first }: { step: JourneyStep; longest: number; timeZone: string; first: boolean }) {
+function Step({ step, longest, timeZone, first, siteDomain }: { step: JourneyStep; longest: number; timeZone: string; first: boolean; siteDomain?: string }) {
   const isEvent = step.kind === "event";
+  const path = step.path || "/";
   return (
-    <li className="relative flex gap-3">
+    <li className="group relative flex gap-3">
       <div className="relative z-10 pt-2.5">
         <Node step={step} />
       </div>
@@ -199,6 +206,7 @@ function Step({ step, longest, timeZone, first }: { step: JourneyStep; longest: 
         <div className="flex items-baseline justify-between gap-3">
           <p className="min-w-0 text-sm">
             <StepText step={step} first={first} />
+            {siteDomain && <PageOpenLink url={pageUrl(siteDomain, path)} label={pageLabel(path)} className="ml-1 align-[-0.2em]" />}
           </p>
           <time dateTime={step.ts} className="tabular shrink-0 text-xs text-muted">
             {formatTime(step.ts, timeZone)}
@@ -219,7 +227,7 @@ function Step({ step, longest, timeZone, first }: { step: JourneyStep; longest: 
 }
 
 /** One visit as a timeline of its steps. Also the body of the session drawer. */
-export function Visit({ visit, longest, timeZone }: { visit: JourneyVisit; longest: number; timeZone: string }) {
+export function Visit({ visit, longest, timeZone, siteDomain }: { visit: JourneyVisit; longest: number; timeZone: string; /** Adds an icon after each step's page that opens it on the site. */ siteDomain?: string }) {
   return (
     <section className="card overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-3">
@@ -238,7 +246,7 @@ export function Visit({ visit, longest, timeZone }: { visit: JourneyVisit; longe
       </header>
       <ol className="relative space-y-0.5 p-2 before:absolute before:bottom-6 before:left-[22px] before:top-6 before:w-px before:bg-line">
         {visit.steps.map((s, i) => (
-          <Step key={s.id} step={s} longest={longest} timeZone={timeZone} first={i === 0} />
+          <Step key={s.id} step={s} longest={longest} timeZone={timeZone} first={i === 0} siteDomain={siteDomain} />
         ))}
       </ol>
     </section>
@@ -257,13 +265,13 @@ function Gap({ seconds }: { seconds: number }) {
 
 /** The whole journey: a summary that stays in view on the left, visits in time order on the right. */
 /** `timeZone` is the site's IANA zone; every time on the page is shown in it. */
-export function JourneyView({ journey, lookbackDays, timeZone = "UTC" }: { journey: Journey; lookbackDays: number; timeZone?: string }) {
+export function JourneyView({ journey, lookbackDays, timeZone = "UTC", siteDomain }: { journey: Journey; lookbackDays: number; timeZone?: string; /** Adds an icon after each page that opens it on the site. */ siteDomain?: string }) {
   const longest = longestStay(journey);
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[21rem_minmax(0,1fr)]">
       <aside className="space-y-3 lg:sticky lg:top-6">
         <Totals journey={journey} />
-        <Facts journey={journey} timeZone={timeZone} />
+        <Facts journey={journey} timeZone={timeZone} siteDomain={siteDomain} />
         <p className="px-1 text-xs leading-relaxed text-muted">
           Everything they did in the {lookbackDays} days {journey.purchase ? "up to this purchase" : "up to now"}. The bar under a page shows how long they stayed before their next step. Times are in {timeZone}.
         </p>
@@ -272,7 +280,7 @@ export function JourneyView({ journey, lookbackDays, timeZone = "UTC" }: { journ
         {journey.visits.map((v, i) => (
           <div key={v.start} className="space-y-3">
             {i > 0 && <Gap seconds={gapBetween(journey.visits[i - 1]!, v)} />}
-            <Visit visit={v} longest={longest} timeZone={timeZone} />
+            <Visit visit={v} longest={longest} timeZone={timeZone} siteDomain={siteDomain} />
           </div>
         ))}
       </div>

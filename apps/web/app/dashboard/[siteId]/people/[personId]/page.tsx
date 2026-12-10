@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { ErrorPanel } from "@/components/card";
 import { DownloadIcon, FileIcon, LayersIcon, LockIcon, MonitorIcon, PulseIcon, TagIcon } from "@/components/icons";
 import { IconTile } from "@/components/icon-tile";
+import { PageOpenLink } from "@/components/page-open-link";
 import { Kpi, KpiStrip } from "@/components/kpi";
 import { Reveal } from "@/components/landing/reveal";
 import { SectionTitle } from "@/components/section-title";
@@ -13,6 +14,7 @@ import { TechMarks } from "@/components/tech-marks";
 import { VisitorAvatar } from "@/components/visitor-avatar";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { countryFlag, countryName } from "@/lib/dashboard/labels";
+import { pageUrl } from "@/lib/dashboard/page-url";
 import { formatCount, formatDateTime, formatTime } from "@/lib/format";
 import { visitorLabel } from "@/lib/journeys/label";
 import { personStore, type Person, type PersonEvent } from "@/lib/persons";
@@ -118,15 +120,18 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
                     <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">{d.day}</p>
                     <ul className="relative space-y-1 border-l border-line pl-4">
                       {d.events.map((e) => (
-                        <li key={e.id} className="relative flex items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-surface-2/70">
+                        <li key={e.id} className="group relative flex items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-surface-2/70">
                           <span aria-hidden className={`absolute -left-[1.32rem] top-1/2 size-2 -translate-y-1/2 rounded-full ring-2 ring-surface-1 ${e.type === "event" ? "bg-accent" : "bg-line-strong"}`} />
                           <IconTile size="sm" tone={e.type === "event" ? "purple" : undefined}>
                             {e.type === "event" ? <TagIcon /> : <FileIcon />}
                           </IconTile>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm">
-                              {e.type === "event" ? <span className="font-medium">{e.name}</span> : <span className="font-mono text-[0.82rem]">{e.path || "/"}</span>}
-                              {e.type === "event" && e.path && <span className="text-muted"> on {e.path}</span>}
+                            <p className="flex min-w-0 items-center gap-1 text-sm">
+                              <span className="truncate">
+                                {e.type === "event" ? <span className="font-medium">{e.name}</span> : <span className="font-mono text-[0.82rem]">{e.path || "/"}</span>}
+                                {e.type === "event" && e.path && <span className="text-muted"> on {e.path}</span>}
+                              </span>
+                              {(e.type !== "event" || e.path) && <PageOpenLink url={pageUrl(site.domain, e.path || "/")} label={e.path || "/"} />}
                             </p>
                             <p className="truncate text-xs text-muted">{visitorLabel(e.visitorId)}</p>
                           </div>

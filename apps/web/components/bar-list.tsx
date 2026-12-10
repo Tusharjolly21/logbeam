@@ -2,7 +2,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Tone } from "@/lib/dashboard/marks";
 import { formatCount, formatRate } from "@/lib/format";
+import { barPercent } from "@/lib/ui/bar";
+import { BarTrack } from "./bar-track";
 import { EmptyState } from "./card";
+import { PageOpenLink } from "./page-open-link";
 import { InboxIcon, PersonIcon } from "./icons";
 
 export interface BarRow {
@@ -29,6 +32,7 @@ export function BarList({
   label = (key) => key || null,
   countLabel = "Views",
   href,
+  external,
   mark,
   keyIcon,
   countIcon,
@@ -40,6 +44,8 @@ export function BarList({
   label?: (key: string) => string | null;
   countLabel?: string;
   href?: (key: string) => string;
+  /** The live page a row stands for (pages reports): adds a small icon after the label that opens it. */
+  external?: (key: string) => string | null;
   /** Ignored since the Dec 9 redesign: every bar is the same quiet fill (--bar-fill). */
   tone?: Tone;
   /** Small tile shown before a label. */
@@ -84,10 +90,7 @@ export function BarList({
             <tr key={r.key} className="group">
               <td className="py-[3px] pr-3">
                 <div className="relative h-8">
-                  <div
-                    className="anim-bar absolute inset-y-0 left-0 rounded-lg transition-[width,filter] duration-500 ease-out group-hover:brightness-95"
-                    style={{ width: `${Math.max(2, (r.visitors / max) * 100)}%`, background: "var(--bar-fill)" }}
-                  />
+                  <BarTrack percent={barPercent(r.visitors, max)} />
                   <div className="relative flex h-8 items-center gap-2 px-2.5">
                     {mark?.(r.key)}
                     {href ? (
@@ -99,6 +102,7 @@ export function BarList({
                         {text ?? <span className="text-muted">{emptyLabel}</span>}
                       </span>
                     )}
+                    {external && <PageOpenLink url={external(r.key)} label={text ?? emptyLabel} />}
                   </div>
                 </div>
               </td>

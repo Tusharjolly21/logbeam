@@ -5,6 +5,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import { searchRows } from "@/lib/dashboard/details";
 import type { Tone } from "@/lib/dashboard/marks";
 import { formatCount } from "@/lib/format";
+import { barPercent } from "@/lib/ui/bar";
+import { BarTrack } from "./bar-track";
+import { PageOpenLink } from "./page-open-link";
 import { EyeIcon, PersonIcon, SearchIcon } from "./icons";
 
 export interface DetailsTableRow {
@@ -13,6 +16,8 @@ export interface DetailsTableRow {
   label: string | null;
   /** Filters the report by this row. */
   href: string;
+  /** The live page this row stands for, opened by a small icon after the label; null for none. */
+  external?: string | null;
   mark: ReactNode;
   visitors: number;
   pageviews: number;
@@ -63,16 +68,15 @@ export function DetailsTable({ rows, keyLabel, emptyLabel }: { rows: DetailsTabl
               {shown.map((r) => (
                 <tr key={r.key} className="group">
                   <td className="relative">
-                    <span
-                      aria-hidden
-                      className="absolute inset-y-1 left-1 rounded-md"
-                      style={{ width: `calc(${Math.max(1, (r.visitors / max) * 100)}% - 0.5rem)`, background: "var(--bar-fill)" }}
-                    />
+                    <span aria-hidden className="absolute inset-x-1 inset-y-1">
+                      <BarTrack percent={barPercent(r.visitors, max)} className="rounded-md" animate={false} />
+                    </span>
                     <span className="relative flex min-w-0 items-center gap-2">
                       {r.mark}
                       <Link href={r.href} scroll={false} className="block min-w-0 truncate hover:underline" title={r.label ?? emptyLabel}>
                         {r.label ?? <span className="text-muted">{emptyLabel}</span>}
                       </Link>
+                      <PageOpenLink url={r.external ?? null} label={r.label ?? emptyLabel} />
                     </span>
                   </td>
                   <td className="tabular text-right font-medium">{formatCount(r.visitors)}</td>

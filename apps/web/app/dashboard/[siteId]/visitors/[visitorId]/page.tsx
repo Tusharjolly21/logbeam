@@ -87,7 +87,7 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
               </span>
             )}
           </header>
-          <JourneyView journey={journey} lookbackDays={LOOKBACK_DAYS} timeZone={site.timezone} />
+          <JourneyView journey={journey} lookbackDays={LOOKBACK_DAYS} timeZone={site.timezone} siteDomain={site.domain} />
         </>
       )}
     </>

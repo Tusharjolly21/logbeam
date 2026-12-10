@@ -1,6 +1,7 @@
 import { hrefWith, type SearchParams } from "@/lib/dashboard/href";
 import { DETAILS_LIMIT, DETAILS_PARAM, withShares } from "@/lib/dashboard/details";
 import { dimensionLabel } from "@/lib/dashboard/labels";
+import { dimensionUrl } from "@/lib/dashboard/page-url";
 import type { Panel, PanelTab } from "@/lib/dashboard/panels";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import { formatCount } from "@/lib/format";
@@ -23,6 +24,7 @@ export function BreakdownDetails({
   totalVisitors,
   params,
   basePath,
+  siteDomain,
 }: {
   panel: Panel;
   tab: PanelTab;
@@ -30,6 +32,8 @@ export function BreakdownDetails({
   totalVisitors: number;
   params: SearchParams;
   basePath: string;
+  /** The site's domain: page rows get a small icon that opens the live page there. */
+  siteDomain?: string;
 }) {
   const icons = remoteIconsEnabled();
   const closed = { ...params, [DETAILS_PARAM]: undefined };
@@ -40,6 +44,7 @@ export function BreakdownDetails({
       key: r.key,
       label: dimensionLabel(tab.dimension, r.key),
       href: hrefWith(basePath, closed, { [filterParam(f.dimension)]: filterValueParam(f.value) }),
+      external: siteDomain ? dimensionUrl(tab.dimension, r.key, siteDomain) : null,
       mark: dimensionMark(tab.dimension, r.key, { remote: icons }),
       visitors: r.visitors,
       pageviews: r.pageviews,

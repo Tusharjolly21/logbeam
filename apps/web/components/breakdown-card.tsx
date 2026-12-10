@@ -3,6 +3,7 @@ import { countryName, dimensionLabel } from "@/lib/dashboard/labels";
 import type { Panel, PanelTab } from "@/lib/dashboard/panels";
 import type { Row } from "@/lib/stats";
 import { filterFor, filterPatch } from "@/lib/stats/filters";
+import { dimensionUrl } from "@/lib/dashboard/page-url";
 import type { Tone } from "@/lib/dashboard/marks";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import type { ReactNode } from "react";
@@ -37,6 +38,7 @@ export function BreakdownCard({
   basePath,
   filterable = false,
   viewAll = false,
+  siteDomain,
 }: {
   panel: Panel;
   tab: PanelTab;
@@ -50,6 +52,8 @@ export function BreakdownCard({
    * that, and the link appears only when that extra row shows there is more to see.
    */
   viewAll?: boolean;
+  /** The site's domain: page rows get a small icon that opens the live page there. */
+  siteDomain?: string;
 }) {
   const more = viewAll && allRows.length > CARD_LIMIT;
   const rows = viewAll ? allRows.slice(0, CARD_LIMIT) : allRows;
@@ -87,6 +91,7 @@ export function BreakdownCard({
         tone={PANEL_TONE[panel.id]}
         countIcon={<EyeIcon />}
         href={filterable ? filterHref : undefined}
+        external={siteDomain ? (key) => dimensionUrl(tab.dimension, key, siteDomain) : undefined}
         mark={(key) => dimensionMark(tab.dimension, key, { remote: icons })}
       />
       {more && (

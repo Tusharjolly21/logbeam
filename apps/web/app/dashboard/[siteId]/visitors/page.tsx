@@ -160,6 +160,7 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
           journeyHref={hrefWith(`${basePath}/${encodeURIComponent(open.session.visitorId)}`, keepRange, { until: open.session.end })}
           timeZone={site.timezone}
           person={people[open.session.visitorId]}
+          siteDomain={site.domain}
         />
       )}
     </>
