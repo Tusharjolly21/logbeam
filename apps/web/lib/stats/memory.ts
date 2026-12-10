@@ -8,9 +8,10 @@ import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isDimensionFilter, isNegated, matchesFilter, narrowsViews, PROP, VISITOR, type Filter, type FilterDimension } from "./filters";
 import { buildCohorts, EMPTY_SPLIT, mondayOf, retentionWindow, visitKind, isDailyId, type Cohort, type CohortCount, type ReturningSplit, type ReturningStats, type VisitKind } from "./returning";
 import { fillEventSeries, fillGoalSeries, fillSeries, fillVitalsSeries } from "./series";
-import { scrollReport, type ScrollReport, type ScrollStats } from "./scroll";
+import { DEEP_SCROLL, scrollReport, type ScrollReport, type ScrollRow, type ScrollStats } from "./scroll";
 import { score, p75, VITAL_METRICS, type VitalMetric, type VitalScore, type VitalsDimension, type VitalsPoint, type VitalsRow, type VitalsStats } from "./vitals";
 import { collapseRepeats, nextSteps, topPaths, type NextSteps, type PathAnchor, type PathStats, type TopPath } from "./paths";
+import { pageFlow, type PageFlow, type PageGoals, type PagePurchases, type PageStats } from "./page-flow";
 import { pathPatternToRegex } from "../goals/pattern";
 import type { GoalMatcher } from "../goals/types";
 import { averageCompletion, funnelProgress, reachedPerStep } from "./funnel";
@@ -96,7 +97,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per day (in the range's time zone) summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats, ReturningStats {
+export class MemoryStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats, PageStats, ReturningStats {
   constructor(private readonly events: StoredEvent[]) {}
 
   private select(siteId: string, range: Pick<DateRange, "start" | "end">, type = "pageview"): StoredEvent[] {
@@ -482,6 +483,61 @@ export class MemoryStats implements StatsSource, AiReferralStats, EventStats, Go
 
   async topPaths(siteId: string, range: DateRange, steps: number, limit: number): Promise<{ total: number; rows: TopPath[] }> {
     return topPaths(this.sessionPaths(siteId, range), steps, limit);
+  }
+
+  async pageFlow(siteId: string, range: DateRange, path: string, limit: number): Promise<PageFlow> {
+    const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
+    const sessions = [...groupBy(events, visitKey(range.timeZone)).values()].flatMap((visit) =>
+      splitSessions(visit).map((evs) => evs.filter((e) => e.type === "pageview").map((e) => ({ t: Date.parse(e.ts), path: e.path }))),
+    );
+    return pageFlow(sessions, path, limit);
+  }
+
+  async pageScroll(siteId: string, range: DateRange, path: string): Promise<Omit<ScrollRow, "key">> {
+    const seen = new Set<string>();
+    const out = { views: 0, total: 0, deep: 0 };
+    for (const ev of this.select(siteId, range, "scroll")) {
+      if (seen.has(ev.event_id) || !seen.add(ev.event_id) || ev.path !== path) continue;
+      const depth = Number(parseProps(ev.props).depth);
+      if (!Number.isInteger(depth)) continue;
+      out.views += 1;
+      out.total += depth;
+      if (depth >= DEEP_SCROLL) out.deep += 1;
+    }
+    return out;
+  }
+
+  async pageGoals(siteId: string, range: DateRange, path: string, goals: readonly GoalMatcher[]): Promise<PageGoals> {
+    const events = [...this.select(siteId, range, "pageview"), ...this.select(siteId, range, "event")];
+    const tests = goals.map(goalPredicate);
+    const reached = goals.map(() => 0);
+    let visits = 0;
+    for (const evs of groupBy(events, visitKey(range.timeZone)).values()) {
+      const views = evs.filter((e) => e.type === "pageview" && e.path === path).map((e) => Date.parse(e.ts));
+      if (views.length === 0) continue;
+      visits += 1;
+      const seen = Math.min(...views);
+      tests.forEach((test, i) => {
+        if (evs.some((e) => test(e) && Date.parse(e.ts) >= seen)) reached[i]! += 1;
+      });
+    }
+    return { visits, reached };
+  }
+
+  async pagePurchases(siteId: string, range: DateRange, path: string, currency: string): Promise<PagePurchases> {
+    const lookback = new Date(range.start.getTime() - ATTRIBUTION_LOOKBACK_DAYS * 86_400_000);
+    const firstView = new Map<string, number>();
+    for (const ev of this.select(siteId, { start: lookback, end: range.end })) {
+      if (ev.path !== path) continue;
+      const t = Date.parse(ev.ts);
+      firstView.set(ev.visitor_id, Math.min(t, firstView.get(ev.visitor_id) ?? t));
+    }
+    const bought = this.payments(siteId, range, "purchase").filter((p) => p.currency === currency && (firstView.get(p.ev.visitor_id) ?? Infinity) <= p.t);
+    return {
+      purchases: bought.length,
+      buyers: new Set(bought.filter((p) => p.amountCents > 0).map((p) => p.customer)).size,
+      revenueCents: bought.reduce((sum, p) => sum + p.amountCents, 0),
+    };
   }
 
   async goalDetail(siteId: string, range: DateRange, goal: GoalMatcher, limit: number, now: Date = new Date()): Promise<GoalDetail> {

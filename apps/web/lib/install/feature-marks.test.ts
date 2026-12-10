@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { featureMarks, type FeatureEvidence } from "./feature-marks";
 
-const none: FeatureEvidence = { vitals: null, scroll: null, identify: null, events: null, revenue: { kind: "setup" }, crawlers: { kind: "off" } };
+const none: FeatureEvidence = { vitals: null, scroll: null, problems: null, identify: null, events: null, revenue: { kind: "setup" }, crawlers: { kind: "off" } };
 const at = new Date("2026-12-09T10:00:00Z");
 
 describe("featureMarks", () => {

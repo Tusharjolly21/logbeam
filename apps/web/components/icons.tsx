@@ -183,6 +183,30 @@ export const ShieldIcon = icon(
 );
 export const BoltIcon = icon(<path d="M8.9 1.6 3.6 9h4l-.7 5.4L12.4 7h-4Z" />);
 export const LinkIcon = icon(<path d="M6.8 9.2a2.6 2.6 0 0 0 3.7 0l2.2-2.2a2.6 2.6 0 0 0-3.7-3.7l-.8.8M9.2 6.8a2.6 2.6 0 0 0-3.7 0L3.3 9A2.6 2.6 0 0 0 7 12.7l.8-.8" />);
+/** A chain pulled apart: a link that leads nowhere (pages not found). */
+export const BrokenLinkIcon = icon(<path d="M6.3 9.7 5 11a2.3 2.3 0 0 1-3.2-3.2l1.3-1.3M9.7 6.3 11 5a2.3 2.3 0 0 1 3.2 3.2l-1.3 1.3M5.5 2.5l.5 1.6M2.5 5.5l1.6.5M10.5 13.5l-.5-1.6M13.5 10.5l-1.6-.5" />);
+/** A triangle with an exclamation mark: something on the site needs fixing. */
+export const AlertIcon = icon(
+  <>
+    <path d="M7.1 2.6a1 1 0 0 1 1.8 0l5.2 9.4a1 1 0 0 1-.9 1.5H2.8a1 1 0 0 1-.9-1.5l5.2-9.4Z" />
+    <path d="M8 6.3v3M8 11.3v.1" />
+  </>,
+);
+/** A form: two fields and a button. */
+export const FormIcon = icon(
+  <>
+    <rect x="2.5" y="2.5" width="11" height="3" rx="1" />
+    <rect x="2.5" y="7" width="11" height="3" rx="1" />
+    <path d="M9.5 13h4" />
+  </>,
+);
+/** A pointer with burst lines: clicked again and again. */
+export const RageClickIcon = icon(
+  <>
+    <path d="m6 6.05 7 3-2.9 1.05-1.05 2.9L6 6.05Z" />
+    <path d="M3.8 3.8 2.6 2.6M6 3V1.6M3 6H1.6" />
+  </>,
+);
 export const ShareIcon = icon(<path d="M8 10V2.5M5 5.3l3-3 3 3M3.5 8.5v4a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-4" />);
 export const NoteIcon = icon(
   <>

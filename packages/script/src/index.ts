@@ -20,3 +20,6 @@ export { trackVitals } from "./vitals-track.js";
 export { browserScrollEnv, depthOf, observeScroll, SCROLL_EVENT } from "./scroll.js";
 export type { ScrollEnv } from "./scroll.js";
 export { trackScroll } from "./scroll-track.js";
+export { browserProblemsEnv, describeTarget, fieldName, formName, fromOf, observeProblems, saysNotFound, FORM_LEFT_EVENT, FORM_SENT_EVENT, NOT_FOUND_EVENT, RAGE_CLICK_EVENT } from "./problems.js";
+export type { ClickInfo, ElementLike, ProblemReport, ProblemsEnv } from "./problems.js";
+export { trackProblems } from "./problems-track.js";

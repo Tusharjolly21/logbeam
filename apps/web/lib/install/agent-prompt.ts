@@ -11,9 +11,21 @@
 
 import { listPhrase, type PromptSection, soloPrompt } from "./prompt-builder";
 
-export type InstallAddon = "vitals" | "scroll";
+export type InstallAddon = "vitals" | "scroll" | "problems";
 
-export const INSTALL_ADDONS: readonly InstallAddon[] = ["vitals", "scroll"];
+export const INSTALL_ADDONS: readonly InstallAddon[] = ["vitals", "scroll", "problems"];
+
+/** The one extra step the problems add-on may need: marking a not found page that doesn't say so. */
+export const NOT_FOUND_MARK = '<meta name="logbeam-404">';
+
+/** Steps that follow the tags, for the add-ons chosen. */
+function addonNotes(addons: readonly { name: InstallAddon }[]): string[] {
+  if (!addons.some((a) => a.name === "problems")) return [];
+  return [
+    "",
+    `Not found pages: LogBeam counts a page as not found when the server answers 404, or the page's title or main heading says "404" or "not found". If the site has its own not found page (Next.js not-found.tsx, a 404.html, a catch-all route) that says neither, add ${NOT_FOUND_MARK} to that page's <head>. Change nothing else on it.`,
+  ];
+}
 
 export interface AgentPromptInput {
   /** The site the script is for, "example.com". Named so the agent can tell projects apart. */
@@ -64,6 +76,7 @@ export function installSection({ domain, snippet, addons, docsUrl, hosts, origin
       `If the site sets a Content Security Policy (a header, middleware or <meta> tag), allow LogBeam there too: add ${hosts.script} to script-src and ${hosts.events} to connect-src. Leave the rest of the policy as it is.`,
       "",
       `Checking it: LogBeam only accepts events from ${listOrigins(origins)}, so events from localhost are refused on purpose. Locally, just check that the script loads without errors; visits count once the change is live on ${domain}.`,
+      ...addonNotes(addons),
     ],
     rules: ["decide", "keepAttributes", "noPackage", "noCookies", "optOut", "nothingElse"],
     footer: `Guides: ${docsUrl}`,
@@ -75,7 +88,7 @@ export function agentInstallPrompt(input: AgentPromptInput): string {
   return soloPrompt(installSection(input), { domain: input.domain, scriptSrc: "" });
 }
 
-const ADDON_NAMES: Record<InstallAddon, string> = { vitals: "web vitals", scroll: "scroll depth" };
+const ADDON_NAMES: Record<InstallAddon, string> = { vitals: "web vitals", scroll: "scroll depth", problems: "site problems" };
 
 /** Add-on tags for a site whose LogBeam script is already installed: each goes right next to it. */
 export function addonsSection({ addons, scriptSrc }: { addons: readonly { name: InstallAddon; src: string }[]; scriptSrc: string }): PromptSection {
@@ -87,6 +100,7 @@ export function addonsSection({ addons, scriptSrc }: { addons: readonly { name: 
       `Find where the LogBeam script (${scriptSrc}) is loaded and add ${addons.length === 1 ? "this tag" : "these tags"} right next to it, once, so ${addons.length === 1 ? "it loads" : "they load"} on every page:`,
       "",
       ...addons.map((a) => addonTag(a.src)),
+      ...addonNotes(addons),
     ],
     rules: ["keepAttributes", "nothingElse"],
   };

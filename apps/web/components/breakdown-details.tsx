@@ -7,7 +7,7 @@ import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import { formatCount } from "@/lib/format";
 import { filterFor, filterParam, filterValueParam } from "@/lib/stats/filters";
 import type { Row } from "@/lib/stats/types";
-import { PANEL_ICON, PANEL_TONE } from "./breakdown-card";
+import { opensPageReport, PANEL_ICON, PANEL_TONE, rowLink } from "./breakdown-card";
 import { DetailsTable } from "./details-table";
 import { dimensionMark } from "./dimension-mark";
 import { Drawer } from "./drawer";
@@ -25,6 +25,7 @@ export function BreakdownDetails({
   params,
   basePath,
   siteDomain,
+  pageReportHref,
 }: {
   panel: Panel;
   tab: PanelTab;
@@ -34,16 +35,24 @@ export function BreakdownDetails({
   basePath: string;
   /** The site's domain: page rows get a small icon that opens the live page there. */
   siteDomain?: string;
+  /** Page rows open that page's own report instead of filtering by it. */
+  pageReportHref?: (path: string) => string;
 }) {
   const icons = remoteIconsEnabled();
   const closed = { ...params, [DETAILS_PARAM]: undefined };
   const title = panel.tabs.length > 1 ? `${panel.title} · ${tab.label}` : panel.title;
+  const filterHref = (key: string) => {
+    const f = filterFor(tab.dimension, key);
+    return hrefWith(basePath, closed, { [filterParam(f.dimension)]: filterValueParam(f.value) });
+  };
+  const href = rowLink(tab.dimension, filterHref, pageReportHref)!;
+  const opens = opensPageReport(tab.dimension, pageReportHref);
   const table = withShares(rows, totalVisitors).map((r) => {
-    const f = filterFor(tab.dimension, r.key);
     return {
       key: r.key,
       label: dimensionLabel(tab.dimension, r.key),
-      href: hrefWith(basePath, closed, { [filterParam(f.dimension)]: filterValueParam(f.value) }),
+      href: href(r.key),
+      opensPage: opens?.(r.key) ?? false,
       external: siteDomain ? dimensionUrl(tab.dimension, r.key, siteDomain) : null,
       mark: dimensionMark(tab.dimension, r.key, { remote: icons }),
       visitors: r.visitors,
