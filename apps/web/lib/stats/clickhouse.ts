@@ -10,6 +10,8 @@ import { isDimensionFilter, isNegated, narrowsViews, PROP, VISITOR, type Filter 
 import { buildCohorts, EMPTY_SPLIT, retentionWindow, type Cohort, type ReturningSplit, type ReturningStats, type VisitKind } from "./returning";
 import { reachedPerStep } from "./funnel";
 import { fillEventSeries, fillGoalSeries, fillSeries, fillVitalsSeries } from "./series";
+import { MAX_PROBLEM_GROUPS, type ProblemGroup, type ProblemStats } from "./problems";
+import { FORM_ABANDON_EVENT, FORM_SUBMIT_EVENT, NOT_FOUND_EVENT, RAGE_CLICK_EVENT } from "@logbeam/shared";
 import { DEEP_SCROLL, type ScrollReport, type ScrollRow, type ScrollStats } from "./scroll";
 import { VITAL_METRICS, VITAL_THRESHOLDS, type VitalMetric, type VitalScore, type VitalsDimension, type VitalsPoint, type VitalsRow, type VitalsStats } from "./vitals";
 import { PATH_EXIT, type NextSteps, type PathAnchor, type PathStats, type TopPath } from "./paths";
@@ -197,7 +199,7 @@ function propVisitCondition(f: Filter, i: number): string {
   return `countIf(${filterPredicate(value, positive, i)}) ${isNegated(f.op) ? "= 0" : "> 0"}`;
 }
 
-export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats, PageStats, ReturningStats {
+export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats, PageStats, ReturningStats, ProblemStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -838,6 +840,34 @@ export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats
       params(siteId, range, { path, currency, lookback: ts(lookbackStart(range)) }),
     );
     return { purchases: Number(r?.purchases ?? 0), buyers: Number(r?.buyers ?? 0), revenueCents: Number(r?.revenue ?? 0) };
+  }
+
+  async problemGroups(siteId: string, range: DateRange): Promise<ProblemGroup[]> {
+    // The event names are constants; nothing from a request goes into the SQL text. Mirrors problemKey in problems.ts.
+    const rows = await this.rows<Record<string, string | number>>(
+      `SELECT name, path, key, detail, count() AS count, uniqExact(visitor_id) AS visitors, sum(clicks) AS clicks,
+              formatDateTime(max(ts), '%Y-%m-%dT%H:%i:%SZ', 'UTC') AS last
+       FROM (
+         SELECT name, path, visitor_id, ts,
+                multiIf(name = '${NOT_FOUND_EVENT}', JSONExtractString(props, 'from'), name = '${RAGE_CLICK_EVENT}', JSONExtractString(props, 'target'), JSONExtractString(props, 'form')) AS key,
+                multiIf(name = '${FORM_ABANDON_EVENT}', JSONExtractString(props, 'field'), name = '${FORM_SUBMIT_EVENT}' AND JSONExtractBool(props, 'returned'), '1', '') AS detail,
+                if(name = '${RAGE_CLICK_EVENT}', JSONExtractUInt(props, 'clicks'), 0) AS clicks
+         FROM ${this.table} WHERE ${IN_RANGE} AND type = 'problem' LIMIT 1 BY event_id
+       )
+       GROUP BY name, path, key, detail
+       ORDER BY count DESC LIMIT {limit:UInt32}`,
+      params(siteId, range, { limit: MAX_PROBLEM_GROUPS }),
+    );
+    return rows.map((r) => ({
+      name: String(r.name),
+      path: String(r.path),
+      key: String(r.key),
+      detail: String(r.detail),
+      count: Number(r.count),
+      visitors: Number(r.visitors),
+      clicks: Number(r.clicks),
+      last: String(r.last),
+    }));
   }
 
   /** Vitals events in range, each once (retries share an event id). */

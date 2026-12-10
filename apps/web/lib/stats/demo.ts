@@ -190,7 +190,7 @@ export function demoEvents(siteId: string, now: Date = new Date(), days = 90): S
   }
   // The launch comes after the everyday traffic, so the generators below draw the same numbers for the views above.
   const views = [...out, ...demoLaunch(siteId, end)];
-  return [...views, ...demoRevenue(views, end), ...demoVitals(views, end), ...demoScroll(views, end)];
+  return [...views, ...demoRevenue(views, end), ...demoVitals(views, end), ...demoScroll(views, end), ...demoProblems(views, end)];
 }
 
 /** Where launch visitors go after the post: most leave, some look at pricing and sign up. */
@@ -328,6 +328,58 @@ function demoScroll(views: readonly StoredEvent[], end: number): StoredEvent[] {
     const typical = READ_DEPTH[view.path] ?? 60;
     const depth = typical >= 100 ? 100 : Math.max(5, Math.min(100, Math.round(typical + (rand() + rand() + rand() - 1.5) * 50)));
     out.push({ ...view, event_id: `00000000-0000-4000-b000-${(++n).toString(16).padStart(12, "0")}`, ts: new Date(at).toISOString(), type: "scroll", name: "scroll_depth", referrer: "", utm: {}, props: JSON.stringify({ depth }) });
+  }
+  return out;
+}
+
+/** Old links that lead nowhere, and the pages or sites that still point at them. */
+const BROKEN_LINKS: readonly [path: string, from: readonly string[]][] = [
+  ["/blog/launch-week", ["news.ycombinator.com", "/blog/utm-guide", ""]],
+  ["/docs/v1/install", ["/docs", "github.com"]],
+  ["/pricing-2025", ["google.com", "reddit.com"]],
+  ["/careers", ["/about", "linkedin.com"]],
+];
+
+/** Where visitors click again and again: a slow button, a picture that looks like a link, a copy button with no feedback. */
+const RAGE_SPOTS: Record<string, string> = {
+  "/pricing": 'button "Start free trial"',
+  "/signup": 'button "Create account"',
+  "/": "img.hero-shot",
+  "/docs/install": 'button "Copy"',
+};
+
+/** Fields people stop at on the sign-up form, most often the password rules. */
+const SIGNUP_FIELDS = ["password", "email", "company"];
+const SIGNUP_WEIGHTS = [5, 3, 2];
+
+/** Site problems (the problems add-on), with their own generator so the data above stays the same. */
+function demoProblems(views: readonly StoredEvent[], end: number): StoredEvent[] {
+  const rand = rng(4049);
+  const out: StoredEvent[] = [];
+  let n = 0;
+  const push = (view: StoredEvent, at: number, name: string, path: string, props: Record<string, unknown>) => {
+    if (at < end) out.push({ ...view, event_id: `00000000-0000-4000-d000-${(++n).toString(16).padStart(12, "0")}`, ts: new Date(at).toISOString(), type: "problem", name, path, referrer: "", utm: {}, props: JSON.stringify(props) });
+  };
+  for (const view of views) {
+    if (view.type !== "pageview") continue;
+    const t = Date.parse(view.ts);
+    if (rand() < 0.012) {
+      const [path, froms] = BROKEN_LINKS[Math.floor(rand() * BROKEN_LINKS.length)]!;
+      const from = froms[Math.floor(rand() * froms.length)]!;
+      push(view, t + 2_000, "lb:not_found", path, from ? { from } : {});
+    }
+    const target = RAGE_SPOTS[view.path];
+    if (target && rand() < (view.path === "/pricing" ? 0.03 : 0.012)) push(view, t + 8_000 + Math.floor(rand() * 60_000), "lb:rage_click", view.path, { target, clicks: 3 + Math.floor(rand() * 6) });
+    const form = view.path === "/signup" ? "#signup" : view.path === "/" && rand() < 0.06 ? "#newsletter" : null;
+    if (!form || (form === "#signup" && rand() >= 0.7)) continue;
+    const at = t + 15_000 + Math.floor(rand() * 120_000);
+    const leaves = rand() < (form === "#signup" ? 0.42 : 0.2);
+    if (leaves || rand() < 0.05) {
+      const field = form === "#signup" ? pick(SIGNUP_FIELDS, SIGNUP_WEIGHTS, rand()) : "email";
+      push(view, at, "lb:form_left", view.path, { form, field });
+      // A few switch tabs and come back to send it.
+      if (!leaves) push(view, at + 30_000, "lb:form_sent", view.path, { form, returned: true });
+    } else push(view, at, "lb:form_sent", view.path, { form });
   }
   return out;
 }

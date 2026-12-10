@@ -1,6 +1,7 @@
 import type { PathStats } from "./paths";
 import type { VitalsStats } from "./vitals";
 import type { ScrollStats } from "./scroll";
+import type { ProblemStats } from "./problems";
 import type { PageStats } from "./page-flow";
 import type { DateRange } from "../range";
 import type { GoalMatcher } from "../goals/types";
@@ -238,4 +239,4 @@ export interface AiReferralStats {
 }
 
 /** Everything the dashboard reads. Both adapters implement all of it. */
-export type AnalyticsStore = StatsSource & ReturningStats & AiReferralStats & EventStats & GoalStats & FunnelStats & EngagementStats & ActivityStats & VisitorStats & SessionStats & RevenueStats & PathStats & VitalsStats & ScrollStats & PageStats;
+export type AnalyticsStore = StatsSource & ReturningStats & AiReferralStats & EventStats & GoalStats & FunnelStats & EngagementStats & ActivityStats & VisitorStats & SessionStats & RevenueStats & PathStats & VitalsStats & ScrollStats & PageStats & ProblemStats;
