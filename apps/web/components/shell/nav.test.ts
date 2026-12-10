@@ -36,6 +36,7 @@ describe("site navigation", () => {
     expect(currentSection("/dashboard/s1/people/p1", "s1").label).toBe("People");
     expect(currentSection("/dashboard/s1", "s1").label).toBe("Overview");
     expect(currentSection("/dashboard/s1/settings/alerts", "s1").label).toBe("Settings");
+    expect(currentSection("/dashboard/s1/search", "s1").label).toBe("Google search");
   });
 
   it("carries only the date range from page to page", () => {

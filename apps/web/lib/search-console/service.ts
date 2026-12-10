@@ -1,4 +1,5 @@
 import type { SecretBox } from "@logbeam/sites";
+import { cached, createResultCache, type ResultCache } from "./cache";
 import type { GoogleClient } from "./google";
 import { pickProperty, readable } from "./properties";
 import { createOAuthState, readOAuthState, type OAuthIntent } from "./state";
@@ -21,6 +22,8 @@ export interface SearchConsoleDeps {
   /** The one callback address registered with Google: <app>/api/google/callback. */
   redirectUri: string;
   now?: () => Date;
+  /** Google's answers, reused for a few minutes. */
+  cache?: ResultCache;
 }
 
 export type FinishResult =
@@ -38,6 +41,7 @@ export function createSearchConsole(deps: SearchConsoleDeps) {
   const availability: Availability = !google ? "no_google_app" : !box || !stateKey ? "no_secrets_key" : "ready";
   /** Access tokens by site, valid about an hour: one refresh per site per hour, not one per report. */
   const cache = new Map<string, { sealed: string; token: string; expiresAt: number }>();
+  const answers = deps.cache ?? createResultCache();
 
   async function accessToken(c: SearchConsoleConnection, fresh = false): Promise<string> {
     const hit = cache.get(c.siteId);
@@ -164,7 +168,9 @@ export function createSearchConsole(deps: SearchConsoleDeps) {
       const conn = c.value;
       if (!conn.property) return { ok: false, reason: "not_connected", error: "Pick the site's Search Console property first." };
       const property = conn.property;
-      return { ok: true, value: { connection: conn, source: { query: (q) => withToken(conn, (t) => google!.query(t, property, q)) } } };
+      const live: SearchAnalytics = { query: (q) => withToken(conn, (t) => google!.query(t, property, q)) };
+      // Keyed by the token too, so a reconnect (perhaps another account) never sees the old account's answers.
+      return { ok: true, value: { connection: conn, source: cached(live, `${siteId}|${property}|${conn.refreshSealed.slice(-16)}`, answers, () => now().getTime()) } };
     },
   };
 }
