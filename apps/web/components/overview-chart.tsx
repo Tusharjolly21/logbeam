@@ -3,13 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { bucketLabel, bucketTitle, formatCount, formatDuration, formatMoney, formatRate, percentChange } from "@/lib/format";
 import { noteMarkers } from "@/lib/notes/markers";
+import type { ChartRevenue } from "@/lib/revenue/chart";
 import type { RevenueKpis } from "@/lib/revenue/kpis";
 import { bounceRate, type Engagement } from "@/lib/stats/sessions";
 import type { Point, Summary } from "@/lib/stats/types";
 import { AllMetrics } from "./all-metrics";
 import { ChartNotes, type NoteView } from "./chart-notes";
 import { CountUp } from "./count-up";
-import { BounceIcon, ClockIcon, CoinIcon, EyeIcon, PeopleIcon } from "./icons";
+import { BounceIcon, CardIcon, ClockIcon, CoinIcon, EyeIcon, PeopleIcon, TargetIcon } from "./icons";
 import { Kpi, KpiStrip } from "./kpi";
 import { LineChart } from "./line-chart";
 import { Segmented } from "./segmented";
@@ -27,6 +28,8 @@ export function OverviewChart({
   engagement,
   previousEngagement,
   revenue = null,
+  chartRevenue = null,
+  remoteIcons = false,
   interval,
   notes = [],
   siteId,
@@ -41,6 +44,10 @@ export function OverviewChart({
   previousEngagement: Engagement;
   /** Left out when the site has no revenue. */
   revenue?: RevenueKpis | null;
+  /** Purchases bucket by bucket, drawn as revenue bars with buyers' source logos. Left out without revenue. */
+  chartRevenue?: ChartRevenue | null;
+  /** Lets purchase marks use fetched favicons for sources with no bundled logo. */
+  remoteIcons?: boolean;
   interval: "hour" | "day";
   /** Notes inside the charted period, shown as markers and in a list under the chart. */
   notes?: NoteView[];
@@ -57,7 +64,7 @@ export function OverviewChart({
   const count = (n: number, format: (n: number) => string): ReactNode => <CountUp value={n} format={format} />;
   return (
     <section className="card overflow-hidden">
-      <KpiStrip columns={revenue ? 6 : 4}>
+      <KpiStrip columns={4}>
         {METRICS.map((m) => (
           <Kpi
             variant="cell"
@@ -88,17 +95,24 @@ export function OverviewChart({
           value={engagement.medianDurationSeconds === null ? "–" : count(Math.round(engagement.medianDurationSeconds), formatDuration)}
           change={previousEngagement.medianDurationSeconds === null || engagement.medianDurationSeconds === null ? null : percentChange(engagement.medianDurationSeconds, previousEngagement.medianDurationSeconds)}
         />
-        {revenue && (
-          <>
-            <Kpi variant="cell" label="Revenue" icon={<CoinIcon />} hint="Purchases minus refunds, in the currency with the most sales." value={formatMoney(revenue.netCents, revenue.currency)} change={revenue.netChange} />
-            <Kpi variant="cell" label="Revenue / visitor" icon={<CoinIcon />} hint="Net revenue divided by unique visitors in the period." value={formatMoney(revenue.perVisitorCents, revenue.currency)} change={revenue.perVisitorChange} />
-          </>
-        )}
       </KpiStrip>
+      {revenue && (
+        <KpiStrip columns={3} stack>
+          <Kpi variant="cell" label="Revenue" icon={<CoinIcon />} hint="Purchases minus refunds, in the currency with the most sales." value={formatMoney(revenue.netCents, revenue.currency)} change={revenue.netChange} />
+          <Kpi variant="cell" label="Purchase rate" icon={<TargetIcon />} hint="Paying customers divided by unique visitors in the period." value={formatRate(revenue.purchaseRate)} change={revenue.purchaseRateChange} />
+          <Kpi variant="cell" label="Revenue / visitor" icon={<CardIcon />} hint="Net revenue divided by unique visitors in the period." value={formatMoney(revenue.perVisitorCents, revenue.currency)} change={revenue.perVisitorChange} />
+        </KpiStrip>
+      )}
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-5">
           <span className="inline-flex items-center gap-2 text-xs font-medium text-muted">
             <span aria-hidden className="size-2 rounded-full bg-accent" />
             {METRICS.find((m) => m.key === metric)!.label}
+            {chartRevenue && (
+              <>
+                <span aria-hidden className="ml-2 size-2 rounded-[3px] bg-[var(--tone-green)] opacity-60" />
+                Revenue{chartRevenue.partial ? " (latest purchases)" : ""}
+              </>
+            )}
           </span>
           <Segmented
             label="Chart view"
@@ -123,6 +137,8 @@ export function OverviewChart({
             label={(i) => bucketLabel(series[i]!.t, interval, timeZone)}
             title={(i) => bucketTitle(series[i]!.t, interval, timeZone)}
             markers={noteMarkers(series, notes.map((n) => ({ ...n, siteId, createdAt: new Date(0) })), timeZone)}
+            revenue={chartRevenue}
+            remoteIcons={remoteIcons}
           />
         )}
       </div>
