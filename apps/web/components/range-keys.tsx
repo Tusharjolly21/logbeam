@@ -17,7 +17,7 @@ export function RangeKeys({ basePath, params }: { basePath: string; params: Sear
       const preset = presetForKey(e, e.target as HTMLElement | null);
       if (!preset || preset === params.range) return;
       e.preventDefault();
-      window.location.assign(hrefWith(basePath, params, { range: preset, from: null, to: null }));
+      window.location.assign(hrefWith(basePath, params, { range: preset, from: null, to: null, interval: null }));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

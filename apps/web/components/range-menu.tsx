@@ -8,7 +8,8 @@ import { rangeLabel } from "@/lib/range-label";
 import { formatLocalDate, localDate } from "@/lib/timezone";
 import { RangeCalendar } from "./range-calendar";
 
-const RANGE_PARAMS = new Set(["range", "from", "to"]);
+// A new range starts on its own default grouping, so ?interval= goes with it.
+const RANGE_PARAMS = new Set(["range", "from", "to", "interval"]);
 
 /**
  * The page's date range as one button: it opens a list of presets and two day fields for a custom
@@ -39,7 +40,7 @@ export function RangeMenu({ range, basePath, params = {} }: { range: DateRange; 
             const key = RANGE_KEYS[p.value];
             return (
               <li key={p.value}>
-                <a href={hrefWith(basePath, params, { range: p.value, from: null, to: null })} aria-current={p.value === range.preset ? "true" : undefined} className="menu-item">
+                <a href={hrefWith(basePath, params, { range: p.value, from: null, to: null, interval: null })} aria-current={p.value === range.preset ? "true" : undefined} className="menu-item">
                   <span className="flex-1">{p.label}</span>
                   {p.value === range.preset ? (
                     <CheckIcon className="text-ink" />

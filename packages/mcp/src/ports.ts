@@ -13,7 +13,8 @@ export type Period = { preset: PeriodPreset } | { from: string; to: string };
 export interface ResolvedPeriod {
   start: string;
   end: string;
-  interval: "hour" | "day";
+  /** How the series is grouped: local hours, days, weeks (from Monday) or calendar months, by the length of the period. */
+  interval: "hour" | "day" | "week" | "month";
   /** IANA zone the days and buckets follow: the site's own. */
   time_zone: string;
 }

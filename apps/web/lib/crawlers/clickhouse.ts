@@ -1,6 +1,7 @@
 import { clickHouseClient, type ClickHouseClient } from "../clickhouse-client";
 import type { DateRange } from "../range";
 import { fillCrawlerSeries } from "./series";
+import { bucketSql } from "../stats/bucket-sql";
 import { isPurpose, ROW_LIMIT, type CrawlerFilter, type CrawlerPageRow, type CrawlerReport, type CrawlerStats, type Purpose } from "./types";
 
 const ts = (d: Date) => d.toISOString().replace("T", " ").replace("Z", "");
@@ -34,7 +35,7 @@ export class ClickHouseCrawlerStats implements CrawlerStats {
       ...(filter.purpose ? { purpose: filter.purpose } : {}),
       ...(filter.provider ? { provider: filter.provider } : {}),
     });
-    const bucket = range.interval === "hour" ? "toStartOfHour(ts, {tz:String})" : "toStartOfDay(ts, {tz:String})";
+    const bucket = bucketSql(range.interval, "from");
 
     const [[totals], [before], seriesRows, rows, providerRows] = await Promise.all([
       this.rows<{ requests: string; pages: string; providers: string }>(
@@ -43,7 +44,7 @@ export class ClickHouseCrawlerStats implements CrawlerStats {
       ),
       this.rows<{ requests: string }>(`SELECT uniqExact(event_id) AS requests FROM crawler_requests WHERE ${where()}`, params(previous)),
       this.rows<{ t: string; purpose: string; requests: string }>(
-        `SELECT formatDateTime(${bucket}, '%Y-%m-%dT%H:%i:%SZ', 'UTC') AS t, purpose, uniqExact(event_id) AS requests
+        `SELECT ${bucket} AS t, purpose, uniqExact(event_id) AS requests
          FROM crawler_requests WHERE ${where()} GROUP BY t, purpose`,
         params(range),
       ),

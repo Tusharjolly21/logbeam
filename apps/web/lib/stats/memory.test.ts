@@ -51,6 +51,15 @@ describe("MemoryStats", () => {
     expect(s[0]).toEqual({ t: "2026-11-28T00:00:00.000Z", pageviews: 0, visitors: 0 });
   });
 
+  it("buckets by week, counting a visitor once per day inside the week", async () => {
+    const weeks = { ...range, interval: "week" as const };
+    // Nov 28 (Saturday) to Dec 4: the part week to Sunday Nov 29, then the week from Monday Nov 30.
+    expect(await stats.series("s1", weeks, now)).toEqual([
+      { t: "2026-11-28T00:00:00.000Z", pageviews: 0, visitors: 0 },
+      { t: "2026-11-30T00:00:00.000Z", pageviews: 4, visitors: 3 },
+    ]);
+  });
+
   it("buckets by hour for single days", async () => {
     const s = await stats.series("s1", resolveRange({ range: "yesterday" }, now), now);
     expect(s).toHaveLength(24);

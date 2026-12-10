@@ -92,6 +92,15 @@ describe("buildExport", () => {
     expect(calls).toContain(`page:${ROW_LIMIT}:0`);
   });
 
+  it("names weeks by the day they start and months by year and month", async () => {
+    const text = async (interval: "week" | "month") => {
+      const files = await buildExport(fakeStats([]), { siteId: "s1", domain: "acme.dev", range: { ...range, interval }, filters: [], now: NOW });
+      return new TextDecoder().decode(files.find((f) => f.name === "visitors.csv")!.data);
+    };
+    expect(await text("week")).toBe("week starting (UTC),visitors,pageviews\r\n2026-11-01,4,9\r\n2026-11-02,6,16\r\n");
+    expect(await text("month")).toBe("month (UTC),visitors,pageviews\r\n2026-11,4,9\r\n2026-11,6,16\r\n");
+  });
+
   it("applies filters everywhere and leaves out custom events, which cannot be filtered yet", async () => {
     const calls: string[] = [];
     const files = await buildExport(fakeStats(calls), { siteId: "s1", domain: "acme.dev", range, filters: [{ dimension: "country", value: "DE" }, { dimension: "source", value: "" }], now: NOW });

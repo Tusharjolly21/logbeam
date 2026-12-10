@@ -1,4 +1,4 @@
-import type { DateRange } from "../range";
+import { rangeBucket, type DateRange } from "../range";
 import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import { activeTimesWindow, localWeekdayHour, toActiveTimes, type ActiveHourRow, type ActiveTimes } from "./active-times";
 import { isAiHost } from "./ai-sources";
@@ -23,7 +23,7 @@ import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
 import { ATTRIBUTION_LOOKBACK_DAYS, BUYER_DIMENSIONS, type AttributionBy, type AttributionDetail, type AttributionRow, type BuyerDimension, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
 import type { AiReferralRow, AiReferralStats, ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalDetail, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
 import { DEFAULT_VISITOR_SORT, type VisitorSort } from "./visitor-sort";
-import { bucketStart, localDayKey } from "../timezone";
+import { localDayKey } from "../timezone";
 
 /** The columns the dashboard reads. A subset of the ClickHouse events table. */
 export interface StoredEvent {
@@ -194,7 +194,7 @@ export class MemoryStats implements StatsSource, AiReferralStats, EventStats, Go
   }
 
   async series(siteId: string, range: DateRange, now: Date = new Date(), filters: readonly Filter[] = []): Promise<Point[]> {
-    const groups = groupBy(this.filtered(siteId, range, filters).views, (ev) => new Date(bucketStart(Date.parse(ev.ts), range.interval, range.timeZone)).toISOString());
+    const groups = groupBy(this.filtered(siteId, range, filters).views, (ev) => new Date(rangeBucket(Date.parse(ev.ts), range)).toISOString());
     const points = [...groups].map(([t, evs]) => ({ t, ...count(evs, range.timeZone) }));
     return fillSeries(range, points, now);
   }
@@ -478,7 +478,7 @@ export class MemoryStats implements StatsSource, AiReferralStats, EventStats, Go
 
   async vitalsSeries(siteId: string, range: DateRange, metric: VitalMetric, now: Date = new Date()): Promise<VitalsPoint[]> {
     const rows = this.vitals(siteId, range).filter((r) => r.m[metric] !== undefined);
-    const byBucket = groupBy(rows, (r) => new Date(bucketStart(Date.parse(r.ev.ts), range.interval, range.timeZone)).toISOString());
+    const byBucket = groupBy(rows, (r) => new Date(rangeBucket(Date.parse(r.ev.ts), range)).toISOString());
     const points = [...byBucket].map(([t, rs]) => ({ t, p75: p75(rs.map((r) => r.m[metric]!)), samples: rs.length }));
     return fillVitalsSeries(range, points, now);
   }
@@ -568,7 +568,7 @@ export class MemoryStats implements StatsSource, AiReferralStats, EventStats, Go
     const views = this.select(siteId, range);
     const hits = [...views, ...this.select(siteId, range, "event")].filter(goalPredicate(goal));
     const totals = count(hits, tz);
-    const perBucket = groupBy(hits, (ev) => new Date(bucketStart(Date.parse(ev.ts), range.interval, tz)).toISOString());
+    const perBucket = groupBy(hits, (ev) => new Date(rangeBucket(Date.parse(ev.ts), range)).toISOString());
     const visitKeyOf = visitKey(tz);
     // Visits (visitor-days) that converted, under the source of their first page view. Mirrors the ClickHouse query.
     const visitViews = groupBy(views, visitKeyOf);
@@ -638,7 +638,7 @@ export class MemoryStats implements StatsSource, AiReferralStats, EventStats, Go
     const events = this.customEvents(siteId, range, name);
     const tz = range.timeZone;
     const totals = count(events, tz);
-    const perBucket = groupBy(events, (ev) => new Date(bucketStart(Date.parse(ev.ts), range.interval, tz)).toISOString());
+    const perBucket = groupBy(events, (ev) => new Date(rangeBucket(Date.parse(ev.ts), range)).toISOString());
     const visitKeyOf = visitKey(tz);
     // Visits (visitor-days) with the event, under the source of their first page view. Mirrors the ClickHouse query.
     const views = groupBy(this.select(siteId, range), visitKeyOf);
