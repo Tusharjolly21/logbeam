@@ -59,7 +59,8 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
           {!selected ? (
             <Card title="Funnels" icon={<FunnelIcon />}>
               <EmptyState icon={<FilterIcon />} title="No funnels yet">
-                A funnel shows where people drop off on the way to a goal, like Pricing, then Sign up, then Paid. Pick its steps from your goals in the form next to this card.
+                A funnel shows where people drop off on the way to a goal, like Pricing, then Sign up, then Paid.{" "}
+                {canEdit ? "Pick its steps from your goals in the form next to this card." : "Owners, admins and members of this workspace can add one."}
               </EmptyState>
             </Card>
           ) : error || !report ? (
