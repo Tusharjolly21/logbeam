@@ -1,6 +1,6 @@
 import type { CrawlerSetup } from "../crawlers/setup-state";
 import type { RevenueEmptyState } from "../revenue/readiness";
-import type { SetupFeature } from "./setup-prompt";
+import { SETUP_FEATURES, type SetupFeature } from "./setup-prompt";
 
 /*
  * What the install picker says next to each thing it can set up, so a site where most of it already works does not
@@ -47,4 +47,12 @@ export function featureMarks(e: FeatureEvidence): FeatureMarks {
     revenue: e.revenue?.kind === "waiting" ? { tone: "good", label: "Connected", detail: "Sales show up as they happen" } : undefined,
   };
   return Object.fromEntries(Object.entries(marks).filter(([, m]) => m !== undefined)) as FeatureMarks;
+}
+
+/**
+ * What Settings > Install ticks when it opens on a live site: everything not set up yet, so one copy adds it all.
+ * A feature page's link (`?with=`) wins over this. Before the site is live the script comes first, so nothing is added.
+ */
+export function suggestedFeatures(marks: FeatureMarks, live: boolean): SetupFeature[] {
+  return live ? SETUP_FEATURES.filter((f) => f !== "script" && !marks[f]) : [];
 }

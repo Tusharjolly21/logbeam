@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { featureMarks, type FeatureEvidence } from "./feature-marks";
+import { featureMarks, suggestedFeatures, type FeatureEvidence } from "./feature-marks";
 
 const none: FeatureEvidence = { vitals: null, scroll: null, problems: null, identify: null, events: null, revenue: { kind: "setup" }, crawlers: { kind: "off" } };
 const at = new Date("2026-12-09T10:00:00Z");
@@ -31,5 +31,17 @@ describe("featureMarks", () => {
   it("marks payments Connected as soon as something can send a sale, before the first one", () => {
     const marks = featureMarks({ ...none, revenue: { kind: "waiting", listening: [], unfinished: [], keySince: at } });
     expect(marks.revenue).toMatchObject({ tone: "good", label: "Connected" });
+  });
+});
+
+describe("suggestedFeatures", () => {
+  const on = { tone: "good" as const, label: "On", detail: "" };
+
+  it("ticks everything not set up yet on a live site, never the script", () => {
+    expect(suggestedFeatures({ vitals: on, events: on, revenue: on, crawlers: on }, true)).toEqual(["scroll", "problems", "identify"]);
+  });
+
+  it("ticks nothing extra before the site is live", () => {
+    expect(suggestedFeatures({}, false)).toEqual([]);
   });
 });

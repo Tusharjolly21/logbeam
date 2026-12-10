@@ -46,11 +46,11 @@ export function chosen(selection: SetupSelection): SetupFeature[] {
 }
 
 /**
- * What is picked when the picker opens: the script while it isn't live yet, plus whatever a feature page's link asked
- * for. A live site opened from such a link starts with just that feature.
+ * What is picked when the picker opens: the script while it isn't live yet, plus whatever a feature page's link (or
+ * the settings page's suggestion) asked for. A live site starts with just those, never the script it already has.
  */
 export function initialSelection(features: readonly SetupFeature[], live: boolean): SetupSelection {
-  return selectionOf(live && features.length ? features : ["script", ...features]);
+  return selectionOf(live ? features : ["script", ...features]);
 }
 
 /** Reads `?with=revenue,identify` (a feature page's "set up more" link): unknown names are dropped. */
