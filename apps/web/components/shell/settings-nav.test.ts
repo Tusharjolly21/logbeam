@@ -14,7 +14,7 @@ describe("site settings menu", () => {
   it("lists every settings page once", () => {
     const paths = items.map((i) => i.path);
     expect(new Set(paths).size).toBe(paths.length);
-    expect(paths).toEqual(["", "install", "revenue", "crawlers", "import", "exclusions", "alerts", "privacy", "sharing", "warehouse"]);
+    expect(paths).toEqual(["", "install", "revenue", "crawlers", "search-console", "import", "exclusions", "alerts", "privacy", "sharing", "warehouse"]);
   });
 
   it("builds hrefs under the site's settings", () => {
