@@ -207,7 +207,7 @@ export function SetupPicker({ siteId, selection, onChange, productMode, prompt, 
           </div>
         ))}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-[14px] border border-line px-4 py-3">
-          <p className="min-w-0 flex-1 text-xs text-muted" aria-live="polite">
+          <p className="min-w-0 grow basis-56 text-xs text-muted" aria-live="polite">
             {picked.length ? selectionSummary(picked) : open.length ? "Pick at least one thing above." : "Everything here is set up."}
           </p>
           <CopyPrompt text={prompt ?? ""} disabled={!prompt} />

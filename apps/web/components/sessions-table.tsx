@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { countryFlag, countryName } from "@/lib/dashboard/labels";
-import { formatCount, formatDateTime, formatSpan } from "@/lib/format";
+import { formatCount, formatShortDateTime, formatSpan } from "@/lib/format";
 import { visitorWho, type KnownPerson } from "@/lib/journeys/who";
 import type { SessionRow } from "@/lib/stats/types";
 import { EmptyState } from "./card";
@@ -23,7 +23,7 @@ export function SessionsTable({ rows, href, timeZone = "UTC", people = {} }: { r
       <table className="dtable min-w-[760px]">
         <thead>
           <tr>
-            <th className="text-left">
+            <th className="whitespace-nowrap text-left">
               Started
               <ZoneTag />
             </th>
@@ -44,7 +44,7 @@ export function SessionsTable({ rows, href, timeZone = "UTC", people = {} }: { r
               <tr key={`${r.visitorId}|${r.start}`}>
                 <td className="whitespace-nowrap">
                   <Link href={href(r)} scroll={false} className="font-medium hover:underline">
-                    {formatDateTime(r.start, timeZone)}
+                    {formatShortDateTime(r.start, timeZone)}
                   </Link>
                 </td>
                 <td>
@@ -53,7 +53,7 @@ export function SessionsTable({ rows, href, timeZone = "UTC", people = {} }: { r
                     <span className="truncate">{who.name}</span>
                   </span>
                 </td>
-                <td className="max-w-64 truncate" title={`${r.source || "Direct"} · ${r.entryPath || "(no page view)"}${campaign ? ` · ${campaign}` : ""}`}>
+                <td className="max-w-52 truncate" title={`${r.source || "Direct"} · ${r.entryPath || "(no page view)"}${campaign ? ` · ${campaign}` : ""}`}>
                   <span className="inline-flex max-w-full items-center gap-2 align-middle">
                     <SourceMark referrer={r.source} />
                     <span className="truncate">

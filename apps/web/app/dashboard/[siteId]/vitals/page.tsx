@@ -42,9 +42,9 @@ function VitalsTable({ rows, metric, dimension, keyLabel, remote }: { rows: Vita
       <thead>
         <tr className="text-left text-xs text-muted">
           <th className="pb-2 font-medium">{keyLabel}</th>
-          <th className="w-24 pb-2 text-right font-medium">Loads</th>
-          <th className="w-24 pb-2 text-right font-medium" title="What 3 in 4 visits beat (75th percentile)">Typical</th>
-          <th className="hidden w-28 pb-2 pl-4 font-medium sm:table-cell" title="Share of page loads rated good, needs work and poor">Good / poor</th>
+          <th className="w-16 pb-2 text-right font-medium">Loads</th>
+          <th className="w-[4.75rem] pb-2 text-right font-medium" title="What 3 in 4 visits beat (75th percentile)">Typical</th>
+          <th className="hidden w-24 pb-2 pl-4 font-medium sm:table-cell" title="Share of page loads rated good, needs work and poor">Good / poor</th>
         </tr>
       </thead>
       <tbody>

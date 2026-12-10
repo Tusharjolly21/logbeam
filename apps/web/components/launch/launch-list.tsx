@@ -66,7 +66,7 @@ export function LaunchList({ siteId, items, timeZone }: { siteId: string; items:
                     </span>
                   )}
                 </span>
-                <span className="mt-0.5 block truncate text-xs text-muted">{windowLabel({ startsAt: new Date(l.startsAt), endsAt: new Date(l.endsAt) }, timeZone)}</span>
+                <span className="mt-0.5 block text-xs text-muted sm:truncate">{windowLabel({ startsAt: new Date(l.startsAt), endsAt: new Date(l.endsAt) }, timeZone)}</span>
               </span>
               {l.visitors !== null && (
                 <span className="inline-flex shrink-0 items-center gap-1.5 text-sm tabular-nums">

@@ -2,7 +2,8 @@
 
 import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
-import { useId, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
+import { useScrollEdges } from "./use-scroll-edges";
 
 export interface SegmentedItem {
   key: string;
@@ -35,6 +36,10 @@ const SPRING = { type: "spring", stiffness: 520, damping: 38, mass: 0.8 } as con
 export function Segmented({ label, items, value, onChange, scroll = false, className = "" }: Props) {
   const scope = useId();
   const reduce = useReducedMotion();
+  const tray = useRef<HTMLElement & HTMLDivElement>(null);
+  // On a narrow screen the options scroll sideways: the chosen one stays in view and the edge
+  // with more behind it fades, so a cut-off option reads as "scroll for more".
+  const { edges, onScroll } = useScrollEdges(tray, [value]);
   const asLinks = items.every((i) => i.href !== undefined);
   const Pill = (
     <motion.span
@@ -68,11 +73,11 @@ export function Segmented({ label, items, value, onChange, scroll = false, class
   return (
     <LayoutGroup id={scope}>
       {asLinks ? (
-        <nav aria-label={label} className={`seg ${className}`}>
+        <nav ref={tray} aria-label={label} className={`seg ${className}`} data-edges={edges} onScroll={onScroll}>
           {body}
         </nav>
       ) : (
-        <div role="group" aria-label={label} className={`seg ${className}`}>
+        <div ref={tray} role="group" aria-label={label} className={`seg ${className}`} data-edges={edges} onScroll={onScroll}>
           {body}
         </div>
       )}

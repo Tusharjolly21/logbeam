@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { countryFlag, countryName } from "@/lib/dashboard/labels";
-import { formatCount, formatDateTime } from "@/lib/format";
+import { formatCount, formatShortDateTime } from "@/lib/format";
 import { visitorWho, type KnownPerson } from "@/lib/journeys/who";
 import type { VisitorRow } from "@/lib/journeys/types";
 import { EmptyState } from "./card";
@@ -66,7 +66,7 @@ export function VisitorsTable({
                     className="flex items-center gap-2.5 rounded-lg hover:underline"
                   >
                     <VisitorAvatar label={who.avatarSeed} />
-                    <span className="font-medium">{who.name}</span>
+                    <span className="whitespace-nowrap font-medium">{who.name}</span>
                     {who.person && <span className="chip !py-0 text-[0.7rem]">Signed in</span>}
                   </Link>
                 </td>
@@ -101,7 +101,7 @@ export function VisitorsTable({
                   {formatCount(r.events)}
                 </td>
                 <td className="text-right text-muted">
-                  {formatDateTime(r.lastSeen, timeZone)}
+                  {formatShortDateTime(r.lastSeen, timeZone)}
                 </td>
               </tr>
             );

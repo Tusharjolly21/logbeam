@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { axisLabel, bucketLabel, bucketTitle, dayStart, partBucketTitle, formatCount, formatDateTime, formatDuration, formatGap, formatMoney, formatRate, formatSpan, formatTime, niceTicks, percentChange } from "./format";
+import { axisLabel, bucketLabel, bucketTitle, dayStart, partBucketTitle, formatCount, formatDateTime, formatDuration, formatGap, formatMoney, formatRate, formatShortDateTime, formatSpan, formatTime, niceTicks, percentChange } from "./format";
 
 describe("format", () => {
   it("formats counts", () => {
@@ -119,5 +119,17 @@ describe("week and month labels", () => {
     const months = ["2025-11-30T18:30:00Z", "2025-12-31T18:30:00Z", "2026-01-31T18:30:00Z"];
     expect(months.map((_, i) => axisLabel(months, i, "month", "Asia/Kolkata"))).toEqual(["Dec 2025", "Jan 2026", "Feb"]);
     expect(dayStart(months, "month", "Asia/Kolkata")).toBe(0);
+  });
+});
+
+describe("formatShortDateTime", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  it("leaves the year out for this year's times", () => {
+    expect(formatShortDateTime("2026-12-10T12:20:00Z", "Asia/Kolkata", now)).toBe("Dec 10, 5:50 PM");
+  });
+  it("keeps the year for other years, judged in the viewer's zone", () => {
+    expect(formatShortDateTime("2025-11-27T18:23:00Z", "UTC", now)).toBe("Nov 27, 2025, 6:23 PM");
+    // 20:00 UTC on Dec 31 is already Jan 1 in Kolkata, the same year as `now` there.
+    expect(formatShortDateTime("2025-12-31T20:00:00Z", "Asia/Kolkata", new Date("2026-01-05T00:00:00Z"))).toBe("Jan 1, 1:30 AM");
   });
 });

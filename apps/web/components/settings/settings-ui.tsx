@@ -19,13 +19,14 @@ export function RowTile({ children, size = "md" }: { children: ReactNode; size?:
 /** The top of a settings page: its icon, its name, one plain sentence, and an optional status at the end. */
 export function SettingsIntro({ icon, title, aside, children }: { icon: ReactNode; title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <header className="flex items-start gap-3.5">
+    // On phones the status drops under the sentence instead of squeezing it into a narrow column.
+    <header className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3.5 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
       <RowTile size="lg">{icon}</RowTile>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
         <h2 className="font-display text-lg font-semibold tracking-tight">{title}</h2>
         <p className="mt-0.5 text-sm leading-relaxed text-muted">{children}</p>
       </div>
-      {aside && <div className="mt-1 shrink-0">{aside}</div>}
+      {aside && <div className="col-start-2 min-w-0 sm:col-start-3 sm:mt-1">{aside}</div>}
     </header>
   );
 }

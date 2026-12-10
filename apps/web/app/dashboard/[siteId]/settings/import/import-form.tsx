@@ -111,7 +111,7 @@ export function ImportForm({ siteId }: { siteId: string }) {
                   />
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
-                  <p className="min-w-0 flex-1 text-xs leading-relaxed text-muted">{g.note}</p>
+                  <p className="min-w-0 grow basis-56 text-xs leading-relaxed text-muted">{g.note}</p>
                   <button type="button" className="btn btn-primary btn-sm" disabled={!file || busy} onClick={upload}>
                     {phase.kind === "uploading" ? `Uploading ${Math.round(phase.fraction * 100)}%` : phase.kind === "importing" ? "Importing…" : `Import from ${g.name}`}
                   </button>

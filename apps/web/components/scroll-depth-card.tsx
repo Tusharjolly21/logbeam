@@ -29,8 +29,8 @@ export function ScrollDepthCard({ report, siteDomain }: { report: ScrollReport; 
                 Page
               </span>
             </th>
-            <th className="w-24 pb-2 text-right font-medium" title="How far down the page people got, on average">Scrolled</th>
-            <th className="w-24 pb-2 text-right font-medium" title={`Page views that scrolled at least ${DEEP_SCROLL}% of the way down`}>
+            <th className="w-[4.5rem] pb-2 text-right font-medium sm:w-24" title="How far down the page people got, on average">Scrolled</th>
+            <th className="w-[4.5rem] pb-2 text-right font-medium sm:w-24" title={`Page views that scrolled at least ${DEEP_SCROLL}% of the way down`}>
               Read most
             </th>
           </tr>

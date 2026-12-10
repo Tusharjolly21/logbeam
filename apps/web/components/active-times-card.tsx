@@ -22,11 +22,11 @@ export function ActiveTimesCard({ data }: { data: ActiveTimes }) {
         </EmptyState>
       ) : (
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[520px] table-fixed border-separate border-spacing-[3px] text-xs">
+          <table className="w-full table-fixed border-separate border-spacing-[3px] text-xs">
             <caption className="sr-only">Average active visitors by weekday and hour</caption>
             <thead>
               <tr>
-                <th className="w-12" />
+                <th className="w-10 sm:w-12" />
                 {DAYS.map((d) => (
                   <th key={d} scope="col" className="pb-1 font-medium text-muted">
                     {d}

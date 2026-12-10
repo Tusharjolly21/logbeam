@@ -1,5 +1,5 @@
 import { PURPOSE_LABELS, type CrawlerRow } from "@/lib/crawlers/types";
-import { formatCount, formatDateTime } from "@/lib/format";
+import { formatCount, formatShortDateTime } from "@/lib/format";
 import { EmptyState } from "./card";
 import { PURPOSE_COLORS } from "./crawler-chart";
 import { BotIcon, InboxIcon } from "./icons";
@@ -23,7 +23,7 @@ export function CrawlerTable({ rows, siteDomain, timeZone }: { rows: CrawlerRow[
             <th className="text-left">Page</th>
             <th className="text-left">Crawler</th>
             <th className="text-left">Purpose</th>
-            <th className="text-right">
+            <th className="whitespace-nowrap text-right">
               Last seen
               <ZoneTag />
             </th>
@@ -36,11 +36,11 @@ export function CrawlerTable({ rows, siteDomain, timeZone }: { rows: CrawlerRow[
             const page = r.host && r.host !== siteDomain ? `${r.host}${r.path}` : r.path;
             return (
               <tr key={`${r.host}|${r.path}|${r.crawler}|${r.purpose}`}>
-                <td className="max-w-72 truncate font-medium" title={`${r.host}${r.path}`}>
+                <td className="max-w-52 truncate font-medium" title={`${r.host}${r.path}`}>
                   {page}
                 </td>
                 <td>
-                  <span className="inline-flex min-w-0 items-center gap-2">
+                  <span className="inline-flex min-w-0 items-center gap-2 whitespace-nowrap">
                     <CompanyMark name={r.provider} />
                     <span>
                       <span className="font-medium">{r.crawler}</span> <span className="text-muted">· {r.provider}</span>
@@ -48,12 +48,12 @@ export function CrawlerTable({ rows, siteDomain, timeZone }: { rows: CrawlerRow[
                   </span>
                 </td>
                 <td>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="size-2 rounded-full" style={{ background: PURPOSE_COLORS[r.purpose] }} />
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: PURPOSE_COLORS[r.purpose] }} />
                     {PURPOSE_LABELS[r.purpose]}
                   </span>
                 </td>
-                <td className="tabular text-right text-muted">{formatDateTime(r.lastSeen, timeZone)}</td>
+                <td className="tabular whitespace-nowrap text-right text-muted">{formatShortDateTime(r.lastSeen, timeZone)}</td>
                 <td className="tabular text-right font-medium">{formatCount(r.requests)}</td>
               </tr>
             );

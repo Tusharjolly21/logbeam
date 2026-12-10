@@ -21,7 +21,7 @@ export function TechMarks({
   if (parts.length === 0) return <span className="text-muted">–</span>;
   const remote = remoteIconsEnabled();
   return (
-    <span className={`inline-flex max-w-full flex-wrap items-center align-middle ${labels ? "gap-x-3 gap-y-1" : "gap-1.5"}`}>
+    <span className={`inline-flex max-w-full items-center align-middle ${labels ? "flex-wrap gap-x-3 gap-y-1" : "shrink-0 gap-1.5 whitespace-nowrap"}`}>
       {parts.map((p) =>
         labels ? (
           <span key={p.dimension} className="inline-flex min-w-0 items-center gap-1.5">

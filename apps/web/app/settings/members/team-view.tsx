@@ -155,8 +155,9 @@ function InviteGroup({ roles, members, pending, limit, onSent }: { roles: RoleOp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
+  // Without a seat limit there is nothing to meter, and the People heading already gives the count.
   return (
-    <SettingsGroup title="Invite someone" footer={<SeatMeter members={members} pending={pending} limit={limit} />}>
+    <SettingsGroup title="Invite someone" footer={limit === null ? undefined : <SeatMeter members={members} pending={pending} limit={limit} />}>
       {full ? (
         <SettingsRow
           icon={<RowTile><MailIcon width={16} height={16} /></RowTile>}
