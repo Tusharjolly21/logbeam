@@ -123,13 +123,22 @@ function returningVisitor(seen: readonly DemoVisitor[][], d: number, v: number, 
   return null;
 }
 
+/** How many days of history the sample data has. */
+export const DEMO_DAYS = 90;
+
+/** The UTC day the sample history starts on: when the demo site "started counting". */
+export function demoHistoryStart(now: Date = new Date(), days = DEMO_DAYS): Date {
+  const dayMs = 86_400_000;
+  return new Date((Math.floor(now.getTime() / dayMs) - days + 1) * dayMs);
+}
+
 /** About 90 days of plausible pageviews and custom events for one site, ending at `now`. */
-export function demoEvents(siteId: string, now: Date = new Date(), days = 90): StoredEvent[] {
+export function demoEvents(siteId: string, now: Date = new Date(), days = DEMO_DAYS): StoredEvent[] {
   const rand = rng(42);
   const out: StoredEvent[] = [];
   const end = now.getTime();
   const dayMs = 86_400_000;
-  const firstDay = Math.floor(end / dayMs) - days + 1;
+  const firstDay = demoHistoryStart(now, days).getTime() / dayMs;
   let n = 0;
   const seen: DemoVisitor[][] = [];
   for (let d = 0; d < days; d++) {

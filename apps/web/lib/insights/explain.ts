@@ -93,22 +93,39 @@ export function directionOf(current: number, previous: number): Direction {
   return delta > 0 ? "up" : "down";
 }
 
-/** Every value of one breakdown, scored against the overall ratio. */
-function score(dimension: ExplainDimension, rows: PeriodRows, ratio: number, totalDelta: number): Driver[] {
+/** One value of a breakdown in both periods. */
+export interface PairedRow {
+  key: string;
+  current: number;
+  previous: number;
+  /** A side was not in its list but the list was cut, so its number is the list's smallest: an upper bound, not a count. */
+  estimated?: boolean;
+}
+
+/**
+ * Every value of a breakdown with its visitors in both periods. A value cut from a truncated list is at most as big
+ * as that list's last row: it is assumed so, never zero, so a long tail value is not mistaken for a brand-new one.
+ */
+export function pairRows(rows: PeriodRows): PairedRow[] {
   const prev = new Map(rows.previous.map((r) => [r.key, r.visitors]));
   const cur = new Map(rows.current.map((r) => [r.key, r.visitors]));
-  // A value cut from a truncated list is at most as big as that list's last row: assume so, never zero, so
-  // a long tail value is not mistaken for a brand-new one.
   const floor = (list: readonly Row[], truncated?: boolean) => (truncated && list.length > 0 ? Math.min(...list.map((r) => r.visitors)) : 0);
   const prevFloor = floor(rows.previous, rows.previousTruncated);
   const curFloor = floor(rows.current, rows.currentTruncated);
-  const keys = new Set([...cur.keys(), ...prev.keys()]);
-  const out: Driver[] = [];
-  for (const key of keys) {
-    const c = cur.get(key) ?? curFloor;
-    const p = prev.get(key) ?? prevFloor;
+  return [...new Set([...cur.keys(), ...prev.keys()])].map((key) => {
+    const c = cur.get(key);
+    const p = prev.get(key);
+    const row: PairedRow = { key, current: c ?? curFloor, previous: p ?? prevFloor };
+    if ((c === undefined && curFloor > 0) || (p === undefined && prevFloor > 0)) row.estimated = true;
+    return row;
+  });
+}
+
+/** Every value of one breakdown, scored against the overall ratio. */
+function score(dimension: ExplainDimension, rows: PeriodRows, ratio: number, totalDelta: number): Driver[] {
+  return pairRows(rows).map(({ key, current: c, previous: p }) => {
     const delta = c - p;
-    out.push({
+    return {
       dimension,
       key,
       current: c,
@@ -118,9 +135,8 @@ function score(dimension: ExplainDimension, rows: PeriodRows, ratio: number, tot
       share: totalDelta === 0 ? 0 : delta / totalDelta,
       isNew: p === 0,
       gone: c === 0,
-    });
-  }
-  return out;
+    };
+  });
 }
 
 /** Whether a scored value explains a change in `sign` direction. */
