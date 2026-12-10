@@ -3,6 +3,8 @@ import type { RevenueProvider } from "@logbeam/sites";
 /** What the settings page tells a site owner about each payment provider it can connect. */
 export interface ProviderGuide {
   name: string;
+  /** What LogBeam reads from it, in a few words, under its name while it is not connected. */
+  blurb: string;
   /** Event types to send to LogBeam's endpoint, as the provider names them. */
   events: string[];
   /** Where the signing secret is shown, finishing "Copy the endpoint's signing secret from …". */
@@ -19,6 +21,7 @@ const visitorId = logbeam("visitorId");
 export const PROVIDER_GUIDES: Record<RevenueProvider, ProviderGuide> = {
   dodo: {
     name: "Dodo Payments",
+    blurb: "Payments, subscriptions and refunds",
     events: ["payment.succeeded", "refund.succeeded"],
     secretFrom: "Dodo",
     visitorNote:
@@ -32,6 +35,7 @@ await dodo.checkoutSessions.create({
   },
   stripe: {
     name: "Stripe",
+    blurb: "Checkout, Payment Links, subscriptions and refunds",
     events: ["checkout.session.completed", "checkout.session.async_payment_succeeded", "invoice.paid", "refund.created", "refund.updated"],
     secretFrom: "Stripe (Developers, Webhooks, then the endpoint)",
     visitorNote:
@@ -55,6 +59,7 @@ await stripe.checkout.sessions.create({
   },
   polar: {
     name: "Polar",
+    blurb: "Orders, subscriptions and refunds",
     events: ["order.paid", "refund.created", "refund.updated"],
     secretFrom: "Polar (Settings, then Webhooks)",
     visitorNote:
