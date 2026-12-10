@@ -1,22 +1,22 @@
 "use client";
 
-import { ConfirmDelete } from "@/components/confirm-dialog";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { BrandMark } from "@/components/brand-chip";
 import { Notice } from "@/components/card";
 import { CopyButton } from "@/components/copy-button";
-import { IconTile } from "@/components/icon-tile";
-import { ArrowDownIcon, BellIcon, BoltIcon, LinkIcon, MailIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { ArrowDownIcon, BellIcon, BoltIcon, LinkIcon, MailIcon, PlusIcon } from "@/components/icons";
 import { Segmented } from "@/components/segmented";
-import type { Tone } from "@/lib/dashboard/marks";
+import { DisclosureRow } from "@/components/settings/disclosure-row";
+import { RemoveMenu } from "@/components/settings/remove-menu";
+import { RowTile, SettingsRow } from "@/components/settings/settings-ui";
 import type { AlertChannel, AlertKind } from "@/lib/alerts/types";
 import type { AlertRow } from "@/lib/alerts/view";
 import { addAlert, removeAlert, type AlertFormState } from "./actions";
 
-const KINDS: Record<AlertKind, { label: string; icon: ReactNode; tone: Tone }> = {
-  spike: { label: "Traffic spike", icon: <BoltIcon />, tone: "orange" },
-  drop: { label: "Traffic drop", icon: <ArrowDownIcon />, tone: "red" },
+const KINDS: Record<AlertKind, { label: string; icon: ReactNode }> = {
+  spike: { label: "Traffic spike", icon: <BoltIcon /> },
+  drop: { label: "Traffic drop", icon: <ArrowDownIcon /> },
 };
 
 const CHANNELS: Record<AlertChannel, { label: string; icon: ReactNode; placeholder: string; hint: string }> = {
@@ -37,7 +37,74 @@ const CHANNELS: Record<AlertChannel, { label: string; icon: ReactNode; placehold
 
 const SPRING = { type: "spring", stiffness: 420, damping: 34, mass: 0.7 } as const;
 
-export function AlertsForm({ siteId, alerts, urlChannels, canEdit }: { siteId: string; alerts: AlertRow[]; urlChannels: boolean; canEdit: boolean }) {
+/** The rows of the Alerts tray: each alert with a "⋯" menu to remove it, then a row that opens the add form. */
+export function AlertRows({ siteId, alerts, urlChannels, canEdit }: { siteId: string; alerts: AlertRow[]; urlChannels: boolean; canEdit: boolean }) {
+  const reduce = useReducedMotion();
+  return (
+    <>
+      {alerts.length === 0 && (
+        <SettingsRow icon={<RowTile><BellIcon width={16} height={16} /></RowTile>} title="No alerts yet" hint="Add one to hear about a spike or a drop without watching the dashboard." />
+      )}
+      <AnimatePresence initial={false}>
+        {alerts.map((a) => (
+          <motion.div
+            key={a.id}
+            layout={!reduce}
+            initial={reduce ? false : { opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, x: 24 }}
+            transition={SPRING}
+          >
+            <AlertItem siteId={siteId} alert={a} canEdit={canEdit} />
+          </motion.div>
+        ))}
+      </AnimatePresence>
+      {canEdit && <AddAlertRow siteId={siteId} urlChannels={urlChannels} />}
+    </>
+  );
+}
+
+/** One alert: its kind and rule, where it goes and when it last went, with Remove in the "⋯" menu. */
+function AlertItem({ siteId, alert: a, canEdit }: { siteId: string; alert: AlertRow; canEdit: boolean }) {
+  const [state, remove] = useActionState<AlertFormState, FormData>(removeAlert, {});
+  const label = `${KINDS[a.kind].label} alert`;
+  return (
+    <SettingsRow
+      icon={<RowTile>{KINDS[a.kind].icon}</RowTile>}
+      title={
+        <>
+          {KINDS[a.kind].label}
+          <span className="text-muted"> · {a.rule}</span>
+        </>
+      }
+      hint={
+        state.error ? (
+          <span className="text-critical">{state.error}</span>
+        ) : (
+          <span className="flex min-w-0 items-center gap-1.5 [&>svg]:size-3 [&>svg]:shrink-0">
+            {CHANNELS[a.channel].icon}
+            <span className="truncate">{a.destination}</span>
+            <span aria-hidden>·</span>
+            <span className="shrink-0">{a.lastFiredAt ? `Last sent ${a.lastFiredAt}` : "Not sent yet"}</span>
+          </span>
+        )
+      }
+      compact
+      control={
+        canEdit && (
+          <RemoveMenu label={`More actions for this ${label.toLowerCase()}`} itemLabel="Remove alert" action={remove} title="Remove this alert?" subject={label} description="You stop getting this alert. You can set it up again any time.">
+            <input type="hidden" name="siteId" value={siteId} />
+            <input type="hidden" name="id" value={a.id} />
+          </RemoveMenu>
+        )
+      }
+    />
+  );
+}
+
+/** The last row: opens the form for a new alert. It folds away once added, unless a webhook's secret has to be shown. */
+function AddAlertRow({ siteId, urlChannels }: { siteId: string; urlChannels: boolean }) {
+  const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<AlertKind>("spike");
   const [channel, setChannel] = useState<AlertChannel>("email");
   const [threshold, setThreshold] = useState("");
@@ -49,16 +116,23 @@ export function AlertsForm({ siteId, alerts, urlChannels, canEdit }: { siteId: s
     if (!state.added) return;
     setThreshold("");
     setTarget("");
-  }, [state.added]);
+    if (!state.signingSecret) setOpen(false);
+  }, [state.added, state.signingSecret]);
 
   const needsUrl = channel !== "email";
   const ready = threshold.trim() !== "" && (!needsUrl || target.trim() !== "");
   const channelKeys = (Object.keys(CHANNELS) as AlertChannel[]).filter((c) => c === "email" || urlChannels);
 
   return (
-    <div className="mt-5 space-y-5">
-      {canEdit && (
-        <form action={add} className="inset space-y-4 p-4 sm:p-5">
+    <DisclosureRow
+      icon={<RowTile><PlusIcon width={16} height={16} /></RowTile>}
+      title="Add an alert"
+      hint="A spike or a drop, sent by email, Slack or webhook"
+      label="Add alert"
+      open={open}
+      onOpenChange={setOpen}
+    >
+        <form action={add} className="space-y-4">
           <input type="hidden" name="siteId" value={siteId} />
           <input type="hidden" name="kind" value={kind} />
           <input type="hidden" name="channel" value={channel} />
@@ -125,8 +199,7 @@ export function AlertsForm({ siteId, alerts, urlChannels, canEdit }: { siteId: s
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={adding || !ready} className="btn btn-primary">
-              <PlusIcon width={15} height={15} />
+            <button type="submit" disabled={adding || !ready} className="btn btn-primary btn-sm">
               {adding ? "Adding…" : "Add alert"}
             </button>
             {state.error && (
@@ -136,7 +209,6 @@ export function AlertsForm({ siteId, alerts, urlChannels, canEdit }: { siteId: s
             )}
           </div>
         </form>
-      )}
 
       <AnimatePresence initial={false}>
         {state.signingSecret && (
@@ -152,71 +224,6 @@ export function AlertsForm({ siteId, alerts, urlChannels, canEdit }: { siteId: s
         )}
       </AnimatePresence>
 
-      {alerts.length === 0 ? (
-        <div className="inset flex items-center gap-3 px-4 py-5 text-sm text-muted">
-          <IconTile size="sm">
-            <BellIcon />
-          </IconTile>
-          No alerts yet. Add one to hear about a spike or a drop without watching the dashboard.
-        </div>
-      ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] ring-1 ring-line">
-          <AnimatePresence initial={false}>
-            {alerts.map((a) => (
-              <motion.li
-                key={a.id}
-                layout={!reduce}
-                initial={reduce ? false : { opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduce ? { opacity: 0 } : { opacity: 0, x: 24 }}
-                transition={SPRING}
-                className="flex items-center gap-3 bg-surface-1 px-4 py-3"
-              >
-                <IconTile size="sm" tone={KINDS[a.kind].tone}>
-                  {KINDS[a.kind].icon}
-                </IconTile>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">
-                    {KINDS[a.kind].label}
-                    <span className="font-normal text-muted"> · {a.rule}</span>
-                  </p>
-                  <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted [&>svg]:size-3 [&>svg]:shrink-0">
-                    {CHANNELS[a.channel].icon}
-                    <span className="truncate">{a.destination}</span>
-                    <span aria-hidden>·</span>
-                    <span className="shrink-0">{a.lastFiredAt ? `Last sent ${a.lastFiredAt}` : "Not sent yet"}</span>
-                  </p>
-                </div>
-                {canEdit && <RemoveButton siteId={siteId} id={a.id} label={`${KINDS[a.kind].label} alert`} />}
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function RemoveButton({ siteId, id, label }: { siteId: string; id: string; label: string }) {
-  const [state, remove, removing] = useActionState<AlertFormState, FormData>(removeAlert, {});
-  return (
-    <span className="shrink-0">
-      <ConfirmDelete
-        action={remove}
-        title="Remove this alert?"
-        subject={label}
-        description="You stop getting this alert. You can set it up again any time."
-        confirmLabel="Remove"
-        pendingLabel="Removing…"
-        trigger={
-          <button disabled={removing} className="btn btn-sm text-muted hover:text-critical" aria-label={`Remove ${label}`} title={state.error ?? "Remove"}>
-            <TrashIcon width={14} height={14} />
-          </button>
-        }
-      >
-        <input type="hidden" name="siteId" value={siteId} />
-        <input type="hidden" name="id" value={id} />
-      </ConfirmDelete>
-    </span>
+    </DisclosureRow>
   );
 }

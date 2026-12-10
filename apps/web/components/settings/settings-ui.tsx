@@ -50,16 +50,33 @@ export function SettingsGroup({ title, hint, footer, id, children }: { title: st
  * One setting: its tile, a name and a muted line, and its control at the end (under the text on a phone). `children`
  * under the row (a form, a code block) line up with the text, not the tile.
  */
-export function SettingsRow({ icon, title, hint, control, id, children }: { icon: ReactNode; title: ReactNode; hint?: ReactNode; control?: ReactNode; id?: string; children?: ReactNode }) {
+export function SettingsRow({
+  icon,
+  title,
+  hint,
+  control,
+  compact = false,
+  id,
+  children,
+}: {
+  icon: ReactNode;
+  title: ReactNode;
+  hint?: ReactNode;
+  control?: ReactNode;
+  /** The control is small (a "⋯" menu, a pill) and stays at the end of the row on a phone too. */
+  compact?: boolean;
+  id?: string;
+  children?: ReactNode;
+}) {
   return (
     <div id={id} className="scroll-mt-24">
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3 px-4 py-3.5">
+      <div className={`flex items-center gap-x-3.5 gap-y-3 px-4 py-3.5 ${compact ? "" : "flex-wrap"}`}>
         {icon}
-        <div className="min-w-[11rem] flex-1">
+        <div className={`flex-1 ${compact ? "min-w-0" : "min-w-[11rem]"}`}>
           <p className="text-sm">{title}</p>
           {hint && <p className="text-xs leading-relaxed text-muted">{hint}</p>}
         </div>
-        {control && <div className="ml-[3.125rem] flex shrink-0 items-center gap-2 sm:ml-0">{control}</div>}
+        {control && <div className={`flex shrink-0 items-center gap-2 ${compact ? "" : "ml-[3.125rem] sm:ml-0"}`}>{control}</div>}
       </div>
       {children}
     </div>
