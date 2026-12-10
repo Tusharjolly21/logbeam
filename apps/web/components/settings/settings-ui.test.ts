@@ -34,6 +34,16 @@ describe("settings kit", () => {
     expect(html).not.toContain("ml-[3.125rem]");
   });
 
+  it("a compact row keeps its small control at the end, without wrapping it under the text on a phone", () => {
+    const wide = render(createElement(SettingsRow, { icon: tile, title: "Rule", control: "MENU" }));
+    expect(wide).toContain("flex-wrap");
+    expect(wide).toContain("ml-[3.125rem]");
+    const compact = render(createElement(SettingsRow, { icon: tile, title: "Rule", control: "MENU", compact: true }));
+    expect(compact).not.toContain("flex-wrap");
+    expect(compact).not.toContain("ml-[3.125rem]");
+    expect(compact).toContain("MENU");
+  });
+
   it("status pills carry their tone for each state", () => {
     for (const tone of ["good", "busy", "waiting", "bad", "off"] as const) {
       expect(render(createElement(StatusPill, { tone, children: "x" }))).toContain(`data-tone="${tone}"`);
@@ -53,6 +63,15 @@ describe("settings kit", () => {
     expect(html).toContain('aria-expanded="true"');
     expect(html).toContain("PANEL");
     expect(html).toContain("Hide");
+  });
+
+  it("a controlled disclosure row follows its open prop over defaultOpen", () => {
+    const shut = render(createElement(DisclosureRow, { icon: tile, title: "Add a rule", label: "Add rule", defaultOpen: true, open: false, onOpenChange: () => {}, children: "FORM" }));
+    expect(shut).toContain('aria-expanded="false"');
+    expect(shut).not.toContain("FORM");
+    const open = render(createElement(DisclosureRow, { icon: tile, title: "Add a rule", label: "Add rule", open: true, onOpenChange: () => {}, children: "FORM" }));
+    expect(open).toContain('aria-expanded="true"');
+    expect(open).toContain("FORM");
   });
 
   it("the red menu item builds on the plain one", () => {

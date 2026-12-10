@@ -20,6 +20,11 @@ describe("MemoryEventPresence", () => {
     expect(await MemoryEventPresence.of(events).lastEventAt("s1")).toEqual(new Date("2026-12-07T09:59:30.000Z"));
   });
 
+  it("finds the oldest page view or custom event, when counting began", async () => {
+    expect(await MemoryEventPresence.of(events).firstEventAt("s1")).toEqual(new Date("2026-12-07T09:58:00.000Z"));
+    expect(await MemoryEventPresence.of(events).firstEventAt("missing")).toBeNull();
+  });
+
   it("ignores identify calls and other sites", async () => {
     const onlyIdentify = [{ site_id: "s3", ts: "2026-12-07T09:00:00.000Z", type: "identify" }];
     expect(await MemoryEventPresence.of([...events, ...onlyIdentify]).lastEventAt("s3")).toBeNull();
@@ -96,6 +101,13 @@ describe("ClickHouseEventPresence", () => {
     expect(calls[3]!.query).toContain("type = 'identify'");
   });
 
+  it("reads the oldest event in key order for when counting began", async () => {
+    const { client, calls } = fakeClient([{ ts: "2026-12-09 10:41:00.000" }]);
+    expect(await new ClickHouseEventPresence(client).firstEventAt("s1")).toEqual(new Date("2026-12-09T10:41:00.000Z"));
+    expect(calls[0]!.query).toContain("type IN ('pageview', 'event')");
+    expect(calls[0]!.query).toMatch(/ORDER BY ts ASC LIMIT 1/);
+  });
+
   it("parses ClickHouse's UTC timestamp", async () => {
     const { client } = fakeClient([{ ts: "2026-12-07 09:59:30.250" }]);
     expect(await new ClickHouseEventPresence(client).lastEventAt("s1")).toEqual(new Date("2026-12-07T09:59:30.250Z"));
@@ -167,7 +179,7 @@ describe("handleInstallStatus", () => {
     const fail = async (): Promise<never> => {
       throw new Error("connect ECONNREFUSED 10.0.0.1:8123");
     };
-    const broken: EventPresenceSource = { lastEventAt: fail, lastSeen: fail };
+    const broken: EventPresenceSource = { lastEventAt: fail, lastSeen: fail, firstEventAt: fail };
     const r = await handleInstallStatus({ userId: "u1", siteId: "s1", canRead: () => true, source: () => broken, now });
     expect(r).toEqual({ status: 503, body: { error: "Could not check for events right now" } });
     spy.mockRestore();

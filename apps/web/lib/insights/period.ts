@@ -32,11 +32,29 @@ export function comparedWith(previous: DateRange): string {
 }
 
 /**
- * Whether the period a change is measured against lies wholly before the site was added, so an empty "before"
- * means "not counted yet" rather than "nobody came". Imported history counts: then `previousVisitors` is not 0.
+ * Whether the period a change is measured against lies wholly before LogBeam counted the site's first visit, so an
+ * empty "before" means "not counted yet" rather than "nobody came". Pass the first visit, not the day the site was
+ * added: the script often goes in later. Imported history counts: then `previousVisitors` is not 0.
  */
 export function beforeTracking(previous: DateRange, previousVisitors: number, trackingSince: Date): boolean {
   return previousVisitors === 0 && previous.end.getTime() <= trackingSince.getTime();
+}
+
+const HOUR = 3_600_000;
+
+/**
+ * How many points at the start of a chart lie wholly before counting began (`since`, the first visit), so the chart
+ * can mark them "not counted yet" instead of passing their zeros off as quiet days. `times` are the buckets' starts
+ * in order; the count stops at the first point with data (imported history), and at the bucket counting began in.
+ */
+export function notCountedPoints(times: readonly string[], values: readonly number[], since: Date, interval: "hour" | "day"): number {
+  let n = 0;
+  for (let i = 0; i < times.length; i++) {
+    const end = i + 1 < times.length ? Date.parse(times[i + 1]!) : Date.parse(times[i]!) + (interval === "hour" ? HOUR : DAY);
+    if (end > since.getTime() || (values[i] ?? 0) > 0) break;
+    n = i + 1;
+  }
+  return n;
 }
 
 /** "Dec 9 at 4:10 PM": when a site started being counted, in its own time zone. */

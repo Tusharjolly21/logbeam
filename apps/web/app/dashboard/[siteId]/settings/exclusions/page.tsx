@@ -1,16 +1,17 @@
 import { parseExclusion } from "@logbeam/sites";
 import { headers } from "next/headers";
-import { ShieldIcon } from "@/components/icons";
-import { SectionTitle } from "@/components/section-title";
+import { CodeIcon, ShieldIcon } from "@/components/icons";
+import { RowTile, SettingsGroup, SettingsIntro, SettingsRow } from "@/components/settings/settings-ui";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { clientIp } from "@/lib/auth-core";
 import { getExclusionStore } from "@/lib/exclusions";
 import { getSiteForPage } from "@/lib/sites";
-import { ExclusionsForm, type ExclusionRow } from "./exclusions-form";
+import { ExclusionRules, type ExclusionRow } from "./exclusions-form";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Excluded traffic · LogBeam" };
 
+/** Excluded traffic: your own visits in one click, the rules, a row to add one, and the API for scripts. */
 export default async function ExclusionsPage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
@@ -20,20 +21,31 @@ export default async function ExclusionsPage({ params }: { params: Promise<{ sit
   const yourIp = viewerIp(await headers());
 
   return (
-    <>
-      <section className="card p-5 sm:p-6">
-        <SectionTitle icon={<ShieldIcon />}>Excluded traffic</SectionTitle>
-        <p className="mt-1 text-sm leading-relaxed text-muted">
-          Keep your own visits, your office, a staging host or private pages out of {site.domain}&apos;s reports. Visits that match a rule are dropped before they are stored, so they never count. A new rule applies within a minute and does not change visits already counted.
-        </p>
-        <ExclusionsForm siteId={site.id} rules={rules} yourIp={yourIp} canEdit={canEdit} />
-        {!canEdit && <p className="mt-3 text-sm text-muted">Viewers can see the rules but cannot change them.</p>}
-      </section>
+    <div className="space-y-7 pb-4">
+      <SettingsIntro icon={<ShieldIcon width={18} height={18} />} title="Excluded traffic">
+        Keep your own visits, your office, a staging host or private pages out of {site.domain}&apos;s reports.
+      </SettingsIntro>
 
-      <p className="px-1 text-xs leading-relaxed text-muted">
-        Scripts can manage these rules too, with an access token that can change the site: <code className="text-ink">GET</code> and <code className="text-ink">POST /api/v1/exclusions</code>. Tokens can add rules but never remove them.
-      </p>
-    </>
+      <SettingsGroup
+        title="Rules"
+        hint="Matching visits are never stored. A new rule applies within a minute."
+        footer={canEdit ? "Rules don't change visits already counted." : "Viewers can see the rules but cannot change them."}
+      >
+        <ExclusionRules siteId={site.id} rules={rules} yourIp={yourIp} canEdit={canEdit} />
+      </SettingsGroup>
+
+      <SettingsGroup title="For developers">
+        <SettingsRow
+          icon={<RowTile><CodeIcon width={16} height={16} /></RowTile>}
+          title="Manage rules from a script"
+          hint={
+            <>
+              <code className="font-mono text-ink">GET</code> and <code className="font-mono text-ink">POST /api/v1/exclusions</code> with an access token that can change the site. Tokens add rules but never remove them.
+            </>
+          }
+        />
+      </SettingsGroup>
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
 import { LockIcon } from "@/components/icons";
-import { SectionTitle } from "@/components/section-title";
+import { RowTile, SettingsGroup, SettingsIntro, SettingsRow } from "@/components/settings/settings-ui";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { parseSubject } from "@/lib/privacy";
 import { getSiteForPage } from "@/lib/sites";
@@ -18,20 +18,17 @@ export default async function PrivacyPage({ params, searchParams }: { params: Pr
   const prefill = parseSubject(query.kind, query.id);
 
   return (
-    <>
-      <section className="card p-5 sm:p-6">
-        <SectionTitle icon={<LockIcon />}>Privacy requests</SectionTitle>
-        <p className="mt-1 text-sm leading-relaxed text-muted">
-          When someone asks what {site.domain} keeps about them, or asks you to erase it (GDPR, CCPA), find them by your own user id or by their anonymous id, then hand them a copy or delete it. LogBeam stores no names or emails unless your site sends them as traits with identify.
-        </p>
-        {canHandle ? (
-          <PrivacyRequestForm siteId={site.id} initialKind={prefill?.kind ?? "user"} initialId={prefill?.id ?? ""} />
-        ) : (
-          <p className="mt-3 text-sm text-muted">Only owners and admins can handle privacy requests.</p>
-        )}
-      </section>
-
-      <p className="px-1 text-xs leading-relaxed text-muted">Access tokens can never delete data; deleting happens only here.</p>
-    </>
+    <div className="space-y-7 pb-4">
+      <SettingsIntro icon={<LockIcon width={18} height={18} />} title="Privacy requests">
+        When someone asks what {site.domain} keeps about them, or asks you to erase it (GDPR, CCPA), hand them a copy or delete it here.
+      </SettingsIntro>
+      {canHandle ? (
+        <PrivacyRequestForm siteId={site.id} initialKind={prefill?.kind ?? "user"} initialId={prefill?.id ?? ""} />
+      ) : (
+        <SettingsGroup title="Requests">
+          <SettingsRow icon={<RowTile><LockIcon width={16} height={16} /></RowTile>} title="Owners and admins only" hint="Ask one of them to download or erase someone's data." />
+        </SettingsGroup>
+      )}
+    </div>
   );
 }

@@ -12,19 +12,24 @@ export class ClickHouseEventPresence implements EventPresenceSource {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   lastEventAt(siteId: string): Promise<Date | null> {
-    return this.newest(siteId, "type IN ('pageview', 'event')");
+    return this.boundary(siteId, "type IN ('pageview', 'event')");
   }
 
   /** Same shape of query; only asked when a report is empty, to tell "not set up" from "quiet". */
   lastSeen(siteId: string, signal: FeatureSignal): Promise<Date | null> {
-    return this.newest(siteId, signalCondition(signal));
+    return this.boundary(siteId, signalCondition(signal));
   }
 
-  private async newest(siteId: string, condition: string): Promise<Date | null> {
+  firstEventAt(siteId: string): Promise<Date | null> {
+    return this.boundary(siteId, "type IN ('pageview', 'event')", "ASC");
+  }
+
+  /** The newest (or, ASC, the oldest) matching event's time: one site, read in key order, stopping at the first row. */
+  private async boundary(siteId: string, condition: string, order: "ASC" | "DESC" = "DESC"): Promise<Date | null> {
     const rs = await this.client.query({
       query: `SELECT ts FROM ${this.table}
               WHERE site_id = {site:String} AND ${condition}
-              ORDER BY ts DESC LIMIT 1`,
+              ORDER BY ts ${order} LIMIT 1`,
       query_params: { site: siteId },
       format: "JSONEachRow",
     });

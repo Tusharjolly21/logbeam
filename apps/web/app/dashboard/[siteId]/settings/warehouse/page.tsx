@@ -1,18 +1,27 @@
-import { BrandMark } from "@/components/brand-chip";
-import { ServerIcon } from "@/components/icons";
-import { SectionTitle } from "@/components/section-title";
+import { Notice } from "@/components/card";
+import { CodeIcon, ServerIcon } from "@/components/icons";
+import { LogoStack } from "@/components/settings/logo-stack";
+import { RowTile, SettingsGroup, SettingsIntro, SettingsRow } from "@/components/settings/settings-ui";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
 import { getSiteForPage } from "@/lib/sites";
 import { siteWarehouse } from "@/lib/warehouse";
 import { toExportView } from "@/lib/warehouse/view";
-import { ExportPanel, type ExportPanelView } from "./export-form";
+import { ExportRows, type ExportPanelView } from "./export-form";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Warehouse export · LogBeam" };
 
+/** The storage a site can export to, shown as the page's logos. */
+const STORAGE_MARKS = [
+  { name: "Cloudflare R2", mark: "cloudflare" },
+  { name: "Amazon S3", mark: "amazons3" },
+  { name: "Google Cloud Storage", mark: "googlecloud" },
+] as const;
+
 const dayLabel = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
+/** Warehouse export: pick a storage and connect a bucket, or see what the nightly export has written. */
 export default async function WarehousePage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
@@ -28,23 +37,40 @@ export default async function WarehousePage({ params }: { params: Promise<{ site
     : null;
 
   return (
-    <>
-      <section className="card p-5 sm:p-6">
-        <SectionTitle icon={<ServerIcon />}>Warehouse export</SectionTitle>
-        <p className="mt-1 text-sm leading-relaxed text-muted">
-          Every night, each event of {site.domain} from the day before is written to your own bucket as one file per day, laid out as <code className="text-ink">site=…/date=…</code> folders that BigQuery, Snowflake, Athena and DuckDB read as partitions. Events go straight from LogBeam&apos;s database to the bucket. A new export catches up on the last 7 days.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
-          <span className="chip"><BrandMark id="cloudflare" size={13} />Cloudflare R2</span>
-          <span className="chip"><BrandMark id="amazons3" size={13} />Amazon S3</span>
-          <span className="chip"><BrandMark id="googlecloud" size={13} />Google Cloud Storage</span>
-        </div>
-        <ExportPanel siteId={site.id} view={view} canEdit={canEdit} ready={service.ready} />
-      </section>
+    <div className="space-y-7 pb-4">
+      <SettingsIntro icon={<ServerIcon width={18} height={18} />} title="Warehouse export" aside={<LogoStack label="Exports to" marks={STORAGE_MARKS} />}>
+        Every night, the day&apos;s events of {site.domain} land in your own bucket, ready for BigQuery, Snowflake, Athena or DuckDB.
+      </SettingsIntro>
 
-      <p className="px-1 text-xs leading-relaxed text-muted">
-        Scripts can set the export up too, with an access token that can make changes: <code className="text-ink">GET</code> and <code className="text-ink">POST /api/v1/exports</code>. Tokens cannot stop it.
-      </p>
-    </>
+      <SettingsGroup
+        title={view ? "Exporting to" : "Export to"}
+        hint={view ? undefined : "Pick where the files go"}
+        footer={
+          <>
+            One file per day, in <code className="font-mono text-ink">site=…/date=…</code> folders that warehouses read as partitions. A new export catches up on the last 7 days.
+          </>
+        }
+      >
+        {service.ready ? (
+          <ExportRows siteId={site.id} view={view} canEdit={canEdit} />
+        ) : (
+          <div className="p-4">
+            <Notice tone="info">Warehouse export is not set up on this server. It needs LOGBEAM_SECRETS_KEY to keep the bucket keys sealed.</Notice>
+          </div>
+        )}
+      </SettingsGroup>
+
+      <SettingsGroup title="For developers">
+        <SettingsRow
+          icon={<RowTile><CodeIcon width={16} height={16} /></RowTile>}
+          title="Set it up from a script"
+          hint={
+            <>
+              <code className="font-mono text-ink">GET</code> and <code className="font-mono text-ink">POST /api/v1/exports</code> with an access token that can make changes. Tokens cannot stop it.
+            </>
+          }
+        />
+      </SettingsGroup>
+    </div>
   );
 }
