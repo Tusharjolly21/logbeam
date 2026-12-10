@@ -1,6 +1,7 @@
 import type { ClickHouseClient } from "../clickhouse-client";
 import { fromChTs } from "../realtime/clickhouse";
-import type { EventPresenceSource } from "./types";
+import { signalCondition } from "./signals";
+import type { EventPresenceSource, FeatureSignal } from "./types";
 
 /**
  * Newest page view or custom event for one site. The events table is ORDER BY (site_id, ts, event_id),
@@ -10,10 +11,19 @@ import type { EventPresenceSource } from "./types";
 export class ClickHouseEventPresence implements EventPresenceSource {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
-  async lastEventAt(siteId: string): Promise<Date | null> {
+  lastEventAt(siteId: string): Promise<Date | null> {
+    return this.newest(siteId, "type IN ('pageview', 'event')");
+  }
+
+  /** Same shape of query; only asked when a report is empty, to tell "not set up" from "quiet". */
+  lastSeen(siteId: string, signal: FeatureSignal): Promise<Date | null> {
+    return this.newest(siteId, signalCondition(signal));
+  }
+
+  private async newest(siteId: string, condition: string): Promise<Date | null> {
     const rs = await this.client.query({
       query: `SELECT ts FROM ${this.table}
-              WHERE site_id = {site:String} AND type IN ('pageview', 'event')
+              WHERE site_id = {site:String} AND ${condition}
               ORDER BY ts DESC LIMIT 1`,
       query_params: { site: siteId },
       format: "JSONEachRow",

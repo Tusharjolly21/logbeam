@@ -14,6 +14,8 @@ import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import { resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { vitalsSetup } from "@/lib/install/setup-props";
+import { readLastSeen } from "@/lib/install-status";
+import { emptyReport } from "@/lib/dashboard/last-seen";
 import { getStatsSource } from "@/lib/stats";
 import { formatVital, isVitalMetric, rate, VITAL_METRICS, VITAL_NAMES, type VitalMetric, type VitalsDimension, type VitalsRow } from "@/lib/stats/vitals";
 import { loadVitalsReport, type VitalsReport } from "@/lib/vitals/report";
@@ -34,7 +36,7 @@ const TABLES: { dimension: VitalsDimension; title: string; keyLabel: string; ico
 
 /** One metric's 75th percentile per page, device, browser or country, with the good / poor split. */
 function VitalsTable({ rows, metric, dimension, keyLabel, remote }: { rows: VitalsRow[]; metric: VitalMetric; dimension: VitalsDimension; keyLabel: string; remote: boolean }) {
-  if (rows.length === 0) return <EmptyState icon={<BoltIcon />} title="No page loads measured this" />;
+  if (rows.length === 0) return <EmptyState icon={<BoltIcon />} title="Nothing measured in this period" />;
   return (
     <table className="mt-3 w-full text-sm">
       <thead>
@@ -95,6 +97,8 @@ export default async function VitalsPage({ params, searchParams }: { params: Pro
   }
   const hrefFor = Object.fromEntries(VITAL_METRICS.map((m) => [m, hrefWith(basePath, query, { metric: m === "lcp" ? null : m })])) as Record<VitalMetric, string>;
   const vitals = vitalsSetup(site);
+  // Nothing measured in this period: only a site whose add-on never sent anything is asked to set it up.
+  const empty = report?.pageLoads === 0 ? emptyReport(await readLastSeen(site.id, "vitals"), site.timezone) : null;
 
   return (
     <>
@@ -103,11 +107,17 @@ export default async function VitalsPage({ params, searchParams }: { params: Pro
       </PageHeader>
       {error || !report ? (
         <ErrorPanel>{error}</ErrorPanel>
-      ) : report.pageLoads === 0 ? (
+      ) : empty?.kind === "quiet" ? (
+        <Card title="Web vitals" icon={<BoltIcon />} tone="orange">
+          <EmptyState icon={<BoltIcon />} title="No page loads measured in this period">
+            The vitals add-on last measured a page load on {empty.lastDay}. Try a longer date range.
+          </EmptyState>
+        </Card>
+      ) : empty ? (
         <Card title="Web vitals" icon={<BoltIcon />} tone="orange">
           <SetupSteps
             icon={<BoltIcon />}
-            title="No web vitals in this period"
+            title={empty.neverSeen ? "No web vitals yet" : "No web vitals in this period"}
             prompt={vitals.prompt}
             moreHref={vitals.everythingHref}
             promptHint="It adds one small script next to LogBeam's. Under 1 KB, never counted toward your plan."
