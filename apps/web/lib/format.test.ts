@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, formatDateTime, formatDuration, formatGap, formatMoney, formatRate, formatSpan, formatTime, niceTicks, percentChange } from "./format";
+import { axisLabel, dayStart, formatCount, formatDateTime, formatDuration, formatGap, formatMoney, formatRate, formatSpan, formatTime, niceTicks, percentChange } from "./format";
 
 describe("format", () => {
   it("formats counts", () => {
@@ -77,5 +77,27 @@ describe("formatMoney", () => {
   it("shows a dash without a currency and survives a bad code", () => {
     expect(formatMoney(0, "")).toBe("–");
     expect(formatMoney(1250, "usd!")).toBe("12.50 usd!");
+  });
+});
+
+describe("axisLabel", () => {
+  // Last 24 hours seen at 11:53 AM in India: 12 PM yesterday to 11 AM today, in local hours.
+  const times = Array.from({ length: 24 }, (_, i) => new Date(Date.parse("2026-12-09T06:30:00Z") + i * 3_600_000).toISOString());
+  it("reads the hour that starts a new day as that day, so the 24 hours show where yesterday ends", () => {
+    expect(axisLabel(times, 0, "hour", "Asia/Kolkata")).toBe("12 PM");
+    expect(axisLabel(times, 11, "hour", "Asia/Kolkata")).toBe("11 PM");
+    expect(axisLabel(times, 12, "hour", "Asia/Kolkata")).toBe("Dec 10");
+    expect(axisLabel(times, 13, "hour", "Asia/Kolkata")).toBe("1 AM");
+  });
+
+  it("finds where the new day starts, so thinned labels still show it", () => {
+    expect(dayStart(times, "hour", "Asia/Kolkata")).toBe(12);
+    expect(dayStart(times.slice(13), "hour", "Asia/Kolkata")).toBe(0);
+    expect(dayStart(times, "day", "Asia/Kolkata")).toBe(0);
+  });
+
+  it("labels days as days, and nothing past the end", () => {
+    expect(axisLabel(["2026-12-08T18:30:00Z"], 0, "day", "Asia/Kolkata")).toBe("Dec 9");
+    expect(axisLabel([], 3, "day")).toBe("");
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { bucketLabel, bucketTitle, formatCount, formatDuration, formatMoney, formatRate, percentChange } from "@/lib/format";
+import { axisLabel, bucketTitle, dayStart, formatCount, formatDuration, formatMoney, formatRate, percentChange } from "@/lib/format";
 import { noteMarkers } from "@/lib/notes/markers";
 import type { ChartRevenue } from "@/lib/revenue/chart";
 import type { RevenueKpis } from "@/lib/revenue/kpis";
@@ -37,6 +37,8 @@ export function OverviewChart({
   canEditNotes = false,
   today,
   timeZone = "UTC",
+  axis,
+  inProgress = false,
   compare = null,
 }: {
   series: Point[];
@@ -59,6 +61,13 @@ export function OverviewChart({
   today: string;
   /** The site's time zone: buckets are its hours and days. */
   timeZone?: string;
+  /**
+   * Start of every bucket of the whole period, ISO, including those still ahead ("Today" at noon: all 24 hours),
+   * so the axis always shows the full period and the line stops at now. Defaults to the points' own times.
+   */
+  axis?: string[];
+  /** The last point is still counting (this hour or today), drawn dashed. */
+  inProgress?: boolean;
   /** Set while comparing with the previous period: its points, drawn behind this period's line, and its words ("Nov 3 – Nov 9"). */
   compare?: { series: Point[]; label: string } | null;
 }) {
@@ -67,6 +76,7 @@ export function OverviewChart({
   const bounce = bounceRate(engagement);
   const count = (n: number, format: (n: number) => string): ReactNode => <CountUp value={n} format={format} />;
   const ghost = compare ? alignSeries(series, compare.series) : undefined;
+  const times = axis && axis.length >= series.length ? axis : series.map((p) => p.t);
   // While comparing, every figure also shows what it was in the previous period.
   const was = (text: string | null) => (compare ? text : null);
   const previousBounce = bounceRate(previousEngagement);
@@ -153,8 +163,11 @@ export function OverviewChart({
           <LineChart
             series={series}
             metric={metric}
-            label={(i) => bucketLabel(series[i]!.t, interval, timeZone)}
+            label={(i) => axisLabel(times, i, interval, timeZone)}
             title={(i) => bucketTitle(series[i]!.t, interval, timeZone)}
+            slots={times.length}
+            labelAnchor={dayStart(times, interval, timeZone)}
+            inProgress={inProgress}
             markers={noteMarkers(series, notes.map((n) => ({ ...n, siteId, createdAt: new Date(0) })), timeZone)}
             revenue={chartRevenue}
             remoteIcons={remoteIcons}

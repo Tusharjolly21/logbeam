@@ -23,8 +23,11 @@ describe("RangeMenu", () => {
     expect(html).not.toContain('aria-label="or press T"');
   });
 
-  it("offers a custom range form that keeps other parameters", () => {
+  it("offers a custom range calendar, not the browser's ambiguous date fields, keeping other parameters", () => {
     expect(html).toContain('name="from"');
+    expect(html).toContain('name="to"');
+    expect(html).not.toContain('type="date"');
+    expect(html).toContain('role="grid"');
     expect(html).toContain('<input type="hidden" name="event" value="signup"/>');
   });
 });

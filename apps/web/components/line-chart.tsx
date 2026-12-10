@@ -35,6 +35,9 @@ export function LineChart({
   sourceLabel = (key) => key || "direct",
   compare,
   compareTitle,
+  slots,
+  inProgress = false,
+  labelAnchor = 0,
 }: {
   series: readonly ChartPoint[];
   metric: ChartMetric;
@@ -62,6 +65,16 @@ export function LineChart({
   compare?: readonly (ChartPoint | null)[];
   /** Tooltip label of previous point i ("Nov 26"). */
   compareTitle?: (i: number) => string;
+  /**
+   * Positions on the x axis, when the period runs past the last point: "Today" at noon has 12 points on a
+   * 24-hour axis, so the line stops where the day is and the rest of the day stays visibly ahead.
+   * `label` is asked for every position. Defaults to the number of points.
+   */
+  slots?: number;
+  /** The last point is still counting (this hour, today): its segment is dashed, as in Plausible. */
+  inProgress?: boolean;
+  /** A position whose label must show when labels are thinned out, like the midnight in "Last 24 hours". */
+  labelAnchor?: number;
 }) {
   const HEIGHT = height;
   const fillId = `chart-fill-${useId().replace(/:/g, "")}`;
@@ -87,23 +100,30 @@ export function LineChart({
   const plotW = width - PAD.left - PAD.right;
   const plotH = HEIGHT - PAD.top - PAD.bottom;
   const n = series.length;
-  const x = (i: number) => PAD.left + (n <= 1 ? plotW / 2 : (i / (n - 1)) * plotW);
+  // The axis: every position of the period, of which the first n have points.
+  const axis = Math.max(n, slots ?? 0);
+  const x = (i: number) => PAD.left + (axis <= 1 ? plotW / 2 : (i / (axis - 1)) * plotW);
   const y = (v: number) => PAD.top + plotH - (v / yMax) * plotH;
 
   const points = values.map((v, i) => ({ x: x(i), y: y(v) }));
-  const bars: BarGeometry = { x, base: y(0), plotHeight: plotH, slot: n <= 1 ? plotW : plotW / (n - 1) };
+  const bars: BarGeometry = { x, base: y(0), plotHeight: plotH, slot: axis <= 1 ? plotW : plotW / (axis - 1) };
   const buckets = revenue && revenue.buckets.length === n ? revenue.buckets : null;
   const line = smoothPath(points);
   const area = areaPath(line, points, y(0));
+  // A still-counting last point gets a dashed segment of its own; the solid line ends one point before it.
+  const dashLast = inProgress && n >= 2;
+  const solid = dashLast ? smoothPath(points.slice(0, -1)) : line;
+  const tail = dashLast ? smoothPath(points.slice(-2)) : null;
   const ghost = before.length > 1 ? smoothPath(before.map((v, i) => ({ x: x(i), y: y(v) }))) : null;
 
   // About 6-8 x labels regardless of bucket count.
-  const labelEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 90))));
+  const labelEvery = Math.max(1, Math.ceil(axis / Math.max(2, Math.floor(plotW / 90))));
 
   function onMove(e: React.PointerEvent<SVGRectElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
     const px = e.clientX - rect.left;
-    const i = n <= 1 ? 0 : Math.round((px / rect.width) * (n - 1));
+    const i = axis <= 1 ? 0 : Math.round((px / rect.width) * (axis - 1));
+    // Past the last point there is nothing yet: the hover stays on the latest one.
     setHover(Math.min(n - 1, Math.max(0, i)));
   }
 
@@ -131,8 +151,8 @@ export function LineChart({
             </text>
           </g>
         ))}
-        {series.map((p, i) =>
-          i % labelEvery === 0 ? (
+        {Array.from({ length: axis }, (_, i) =>
+          (((i - labelAnchor) % labelEvery) + labelEvery) % labelEvery === 0 ? (
             <text key={i} x={x(i)} y={HEIGHT - 8} textAnchor="middle" fontSize={11} fill="var(--text-secondary)">
               {label(i)}
             </text>
@@ -158,7 +178,7 @@ export function LineChart({
         <g key={`${metric}-${n}`}>
           <path d={area} fill={`url(#${fillId})`} className="anim-fade" />
           <path
-            d={line}
+            d={solid}
             pathLength={1}
             fill="none"
             stroke="var(--accent)"
@@ -167,6 +187,7 @@ export function LineChart({
             strokeLinecap="round"
             className="anim-line"
           />
+          {tail && <path d={tail} fill="none" stroke="var(--accent)" strokeWidth={2} strokeDasharray="4 4" strokeLinecap="round" className="anim-fade" data-testid="in-progress" />}
           {/* One dot per point while there are few enough to read; each pops in after the line has passed. */}
           {n > 1 &&
             n <= 40 &&

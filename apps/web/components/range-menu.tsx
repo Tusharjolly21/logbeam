@@ -5,6 +5,8 @@ import { hrefWith, type SearchParams } from "@/lib/dashboard/href";
 import { RANGE_KEYS } from "@/lib/dashboard/range-keys";
 import { PRESETS, rangeDays, type DateRange } from "@/lib/range";
 import { rangeLabel } from "@/lib/range-label";
+import { formatLocalDate, localDate } from "@/lib/timezone";
+import { RangeCalendar } from "./range-calendar";
 
 const RANGE_PARAMS = new Set(["range", "from", "to"]);
 
@@ -30,7 +32,7 @@ export function RangeMenu({ range, basePath, params = {} }: { range: DateRange; 
             <ChevronDownIcon width={14} height={14} className="text-muted transition-transform duration-200 group-open:rotate-180" />
           </>
         }
-        panelClassName="right-0 mt-2 w-64 card p-1.5 !shadow-[var(--shadow-pop)]"
+        panelClassName="right-0 mt-2 w-72 card p-1.5 !shadow-[var(--shadow-pop)]"
       >
         <ul>
           {PRESETS.map((p) => {
@@ -59,13 +61,7 @@ export function RangeMenu({ range, basePath, params = {} }: { range: DateRange; 
           {kept.map(([k, v]) => (
             <input key={k} type="hidden" name={k} value={v} />
           ))}
-          <div className="grid grid-cols-2 gap-1.5">
-            <input type="date" name="from" aria-label="From" defaultValue={days.first} className="field !px-2 !py-1.5 !text-[0.8125rem]" />
-            <input type="date" name="to" aria-label="To" defaultValue={days.last} className="field !px-2 !py-1.5 !text-[0.8125rem]" />
-          </div>
-          <button type="submit" className="btn btn-sm mt-2 w-full">
-            Apply
-          </button>
+          <RangeCalendar first={days.first} last={days.last} today={formatLocalDate(localDate(new Date(), range.timeZone))} />
         </form>
       </Menu>
     </>
