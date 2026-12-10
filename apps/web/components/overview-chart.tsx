@@ -5,6 +5,7 @@ import { bucketLabel, bucketTitle, formatCount, formatDuration, formatMoney, for
 import { noteMarkers } from "@/lib/notes/markers";
 import type { RevenueKpis } from "@/lib/revenue/kpis";
 import { bounceRate, type Engagement } from "@/lib/stats/sessions";
+import { alignSeries } from "@/lib/stats/compare";
 import type { Point, Summary } from "@/lib/stats/types";
 import { AllMetrics } from "./all-metrics";
 import { ChartNotes, type NoteView } from "./chart-notes";
@@ -33,6 +34,7 @@ export function OverviewChart({
   canEditNotes = false,
   today,
   timeZone = "UTC",
+  compare = null,
 }: {
   series: Point[];
   summary: Summary;
@@ -50,11 +52,17 @@ export function OverviewChart({
   today: string;
   /** The site's time zone: buckets are its hours and days. */
   timeZone?: string;
+  /** Set while comparing with the previous period: its points, drawn behind this period's line, and its words ("Nov 3 – Nov 9"). */
+  compare?: { series: Point[]; label: string } | null;
 }) {
   const [metric, setMetric] = useState<Metric>("visitors");
   const [view, setView] = useState<"chart" | "table" | "all">("chart");
   const bounce = bounceRate(engagement);
   const count = (n: number, format: (n: number) => string): ReactNode => <CountUp value={n} format={format} />;
+  const ghost = compare ? alignSeries(series, compare.series) : undefined;
+  // While comparing, every figure also shows what it was in the previous period.
+  const was = (text: string | null) => (compare ? text : null);
+  const previousBounce = bounceRate(previousEngagement);
   return (
     <section className="card overflow-hidden">
       <KpiStrip columns={revenue ? 6 : 4}>
@@ -66,6 +74,7 @@ export function OverviewChart({
             icon={m.icon}
             value={count(summary[m.key], formatCount)}
             change={percentChange(summary[m.key], previous[m.key])}
+            before={was(formatCount(previous[m.key]))}
             onSelect={() => setMetric(m.key)}
             active={metric === m.key}
             hint={`Show ${m.label.toLowerCase()} in the chart`}
@@ -77,7 +86,8 @@ export function OverviewChart({
           icon={<BounceIcon />}
           hint="Sessions with one page view and no custom event, divided by all sessions."
           value={bounce === null ? "–" : count(Math.round(bounce * 10_000), (n) => formatRate(n / 10_000))}
-          change={rateChange(bounce, bounceRate(previousEngagement))}
+          change={rateChange(bounce, previousBounce)}
+          before={was(previousBounce === null ? null : formatRate(previousBounce))}
           lowerIsBetter
         />
         <Kpi
@@ -87,18 +97,27 @@ export function OverviewChart({
           hint="Median time between the first and last event of a session, for sessions with at least two events."
           value={engagement.medianDurationSeconds === null ? "–" : count(Math.round(engagement.medianDurationSeconds), formatDuration)}
           change={previousEngagement.medianDurationSeconds === null || engagement.medianDurationSeconds === null ? null : percentChange(engagement.medianDurationSeconds, previousEngagement.medianDurationSeconds)}
+          before={was(previousEngagement.medianDurationSeconds === null ? null : formatDuration(Math.round(previousEngagement.medianDurationSeconds)))}
         />
         {revenue && (
           <>
-            <Kpi variant="cell" label="Revenue" icon={<CoinIcon />} hint="Purchases minus refunds, in the currency with the most sales." value={formatMoney(revenue.netCents, revenue.currency)} change={revenue.netChange} />
-            <Kpi variant="cell" label="Revenue / visitor" icon={<CoinIcon />} hint="Net revenue divided by unique visitors in the period." value={formatMoney(revenue.perVisitorCents, revenue.currency)} change={revenue.perVisitorChange} />
+            <Kpi variant="cell" label="Revenue" icon={<CoinIcon />} hint="Purchases minus refunds, in the currency with the most sales." value={formatMoney(revenue.netCents, revenue.currency)} change={revenue.netChange} before={was(revenue.previousNetCents === null ? null : formatMoney(revenue.previousNetCents, revenue.currency))} />
+            <Kpi variant="cell" label="Revenue / visitor" icon={<CoinIcon />} hint="Net revenue divided by unique visitors in the period." value={formatMoney(revenue.perVisitorCents, revenue.currency)} change={revenue.perVisitorChange} before={was(revenue.previousPerVisitorCents === null ? null : formatMoney(revenue.previousPerVisitorCents, revenue.currency))} />
           </>
         )}
       </KpiStrip>
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-5">
-          <span className="inline-flex items-center gap-2 text-xs font-medium text-muted">
-            <span aria-hidden className="size-2 rounded-full bg-accent" />
-            {METRICS.find((m) => m.key === metric)!.label}
+          <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-muted">
+            <span className="inline-flex items-center gap-2">
+              <span aria-hidden className="size-2 rounded-full bg-accent" />
+              {METRICS.find((m) => m.key === metric)!.label}
+            </span>
+            {compare && (
+              <span className="inline-flex items-center gap-2">
+                <span aria-hidden className="h-0 w-3 border-t-[1.5px] border-dashed border-muted" />
+                Previous period · {compare.label}
+              </span>
+            )}
           </span>
           <Segmented
             label="Chart view"
@@ -123,6 +142,11 @@ export function OverviewChart({
             label={(i) => bucketLabel(series[i]!.t, interval, timeZone)}
             title={(i) => bucketTitle(series[i]!.t, interval, timeZone)}
             markers={noteMarkers(series, notes.map((n) => ({ ...n, siteId, createdAt: new Date(0) })), timeZone)}
+            compare={ghost}
+            compareTitle={(i) => {
+              const p = ghost?.[i];
+              return p ? bucketTitle(p.t, interval, timeZone) : "Previous period";
+            }}
           />
         )}
       </div>

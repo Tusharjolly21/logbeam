@@ -2,11 +2,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Tone } from "@/lib/dashboard/marks";
 import { formatCount, formatRate } from "@/lib/format";
+import { rowChangeText, type RowChange } from "@/lib/stats/compare";
 import { barPercent } from "@/lib/ui/bar";
 import { BarTrack } from "./bar-track";
 import { EmptyState } from "./card";
 import { PageOpenLink } from "./page-open-link";
-import { InboxIcon, PersonIcon } from "./icons";
+import { ArrowDownIcon, ArrowUpIcon, InboxIcon, PersonIcon } from "./icons";
 
 export interface BarRow {
   key: string;
@@ -37,6 +38,7 @@ export function BarList({
   keyIcon,
   countIcon,
   rateLabel,
+  change,
 }: {
   rows: BarRow[];
   keyLabel: string;
@@ -55,6 +57,8 @@ export function BarList({
   countIcon?: ReactNode;
   /** Adds a rate column with this title (e.g. "Conv. rate"), filled from each row's `rate`. */
   rateLabel?: string;
+  /** While comparing with the previous period: how each row's visitors moved, shown as a small mark after them. */
+  change?: (key: string) => RowChange | undefined;
 }) {
   if (rows.length === 0) return <EmptyState icon={<InboxIcon />} title="No data for this period">Try a longer date range.</EmptyState>;
   const max = Math.max(1, ...rows.map((r) => r.visitors));
@@ -68,7 +72,7 @@ export function BarList({
               {keyLabel}
             </span>
           </th>
-          <th className="w-24 pb-2 text-right font-medium">
+          <th className={`${change ? "w-32" : "w-24"} pb-2 text-right font-medium`}>
             <span className={`${HEAD} justify-end`}>
               <PersonIcon />
               Visitors
@@ -106,7 +110,16 @@ export function BarList({
                   </div>
                 </div>
               </td>
-              <td className="tabular text-right font-medium">{formatCount(r.visitors)}</td>
+              <td className="tabular text-right font-medium">
+                {change ? (
+                  <span className="inline-flex items-center justify-end gap-1">
+                    {formatCount(r.visitors)}
+                    <ChangeMark change={change(r.key)} />
+                  </span>
+                ) : (
+                  formatCount(r.visitors)
+                )}
+              </td>
               <td className="tabular text-right text-muted">{formatCount(r.count)}</td>
               {rateLabel && (
                 <td className="tabular text-right font-medium">{formatRate(r.rate ?? null)}</td>
@@ -116,5 +129,26 @@ export function BarList({
         })}
       </tbody>
     </table>
+  );
+}
+
+/** A row's move against the previous period: a green up or red down arrow, "New", or a blank of the same width. */
+export function ChangeMark({ change }: { change: RowChange | undefined }) {
+  const box = "inline-flex w-8 shrink-0 items-center justify-center";
+  if (!change || (change.kind === "change" && change.percent === 0)) return <span className={box} aria-hidden />;
+  const text = rowChangeText(change);
+  if (change.kind === "new")
+    return (
+      <span className={box} title={text}>
+        <span className="rounded px-1 text-[10px] font-medium leading-4 text-accent ring-1 ring-inset ring-[color-mix(in_oklab,var(--accent)_35%,transparent)]">New</span>
+        <span className="sr-only">{text}</span>
+      </span>
+    );
+  const Arrow = change.percent > 0 ? ArrowUpIcon : ArrowDownIcon;
+  return (
+    <span className={`${box} ${change.percent > 0 ? "text-good" : "text-critical"}`} title={text}>
+      <Arrow width={12} height={12} strokeWidth={2} aria-hidden />
+      <span className="sr-only">{text}</span>
+    </span>
   );
 }

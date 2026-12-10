@@ -24,6 +24,13 @@ export const EnterIcon = icon(
   </>,
 );
 export const FlagIcon = icon(<path d="M3.5 14V2.5M3.5 3h8l-1.6 2.6L11.5 8h-8" />);
+/** This period's line over last period's dashed one: "compare with the previous period". */
+export const CompareIcon = icon(
+  <>
+    <path d="M2 11.5 5.5 7l3 2.5L14 4" />
+    <path d="M2 13.5h1.5M5.5 13.5H7M9 13.5h1.5M12.5 13.5H14" />
+  </>,
+);
 export const MonitorIcon = icon(
   <>
     <rect x="2" y="2.5" width="12" height="8.5" rx="1.5" />

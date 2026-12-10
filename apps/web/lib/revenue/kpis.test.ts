@@ -10,12 +10,12 @@ describe("revenueKpis", () => {
   });
 
   it("gives net revenue and revenue per visitor with their change", () => {
-    expect(revenueKpis(usd(30_000), usd(20_000), 1000, 800)).toEqual({ currency: "USD", netCents: 30_000, netChange: 50, perVisitorCents: 30, perVisitorChange: 20 });
+    expect(revenueKpis(usd(30_000), usd(20_000), 1000, 800)).toEqual({ currency: "USD", netCents: 30_000, netChange: 50, perVisitorCents: 30, perVisitorChange: 20, previousNetCents: 20_000, previousPerVisitorCents: 25 });
   });
 
   it("shows no change without earlier revenue or in another currency", () => {
     expect(revenueKpis(usd(30_000), NO_REVENUE, 1000, 800)).toMatchObject({ netChange: null, perVisitorChange: null });
-    expect(revenueKpis(usd(30_000), { ...usd(20_000), currency: "EUR" }, 1000, 800)).toMatchObject({ netChange: null });
+    expect(revenueKpis(usd(30_000), { ...usd(20_000), currency: "EUR" }, 1000, 800)).toMatchObject({ netChange: null, previousNetCents: null, previousPerVisitorCents: null });
   });
 
   it("shows zero per visitor when nobody visited", () => {
