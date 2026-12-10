@@ -296,3 +296,15 @@ export const TimerIcon = icon(
     <path d="M8 6.5V9l1.6 1.2M6.5 2h3M8 2v2" />
   </>,
 );
+export const MegaphoneIcon = icon(
+  <>
+    <path d="M2.5 6.2v3.6h2.3l5.7 3V3.2l-5.7 3Z" />
+    <path d="M4.8 9.8l.9 3.4h1.6l-.7-2.7M12.5 6.3c.6.4.9 1 .9 1.7s-.3 1.3-.9 1.7" />
+  </>,
+);
+export const PlayIcon = icon(
+  <>
+    <rect x="1.8" y="3.2" width="12.4" height="9.6" rx="2.2" />
+    <path d="M6.7 5.9v4.2L10.2 8Z" />
+  </>,
+);

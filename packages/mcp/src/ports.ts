@@ -60,10 +60,11 @@ export interface BreakdownReport {
 }
 
 /**
- * What traffic can be broken down by. Sources, UTM tags and entry pages come from each visitor-day's
+ * What traffic can be broken down by. Channels (organic_search, organic_social, email, paid_search, direct...) group
+ * each visit's referrer and UTM tags. Sources, channels, UTM tags and entry pages come from each visitor-day's
  * first pageview, exit pages from its last; the rest count every pageview.
  */
-export const DIMENSIONS = ["page", "entry_page", "exit_page", "source", "utm_source", "utm_medium", "utm_campaign", "country", "device", "browser", "os", "hostname"] as const;
+export const DIMENSIONS = ["page", "entry_page", "exit_page", "source", "channel", "utm_source", "utm_medium", "utm_campaign", "country", "device", "browser", "os", "hostname"] as const;
 export type BreakdownDimension = (typeof DIMENSIONS)[number];
 
 /** Read side of traffic, already scoped to one site by the caller. */

@@ -198,6 +198,8 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
       [{ dimension: "entry_page", op: "not_contains", value: "doc" }, { dimension: "exit_page", op: "contains", value: "/" }],
       [{ dimension: "country", op: "is_not", value: await top("country") }, { dimension: "page", op: "not_contains", value: "pricing" }],
       [{ dimension: "source", op: "contains", value: "GOOGLE" }],
+      [{ dimension: "channel", value: await top("channel") }],
+      [{ dimension: "channel", op: "is_not", value: await top("channel", 1) }, { dimension: "page", value: await top("page") }],
       // Custom properties, read from custom events (the demo's signup plan and CTA location).
       [{ dimension: "prop", property: "plan", op: "is", value: "pro" }],
       [{ dimension: "prop", property: "location", op: "is_not", value: "hero" }],

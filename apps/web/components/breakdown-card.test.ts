@@ -8,7 +8,7 @@ import { BreakdownCard } from "./breakdown-card";
 const sources = PANELS.find((p) => p.id === "sources")!;
 const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ key: `site${i}.example`, visitors: 100 - i, pageviews: 200 - i }));
 const render = (n: number, viewAll = true) =>
-  renderToStaticMarkup(createElement(BreakdownCard, { panel: sources, tab: sources.tabs[2]!, rows: rows(n), params: { range: "30d" }, basePath: "/dashboard/s1", viewAll }));
+  renderToStaticMarkup(createElement(BreakdownCard, { panel: sources, tab: sources.tabs.find((t) => t.dimension === "utm_source")!, rows: rows(n), params: { range: "30d" }, basePath: "/dashboard/s1", viewAll }));
 
 describe("BreakdownCard", () => {
   it("offers View all for the selected tab, keeping the other params, when there are more rows than fit", () => {
