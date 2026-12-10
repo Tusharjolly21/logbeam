@@ -240,8 +240,54 @@ export interface NoteReader {
   notes(siteId: string, period: Period): Promise<{ period: ResolvedPeriod; notes: NoteSummary[] }>;
 }
 
+/** Google Search Console figures: clicks, impressions, click rate (0..1) and average position (1 = top). */
+export interface SearchFigures {
+  clicks: number;
+  impressions: number;
+  /** Null without impressions. */
+  ctr: number | null;
+  /** Weighted by impressions. Null without impressions, and always for AI answers (Google gives none). */
+  position: number | null;
+}
+
+export interface SearchFiguresRow extends SearchFigures {
+  /** The search typed, the page address, the two-letter country code or the device (Desktop, Mobile, Tablet). */
+  key: string;
+}
+
+/** Where a site's Google Search Console connection stands when it cannot be read. */
+export const SEARCH_CONSOLE_GAPS = ["not_connected", "choose_property", "needs_reconnecting", "not_available"] as const;
+export type SearchConsoleGap = (typeof SEARCH_CONSOLE_GAPS)[number];
+
+export type GoogleSearchReport =
+  | { status: SearchConsoleGap }
+  | {
+      status: "connected";
+      /** The Search Console property, e.g. "sc-domain:example.com". */
+      property: string;
+      /** Google days (Pacific Time), inclusive. */
+      days: { start: string; end: string };
+      previousDays: { start: string; end: string };
+      /** All of Google Search, AI answers included. */
+      totals: SearchFigures;
+      previous: SearchFigures;
+      /** AI Overviews and AI Mode together. Null when the period is before Google had AI numbers (2026-05-18). */
+      ai: { totals: SearchFigures; previous: SearchFigures; pages: SearchFiguresRow[]; partial: boolean } | null;
+      queries: SearchFiguresRow[];
+      pages: SearchFiguresRow[];
+      countries: SearchFiguresRow[];
+      devices: SearchFiguresRow[];
+      /** First day Google is still filling in, when the period reaches it. */
+      incompleteFrom: string | null;
+    };
+
+/** Google Search Console, read live from Google for sites that connected it. */
+export interface SearchConsoleReader {
+  googleSearch(siteId: string, period: Period, limit: number): Promise<GoogleSearchReport>;
+}
+
 /** Everything the tools read, already scoped to one site by the caller. The app implements it with the dashboard's own queries. */
-export type AnalyticsReader = TrafficReader & AiTrafficReader & ConversionReader & EventReader & RevenueReader & VisitorReader & NoteReader;
+export type AnalyticsReader = TrafficReader & AiTrafficReader & ConversionReader & EventReader & RevenueReader & VisitorReader & NoteReader & SearchConsoleReader;
 
 /**
  * Write side. Only ever adds: nothing an access token does can delete or change what exists.

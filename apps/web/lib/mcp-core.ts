@@ -19,6 +19,8 @@ import { poolFor } from "./db";
 import { previousRange, resolveRange, type DateRange } from "./range";
 import { localDayKey } from "./timezone";
 import type { CrawlerStats } from "./crawlers/types";
+import { googleSearchReport } from "./search-console/assistant";
+import type { SearchSource } from "./search-console/read";
 import type { FunnelStore } from "./funnels/types";
 import { FUNNEL_CREATE_ERRORS, parseFunnelSteps } from "./funnels/validate";
 import type { GoalStore } from "./goals/types";
@@ -60,6 +62,8 @@ export interface ReaderDeps {
   notes: Pick<NoteStore, "list">;
   /** Left out where AI crawlers are not tracked. */
   crawlers?: CrawlerStats;
+  /** Where each site's Google Search Console stands. Left out: Google is not set up on this install. */
+  searchConsole?: (siteId: string) => Promise<SearchSource>;
   /** Days are counted in each site's own time zone, like on the dashboard. */
   timeZoneOf?: TimeZoneOf;
   now?: () => Date;
@@ -75,7 +79,7 @@ export interface FilteredAnalyticsReader extends AnalyticsReader {
 }
 
 /** The MCP server's and the Stats API's read port, implemented with the dashboard's own queries so all three always agree. */
-export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, timeZoneOf = utc, now = () => new Date() }: ReaderDeps): FilteredAnalyticsReader {
+export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, searchConsole, timeZoneOf = utc, now = () => new Date() }: ReaderDeps): FilteredAnalyticsReader {
   const rangeOf = async (siteId: string, period: Period, at: Date = now()) => toDateRange(period, at, await timeZoneOf(siteId));
   const breakdown = async (siteId: string, period: Period, dimension: Parameters<AnalyticsStore["breakdown"]>[2], limit: number, filters: readonly Filter[] = []) => {
     const range = await rangeOf(siteId, period);
@@ -169,6 +173,12 @@ export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, 
       const range = await rangeOf(siteId, period);
       const list = await notes.list(siteId, dayIn(range.start.getTime(), range.timeZone), dayIn(range.end.getTime() - 1, range.timeZone));
       return { period: resolved(range), notes: list.map(({ id, day, text }) => ({ id, day, text })) };
+    },
+    async googleSearch(siteId, period, limit) {
+      if (!searchConsole) return { status: "not_available" };
+      const at = now();
+      const [source, range] = await Promise.all([searchConsole(siteId), rangeOf(siteId, period, at)]);
+      return googleSearchReport(source, range, previousRange(range, at), limit);
     },
   };
 }

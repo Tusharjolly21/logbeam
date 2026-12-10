@@ -93,3 +93,13 @@ describe("legal documents", () => {
     }
   });
 });
+
+describe("Google data in the privacy policy", () => {
+  it("says what Search Console data is read and kept, and carries Google's Limited Use statement", () => {
+    const google = PRIVACY.sections.find((s) => s.id === "google");
+    const text = JSON.stringify(google?.blocks ?? []);
+    expect(text).toContain("read-only");
+    expect(text).toContain("Disconnect");
+    expect(text).toContain("will adhere to the Google API Services User Data Policy, including the Limited Use requirements.");
+  });
+});

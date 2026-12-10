@@ -5,6 +5,7 @@ import { registerConversionTools } from "./conversions";
 import { registerEventTools } from "./events";
 import { registerNoteReadTools, registerNoteWriteTools } from "./notes";
 import { registerRevenueTools } from "./revenue";
+import { registerSearchTools } from "./search";
 import { registerSetupTools } from "./setup";
 import type { ToolDeps } from "./shared";
 import { registerSiteTools } from "./sites";
@@ -31,6 +32,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     registerRevenueTools(server, deps);
     registerVisitorTools(server, deps);
     registerNoteReadTools(server, deps);
+    registerSearchTools(server, deps);
   }
   if (can.write) registerSetupTools(server, deps);
   if (can.notes) registerNoteWriteTools(server, deps);

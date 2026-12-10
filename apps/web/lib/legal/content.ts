@@ -139,6 +139,21 @@ export const PRIVACY: LegalDoc = {
       ],
     },
     {
+      id: "google",
+      icon: "lock",
+      title: "Google Search Console data",
+      blocks: [
+        p("If you connect Google Search Console to a site, LogBeam asks Google for read-only access to your Search Console data and for your Google account's email address. We use that access only to show the site's Google search report in your dashboard, and to answer your AI assistant when you connect one and allow that site."),
+        list(
+          "**What we read**: clicks, impressions, click rate, average position, searches, pages, countries and devices, including Google's AI Overviews and AI Mode figures, for the Search Console property you choose. We read it from Google when you open the report and keep the answers in memory for up to 10 minutes. We do not save them in our databases.",
+          "**What we keep**: the email address of the Google account you connected, and an encrypted access key (a refresh token), so LogBeam can keep reading without asking you to sign in every time.",
+          "**What we never do**: change anything in Search Console, sell Google data, use it for ads, share it with anyone outside your workspace, or use it to train AI models. People at LogBeam do not look at it, unless you ask us to for support, it is needed for security, or the law requires it.",
+          "**Taking access back**: press Disconnect in the site's Search Console settings. We revoke the access key with Google and delete it at once. Deleting the site or your account deletes it too. You can also remove LogBeam from your Google Account's third-party connections at any time.",
+        ),
+        p("LogBeam's use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements."),
+      ],
+    },
+    {
       id: "where",
       icon: "server",
       title: "Where data is kept, and who helps us",

@@ -93,6 +93,7 @@ describe("tools over MCP", () => {
       "get_custom_events",
       "get_funnels",
       "get_goals",
+      "get_google_search",
       "get_notes",
       "get_recent_visitors",
       "get_revenue",

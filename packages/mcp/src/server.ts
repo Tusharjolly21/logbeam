@@ -13,7 +13,8 @@ export function instructions(scopes: readonly string[]): string {
   if (can.read) {
     parts.push(
       "get_traffic_overview answers most \"how is my site doing\" questions; get_breakdown splits traffic by country, device, browser, page, source or UTM tag; " +
-        "get_goals, get_funnels, get_custom_events, get_revenue, get_ai_traffic, get_recent_visitors and get_notes cover the rest of the dashboard. " +
+        "get_goals, get_funnels, get_custom_events, get_revenue, get_ai_traffic, get_recent_visitors and get_notes cover the rest of the dashboard; " +
+        "get_google_search reads Google Search Console (searches, Google's AI Overviews and AI Mode) for sites that connected it. " +
         "Days are the site's own calendar days, in the time zone set in its settings (each answer's period.time_zone). Visitors are counted per day and summed over the window (LogBeam does not use cookies, so the same person on two days counts twice).",
     );
   }

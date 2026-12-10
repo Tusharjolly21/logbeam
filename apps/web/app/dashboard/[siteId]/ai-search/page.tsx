@@ -16,6 +16,9 @@ import { SetupSteps } from "@/components/install/setup-steps";
 import { readCrawlerSetup } from "@/lib/crawlers/setup";
 import { crawlersSetup } from "@/lib/install/setup-props";
 import { getStatsSource } from "@/lib/stats";
+import { GoogleAiCard } from "@/components/search-console/google-ai-card";
+import { keptQuery } from "@/components/shell/nav";
+import { googleAiStateFor } from "@/lib/search-console/read";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "AI search · LogBeam" };
@@ -34,7 +37,7 @@ function perHundred(rate: number | null): string | null {
 
 export default async function AiSearchPage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
-  const { site } = await getSiteForPage(siteId);
+  const { site, role } = await getSiteForPage(siteId);
   const crawlers = crawlersSetup(site);
   const query = firstValues(await searchParams);
   const now = new Date();
@@ -42,6 +45,7 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
   const basePath = `/dashboard/${site.id}`;
   const here = `${basePath}/ai-search`;
 
+  const googleAi = googleAiStateFor(site.id, range, previousRange(range, now));
   let report: AiSearchReport | null = null;
   let error: string | null = null;
   try {
@@ -63,6 +67,8 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
   // or not set up at all? Only "not set up" shows zeros as "not tracked" and asks to set it up.
   const setup = report && !report.crawlerTracking ? await readCrawlerSetup(site) : null;
   const crawls = setup === null || setup.kind !== "off";
+  const googleState = await googleAi;
+  const google = googleState && <GoogleAiCard state={googleState} searchHref={`${basePath}/search${keptQuery({ get: (k) => query[k] ?? null })}`} settingsHref={`${basePath}/settings/search-console`} canEdit={role !== "viewer"} />;
 
   return (
     <>
@@ -72,6 +78,7 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
       {error || !report || !t ? (
         <ErrorPanel>{error}</ErrorPanel>
       ) : nothing && setup && setup.kind !== "off" ? (
+        <div className="space-y-5">
         <div className="card">
           <EmptyState
             icon={<AssistantIcon />}
@@ -89,7 +96,10 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
               : `Your crawler key is ready (made ${setup.keyDay}), but your server has not reported a crawler yet, and no visitor came from an AI answer in this period.`}
           </EmptyState>
         </div>
+        {google}
+        </div>
       ) : nothing ? (
+        <div className="space-y-5">
         <div className="card">
           <SetupSteps
             icon={<AssistantIcon />}
@@ -101,6 +111,8 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
           >
             See what ChatGPT, Claude and Perplexity read on your site, next to the visitors their answers send you. Those visits show up by themselves.
           </SetupSteps>
+        </div>
+        {google}
         </div>
       ) : (
         <div className="space-y-5">
@@ -153,6 +165,8 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
               </div>
             </div>
           </section>
+
+          {google}
 
           {setup?.kind === "waiting" && (
             <Notice title="Waiting for your server's first crawler report.">
