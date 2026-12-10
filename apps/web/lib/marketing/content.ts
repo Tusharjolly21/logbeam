@@ -18,12 +18,12 @@ export const SOURCE_PUBLIC = false;
 /** Names of the line icons the landing page uses; components/landing/icon.tsx draws them. */
 export type IconName =
   | "globe" | "code" | "pulse" | "tag" | "link" | "route" | "filter" | "note" | "share" | "layers" | "server" | "bell"
-  | "calendar" | "check" | "shield" | "coin" | "sparkle" | "people" | "clock" | "help" | "chart" | "eye" | "person"
+  | "calendar" | "check" | "shield" | "coin" | "assistant" | "bulb" | "people" | "clock" | "help" | "chart" | "eye" | "person"
   | "target" | "funnel" | "bot" | "settings" | "branch" | "enter" | "arrow" | "card" | "external"
   | "mail" | "lock" | "key" | "file" | "trash" | "ban" | "inbox";
 
 export const NAV: readonly { href: string; label: string; icon: IconName }[] = [
-  { href: "/#features", label: "Features", icon: "sparkle" },
+  { href: "/#features", label: "Features", icon: "layers" },
   { href: DEMO_LINK, label: "Live demo", icon: "eye" },
   { href: "/#install", label: "Install", icon: "code" },
   { href: "/docs", label: "Docs", icon: "file" },
@@ -168,7 +168,7 @@ const ALL_FAQ: readonly { icon: IconName; q: string; a: string; needsPublicSourc
     a: "Connect Stripe, Dodo Payments or Polar with a webhook. Each purchase and refund is matched to the visitor and the source that brought them, so you see revenue per channel, page and campaign.",
   },
   {
-    icon: "sparkle",
+    icon: "assistant",
     q: "Which AI assistants can read my analytics?",
     a: "Any assistant that supports MCP, such as Claude, Claude Code and Cursor. Create an access token, paste the setup line, and ask questions in plain words. Tokens can be read only, or allowed to add goals, funnels and chart notes.",
   },

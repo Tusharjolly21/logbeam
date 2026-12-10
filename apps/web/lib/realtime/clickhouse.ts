@@ -1,4 +1,5 @@
 import type { ClickHouseClient } from "../clickhouse-client";
+import { sourceOf } from "../stats/source";
 import {
   DEFAULT_FEED_LIMIT,
   COUNTRY_LIMIT,
@@ -123,7 +124,7 @@ function toLiveEvent(r: FeedRow): LiveEvent {
     type: r.type,
     name: r.type === "event" ? r.name : "",
     path: r.path,
-    referrer: r.referrer === r.host ? "" : r.referrer,
+    referrer: sourceOf(r.referrer, r.host),
     country: r.country,
     device: r.device,
     browser: r.browser,

@@ -3,6 +3,7 @@ import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import { activeTimesWindow, localWeekdayHour, toActiveTimes, type ActiveHourRow, type ActiveTimes } from "./active-times";
 import { isAiHost } from "./ai-sources";
 import { channelOf } from "./channels";
+import { sourceOf } from "./source";
 import { cityKey, regionKey } from "./places";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isDimensionFilter, isNegated, matchesFilter, narrowsViews, PROP, VISITOR, type Filter, type FilterDimension } from "./filters";
@@ -79,9 +80,9 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
   entry_page: (ev) => ev.path,
   exit_page: (ev) => ev.path,
   hostname: (ev) => ev.host,
-  source: (ev) => (ev.referrer === ev.host ? "" : ev.referrer),
-  channel: (ev) => channelOf({ referrer: ev.referrer === ev.host ? "" : ev.referrer, utmSource: ev.utm.utm_source ?? "", utmMedium: ev.utm.utm_medium ?? "" }),
-  ai_source: (ev) => (ev.referrer === ev.host ? "" : ev.referrer),
+  source: (ev) => sourceOf(ev.referrer, ev.host),
+  channel: (ev) => channelOf({ referrer: sourceOf(ev.referrer, ev.host), utmSource: ev.utm.utm_source ?? "", utmMedium: ev.utm.utm_medium ?? "" }),
+  ai_source: (ev) => sourceOf(ev.referrer, ev.host),
   utm_source: (ev) => ev.utm.utm_source ?? "",
   utm_medium: (ev) => ev.utm.utm_medium ?? "",
   utm_campaign: (ev) => ev.utm.utm_campaign ?? "",

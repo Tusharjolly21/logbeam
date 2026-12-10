@@ -4,7 +4,7 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import type { ReactNode } from "react";
 import type { Direction } from "@/lib/insights/explain";
-import { ArrowRightIcon, SparkleIcon } from "./icons";
+import { ArrowRightIcon, BulbIcon } from "./icons";
 import { CountUp } from "./count-up";
 import { IconTile } from "./icon-tile";
 
@@ -58,7 +58,7 @@ export function ChangeInsightView({ direction, headline, reason, comparedWith, d
           <div className="flex items-center gap-3">
             <h2 id="why-title" className="flex items-center gap-2.5 font-display text-base font-semibold tracking-tight">
               <IconTile size="sm" tone="accent">
-                <SparkleIcon />
+                <BulbIcon />
               </IconTile>
               Why did it change?
             </h2>

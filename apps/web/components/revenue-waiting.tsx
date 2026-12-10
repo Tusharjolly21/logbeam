@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { PROVIDER_GUIDES } from "@/app/dashboard/[siteId]/settings/payment-providers";
 import { BrandMark } from "./brand-chip";
-import { ArrowRightIcon, KeyIcon, SparkleIcon } from "./icons";
+import { ArrowRightIcon, KeyIcon, RouteIcon } from "./icons";
 import { CopyPrompt } from "./install/copy-prompt";
 import { listWords } from "@/lib/revenue/readiness";
 
@@ -100,7 +100,7 @@ export function RevenueWaiting({ listening, unfinished, keySince, timeZone, prom
                 </Link>
               </Row>
             ))}
-            <Row icon={<Tile><SparkleIcon width={16} height={16} /></Tile>} title="Show which visit led to each sale" hint="Adds the visitor id to your checkout, if your agent hasn&apos;t yet.">
+            <Row icon={<Tile><RouteIcon width={16} height={16} /></Tile>} title="Show which visit led to each sale" hint="Adds the visitor id to your checkout, if your agent hasn&apos;t yet.">
               <CopyPrompt text={prompt} />
             </Row>
           </ul>

@@ -94,7 +94,7 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
 
         <section aria-labelledby="short-version" className="card mt-10 p-6 sm:p-8">
           <h2 id="short-version" className="inline-flex items-center gap-2 text-sm font-semibold text-accent">
-            <Icon name="sparkle" width={16} height={16} aria-hidden />
+            <Icon name="note" width={16} height={16} aria-hidden />
             The short version
           </h2>
           <ul className="mt-5 grid gap-5 sm:grid-cols-2">

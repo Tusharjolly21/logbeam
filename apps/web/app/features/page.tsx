@@ -22,7 +22,7 @@ export default function FeaturesHub() {
           <Breadcrumbs crumbs={featureCrumbs()} />
           <header className="mt-8 max-w-3xl">
             <span className="inline-flex size-12 items-center justify-center rounded-2xl border border-line bg-surface-1 text-ink shadow-[var(--shadow-card)]">
-              <Icon name="sparkle" width={22} height={22} aria-hidden />
+              <Icon name="layers" width={22} height={22} aria-hidden />
             </span>
             <h1 className="mt-6 font-display text-[clamp(2.1rem,4.6vw,3.25rem)] font-semibold leading-[1.05] tracking-[-0.035em]">{FEATURES_HUB.title}</h1>
             <p className="mt-4 text-lg leading-relaxed text-muted">{FEATURES_HUB.lead}</p>

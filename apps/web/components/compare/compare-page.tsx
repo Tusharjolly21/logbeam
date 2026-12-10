@@ -17,7 +17,7 @@ const ROW_ICON: Record<RowKey, IconName> = {
   script: "code",
   funnels: "funnel",
   revenue: "coin",
-  ai: "sparkle",
+  ai: "assistant",
   crawlers: "bot",
   hosting: "server",
 };

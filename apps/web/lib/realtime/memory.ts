@@ -1,3 +1,4 @@
+import { sourceOf } from "../stats/source";
 import {
   DEFAULT_FEED_LIMIT,
   COUNTRY_LIMIT,
@@ -100,7 +101,7 @@ export class MemoryRealtime implements RealtimeSource {
         type: e.type as LiveEventType,
         name: e.type === "event" ? e.name : "",
         path: e.path,
-        referrer: e.referrer === e.host ? "" : e.referrer,
+        referrer: sourceOf(e.referrer, e.host),
         country: e.country,
         device: e.device,
         browser: e.browser,

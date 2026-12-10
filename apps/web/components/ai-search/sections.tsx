@@ -5,7 +5,7 @@ import { formatCount } from "@/lib/format";
 import { brandForCompany, type BrandId } from "@/lib/icons/brands";
 import { BrandMark } from "../brand-chip";
 import { EmptyState } from "../card";
-import { BotIcon, InboxIcon, SparkleIcon } from "../icons";
+import { AssistantIcon, BotIcon, InboxIcon } from "../icons";
 
 const ASSISTANT = new Map(ASSISTANTS.map((a) => [a.id, a]));
 
@@ -15,10 +15,10 @@ export function CompanyMark({ name, size = 16 }: { name: string; size?: number }
   return brand ? <BrandMark id={brand} size={size} /> : <BotIcon width={size} height={size} className="shrink-0 text-muted" />;
 }
 
-/** An assistant's logo, or the sparkle line icon when none is bundled. */
+/** An assistant's logo, or the chat bubble line icon when none is bundled. */
 export function AssistantMark({ id, size = 14 }: { id: string; size?: number }) {
   const brand: BrandId | null = ASSISTANT.get(id)?.brand ?? null;
-  return brand ? <BrandMark id={brand} size={size} /> : <SparkleIcon width={size} height={size} className="shrink-0 text-muted" />;
+  return brand ? <BrandMark id={brand} size={size} /> : <AssistantIcon width={size} height={size} className="shrink-0 text-muted" />;
 }
 
 export const assistantName = (id: string) => ASSISTANT.get(id)?.name ?? id;
