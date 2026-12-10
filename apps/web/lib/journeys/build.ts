@@ -1,4 +1,5 @@
 import { SESSION_GAP_SECONDS } from "../stats/sessions";
+import { returnedFromCheckout, sourceOf } from "../stats/source";
 import type { GoalReached, Journey, JourneyEvent, JourneyStep, JourneyVisit, Purchase, StepPurchase } from "./types";
 
 export interface BuildOptions {
@@ -12,8 +13,8 @@ export interface BuildOptions {
 
 const ms = (iso: string) => Date.parse(iso);
 
-/** Referrer shown for a visit: the stored host, or "" (direct) when it is the site itself. */
-const cameFromOf = (e: JourneyEvent) => (e.referrer === e.host ? "" : e.referrer);
+/** Referrer shown for a visit: the stored host, or "" (direct) for the site itself or a payment checkout. */
+const cameFromOf = (e: JourneyEvent) => sourceOf(e.referrer, e.host);
 
 /**
  * Turns one visitor's events into visits and steps. A new visit starts after more than 30
@@ -67,6 +68,7 @@ export function buildJourney(input: readonly JourneyEvent[], { until, matchGoal,
     return {
       start: group[0]!.ts,
       referrer: cameFromOf(firstView),
+      fromCheckout: returnedFromCheckout(firstView.referrer),
       durationSeconds: Math.floor((ms(group[group.length - 1]!.ts) - ms(group[0]!.ts)) / 1000),
       steps,
     };

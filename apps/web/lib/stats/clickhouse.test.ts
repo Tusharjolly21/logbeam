@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ClickHouseClient } from "@clickhouse/client-web";
 import { resolveRange } from "../range";
 import { ClickHouseStats } from "./clickhouse";
+import { SOURCE_SQL } from "./source";
 
 function fakeClient(result: unknown[]) {
   const calls: { query: string; query_params: Record<string, unknown> }[] = [];
@@ -73,7 +74,9 @@ describe("ClickHouseStats", () => {
   it("counts referrers by each visitor's entry source", async () => {
     const { client, calls } = fakeClient([{ key: "www.google.com", pageviews: "4", visitors: "2" }]);
     expect(await new ClickHouseStats(client).breakdown("s1", range, "source", 5)).toEqual([{ key: "www.google.com", pageviews: 4, visitors: 2 }]);
-    expect(calls[0]!.query).toContain("argMin(if(referrer = host, '', referrer), ts)");
+    expect(calls[0]!.query).toContain(`argMin(${SOURCE_SQL}, ts)`);
+    // A return from a payment checkout is never a source.
+    expect(calls[0]!.query).toContain("'checkout.dodopayments.com'");
   });
 
   it.each([
@@ -98,7 +101,7 @@ describe("ClickHouseStats", () => {
     const { client, calls } = fakeClient([{ key: "chatgpt.com", pageviews: "4", visitors: "3" }]);
     expect(await new ClickHouseStats(client).breakdown("s1", range, "ai_source", 5)).toEqual([{ key: "chatgpt.com", pageviews: 4, visitors: 3 }]);
     const { query, query_params } = calls[0]!;
-    expect(query).toContain("argMin(if(referrer = host, '', referrer), ts)");
+    expect(query).toContain(`argMin(${SOURCE_SQL}, ts)`);
     expect(query).toContain("{ai:Array(String)}");
     expect(query_params.ai).toContain("chatgpt.com");
     expect(query_params.limit).toBe(5);
