@@ -1,10 +1,10 @@
 import { hrefWith, type SearchParams } from "@/lib/dashboard/href";
 import { countryName, dimensionLabel } from "@/lib/dashboard/labels";
 import type { Panel, PanelTab } from "@/lib/dashboard/panels";
-import type { Row } from "@/lib/stats";
+import type { Dimension, Row } from "@/lib/stats";
 import { filterFor, filterPatch } from "@/lib/stats/filters";
 import { rowChanges } from "@/lib/stats/compare";
-import { dimensionUrl } from "@/lib/dashboard/page-url";
+import { dimensionUrl, isPageDimension } from "@/lib/dashboard/page-url";
 import type { Tone } from "@/lib/dashboard/marks";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import type { ReactNode } from "react";
@@ -43,6 +43,7 @@ export function BreakdownCard({
   siteDomain,
   previousRows,
   share,
+  pageReportHref,
 }: {
   panel: Panel;
   tab: PanelTab;
@@ -64,6 +65,8 @@ export function BreakdownCard({
   previousRows?: Row[];
   /** The share button for this card (components/share), shown at its top right. */
   share?: ReactNode;
+  /** Page rows (Top, Entry and Exit pages) open that page's own report here instead of filtering by it. */
+  pageReportHref?: (path: string) => string;
 }) {
   // Judged on the rows as fetched (CARD_LIMIT + 1), so hiding the "" row never hides View all.
   const more = viewAll && allRows.length > CARD_LIMIT;
@@ -80,6 +83,7 @@ export function BreakdownCard({
   const icons = remoteIconsEnabled();
   const changes = previousRows ? rowChanges(rows, previousRows) : null;
   const filterHref = (key: string) => hrefWith(basePath, params, filterPatch(filterFor(tab.dimension, key)));
+  const rowHref = rowLink(tab.dimension, filterable ? filterHref : undefined, pageReportHref);
   return (
     <Card title={panel.title} tabs={tabs} icon={PANEL_ICON[panel.id]} tone={PANEL_TONE[panel.id]} action={share}>
       {tab.dimension === "country" && rows.length > 0 && (
@@ -104,7 +108,8 @@ export function BreakdownCard({
         shareOf={totalVisitors}
         tone={PANEL_TONE[panel.id]}
         countIcon={<EyeIcon />}
-        href={filterable ? filterHref : undefined}
+        href={rowHref}
+        opensPage={opensPageReport(tab.dimension, pageReportHref)}
         external={siteDomain ? (key) => dimensionUrl(tab.dimension, key, siteDomain) : undefined}
         mark={(key) => dimensionMark(tab.dimension, key, { remote: icons })}
         change={changes ? (key) => changes.get(key) : undefined}
@@ -119,6 +124,20 @@ export function BreakdownCard({
       )}
     </Card>
   );
+}
+
+/**
+ * Where a report row leads: a page row to its page report when there is one (a recorded path, never the
+ * unknown "" row), anything else to the filter.
+ */
+export function rowLink(dimension: Dimension, filterHref: ((key: string) => string) | undefined, pageReportHref: ((path: string) => string) | undefined): ((key: string) => string) | undefined {
+  if (!pageReportHref || !isPageDimension(dimension)) return filterHref;
+  return (key) => (key.startsWith("/") ? pageReportHref(key) : (filterHref?.(key) ?? pageReportHref(key)));
+}
+
+/** Which rows open a page report (see rowLink), so their link starts at the top of that page. */
+export function opensPageReport(dimension: Dimension, pageReportHref: ((path: string) => string) | undefined): ((key: string) => boolean) | undefined {
+  return pageReportHref && isPageDimension(dimension) ? (key) => key.startsWith("/") : undefined;
 }
 
 /** What the countries map shows, in words, for screen readers. */

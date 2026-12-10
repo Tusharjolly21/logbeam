@@ -1,4 +1,4 @@
-// Fills public/ with what cdn.logbeam.io serves: packages/script/dist/{script,vitals,scroll}.js and _headers.
+// Fills public/ with what cdn.logbeam.io serves: packages/script/dist/{script,vitals,scroll,problems}.js and _headers.
 // Run `pnpm --filter @logbeam/script build` first (`pnpm cf:deploy` does both).
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { HEADERS_FILE, SCRIPT_FILES, checkScript } from "../src/files.ts";

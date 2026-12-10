@@ -1,6 +1,6 @@
 import { installSnippet } from "@logbeam/sites";
 import { describe, expect, it } from "vitest";
-import { addonTag, agentAddonPrompt, agentInstallPrompt } from "./agent-prompt";
+import { addonTag, agentAddonPrompt, agentInstallPrompt, NOT_FOUND_MARK } from "./agent-prompt";
 
 const base = {
   domain: "nexus-ui.com",
@@ -83,5 +83,17 @@ describe("agentAddonPrompt", () => {
     expect(prompt).toContain(addonTag("https://cdn.logbeam.io/vitals.js"));
     expect(prompt).toContain("https://cdn.logbeam.io/script.js");
     expect(prompt).not.toMatch(/data-key|npm install/);
+  });
+
+  it("asks to mark a not found page that doesn't say so, only for the problems add-on", () => {
+    const args = { domain: "nexus-ui.com", src: "https://cdn.logbeam.io/problems.js", scriptSrc: "https://cdn.logbeam.io/script.js" };
+    const problems = agentAddonPrompt({ ...args, addon: "problems" });
+    expect(problems).toContain("site problems");
+    expect(problems).toContain(addonTag("https://cdn.logbeam.io/problems.js"));
+    expect(problems).toContain(NOT_FOUND_MARK);
+    expect(agentAddonPrompt({ ...args, addon: "scroll", src: "https://cdn.logbeam.io/scroll.js" })).not.toContain(NOT_FOUND_MARK);
+    const install = agentInstallPrompt({ ...base, addons: [{ name: "problems", src: args.src }] });
+    expect(install).toContain(NOT_FOUND_MARK);
+    expect(agentInstallPrompt(base)).not.toContain(NOT_FOUND_MARK);
   });
 });

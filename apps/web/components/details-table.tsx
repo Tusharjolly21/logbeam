@@ -14,8 +14,10 @@ export interface DetailsTableRow {
   key: string;
   /** Display text; null shows the tab's empty label ("Direct / none"). */
   label: string | null;
-  /** Filters the report by this row. */
+  /** Filters the report by this row, or opens its page report. */
   href: string;
+  /** The link opens another page (a page report), so it starts at the top instead of keeping the scroll. */
+  opensPage?: boolean;
   /** The live page this row stands for, opened by a small icon after the label; null for none. */
   external?: string | null;
   mark: ReactNode;
@@ -73,7 +75,7 @@ export function DetailsTable({ rows, keyLabel, emptyLabel }: { rows: DetailsTabl
                     </span>
                     <span className="relative flex min-w-0 items-center gap-2">
                       {r.mark}
-                      <Link href={r.href} scroll={false} className="block min-w-0 truncate hover:underline" title={r.label ?? emptyLabel}>
+                      <Link href={r.href} scroll={!!r.opensPage} className="block min-w-0 truncate hover:underline" title={r.label ?? emptyLabel}>
                         {r.label ?? <span className="text-muted">{emptyLabel}</span>}
                       </Link>
                       <PageOpenLink url={r.external ?? null} label={r.label ?? emptyLabel} />

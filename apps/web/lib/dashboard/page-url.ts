@@ -3,6 +3,9 @@ import type { Dimension } from "../stats/dimensions";
 /** Report rows whose value is a path on the site, so the row can open that page. */
 const PAGE_DIMENSIONS: ReadonlySet<Dimension> = new Set<Dimension>(["page", "entry_page", "exit_page"]);
 
+/** Whether a report's rows are page paths (Top pages, Entry pages, Exit pages), so each can open that page's report. */
+export const isPageDimension = (dimension: Dimension): boolean => PAGE_DIMENSIONS.has(dimension);
+
 const bare = (host: string) => host.toLowerCase().replace(/^www\./, "");
 
 /**

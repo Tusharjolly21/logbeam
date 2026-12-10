@@ -88,6 +88,23 @@ Another optional add-on (under 0.5 KB gzipped) records how far down each page vi
 
 With npm, call `trackScroll()` once after `init()`.
 
+## Site problems
+
+A third optional add-on shows where a site is broken or annoying: pages that were not found (with the page or site that linked there), rage clicks (3 or more quick clicks on the same spot) and forms people started but left (with the last field they touched). It never reads what visitors type: forms and fields are named by their id, name or label. The dashboard shows it on the Problems page, and it doesn't count toward your plan's events. With the script tag (under 2 KB gzipped):
+
+```html
+<script defer src="https://cdn.logbeam.io/problems.js"></script>
+```
+
+With npm, after `init()`:
+
+```ts
+import { trackProblems } from "@logbeam/script";
+trackProblems();
+```
+
+A page counts as not found when the server answered 404, or its title or main heading says so ("404", "Page not found"). If your not found page says neither, add `<meta name="logbeam-404">` to it.
+
 ## Serving the script yourself
 
 The package ships the script-tag build at `@logbeam/script/script.js`, so you can serve it from your own domain instead of the CDN. Copy `node_modules/@logbeam/script/dist/script.js` into your public folder as part of your build, and point the tag at it:

@@ -31,7 +31,7 @@ export interface InstallSiteProps {
 export function installSiteProps(site: Pick<Site, "id" | "domain" | "publicKey" | "mode" | "allowedOrigins">, initialStatus: InstallStatus | null, env: Env = process.env): InstallSiteProps {
   const absolute = (path: string) => new URL(path, siteUrl(env)).toString();
   const snippet = installSnippet(site, scriptUrl(env));
-  const addonSrc = { vitals: addonScriptUrl("vitals", env), scroll: addonScriptUrl("scroll", env) };
+  const addonSrc = { vitals: addonScriptUrl("vitals", env), scroll: addonScriptUrl("scroll", env), problems: addonScriptUrl("problems", env) };
   const docsUrl = absolute(DOCS_HUB.path);
   const hosts = { script: new URL(scriptUrl(env)).origin, events: new URL(collectorUrl(env)).origin };
   return {

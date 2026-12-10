@@ -8,7 +8,7 @@ const ctx: SetupPromptContext = {
   domain: "nexus-ui.com",
   snippet: installSnippet({ publicKey: "lb_live_abc", mode: "product" }, "https://cdn.logbeam.io/script.js"),
   scriptSrc: "https://cdn.logbeam.io/script.js",
-  addonSrc: { vitals: "https://cdn.logbeam.io/vitals.js", scroll: "https://cdn.logbeam.io/scroll.js" },
+  addonSrc: { vitals: "https://cdn.logbeam.io/vitals.js", scroll: "https://cdn.logbeam.io/scroll.js", problems: "https://cdn.logbeam.io/problems.js" },
   docsUrl: "https://logbeam.io/docs",
   hosts: { script: "https://cdn.logbeam.io", events: "https://collect.logbeam.io" },
   origins: ["https://nexus-ui.com"],
@@ -39,7 +39,7 @@ describe("setupPrompt", () => {
   it("with everything, has one part per feature in order, add-ons riding on the script", () => {
     const heads = all.split("\n").filter((l) => l.startsWith("## Part"));
     expect(heads).toEqual([
-      "## Part 1: Add the tracking script, with web vitals and scroll depth",
+      "## Part 1: Add the tracking script, with web vitals, scroll depth and site problems",
       "## Part 2: Get the page ready for LogBeam calls",
       "## Part 3: Tell LogBeam who is signed in",
       "## Part 4: Track the key actions as custom events",
@@ -48,7 +48,7 @@ describe("setupPrompt", () => {
     ]);
     const lines = all.split("\n");
     const at = lines.indexOf(ctx.snippet);
-    expect(lines.slice(at, at + 3)).toEqual([ctx.snippet, addonTag(ctx.addonSrc.vitals), addonTag(ctx.addonSrc.scroll)]);
+    expect(lines.slice(at, at + 4)).toEqual([ctx.snippet, addonTag(ctx.addonSrc.vitals), addonTag(ctx.addonSrc.scroll), addonTag(ctx.addonSrc.problems)]);
   });
 
   it("carries every feature's calls and endpoints, and the stub and rules only once", () => {

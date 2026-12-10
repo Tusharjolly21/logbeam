@@ -57,8 +57,8 @@ type Row struct {
 	Props     string            `json:"props"`
 }
 
-// Types the events table holds: browser events, identify, revenue, and the add-ons' web vitals and scroll depth.
-var types = map[string]bool{"pageview": true, "event": true, "identify": true, "purchase": true, "refund": true, "vitals": true, "scroll": true}
+// Types the events table holds: browser events, identify, revenue, and the add-ons' web vitals, scroll depth and site problems.
+var types = map[string]bool{"pageview": true, "event": true, "identify": true, "purchase": true, "refund": true, "vitals": true, "scroll": true, "problem": true}
 
 // Field limits. The collector enforces tighter ones; these only stop a malformed message from reaching the table.
 const (
