@@ -4,9 +4,9 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useActionState, useState } from "react";
 import { Notice } from "@/components/card";
 import { ConfirmDelete } from "@/components/confirm-dialog";
-import { IconTile } from "@/components/icon-tile";
 import { DownloadIcon, EyeIcon, PersonIcon, TrashIcon } from "@/components/icons";
 import { Segmented } from "@/components/segmented";
+import { RowBody, RowTile, SettingsGroup, SettingsRow } from "@/components/settings/settings-ui";
 import { formatCount } from "@/lib/format";
 import { deleteSubjectData, type PrivacyDeleteState } from "./actions";
 
@@ -21,11 +21,16 @@ const KINDS: Record<Kind, { label: string; placeholder: string; hint: string }> 
   visitor: {
     label: "Anonymous visitor",
     placeholder: "Anonymous id, e.g. 3f1c9b0e6a2d4c7f",
-    hint: "Ask the person to run logbeam(\"visitorId\") in their browser's console on your site, or copy it from the Visitors page. Covers that one device.",
+    hint: 'Ask the person to run logbeam("visitorId") in their browser\'s console on your site, or copy it from the Visitors page. Covers that one device.',
   },
 };
 
-const SPRING = { type: "spring", stiffness: 400, damping: 34, mass: 0.75 } as const;
+const SPRING = {
+  type: "spring",
+  stiffness: 400,
+  damping: 34,
+  mass: 0.75,
+} as const;
 
 export function PrivacyRequestForm({ siteId, initialKind, initialId }: { siteId: string; initialKind: Kind; initialId: string }) {
   const [kind, setKind] = useState<Kind>(initialKind);
@@ -35,103 +40,135 @@ export function PrivacyRequestForm({ siteId, initialKind, initialId }: { siteId:
   const trimmed = id.trim();
   const exportHref = `/api/sites/${encodeURIComponent(siteId)}/privacy/export?kind=${kind}&id=${encodeURIComponent(trimmed)}`;
 
+  const download = (
+    <>
+      <DownloadIcon width={14} height={14} />
+      Download JSON
+    </>
+  );
+
   return (
-    <div className="mt-5 space-y-5">
-      <div className="space-y-3">
-        <Segmented
-          label="Whose data"
-          items={[
-            { key: "user", label: KINDS.user.label, icon: <PersonIcon /> },
-            { key: "visitor", label: KINDS.visitor.label, icon: <EyeIcon /> },
-          ]}
-          value={kind}
-          onChange={(k) => setKind(k as Kind)}
-        />
-        <input
-          value={id}
-          onChange={(e) => setId(e.target.value)}
-          maxLength={128}
-          placeholder={KINDS[kind].placeholder}
-          aria-label={kind === "user" ? "User id" : "Anonymous id"}
-          className="field w-full font-mono text-sm"
-          autoComplete="off"
-          spellCheck={false}
-        />
-        <p className="text-xs leading-relaxed text-muted">{KINDS[kind].hint}</p>
-      </div>
+    <>
+      <SettingsGroup title="Who is asking" hint="LogBeam stores no names or emails unless your site sends them with identify.">
+        <SettingsRow
+          icon={<RowTile>{kind === "user" ? <PersonIcon width={16} height={16} /> : <EyeIcon width={16} height={16} />}</RowTile>}
+          title="Find them by"
+          hint={kind === "user" ? "The id your app signs them in with" : "The id LogBeam gave one browser"}
+        >
+          <RowBody>
+            <Segmented
+              label="Whose data"
+              items={[
+                { key: "user", label: KINDS.user.label, icon: <PersonIcon /> },
+                {
+                  key: "visitor",
+                  label: KINDS.visitor.label,
+                  icon: <EyeIcon />,
+                },
+              ]}
+              value={kind}
+              onChange={(k) => setKind(k as Kind)}
+            />
+            <input
+              value={id}
+              onChange={(e) => setId(e.target.value)}
+              maxLength={128}
+              placeholder={KINDS[kind].placeholder}
+              aria-label={kind === "user" ? "User id" : "Anonymous id"}
+              className="field w-full font-mono text-sm"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <p className="text-xs leading-relaxed text-muted">{KINDS[kind].hint}</p>
+          </RowBody>
+        </SettingsRow>
+      </SettingsGroup>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="inset flex flex-col gap-3 p-4">
-          <div className="flex items-center gap-2.5">
-            <IconTile size="sm" tone="blue">
-              <DownloadIcon />
-            </IconTile>
-            <p className="text-sm font-medium">Download their data</p>
-          </div>
-          <p className="flex-1 text-xs leading-relaxed text-muted">A JSON file with every stored event, the devices linked to them and their traits, ready to send for an access request.</p>
-          {trimmed ? (
-            <a href={exportHref} download className="btn btn-sm self-start">
-              <DownloadIcon width={14} height={14} />
-              Download JSON
-            </a>
-          ) : (
-            <button type="button" disabled className="btn btn-sm self-start">
-              <DownloadIcon width={14} height={14} />
-              Download JSON
-            </button>
-          )}
-        </div>
-
-        <div className="inset flex flex-col gap-3 p-4 ring-1 ring-critical/20">
-          <div className="flex items-center gap-2.5">
-            <IconTile size="sm" tone="red">
-              <TrashIcon />
-            </IconTile>
-            <p className="text-sm font-medium">Delete their data</p>
-          </div>
-          <p className="text-xs leading-relaxed text-muted">For an erasure request. Removes their events, device links and traits from every report. This cannot be undone.</p>
-          <ConfirmDelete
-            action={remove}
-            title="Delete all of their data?"
-            subject={trimmed}
-            description="Their events, device links and traits are removed from every report for good. This cannot be undone."
-            confirmLabel="Delete permanently"
-            typeToConfirm={trimmed}
-            trigger={
-              <button disabled={deleting || trimmed === ""} className="btn btn-sm btn-danger self-start">
-                <TrashIcon width={14} height={14} />
-                {deleting ? "Deleting…" : "Delete permanently…"}
+      <SettingsGroup title="What they asked for" footer="Access tokens can never delete data; deleting happens only here.">
+        <SettingsRow
+          icon={
+            <RowTile>
+              <DownloadIcon width={16} height={16} />
+            </RowTile>
+          }
+          title="A copy of their data"
+          hint="A JSON file with every stored event, the devices linked to them and their traits"
+          control={
+            trimmed ? (
+              <a href={exportHref} download className="btn btn-sm">
+                {download}
+              </a>
+            ) : (
+              <button type="button" disabled className="btn btn-sm">
+                {download}
               </button>
-            }
-          >
-            <input type="hidden" name="siteId" value={siteId} />
-            <input type="hidden" name="kind" value={kind} />
-            <input type="hidden" name="id" value={trimmed} />
-          </ConfirmDelete>
-        </div>
-      </div>
-
-      <AnimatePresence initial={false} mode="wait">
-        {state.error ? (
-          <motion.div key="error" initial={reduce ? false : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={SPRING}>
-            <Notice tone="critical" role="alert">
-              {state.error}
-            </Notice>
-          </motion.div>
-        ) : state.deleted ? (
-          <motion.div key="done" initial={reduce ? false : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={SPRING}>
-            <Notice tone="good" title="Deletion started.">
-              {deletedSummary(state.deleted)}
-            </Notice>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-    </div>
+            )
+          }
+        />
+        <SettingsRow
+          icon={
+            <RowTile>
+              <TrashIcon width={16} height={16} />
+            </RowTile>
+          }
+          title="Erase their data"
+          hint="Their events, device links and traits leave every report for good"
+          control={
+            <ConfirmDelete
+              action={remove}
+              title="Delete all of their data?"
+              subject={trimmed}
+              description="Their events, device links and traits are removed from every report for good. This cannot be undone."
+              confirmLabel="Delete permanently"
+              typeToConfirm={trimmed}
+              trigger={
+                <button disabled={deleting || trimmed === ""} className="btn btn-sm btn-danger">
+                  {deleting ? "Deleting…" : "Delete…"}
+                </button>
+              }
+            >
+              <input type="hidden" name="siteId" value={siteId} />
+              <input type="hidden" name="kind" value={kind} />
+              <input type="hidden" name="id" value={trimmed} />
+            </ConfirmDelete>
+          }
+        />
+        <AnimatePresence initial={false} mode="wait">
+          {state.error ? (
+            <motion.div
+              key="error"
+              className="p-3"
+              initial={reduce ? false : { opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={SPRING}
+            >
+              <Notice tone="critical" role="alert">
+                {state.error}
+              </Notice>
+            </motion.div>
+          ) : state.deleted ? (
+            <motion.div
+              key="done"
+              className="p-3"
+              initial={reduce ? false : { opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={SPRING}
+            >
+              <Notice tone="good" title="Deletion started.">
+                {deletedSummary(state.deleted)}
+              </Notice>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </SettingsGroup>
+    </>
   );
 }
 
 /** "Removing 8 events and 2 device links. …", naming only what matched. */
-function deletedSummary(d: { events: number; links: number; traits: number }): string {
+export function deletedSummary(d: { events: number; links: number; traits: number }): string {
   const parts = [
     [d.events, "event", "events"],
     [d.links, "device link", "device links"],
