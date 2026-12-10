@@ -27,6 +27,27 @@ describe("MemoryEventPresence", () => {
   });
 });
 
+describe("MemoryEventPresence.lastSeen", () => {
+  const events = [
+    { site_id: "s1", ts: "2026-12-07T09:00:00.000Z", type: "event", name: "signup" },
+    { site_id: "s1", ts: "2026-12-07T09:30:00.000Z", type: "event", name: "outbound_click" },
+    { site_id: "s1", ts: "2026-12-06T08:00:00.000Z", type: "vitals", name: "web_vitals" },
+    { site_id: "s2", ts: "2026-12-07T09:59:00.000Z", type: "event", name: "file_download" },
+  ];
+
+  it("finds the newest custom event, leaving out the link clicks the script records by itself", async () => {
+    const presence = MemoryEventPresence.of(events);
+    expect(await presence.lastSeen("s1", "custom_events")).toEqual(new Date("2026-12-07T09:00:00.000Z"));
+    expect(await presence.lastSeen("s2", "custom_events")).toBeNull();
+  });
+
+  it("finds the newest web vitals measurement", async () => {
+    const presence = MemoryEventPresence.of(events);
+    expect(await presence.lastSeen("s1", "vitals")).toEqual(new Date("2026-12-06T08:00:00.000Z"));
+    expect(await presence.lastSeen("s2", "vitals")).toBeNull();
+  });
+});
+
 describe("ClickHouseEventPresence", () => {
   function fakeClient(rows: unknown[]) {
     const calls: { query: string; query_params: Record<string, unknown> }[] = [];
@@ -49,6 +70,17 @@ describe("ClickHouseEventPresence", () => {
     expect(call!.query).toMatch(/ORDER BY ts DESC LIMIT 1/);
     expect(call!.query).not.toMatch(/\bFINAL\b/);
     expect(call!.query_params).toEqual({ site: "s'; DROP TABLE x" });
+  });
+
+  it("asks for one feature's newest event the same way", async () => {
+    const { client, calls } = fakeClient([{ ts: "2026-12-07 09:00:00.000" }]);
+    const presence = new ClickHouseEventPresence(client);
+    expect(await presence.lastSeen("s1", "custom_events")).toEqual(new Date("2026-12-07T09:00:00.000Z"));
+    expect(calls[0]!.query).toContain("type = 'event' AND name NOT IN ('outbound_click', 'file_download')");
+    expect(calls[0]!.query).toMatch(/ORDER BY ts DESC LIMIT 1/);
+    expect(calls[0]!.query_params).toEqual({ site: "s1" });
+    await presence.lastSeen("s1", "vitals");
+    expect(calls[1]!.query).toContain("type = 'vitals'");
   });
 
   it("parses ClickHouse's UTC timestamp", async () => {
@@ -119,7 +151,10 @@ describe("handleInstallStatus", () => {
 
   it("maps store failures to 503 without leaking the error", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const broken: EventPresenceSource = { lastEventAt: async () => { throw new Error("connect ECONNREFUSED 10.0.0.1:8123"); } };
+    const fail = async (): Promise<never> => {
+      throw new Error("connect ECONNREFUSED 10.0.0.1:8123");
+    };
+    const broken: EventPresenceSource = { lastEventAt: fail, lastSeen: fail };
     const r = await handleInstallStatus({ userId: "u1", siteId: "s1", canRead: () => true, source: () => broken, now });
     expect(r).toEqual({ status: 503, body: { error: "Could not check for events right now" } });
     spy.mockRestore();
