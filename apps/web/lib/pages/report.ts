@@ -4,6 +4,7 @@ import type { Goal, GoalMatcher } from "../goals/types";
 import { previousRange, type DateRange } from "../range";
 import type { Filter } from "../stats/filters";
 import type { PageFlow, PagePurchases } from "../stats/page-flow";
+import { loadPageLandingMoney, type LandingMoney } from "../revenue/landing";
 import type { ScrollRow } from "../stats/scroll";
 import type { AnalyticsStore, Point, Row, Summary } from "../stats/types";
 
@@ -46,6 +47,8 @@ export interface PageReport {
   goals: PageGoalRow[];
   /** Null when nothing was bought on the site in the period (so there is no currency to count in). */
   purchases: (PagePurchases & { currency: string }) | null;
+  /** Money made by people whose first page view was this page (see LandingMoney); null with no sales in the period. */
+  landing: LandingMoney | null;
 }
 
 /** Whether viewing `path` completes the goal by itself (a page goal matching it): every visit reaches it, so the report leaves it out. */
@@ -90,7 +93,11 @@ export async function loadPageReport(
     goals.length ? store.pageGoals(siteId, range, path, goals) : null,
     store.revenueSummary(siteId, range),
   ]);
-  const purchases = revenue.currency ? { ...(await store.pagePurchases(siteId, range, path, revenue.currency)), currency: revenue.currency } : null;
+  const currency = revenue.currency;
+  const [bought, landing] = currency
+    ? await Promise.all([store.pagePurchases(siteId, range, path, currency), loadPageLandingMoney(store, siteId, range, path, currency)])
+    : [null, null];
+  const purchases = bought ? { ...bought, currency } : null;
   const visits = reached?.visits ?? 0;
   const goalRows = goals
     .map((goal, i) => ({ goal, reached: reached?.reached[i] ?? 0, rate: shareOf(reached?.reached[i] ?? 0, visits) }))
@@ -108,5 +115,6 @@ export async function loadPageReport(
     scroll: scroll.views > 0 ? scroll : null,
     goals: goalRows,
     purchases,
+    landing,
   };
 }

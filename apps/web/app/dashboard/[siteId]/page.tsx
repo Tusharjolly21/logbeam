@@ -28,6 +28,7 @@ import { RefreshButton } from "@/components/refresh-button";
 import { DownloadIcon } from "@/components/icons";
 import { exportHref } from "@/lib/export/link";
 import { pageReportHref } from "@/lib/pages/href";
+import { loadLandingMoney, type LandingMoney } from "@/lib/revenue/landing";
 import { loadEventsReport } from "@/lib/dashboard/events";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { selectTabs } from "@/lib/dashboard/panels";
@@ -86,6 +87,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   let notes: Awaited<ReturnType<ReturnType<typeof getNoteStore>["list"]>> = [];
   let revenue: ReturnType<typeof revenueKpis> = null;
   let chartRevenue: ChartRevenue | null = null;
+  let landing: { currency: string; byPage: Map<string, LandingMoney> } | null = null;
   let eventDetail: EventDetail | null = null;
   let detailRows: Row[] | null = null;
   let scroll: ScrollReport | null = null;
@@ -106,7 +108,18 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         console.error("chart purchases query failed", e);
         return null;
       });
-    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll, explanation, comparison, chartPurchases, returning] = await Promise.all([
+    // Revenue per landing page is a bonus for the Entry pages tab, left out while filtering like the revenue tiles.
+    const landingLoad = revenueLoad
+      .then(async (r) => {
+        const currency = r.current.currency;
+        if (filters.length > 0 || !currency || !panels.some((p) => p.tab.dimension === "entry_page")) return null;
+        return { currency, byPage: await loadLandingMoney(store, site.id, range, currency) };
+      })
+      .catch((e) => {
+        console.error("landing page revenue query failed", e);
+        return null;
+      });
+    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll, explanation, comparison, chartPurchases, returning, landing] = await Promise.all([
       loadOverview(
         store,
         site.id,
@@ -141,6 +154,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         console.error("returning visitors query failed", e);
         return null;
       }),
+      landingLoad,
     ]);
     // Revenue is not filtered yet, so its tiles would not add up against filtered visitors: hide them while filtering.
     revenue = filters.length > 0 ? null : revenueKpis(revenueSummaries.current, revenueSummaries.previous, overview.summary.visitors, overview.previous.visitors);
@@ -202,6 +216,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
               viewAll
               siteDomain={site.domain}
               pageReportHref={openPage}
+              landingMoney={landing ?? undefined}
               previousRows={comparison?.breakdowns[tab.dimension]}
               share={<ShareCardButton {...shareBase} card={panel.id} dimension={tab.dimension} title={panel.title} />}
             />

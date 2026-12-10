@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { formatCount, formatMoney } from "@/lib/format";
+import { formatCount, formatMoney, formatRate } from "@/lib/format";
 import { EmptyState } from "./card";
 import { InboxIcon } from "./icons";
 import type { AttributionBy, AttributionRow } from "@/lib/revenue/types";
@@ -24,6 +24,7 @@ export function AttributionTable({
   label = (key) => key || null,
   mark,
   href,
+  rate,
   compact = false,
 }: {
   rows: AttributionRow[];
@@ -36,6 +37,8 @@ export function AttributionTable({
   /** Small tile before a label. */
   mark?: (key: string) => ReactNode;
   href?: (key: string) => string;
+  /** Adds a "Bought" column: the share of a landing page's visitors who bought (0..1, null when unknown). */
+  rate?: (key: string) => number | null;
   compact?: boolean;
 }) {
   if (rows.length === 0)
@@ -47,13 +50,18 @@ export function AttributionTable({
   const max = Math.max(1, ...rows.map((r) => r.revenueCents));
   return (
     <div className={compact ? "mt-3" : "tray mt-4 overflow-x-auto"}>
-      <table className={compact ? "dtable w-full table-fixed" : "dtable min-w-[560px]"}>
+      <table className={compact ? "dtable w-full table-fixed" : "dtable min-w-[640px]"}>
         <thead>
           <tr>
             <th className="text-left">{keyLabel}</th>
             <th className="w-24 text-right">Customers</th>
             {!compact && <th className="w-24 text-right">Purchases</th>}
-            <th className="w-28 text-right">Net revenue</th>
+            {rate && (
+              <th className="w-24 text-right" title="Paying customers out of the visitors who landed on the page in this period">
+                Bought
+              </th>
+            )}
+            <th className="w-28 whitespace-nowrap text-right">Net revenue</th>
           </tr>
         </thead>
         <tbody>
@@ -88,6 +96,7 @@ export function AttributionTable({
                 </td>
                 <td className="tabular text-right text-muted">{formatCount(r.customers)}</td>
                 {!compact && <td className="tabular text-right text-muted">{formatCount(r.purchases)}</td>}
+                {rate && <td className="tabular text-right text-muted">{formatRate(rate(r.key))}</td>}
                 <td className="tabular text-right font-medium">{formatMoney(r.revenueCents, currency)}</td>
               </tr>
             );
