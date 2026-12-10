@@ -1,5 +1,6 @@
 import type { RefusalSignal } from "@logbeam/sites";
 import { installPath } from "../install/paths";
+import { zoneOffsetLabel } from "../timezone-names";
 import type { HealthProblem } from "./types";
 
 /** What a notice says and where its button goes. Plain words: the owner may not be a developer. */
@@ -13,7 +14,7 @@ export interface HealthText {
 
 const generalSettings = (siteId: string) => `/dashboard/${encodeURIComponent(siteId)}/settings`;
 
-/** "3:12 PM, Dec 9" in the site's time zone; the zone name is added where the reader may be elsewhere. */
+/** "Dec 9, 3:12 PM" in the given time zone; the zone name is added where the reader may be elsewhere. */
 export function formatTime(at: Date, timeZone: string, withZone = false): string {
   const fmt = (tz: string) =>
     new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", month: "short", day: "numeric", ...(withZone ? { timeZoneName: "short" } : {}) }).format(at);
@@ -21,6 +22,15 @@ export function formatTime(at: Date, timeZone: string, withZone = false): string
     return fmt(timeZone);
   } catch {
     return fmt("UTC");
+  }
+}
+
+/** "Dec 9, 3:12 PM UTC+5:30": a time that names its clock, since the reader may be anywhere. */
+function zoned(at: Date, timeZone: string): string {
+  try {
+    return `${formatTime(at, timeZone)} ${zoneOffsetLabel(timeZone, at)}`;
+  } catch {
+    return `${formatTime(at, "UTC")} UTC`;
   }
 }
 
@@ -66,12 +76,12 @@ export function refusalText(reason: RefusalSignal, detail: string, domain: strin
 export function problemText(p: HealthProblem, site: { id: string; domain: string; timezone: string }): HealthText {
   if (p.kind === "refused") {
     const r = refusalText(p.reason, p.detail, site.domain, site.id);
-    const since = p.lastEventAt ? ` No visit has been counted since ${formatTime(p.lastEventAt, site.timezone)}.` : "";
+    const since = p.lastEventAt ? ` No visit has been counted since ${zoned(p.lastEventAt, site.timezone)}.` : "";
     return { title: r.headline, body: `${r.body}${since}`, fix: r.fix, action: r.action };
   }
   return {
     title: `${site.domain} stopped sending visits`,
-    body: `No visit has been counted since ${formatTime(p.lastEventAt, site.timezone)}. At this time of day it usually gets ${aboutPerHour(p.usualPerHour)}.`,
+    body: `No visit has been counted since ${zoned(p.lastEventAt, site.timezone)}. At this time of day it usually gets ${aboutPerHour(p.usualPerHour)}.`,
     fix: "Check that the site loads and that the LogBeam tag is still on its pages. The Install page shows each new visit as it arrives.",
     action: { label: "Check the install", href: installPath(site.id) },
   };

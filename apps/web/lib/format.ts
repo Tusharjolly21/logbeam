@@ -1,4 +1,5 @@
 import type { Interval } from "./range";
+import { zoneOffsetLabel } from "./timezone-names";
 
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 const full = new Intl.NumberFormat("en");
@@ -146,6 +147,11 @@ export function formatDateTime(iso: string, timeZone = "UTC"): string {
   const d = new Date(iso);
   const f = formatsFor(timeZone);
   return `${f.date.format(d)}, ${f.time.format(d)}`;
+}
+
+/** "Nov 27, 2026, 6:23 PM UTC+5:30": formatDateTime with the zone's offset after it, for times shown as plain text. */
+export function formatZonedDateTime(iso: string, timeZone = "UTC"): string {
+  return `${formatDateTime(iso, timeZone)} ${zoneOffsetLabel(timeZone, new Date(iso))}`;
 }
 
 /** "6:23 PM" in the given IANA time zone (UTC by default). */

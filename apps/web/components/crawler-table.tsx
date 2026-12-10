@@ -5,6 +5,7 @@ import { PURPOSE_COLORS } from "./crawler-chart";
 import { BotIcon, InboxIcon } from "./icons";
 import { BrandMark } from "./brand-chip";
 import { brandForCompany } from "@/lib/icons/brands";
+import { ZoneTag } from "./viewer-clock";
 
 /** Requested pages, busiest first: which crawler asked for each page, why, how often and when last. */
 export function CrawlerTable({ rows, siteDomain, timeZone }: { rows: CrawlerRow[]; siteDomain: string; timeZone: string }) {
@@ -22,7 +23,10 @@ export function CrawlerTable({ rows, siteDomain, timeZone }: { rows: CrawlerRow[
             <th className="text-left">Page</th>
             <th className="text-left">Crawler</th>
             <th className="text-left">Purpose</th>
-            <th className="text-right">Last seen</th>
+            <th className="text-right">
+              Last seen
+              <ZoneTag />
+            </th>
             <th className="w-24 text-right">Requests</th>
           </tr>
         </thead>

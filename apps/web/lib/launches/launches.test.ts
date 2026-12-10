@@ -279,7 +279,9 @@ describe("demo launches", () => {
 describe("recap text", () => {
   it("labels the window in the site's zone", () => {
     expect(windowLabel(launch(), "UTC")).toBe("Dec 8, 8:00 AM – Dec 9, 8:00 AM UTC");
-    expect(windowLabel(launch({ endsAt: new Date(T0.getTime() + 6 * H) }), "America/Los_Angeles")).toBe("Dec 8, 12:00 AM – 6:00 AM PST");
+    expect(windowLabel(launch({ endsAt: new Date(T0.getTime() + 6 * H) }), "America/Los_Angeles")).toBe("Dec 8, 12:00 AM – 6:00 AM UTC−8");
+    expect(windowLabel(launch(), "Asia/Kolkata")).toBe("Dec 8, 1:30 PM – Dec 9, 1:30 PM UTC+5:30");
+    expect(windowLabel(launch(), "UTC", false)).toBe("Dec 8, 8:00 AM – Dec 9, 8:00 AM");
   });
   it("tags the post and builds the X link", () => {
     expect(shareText(launch(), "Show HN brought 9 visitors.")).toBe("Show HN brought 9 visitors. #ShowHN");

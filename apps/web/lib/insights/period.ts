@@ -1,4 +1,5 @@
 import { bucketEnd, type DateRange, type Interval } from "../range";
+import { zoneOffsetLabel } from "../timezone-names";
 
 const DAY = 86_400_000;
 
@@ -22,9 +23,11 @@ export function comparedWith(previous: DateRange): string {
     const time = { format: clock(tz) };
     const last = new Date(previous.end.getTime() - 60_000);
     const sameDay = day.format(previous.start) === day.format(last);
+    // Times of day name their zone: the site's days may not start on the reader's clock.
+    const zone = zoneOffsetLabel(tz, previous.end);
     return sameDay
-      ? `Compared with ${day.format(previous.start)}, ${time.format(previous.start)} – ${time.format(previous.end)}`
-      : `Compared with ${day.format(previous.start)}, ${time.format(previous.start)} – ${day.format(previous.end)}, ${time.format(previous.end)}`;
+      ? `Compared with ${day.format(previous.start)}, ${time.format(previous.start)} – ${time.format(previous.end)} ${zone}`
+      : `Compared with ${day.format(previous.start)}, ${time.format(previous.start)} – ${day.format(previous.end)}, ${time.format(previous.end)} ${zone}`;
   }
   const fmt = new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric", year: "numeric" });
   // Intl puts thin spaces around the dash; plain ones read the same in every font and in email.
@@ -56,8 +59,8 @@ export function notCountedPoints(times: readonly string[], values: readonly numb
   return n;
 }
 
-/** "Dec 9 at 4:10 PM": when a site started being counted, in its own time zone. */
+/** "Dec 9 at 4:10 PM UTC+5:30": when a site started being counted, on the viewer's clock (`tz`). */
 export function trackingSinceLabel(since: Date, tz: string): string {
   const day = new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric" }).format(since);
-  return `${day} at ${clock(tz)(since)}`;
+  return `${day} at ${clock(tz)(since)} ${zoneOffsetLabel(tz, since)}`;
 }

@@ -6,7 +6,7 @@ describe("timeZonePrompt", () => {
     // 11:53 AM in India.
     const p = timeZonePrompt("UTC", "Asia/Kolkata", new Date("2026-12-10T06:23:00Z"))!;
     expect(p.title).toBe("Show this site in India Standard Time?");
-    expect(p.body).toBe('Days and times here follow UTC, 5 hours 30 minutes behind your clock. So "Today" starts at 5:30 AM your time, and a visit right now shows as 6:23 AM instead of 11:53 AM.');
+    expect(p.body).toBe('Days here follow UTC, 5 hours 30 minutes behind your clock. So "Today" starts at 5:30 AM your time, and charts split the day at UTC midnight.');
     expect(p.switchLabel).toBe("Use India Standard Time");
     expect(p.keepLabel).toBe("Keep UTC");
     expect(p.viewerZone).toBe("Asia/Kolkata");
@@ -16,6 +16,7 @@ describe("timeZonePrompt", () => {
     const p = timeZonePrompt("Asia/Tokyo", "Europe/Berlin", new Date("2026-12-10T12:00:00Z"))!;
     expect(p.body).toContain("8 hours ahead of your clock");
     expect(p.body).toContain('"Today" starts at 4:00 PM your time');
+    expect(p.body).toContain("charts split the day at Japan Standard Time midnight");
     expect(p.keepLabel).toBe("Keep Japan Standard Time");
   });
 

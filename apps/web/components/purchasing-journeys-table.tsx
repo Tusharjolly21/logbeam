@@ -12,14 +12,18 @@ import { EmptyState } from "./card";
 import { CardIcon } from "./icons";
 import { SourceMark } from "./source-mark";
 import { VisitorAvatar } from "./visitor-avatar";
+import { ZoneTag } from "./viewer-clock";
 
 /** Purchases, newest first, each with how the buyer got there. A row opens the journey that ended in it. */
 export function PurchasingJourneysTable({
   rows,
   basePath,
   query,
+  timeZone = "UTC",
 }: {
   rows: PurchasingJourney[];
+  /** The viewer's clock (lib/viewer-clock). */
+  timeZone?: string;
   basePath: string;
   query: Record<string, string | undefined>;
 }) {
@@ -39,7 +43,10 @@ export function PurchasingJourneysTable({
             <th className="text-left">Came from · landed on</th>
             <th className="w-20 text-right">Pages</th>
             <th className="text-right">Time to pay</th>
-            <th className="text-right">Paid</th>
+            <th className="text-right">
+              Paid
+              <ZoneTag />
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -112,7 +119,7 @@ export function PurchasingJourneysTable({
                       : formatSpan(r.timeToPaySeconds)}
                 </td>
                 <td className="text-right text-muted">
-                  {formatDateTime(r.purchase.ts)}
+                  {formatDateTime(r.purchase.ts, timeZone)}
                 </td>
               </tr>
             );

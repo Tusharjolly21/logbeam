@@ -15,6 +15,7 @@ import { PAGE_SIZE, parseLimit } from "@/lib/dashboard/limit";
 import { formatCount, percentChange } from "@/lib/format";
 import { previousRange, resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
+import { viewerClock } from "@/lib/viewer-clock-server";
 import { SetupSteps } from "@/components/install/setup-steps";
 import { crawlersSetup } from "@/lib/install/setup-props";
 import { readCrawlerSetup } from "@/lib/crawlers/setup";
@@ -27,6 +28,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 export default async function CrawlersPage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
+  const clock = await viewerClock(site.timezone);
   const crawlers = crawlersSetup(site);
   const query = firstValues(await searchParams);
   const now = new Date();
@@ -146,7 +148,7 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
             title="Requested pages"
             hint={`Busiest first. ${report.rows.length >= ROW_LIMIT ? `Showing the top ${ROW_LIMIT}. ` : ""}AI fetches are live lookups for a user's question; training and indexing crawls feed models and search.`}
           >
-            <CrawlerTable rows={report.rows.slice(0, limit)} siteDomain={site.domain} timeZone={site.timezone} />
+            <CrawlerTable rows={report.rows.slice(0, limit)} siteDomain={site.domain} timeZone={clock.zone} />
             {report.rows.length > limit && (
               <div className="mt-4 text-center">
                 <Link href={hrefWith(here, query, { limit: String(limit + PAGE_SIZE) })} scroll={false} className="btn btn-sm">

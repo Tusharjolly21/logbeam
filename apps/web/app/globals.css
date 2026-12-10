@@ -196,9 +196,10 @@ body {
 /*
  * Keyboard focus: a soft accent outline. Text fields (.field), sidebar rows (.nav-item) and picker rows
  * (.picker-row) are left out on purpose: they draw their own halo, and an outline on top of it made a hard double ring.
+ * A dropdown's search field (.select-search) sits in its own ruled row with a caret: a ring there only boxed it in.
  * This rule is unlayered, so it beats any layered `outline: none`: exclude here, don't override.
  */
-:focus-visible:not(.field, .nav-item, .picker-row) {
+:focus-visible:not(.field, .nav-item, .picker-row, .select-search) {
   outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
   outline-offset: 2px;
   border-radius: 0.5rem;

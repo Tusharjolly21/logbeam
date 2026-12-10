@@ -10,6 +10,8 @@ import { confirmEmailFirst, currentUser, requireUser } from "@/lib/auth";
 import { isPublicDemo } from "@/lib/demo/public-demo";
 import { mail } from "@/lib/mail";
 import { getSiteForPage } from "@/lib/sites";
+import { viewerClock } from "@/lib/viewer-clock-server";
+import { ClockProvider } from "@/components/viewer-clock";
 
 export default async function SiteLayout({ children, params }: { children: React.ReactNode; params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
@@ -18,7 +20,7 @@ export default async function SiteLayout({ children, params }: { children: React
     const { site } = await getSiteForPage(siteId);
     return (
       <DemoShell site={site} signedIn={(await currentUser()) != null}>
-        {children}
+        <ClockProvider clock={await viewerClock(site.timezone)}>{children}</ClockProvider>
       </DemoShell>
     );
   }
@@ -27,6 +29,7 @@ export default async function SiteLayout({ children, params }: { children: React
   const { site, workspaceId, role } = await getSiteForPage(siteId);
   // A self-host without a mail provider cannot deliver the link, so asking would only nag.
   const demo = !process.env.CLICKHOUSE_URL && process.env.LOGBEAM_DEMO_DATA === "1";
+  const clock = await viewerClock(site.timezone);
   const askToVerify = !user.emailVerifiedAt && (mail().delivers || process.env.NODE_ENV !== "production");
 
   return (
@@ -47,10 +50,10 @@ export default async function SiteLayout({ children, params }: { children: React
         <UsageBanner workspaceId={workspaceId} />
       </Suspense>
       <Suspense>
-        <SiteHealthBanner site={{ id: site.id, domain: site.domain, timezone: site.timezone, mode: site.mode, publicKey: site.publicKey }} />
+        <SiteHealthBanner site={{ id: site.id, domain: site.domain, timezone: clock.zone, mode: site.mode, publicKey: site.publicKey }} />
       </Suspense>
       <TimeZonePrompt siteId={site.id} siteTimeZone={site.timezone} canEdit={role !== "viewer"} />
-      {children}
+      <ClockProvider clock={clock}>{children}</ClockProvider>
     </AppShell>
   );
 }

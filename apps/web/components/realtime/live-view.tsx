@@ -6,7 +6,9 @@ import { barPercent } from "@/lib/ui/bar";
 import { PageOpenLink } from "../page-open-link";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
-import { formatCount } from "@/lib/format";
+import { formatCount, formatDateTime, formatTime } from "@/lib/format";
+import { clockLabel } from "@/lib/viewer-clock";
+import { useViewerClock } from "../viewer-clock";
 import { EmptyState } from "../card";
 import { FileIcon, InboxIcon, PulseIcon } from "../icons";
 import Link from "next/link";
@@ -201,16 +203,12 @@ function StatusLabel({ status }: { status: Status }) {
   );
 }
 
-const minuteFmt = new Intl.DateTimeFormat("en", {
-  hour: "numeric",
-  minute: "2-digit",
-});
-
 /**
  * Visitors per minute over the last 30 minutes. Hover, tap or arrow through the bars to read one
  * minute: when it was, and its visitors and page views.
  */
 function MinuteBars({ minutes, now }: { minutes: MinuteBucket[]; now: Date }) {
+  const clock = useViewerClock();
   const max = Math.max(1, ...minutes.map((m) => m.visitors));
   const { index, bind, left } = useScrub(minutes.length);
   const picked = index === null ? null : minutes[index]!;
@@ -239,7 +237,10 @@ function MinuteBars({ minutes, now }: { minutes: MinuteBucket[]; now: Date }) {
           {picked && (
             <>
               <div className="font-medium text-ink">
-                {minutesAgo(picked.t, now)} <span className="text-muted">· {minuteFmt.format(new Date(picked.t))}</span>
+                {minutesAgo(picked.t, now)}{" "}
+                <span className="text-muted">
+                  · {formatTime(picked.t, clock?.zone)} {clockLabel({ zone: clock?.zone ?? "UTC" }, new Date(picked.t))}
+                </span>
               </div>
               <TipRow label="Visitors" value={formatCount(picked.visitors)} dot="var(--accent)" strong />
               <TipRow label="Page views" value={formatCount(picked.pageviews)} />
@@ -400,6 +401,7 @@ const EARLIER_SHOWN = 3;
  * what they just did, with the steps before it. The name opens their full timeline.
  */
 function FeedRow({ siteId, domain, events, now }: { siteId: string; domain: string; events: LiveEvent[]; now: Date }) {
+  const clock = useViewerClock();
   const latest = events[0]!;
   const { verb, target } = describeEvent(latest);
   const person = events.find((e) => e.person)?.person;
@@ -426,7 +428,7 @@ function FeedRow({ siteId, domain, events, now }: { siteId: string; domain: stri
             </Link>
             {person && <span className="chip ml-2 align-[1px] !py-0 text-[0.7rem]">Signed in</span>}
           </p>
-          <time dateTime={latest.ts} className="tabular shrink-0 text-xs text-muted" title={new Date(latest.ts).toLocaleString()}>
+          <time dateTime={latest.ts} className="tabular shrink-0 text-xs text-muted" title={`${formatDateTime(latest.ts, clock?.zone)} ${clockLabel({ zone: clock?.zone ?? "UTC" }, new Date(latest.ts))}`}>
             {timeAgo(latest.ts, now)}
           </time>
         </div>

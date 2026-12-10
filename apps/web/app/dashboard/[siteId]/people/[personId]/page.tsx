@@ -19,6 +19,8 @@ import { visitorLabel } from "@/lib/journeys/label";
 import { personStore, type Person, type PersonEvent } from "@/lib/persons";
 import { groupByDay, personTitle, traitEntries } from "@/lib/persons/view";
 import { getSiteForPage } from "@/lib/sites";
+import { viewerClock } from "@/lib/viewer-clock-server";
+import { ZoneTag } from "@/components/viewer-clock";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Person · LogBeam" };
@@ -30,6 +32,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   const { siteId, personId: rawId } = await params;
   const personId = decodeURIComponent(rawId);
   const { site, role } = await getSiteForPage(siteId);
+  const clock = await viewerClock(site.timezone);
   const canHandlePrivacy = role === "owner" || role === "admin";
 
   let person: Person | null = null;
@@ -64,7 +67,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   // What each device looks like, from its newest event on the page.
   const look = new Map<string, PersonEvent>();
   for (const e of events) if (!look.has(e.visitorId)) look.set(e.visitorId, e);
-  const days = groupByDay(events, site.timezone);
+  const days = groupByDay(events, clock.zone);
   const exportHref = `/api/sites/${encodeURIComponent(site.id)}/privacy/export?kind=user&id=${encodeURIComponent(person.personId)}`;
 
   return (
@@ -96,7 +99,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         <Kpi label="Page views" icon={<FileIcon />} value={formatCount(person.activity.pageviews)} change={null} />
         <Kpi label="Events" icon={<PulseIcon />} value={formatCount(person.activity.events)} change={null} />
         <Kpi label="Devices" icon={<MonitorIcon />} value={formatCount(person.deviceCount)} change={null} />
-        <Kpi label="First seen" icon={<LayersIcon />} value={<span className="text-lg">{formatDateTime(person.activity.firstEvent ?? person.firstSeen, site.timezone)}</span>} change={null} />
+        <Kpi label="First seen" icon={<LayersIcon />} value={<span className="text-lg">{formatDateTime(person.activity.firstEvent ?? person.firstSeen, clock.zone)}<ZoneTag at={person.activity.firstEvent ?? person.firstSeen} className="text-sm font-normal" /></span>} change={null} />
       </KpiStrip>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -105,7 +108,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
             Activity
           </SectionTitle>
           <p className="mt-1 text-sm text-muted">
-            Every page view and event from all of their devices, signed in or not, newest first, times in {site.timezone}.
+            Every page view and event from all of their devices, signed in or not, newest first, times in
+            <ZoneTag dot={false} className="ml-1" />.
             {events.length === SHOWN_EVENTS ? ` Showing the newest ${SHOWN_EVENTS}.` : ""}
           </p>
           {days.length === 0 ? (
@@ -137,7 +141,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
                             <TechMarks browser={e.browser} os={e.os} device={e.device} />
                           </span>
                           <time className="tabular w-16 shrink-0 text-right text-xs text-muted" dateTime={e.ts}>
-                            {formatTime(e.ts, site.timezone)}
+                            {formatTime(e.ts, clock.zone)}
                           </time>
                         </li>
                       ))}
@@ -187,7 +191,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
                       <p className="truncate text-sm font-medium">{server ? "Server events" : visitorLabel(d.visitorId)}</p>
                       <p className="truncate text-xs text-muted" title={e?.country ? countryName(e.country) : undefined}>
                         {e?.country ? `${countryFlag(e.country)} ` : ""}
-                        {formatDateTime(d.lastSeen, site.timezone)}
+                        {formatDateTime(d.lastSeen, clock.zone)}
                       </p>
                     </div>
                     {e && !server && <TechMarks browser={e.browser} os={e.os} device={e.device} />}

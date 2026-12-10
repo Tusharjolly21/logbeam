@@ -11,6 +11,7 @@ import { RecapShare } from "@/components/launch/recap-share";
 import { getLaunchStore, recapSentence, roomFor, type LaunchRoom } from "@/lib/launches";
 import { shareText } from "@/lib/launches/format";
 import { getSiteForPage } from "@/lib/sites";
+import { viewerClock } from "@/lib/viewer-clock-server";
 import { deleteLaunch, endLaunch } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export const metadata = { title: "Launch room · LogBeam" };
 export default async function LaunchRoomPage({ params }: { params: Promise<{ siteId: string; launchId: string }> }) {
   const { siteId, launchId } = await params;
   const { site, role } = await getSiteForPage(siteId);
+  const clock = await viewerClock(site.timezone);
   const launch = await getLaunchStore().get(site.id, launchId);
   if (!launch) notFound();
   const canEdit = role !== "viewer";
@@ -45,7 +47,8 @@ export default async function LaunchRoomPage({ params }: { params: Promise<{ sit
       <AutoRefresh active={room?.phase !== "ended"} seconds={live ? 20 : 60} />
       <LaunchHero
         launch={launch}
-        timeZone={site.timezone}
+        timeZone={clock.zone}
+        switchable
         sentence={sentence}
         now={now}
         eyebrow={

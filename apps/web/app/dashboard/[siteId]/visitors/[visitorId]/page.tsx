@@ -7,6 +7,8 @@ import { CoinIcon } from "@/components/icons";
 import { JourneyView } from "@/components/journey-view";
 import { VisitorAvatar } from "@/components/visitor-avatar";
 import { formatDateTime } from "@/lib/format";
+import { viewerClock } from "@/lib/viewer-clock-server";
+import { ZoneTag } from "@/components/viewer-clock";
 import { getGoalStore } from "@/lib/goals";
 import { visitorWho } from "@/lib/journeys/who";
 import { peopleOfVisitors } from "@/lib/realtime";
@@ -49,6 +51,7 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
   if (!error && !journey) notFound();
   // A purchase opened from Revenue goes back there; other links name their page in `?back=`.
   const back = backTarget(site.id, query, query.payment ? "revenue" : "visitors");
+  const { zone } = await viewerClock(site.timezone);
   const who = visitorWho(visitorId, (await peopleOfVisitors(site.id, [visitorId]))[visitorId]);
 
   return (
@@ -74,9 +77,8 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
                   </p>
                 )}
                 <p className="mt-0.5 text-sm text-muted">
-                  {journey.purchase
-                    ? `Purchased ${formatDateTime(journey.purchase.ts, site.timezone)}`
-                    : `Last seen ${formatDateTime(journey.visits.at(-1)!.steps.at(-1)!.ts, site.timezone)}`}
+                  {journey.purchase ? `Purchased ${formatDateTime(journey.purchase.ts, zone)}` : `Last seen ${formatDateTime(journey.visits.at(-1)!.steps.at(-1)!.ts, zone)}`}
+                  <ZoneTag at={journey.purchase?.ts ?? journey.visits.at(-1)!.steps.at(-1)!.ts} />
                 </p>
               </div>
             </div>
@@ -87,7 +89,7 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
               </span>
             )}
           </header>
-          <JourneyView journey={journey} lookbackDays={LOOKBACK_DAYS} timeZone={site.timezone} siteDomain={site.domain} />
+          <JourneyView journey={journey} lookbackDays={LOOKBACK_DAYS} timeZone={zone} siteDomain={site.domain} />
         </>
       )}
     </>

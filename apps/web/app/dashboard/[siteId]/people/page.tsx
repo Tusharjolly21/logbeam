@@ -10,6 +10,8 @@ import { personStore, type PersonSummary } from "@/lib/persons";
 import { LABEL_TRAITS, MAX_SEARCH_LENGTH } from "@/lib/persons/types";
 import { personTitle } from "@/lib/persons/view";
 import { getSiteForPage } from "@/lib/sites";
+import { viewerClock } from "@/lib/viewer-clock-server";
+import { ZoneTag } from "@/components/viewer-clock";
 import { SetupSteps } from "@/components/install/setup-steps";
 import { IDENTIFY_CALL, RESET_CALL } from "@/lib/install/feature-prompts";
 import { identifySetup } from "@/lib/install/setup-props";
@@ -24,6 +26,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 export default async function PeoplePage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
   const { site, role } = await getSiteForPage(siteId);
+  const clock = await viewerClock(site.timezone);
   const query = firstValues(await searchParams);
   const search = (query.q ?? "").trim().slice(0, MAX_SEARCH_LENGTH);
   const shown = Math.min(Math.max(Number.parseInt(query.limit ?? "", 10) || PAGE, PAGE), 500);
@@ -57,7 +60,7 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
           title="People"
           icon={<PersonIcon />}
           tone="teal"
-          hint={nobodyYet ? undefined : `Most recently active first. Once someone signs in on a phone or laptop, their visits on it count as theirs, including the ones before they signed in. Times in ${site.timezone}.`}
+          hint={nobodyYet ? undefined : `Most recently active first. Once someone signs in on a phone or laptop, their visits on it count as theirs, including the ones before they signed in.`}
         >
           {!nobodyYet && (
             <form action={basePath} className="mt-3 flex max-w-md items-center gap-2" role="search">
@@ -109,8 +112,14 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
                   <tr>
                     <th className="text-left">Person</th>
                     <th className="w-24 text-right">Devices</th>
-                    <th className="text-right">First seen</th>
-                    <th className="text-right">Last seen</th>
+                    <th className="text-right">
+                      First seen
+                      <ZoneTag />
+                    </th>
+                    <th className="text-right">
+                      Last seen
+                      <ZoneTag />
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -128,8 +137,8 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
                           </Link>
                         </td>
                         <td className="tabular text-right">{formatCount(p.deviceCount)}</td>
-                        <td className="whitespace-nowrap text-right text-muted">{formatDateTime(p.firstSeen, site.timezone)}</td>
-                        <td className="whitespace-nowrap text-right">{formatDateTime(p.lastSeen, site.timezone)}</td>
+                        <td className="whitespace-nowrap text-right text-muted">{formatDateTime(p.firstSeen, clock.zone)}</td>
+                        <td className="whitespace-nowrap text-right">{formatDateTime(p.lastSeen, clock.zone)}</td>
                       </tr>
                     );
                   })}

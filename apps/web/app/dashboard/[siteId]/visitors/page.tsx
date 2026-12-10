@@ -18,6 +18,7 @@ import { longestStay } from "@/lib/journeys/view";
 import { endOfLocalDay, resolveRange, spanRange } from "@/lib/range";
 import { parseSessionKey, sessionKey } from "@/lib/sessions/key";
 import { getSiteForPage } from "@/lib/sites";
+import { viewerClock } from "@/lib/viewer-clock-server";
 import { getStatsSource, type AnalyticsStore } from "@/lib/stats";
 import type { SessionRow } from "@/lib/stats/types";
 import { DEFAULT_VISITOR_SORT, parseVisitorSort, VISITOR_SORT_HINTS, VISITOR_SORT_LABELS, VISITOR_SORTS } from "@/lib/stats/visitor-sort";
@@ -54,6 +55,7 @@ async function loadSession(store: AnalyticsStore, siteId: string, timeZone: stri
 export default async function VisitorsPage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
+  const clock = await viewerClock(site.timezone);
   const query = firstValues(await searchParams);
   const range = resolveRange(query, new Date(), site.timezone);
   const limit = parseLimit(query.limit);
@@ -92,8 +94,8 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
   ];
   const hint =
     view === "sessions"
-      ? `Newest first. A session is one sitting: everything a visitor did until they left for more than 30 minutes. Open one to see each step. Times in ${site.timezone}.`
-      : `${goal ? `Visitors who completed ${goal.name} in this period, with all of their activity. ` : ""}${VISITOR_SORT_HINTS[sort]}. ${site.mode === "product" ? "A visitor who comes back on another day is the same visitor." : "To keep visitors anonymous, someone who comes back on another day counts as a new visitor."} Times in ${site.timezone}.`;
+      ? `Newest first. A session is one sitting: everything a visitor did until they left for more than 30 minutes. Open one to see each step.`
+      : `${goal ? `Visitors who completed ${goal.name} in this period, with all of their activity. ` : ""}${VISITOR_SORT_HINTS[sort]}. ${site.mode === "product" ? "A visitor who comes back on another day is the same visitor." : "To keep visitors anonymous, someone who comes back on another day counts as a new visitor."}`;
 
   return (
     <>
@@ -114,7 +116,7 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
       ) : (
         <Card title={view === "sessions" ? "Sessions" : "Visitors"} icon={view === "sessions" ? <RouteIcon /> : <PeopleIcon />} tone="purple" tabs={tabs} hint={hint}>
           {sessions ? (
-            <SessionsTable rows={sessions.slice(0, limit)} href={(r) => hrefWith(basePath, query, { session: sessionKey(r.start, r.visitorId) })} timeZone={site.timezone} people={people} />
+            <SessionsTable rows={sessions.slice(0, limit)} href={(r) => hrefWith(basePath, query, { session: sessionKey(r.start, r.visitorId) })} timeZone={clock.zone} people={people} />
           ) : (
             <>
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -139,7 +141,7 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
                   keep={{ ...query, limit: undefined }}
                 />
               </div>
-              <VisitorsTable rows={visitors!.slice(0, limit)} basePath={basePath} query={keep} timeZone={site.timezone} goalName={goal?.name} people={people} />
+              <VisitorsTable rows={visitors!.slice(0, limit)} basePath={basePath} query={keep} timeZone={clock.zone} goalName={goal?.name} people={people} />
             </>
           )}
           {more && (
@@ -158,7 +160,7 @@ export default async function VisitorsPage({ params, searchParams }: { params: P
           longest={open.longest}
           closeHref={hrefWith(basePath, query, { session: null })}
           journeyHref={hrefWith(`${basePath}/${encodeURIComponent(open.session.visitorId)}`, keepRange, { until: open.session.end })}
-          timeZone={site.timezone}
+          timeZone={clock.zone}
           person={people[open.session.visitorId]}
           siteDomain={site.domain}
         />

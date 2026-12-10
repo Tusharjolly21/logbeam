@@ -3,8 +3,9 @@ import { RowTile, SettingsGroup, SettingsIntro, SettingsRow } from "@/components
 import { siteAlerts } from "@/lib/alerts";
 import { toAlertRow } from "@/lib/alerts/view";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { formatDateTime } from "@/lib/format";
+import { formatZonedDateTime } from "@/lib/format";
 import { getSiteForPage } from "@/lib/sites";
+import { viewerClock } from "@/lib/viewer-clock-server";
 import { AlertRows } from "./alerts-form";
 
 export const dynamic = "force-dynamic";
@@ -14,11 +15,11 @@ export const metadata = { title: "Traffic alerts · LogBeam" };
 export default async function AlertsPage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
+  const clock = await viewerClock(site.timezone);
   const workspace = await getCurrentWorkspace();
   const canEdit = workspace.role !== "viewer";
   const service = siteAlerts();
-  const timeZone = site.timezone ?? "UTC";
-  const alerts = (await service.list(site.id)).map(toAlertRow).map((a) => ({ ...a, lastFiredAt: a.lastFiredAt ? formatDateTime(a.lastFiredAt, timeZone) : null }));
+  const alerts = (await service.list(site.id)).map(toAlertRow).map((a) => ({ ...a, lastFiredAt: a.lastFiredAt ? formatZonedDateTime(a.lastFiredAt, clock.zone) : null }));
 
   return (
     <div className="space-y-7 pb-4">
