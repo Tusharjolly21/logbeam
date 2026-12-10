@@ -32,6 +32,8 @@ describe("MemoryEventPresence.lastSeen", () => {
     { site_id: "s1", ts: "2026-12-07T09:00:00.000Z", type: "event", name: "signup" },
     { site_id: "s1", ts: "2026-12-07T09:30:00.000Z", type: "event", name: "outbound_click" },
     { site_id: "s1", ts: "2026-12-06T08:00:00.000Z", type: "vitals", name: "web_vitals" },
+    { site_id: "s1", ts: "2026-12-05T08:00:00.000Z", type: "scroll", name: "" },
+    { site_id: "s1", ts: "2026-12-04T08:00:00.000Z", type: "identify", name: "" },
     { site_id: "s2", ts: "2026-12-07T09:59:00.000Z", type: "event", name: "file_download" },
   ];
 
@@ -45,6 +47,13 @@ describe("MemoryEventPresence.lastSeen", () => {
     const presence = MemoryEventPresence.of(events);
     expect(await presence.lastSeen("s1", "vitals")).toEqual(new Date("2026-12-06T08:00:00.000Z"));
     expect(await presence.lastSeen("s2", "vitals")).toBeNull();
+  });
+
+  it("finds the newest scroll depth report and identify call", async () => {
+    const presence = MemoryEventPresence.of(events);
+    expect(await presence.lastSeen("s1", "scroll")).toEqual(new Date("2026-12-05T08:00:00.000Z"));
+    expect(await presence.lastSeen("s1", "identify")).toEqual(new Date("2026-12-04T08:00:00.000Z"));
+    expect(await presence.lastSeen("s2", "identify")).toBeNull();
   });
 });
 
@@ -81,6 +90,10 @@ describe("ClickHouseEventPresence", () => {
     expect(calls[0]!.query_params).toEqual({ site: "s1" });
     await presence.lastSeen("s1", "vitals");
     expect(calls[1]!.query).toContain("type = 'vitals'");
+    await presence.lastSeen("s1", "scroll");
+    expect(calls[2]!.query).toContain("type = 'scroll'");
+    await presence.lastSeen("s1", "identify");
+    expect(calls[3]!.query).toContain("type = 'identify'");
   });
 
   it("parses ClickHouse's UTC timestamp", async () => {

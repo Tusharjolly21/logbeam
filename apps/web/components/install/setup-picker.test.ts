@@ -26,6 +26,14 @@ describe("SetupPicker", () => {
     for (const row of rows) expect(row.slice(0, row.indexOf("</button>"))).toContain("<svg");
   });
 
+  it("marks what already works, and only that", () => {
+    const html = render({ marks: { vitals: { tone: "good", label: "On", detail: "Data is coming in" }, crawlers: { tone: "waiting", label: "No report yet", detail: "Key made Dec 9." } } });
+    expect(html.match(/data-tone="good"/g)).toHaveLength(1);
+    expect(html).toContain('title="Key made Dec 9."');
+    expect(html).toContain(">No report yet<");
+    expect(render()).not.toContain("data-tone");
+  });
+
   it("offers select all, or clear once everything is picked", () => {
     expect(render()).toContain(">Select all<");
     expect(render({ selection: selectionOf(SETUP_FEATURES) })).toContain(">Clear<");

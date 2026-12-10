@@ -5,10 +5,12 @@ import { CopyPrompt } from "@/components/install/copy-prompt";
 import { AgentStack } from "@/components/install/parts";
 import { DisclosureRow } from "@/components/settings/disclosure-row";
 import { LogoStack } from "@/components/settings/logo-stack";
-import { RowTile, SettingsGroup, SettingsIntro, SettingsRow } from "@/components/settings/settings-ui";
+import { RowTile, SettingsGroup, SettingsIntro, SettingsRow, StatusPill } from "@/components/settings/settings-ui";
 import { KeyIcon } from "@/components/icons";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { crawlerKeys } from "@/lib/crawler-keys";
+import { readCrawlerSetup } from "@/lib/crawlers/setup";
+import { crawlerStatus } from "@/lib/settings/crawler-view";
 import { crawlersSetup } from "@/lib/install/setup-props";
 import { shortDate } from "@/lib/settings/revenue-view";
 import { crawlerUrl as crawlerEndpoint } from "@/lib/sites-core";
@@ -34,8 +36,9 @@ export default async function CrawlerSettingsPage({ params }: { params: Promise<
   const { site } = await getSiteForPage(siteId);
   const workspace = await getCurrentWorkspace();
   const canEdit = workspace.role !== "viewer";
-  const crawlerStatus = await crawlerKeys().status(workspace.id, site.id);
-  const crawlerKey = crawlerStatus.ok && crawlerStatus.value ? { prefix: crawlerStatus.value.prefix, made: shortDate(crawlerStatus.value.createdAt.toISOString()) } : null;
+  const [keyStatus, setupState] = await Promise.all([crawlerKeys().status(workspace.id, site.id), readCrawlerSetup(site)]);
+  const crawlerKey = keyStatus.ok && keyStatus.value ? { prefix: keyStatus.value.prefix, made: shortDate(keyStatus.value.createdAt.toISOString()) } : null;
+  const status = crawlerStatus(setupState);
   const crawlerUrl = crawlerEndpoint();
   const setup = crawlersSetup(site);
 
@@ -45,9 +48,12 @@ export default async function CrawlerSettingsPage({ params }: { params: Promise<
         icon={<BotIcon width={18} height={18} />}
         title="AI crawlers"
         aside={
-          <Link href={`/dashboard/${site.id}/crawlers`} className="btn btn-sm gap-1">
-            Open report <ArrowRightIcon width={14} height={14} />
-          </Link>
+          <span className="flex flex-col items-end gap-2 sm:flex-row sm:items-center">
+            {status && <StatusPill tone={status.tone}>{status.label}</StatusPill>}
+            <Link href={`/dashboard/${site.id}/crawlers`} className="btn btn-sm gap-1">
+              Open report <ArrowRightIcon width={14} height={14} />
+            </Link>
+          </span>
         }
       >
         See when ChatGPT, Claude, Perplexity and others read {site.domain}, and which pages.

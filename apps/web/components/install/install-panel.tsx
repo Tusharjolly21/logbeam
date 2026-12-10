@@ -7,6 +7,7 @@ import { ArrowRightIcon, ChevronDownIcon, CodeIcon, CopyIcon, EyeIcon, PulseIcon
 import { addonTag, INSTALL_ADDONS, type InstallAddon } from "@/lib/install/agent-prompt";
 import { chosen, initialSelection, type SetupFeature, type SetupPromptContext, type SetupSelection, setupPrompt } from "@/lib/install/setup-prompt";
 import { installView, type InstallView } from "@/lib/install-status/status";
+import { ON_MARK, type FeatureMarks } from "@/lib/install/feature-marks";
 import type { InstallStatus } from "@/lib/install-status/types";
 import { CopyPrompt } from "./copy-prompt";
 import { AgentStack, LivePill, Reveal, Step } from "./parts";
@@ -153,14 +154,18 @@ export interface InstallPanelProps {
   compact?: boolean;
   moreHref?: string;
   doneHref?: string;
+  /** What already works besides the script, read on the server. The script's mark follows the live check. */
+  marks?: FeatureMarks;
 }
 
 /** The Install section with its state: what the prompt sets up, the prompt it makes, and the live first-event check. */
-export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, addonSrc, initialStatus, productMode, setup, initialFeatures = [], compact, moreHref, doneHref }: InstallPanelProps) {
+export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, addonSrc, initialStatus, productMode, setup, initialFeatures = [], compact, moreHref, doneHref, marks = {} }: InstallPanelProps) {
   const [selection, setSelection] = useState<SetupSelection>(() => initialSelection(compact ? [] : initialFeatures, installView(initialStatus, domain).tone === "good"));
   const prompt = useMemo(() => setupPrompt(selection, setup), [selection, setup]);
   const tags = [snippet, ...INSTALL_ADDONS.filter((a) => selection[a]).map((a) => addonTag(addonSrc[a]))].join("\n");
   const status = useInstallStatus(siteId, initialStatus);
+  const view = installView(status, domain);
+  const shown: FeatureMarks = view.tone === "good" ? { ...marks, script: ON_MARK } : marks;
   return (
     <InstallSteps
       domain={domain}
@@ -169,8 +174,8 @@ export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, ad
       tags={tags}
       publicKey={publicKey}
       modeLabel={modeLabel}
-      view={installView(status, domain)}
-      picker={<SetupPicker siteId={siteId} selection={selection} onChange={setSelection} productMode={productMode} prompt={prompt} />}
+      view={view}
+      picker={<SetupPicker siteId={siteId} selection={selection} onChange={setSelection} productMode={productMode} prompt={prompt} marks={shown} />}
       compact={compact}
       moreHref={moreHref}
       doneHref={doneHref}
