@@ -89,7 +89,7 @@ describe("selection helpers", () => {
 
   it("open with the script until the site is live, plus what a feature page asked for", () => {
     expect(chosen(initialSelection([], false))).toEqual(["script"]);
-    expect(chosen(initialSelection([], true))).toEqual(["script"]);
+    expect(chosen(initialSelection([], true))).toEqual([]);
     expect(chosen(initialSelection(["revenue"], false))).toEqual(["script", "revenue"]);
     expect(chosen(initialSelection(["revenue"], true))).toEqual(["revenue"]);
   });

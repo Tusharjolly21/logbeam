@@ -239,6 +239,16 @@ html[data-focus-source="pointer"] :focus-visible:not(.field) {
     border-radius: calc(var(--radius-card) - 0.35rem);
     box-shadow: 0 0 0 1px var(--border);
   }
+  /* A row that paints its own background (hover, focus, a notice) keeps the card's round corners, so the first and
+     last never show a square edge outside it. Not overflow: hidden, which would cut off the rows' ⋯ menus. */
+  :where(.tray-body) > :where(:first-child) {
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+  }
+  :where(.tray-body) > :where(:last-child) {
+    border-bottom-left-radius: inherit;
+    border-bottom-right-radius: inherit;
+  }
   .inset {
     background: var(--surface-2);
     border: 1px solid var(--border);

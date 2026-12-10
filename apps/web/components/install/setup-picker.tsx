@@ -4,10 +4,11 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { turnOnVisitorIds } from "@/app/dashboard/[siteId]/setup-actions";
-import { AlertIcon, ArrowDownIcon, BoltIcon, BotIcon, CheckIcon, CodeIcon, CoinIcon, PersonIcon, TargetIcon } from "@/components/icons";
+import { AlertIcon, ArrowDownIcon, BoltIcon, BotIcon, CheckIcon, CodeIcon, CoinIcon, PersonIcon, RefreshIcon, TargetIcon } from "@/components/icons";
 import { NEEDS_VISITOR_IDS, SETUP_FEATURES, type SetupFeature, type SetupSelection } from "@/lib/install/setup-prompt";
 import { listPhrase } from "@/lib/install/prompt-builder";
 import type { FeatureMark, FeatureMarks } from "@/lib/install/feature-marks";
+import { MENU_ITEM, RowMenu } from "@/components/settings/row-menu";
 import { StatusPill } from "@/components/settings/settings-ui";
 import { CopyPrompt } from "./copy-prompt";
 import { Reveal } from "./parts";
@@ -60,8 +61,48 @@ function Check({ on }: { on: boolean }) {
   );
 }
 
-function Row({ feature, on, mark, onToggle }: { feature: SetupFeature; on: boolean; mark?: FeatureMark; onToggle: () => void }) {
+function FeatureTile({ feature, on }: { feature: SetupFeature; on: boolean }) {
+  return (
+    <span className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-line bg-[var(--surface-2)] transition-colors ${on ? "text-ink" : "text-muted"}`} aria-hidden>
+      {FEATURE_INFO[feature].icon}
+    </span>
+  );
+}
+
+function FeatureText({ feature }: { feature: SetupFeature }) {
   const info = FEATURE_INFO[feature];
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block text-sm">{info.title}</span>
+      <span className="block text-xs text-muted">{info.hint}</span>
+    </span>
+  );
+}
+
+/**
+ * A feature that already works: no checkbox, just its status, and "Set it up again" in the ⋯ menu for a site that
+ * moved to a new codebase. Picking it turns it back into an ordinary ticked row.
+ */
+function DoneRow({ feature, mark, onPick }: { feature: SetupFeature; mark: FeatureMark; onPick: () => void }) {
+  const title = FEATURE_INFO[feature].title;
+  return (
+    <div className="flex w-full items-center gap-3.5 px-4 py-3" data-done={feature}>
+      <FeatureTile feature={feature} on />
+      <FeatureText feature={feature} />
+      <span title={mark.detail} className="shrink-0">
+        <StatusPill tone={mark.tone}>{mark.label}</StatusPill>
+      </span>
+      <RowMenu label={`More for ${title}`}>
+        <button type="button" data-close className={MENU_ITEM} onClick={onPick}>
+          <RefreshIcon width={15} height={15} />
+          Set it up again
+        </button>
+      </RowMenu>
+    </div>
+  );
+}
+
+function Row({ feature, on, onToggle }: { feature: SetupFeature; on: boolean; onToggle: () => void }) {
   return (
     <button
       type="button"
@@ -70,20 +111,8 @@ function Row({ feature, on, mark, onToggle }: { feature: SetupFeature; on: boole
       onClick={onToggle}
       className="picker-row flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-[var(--surface-2)]"
     >
-      <span className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-line bg-[var(--surface-2)] transition-colors ${on ? "text-ink" : "text-muted"}`} aria-hidden>
-        {info.icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2 text-sm">
-          {info.title}
-          {mark && (
-            <span title={mark.detail} className="[&>span]:px-2 [&>span]:py-px [&>span]:text-[0.6875rem]">
-              <StatusPill tone={mark.tone}>{mark.label}</StatusPill>
-            </span>
-          )}
-        </span>
-        <span className="block text-xs text-muted">{info.hint}</span>
-      </span>
+      <FeatureTile feature={feature} on={on} />
+      <FeatureText feature={feature} />
       <Check on={on} />
     </button>
   );
@@ -131,7 +160,7 @@ export interface SetupPickerProps {
   productMode: boolean;
   /** The prompt the picks make, copied again from the bottom so a long list needs no scrolling back up. */
   prompt: string | null;
-  /** What already works on the site ("On", "Connected"), so the list does not read like a to-do list. */
+  /** What already works on the site ("On", "Connected"): those rows show their status instead of a checkbox. */
   marks?: FeatureMarks;
 }
 
@@ -141,27 +170,34 @@ export interface SetupPickerProps {
  */
 export function SetupPicker({ siteId, selection, onChange, productMode, prompt, marks = {} }: SetupPickerProps) {
   const picked = SETUP_FEATURES.filter((f) => selection[f]);
-  const all = picked.length === SETUP_FEATURES.length;
+  // "Select all" means everything still to set up; what already works stays as it is unless picked again by hand.
+  const open = SETUP_FEATURES.filter((f) => !marks[f]);
+  const all = open.length > 0 && open.every((f) => selection[f]);
   const needIds = productMode ? [] : NEEDS_VISITOR_IDS.filter((f) => selection[f]);
-  const setAll = (on: boolean) => onChange(Object.fromEntries(SETUP_FEATURES.map((f) => [f, on])) as Record<SetupFeature, boolean>);
+  const setAll = (on: boolean) => onChange(Object.fromEntries(SETUP_FEATURES.map((f) => [f, on && !marks[f]])) as Record<SetupFeature, boolean>);
   return (
     <div id="setup-everything" className="scroll-mt-24">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-sm font-medium">
-          What the prompt sets up <span className="font-normal text-muted">· pick as many as you like, it stays one prompt</span>
+          {Object.keys(marks).length ? "Add more to your site" : "What the prompt sets up"}{" "}
+          <span className="font-normal text-muted">· tick what you want, then copy one prompt</span>
         </h3>
-        <button type="button" onClick={() => setAll(!all)} className="shrink-0 text-xs text-muted transition-colors hover:text-ink">
-          {all ? "Clear" : "Select all"}
-        </button>
+        {open.length > 0 && (
+          <button type="button" onClick={() => setAll(!all)} className="shrink-0 text-xs text-muted transition-colors hover:text-ink">
+            {all ? "Clear" : "Select all"}
+          </button>
+        )}
       </div>
       <div className="mt-2 space-y-3">
         {GROUPS.map((g) => (
           <div key={g.name} className="tray">
             <p className="px-4 pb-1.5 pt-2.5 text-xs text-muted">{g.name}</p>
             <div className="tray-body divide-y divide-[var(--border)]" role="group" aria-label={g.name}>
-              {g.features.map((f) => (
-                <Row key={f} feature={f} on={selection[f]} mark={marks[f]} onToggle={() => onChange({ ...selection, [f]: !selection[f] })} />
-              ))}
+              {g.features.map((f) => {
+                const mark = marks[f];
+                const toggle = () => onChange({ ...selection, [f]: !selection[f] });
+                return mark && !selection[f] ? <DoneRow key={f} feature={f} mark={mark} onPick={toggle} /> : <Row key={f} feature={f} on={selection[f]} onToggle={toggle} />;
+              })}
               {g.features.some((f) => NEEDS_VISITOR_IDS.includes(f)) && (
                 <Reveal open={needIds.length > 0}>
                   <VisitorIdsNotice siteId={siteId} picked={needIds} />
@@ -172,7 +208,7 @@ export function SetupPicker({ siteId, selection, onChange, productMode, prompt, 
         ))}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-[14px] border border-line px-4 py-3">
           <p className="min-w-0 flex-1 text-xs text-muted" aria-live="polite">
-            {picked.length ? selectionSummary(picked) : "Pick at least one thing above."}
+            {picked.length ? selectionSummary(picked) : open.length ? "Pick at least one thing above." : "Everything here is set up."}
           </p>
           <CopyPrompt text={prompt ?? ""} disabled={!prompt} />
         </div>

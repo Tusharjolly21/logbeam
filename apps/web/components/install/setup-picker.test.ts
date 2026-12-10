@@ -26,12 +26,30 @@ describe("SetupPicker", () => {
     for (const row of rows) expect(row.slice(0, row.indexOf("</button>"))).toContain("<svg");
   });
 
-  it("marks what already works, and only that", () => {
-    const html = render({ marks: { vitals: { tone: "good", label: "On", detail: "Data is coming in" }, crawlers: { tone: "waiting", label: "No report yet", detail: "Key made Dec 9." } } });
-    expect(html.match(/data-tone="good"/g)).toHaveLength(1);
+  it("shows what already works as done, with no checkbox, and Set it up again in its menu", () => {
+    const marks = { vitals: { tone: "good" as const, label: "On", detail: "Data is coming in" }, crawlers: { tone: "waiting" as const, label: "No report yet", detail: "Key made Dec 9." } };
+    const html = render({ marks });
+    expect(html.match(/role="checkbox"/g)).toHaveLength(SETUP_FEATURES.length - 2);
+    expect(html).toContain('data-done="vitals"');
     expect(html).toContain('title="Key made Dec 9."');
     expect(html).toContain(">No report yet<");
-    expect(render()).not.toContain("data-tone");
+    expect(html).toContain("More for Web vitals");
+    expect(html).toContain("Add more to your site");
+    expect(render()).not.toContain("data-done");
+  });
+
+  it("turns a done feature back into a ticked row once picked again", () => {
+    const html = render({ marks: { vitals: { tone: "good", label: "On", detail: "" } }, selection: selectionOf(["vitals"]) });
+    expect(html).not.toContain('data-done="vitals"');
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+  });
+
+  it("select all picks only what is not set up yet, and goes away when everything is", () => {
+    const on = { tone: "good" as const, label: "On", detail: "" };
+    const allDone = Object.fromEntries(SETUP_FEATURES.map((f) => [f, on]));
+    const html = render({ marks: allDone, selection: selectionOf([]), prompt: null });
+    expect(html).not.toContain("Select all");
+    expect(html).toContain("Everything here is set up.");
   });
 
   it("offers select all, or clear once everything is picked", () => {
