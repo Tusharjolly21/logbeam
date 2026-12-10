@@ -21,7 +21,7 @@ const str = (form: FormData, k: string) => String(form.get(k) ?? "");
 export async function createSite(_prev: SiteFormState, form: FormData): Promise<SiteFormState> {
   const workspace = await getCurrentWorkspace();
   if (workspace.role === "viewer") return { error: "Viewers cannot add sites." };
-  const values = { domain: str(form, "domain"), name: str(form, "name"), mode: str(form, "mode") || "private" };
+  const values = { domain: str(form, "domain"), name: str(form, "name"), mode: str(form, "mode") || "private", timezone: str(form, "timezone") };
   const r = await sites().create(workspace.id, values, { maxSites: await siteLimit(workspace.id) });
   if (!r.ok) return { error: siteErrorMessage(r.error, r.detail), values };
   redirect(installPath(r.value.id));
@@ -36,6 +36,16 @@ export async function updateSite(_prev: SiteFormState, form: FormData): Promise<
   if (!r.ok) return { error: siteErrorMessage(r.error, r.detail), values };
   revalidatePath(`/dashboard/${siteId}`, "layout");
   return { saved: true, values };
+}
+
+/** The one-click "use my time zone": changes the site's zone and nothing else. */
+export async function setSiteTimeZone(siteId: string, timezone: string): Promise<{ ok: boolean; error?: string }> {
+  const workspace = await getCurrentWorkspace();
+  if (workspace.role === "viewer") return { ok: false, error: "Viewers cannot change site settings." };
+  const r = await sites().setTimeZone(workspace.id, siteId, timezone);
+  if (!r.ok) return { ok: false, error: siteErrorMessage(r.error, r.detail) };
+  revalidatePath(`/dashboard/${siteId}`, "layout");
+  return { ok: true };
 }
 
 export async function deleteSite(_prev: SiteFormState, form: FormData): Promise<SiteFormState> {

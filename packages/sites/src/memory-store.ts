@@ -9,7 +9,7 @@ export function createMemorySiteStore(now: () => Date = () => new Date()): SiteS
       const mine = sites.filter((s) => s.workspaceId === site.workspaceId);
       if (mine.some((s) => s.domain.toLowerCase() === site.domain.toLowerCase())) return "domain_taken";
       if (mine.length >= maxSites) return "site_limit";
-      sites.push({ ...site, allowedOrigins: [...site.allowedOrigins], timezone: "UTC", createdAt: now() });
+      sites.push({ ...site, allowedOrigins: [...site.allowedOrigins], createdAt: now() });
       return "created";
     },
     async listForWorkspace(ws) {
@@ -40,6 +40,12 @@ export function createMemorySiteStore(now: () => Date = () => new Date()): SiteS
       const s = find(ws, id);
       if (!s) return false;
       Object.assign(s, { ...patch, timezone: patch.timezone ?? s.timezone, allowedOrigins: [...patch.allowedOrigins] });
+      return true;
+    },
+    async setTimeZone(ws, id, timezone) {
+      const s = find(ws, id);
+      if (!s) return false;
+      s.timezone = timezone;
       return true;
     },
     async delete(ws, id) {

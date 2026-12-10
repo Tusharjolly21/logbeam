@@ -40,3 +40,17 @@ export function matchIndex(options: readonly ListOption[], typed: string, from: 
   }
   return -1;
 }
+
+/**
+ * Options whose label, hint or value contains every word of `query` (case and accents ignored), for a
+ * searchable list. "kolk" finds Asia/Kolkata, "india time" finds it by its hint, "new york" by its value.
+ */
+export function filterOptions<T extends ListOption & { hint?: string }>(options: readonly T[], query: string): T[] {
+  const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[_/]/g, " ");
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...options];
+  return options.filter((o) => {
+    const text = fold(`${o.label} ${o.hint ?? ""} ${o.value}`);
+    return words.every((w) => text.includes(w));
+  });
+}

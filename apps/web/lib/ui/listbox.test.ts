@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { edgeIndex, matchIndex, stepIndex, type ListOption } from "./listbox";
+import { edgeIndex, filterOptions, matchIndex, stepIndex, type ListOption } from "./listbox";
 
 const opts: ListOption[] = [
   { value: "", label: "Choose a goal", disabled: true },
@@ -32,5 +32,22 @@ describe("listbox keys", () => {
     expect(matchIndex(opts, "pp", 4)).toBe(2);
     expect(matchIndex(opts, "pur", 1)).toBe(4);
     expect(matchIndex(opts, "zz", 1)).toBe(-1);
+  });
+});
+
+describe("filterOptions", () => {
+  const zones = [
+    { value: "UTC", label: "UTC", hint: "Coordinated Universal Time" },
+    { value: "Asia/Kolkata", label: "Kolkata", hint: "India Standard Time · UTC+5:30" },
+    { value: "America/New_York", label: "New York", hint: "Eastern Standard Time · UTC−5" },
+    { value: "America/Sao_Paulo", label: "São Paulo", hint: "Brasilia Standard Time · UTC−3" },
+  ];
+  it("matches every word in the label, hint or value, ignoring case and accents", () => {
+    expect(filterOptions(zones, "kolk").map((o) => o.value)).toEqual(["Asia/Kolkata"]);
+    expect(filterOptions(zones, "india time").map((o) => o.value)).toEqual(["Asia/Kolkata"]);
+    expect(filterOptions(zones, "america").map((o) => o.value)).toEqual(["America/New_York", "America/Sao_Paulo"]);
+    expect(filterOptions(zones, "sao").map((o) => o.value)).toEqual(["America/Sao_Paulo"]);
+    expect(filterOptions(zones, "  ")).toHaveLength(4);
+    expect(filterOptions(zones, "mars")).toEqual([]);
   });
 });
