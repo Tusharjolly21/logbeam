@@ -24,7 +24,7 @@ export default async function InstallPage({ params }: { params: Promise<{ siteId
     <div className="mx-auto max-w-2xl">
       <div className="card p-5 sm:p-7">
         <SiteIcon domain={site.domain} size={44} remote={remoteIconsEnabled()} />
-        <h1 className="mt-4 font-display text-[1.5rem] font-semibold leading-tight tracking-tight">Add LogBeam to {site.domain}</h1>
+        <h1 className="mt-4 font-display text-[1.5rem] font-semibold leading-tight tracking-tight">Add LogBeam to <span className="inline-block max-w-full break-all">{site.domain}</span></h1>
         <p className="mt-1.5 text-sm text-muted">Three steps, about a minute. Your coding agent writes the code; you just paste a prompt.</p>
         <InstallPanel {...installSiteProps(site, status)} doneHref={`/dashboard/${site.id}`} />
       </div>

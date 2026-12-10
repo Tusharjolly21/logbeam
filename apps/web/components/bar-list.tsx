@@ -71,6 +71,9 @@ export function BarList({
 }) {
   if (rows.length === 0) return <EmptyState icon={<InboxIcon />} title="No data for this period">Try a longer date range.</EmptyState>;
   const max = Math.max(1, ...rows.map((r) => r.visitors));
+  // On phones the plain count (pageviews, events) gives way so names keep room to read;
+  // a custom count (revenue, time) is the point of the card and stays.
+  const countCell = countText ? "" : "max-sm:hidden";
   return (
     <table className="mt-4 w-full table-fixed text-sm">
       <thead>
@@ -81,19 +84,19 @@ export function BarList({
               {keyLabel}
             </span>
           </th>
-          <th className={`${change ? "w-32" : "w-24"} pb-2 text-right font-medium`}>
+          <th className={`${change ? "w-28 sm:w-32" : "w-[4.5rem] sm:w-24"} pb-2 text-right font-medium`}>
             <span className={`${HEAD} justify-end`}>
               <PersonIcon />
               Visitors
             </span>
           </th>
-          <th className="w-20 pb-2 text-right font-medium">
+          <th className={`${countCell} w-20 pb-2 text-right font-medium`}>
             <span className={`${HEAD} justify-end`}>
               {countIcon}
               {countLabel}
             </span>
           </th>
-          {rateLabel && <th className="w-20 pb-2 text-right font-medium">{rateLabel}</th>}
+          {rateLabel && <th className="w-16 pb-2 text-right font-medium sm:w-20">{rateLabel}</th>}
         </tr>
       </thead>
       <tbody>
@@ -130,7 +133,7 @@ export function BarList({
                   formatCount(r.visitors)
                 )}
               </td>
-              <td className="tabular text-right text-muted">{countText ? countText(r) : formatCount(r.count)}</td>
+              <td className={`${countCell} tabular text-right text-muted`}>{countText ? countText(r) : formatCount(r.count)}</td>
               {rateLabel && (
                 <td className="tabular text-right font-medium">{formatRate(r.rate ?? null)}</td>
               )}

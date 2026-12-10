@@ -73,11 +73,9 @@ export function VitalsOverview({
               className={`relative flex min-w-0 flex-col px-4 py-4 transition-colors sm:px-5 ${active ? "bg-surface-2" : "bg-surface-1 hover:bg-surface-2"}`}
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="truncate text-xs font-medium text-muted">
-                  {VITAL_NAMES[m].plain} <span className="opacity-70">· {VITAL_NAMES[m].short}</span>
-                </span>
+                <span className="truncate text-xs font-medium text-muted">{VITAL_NAMES[m].plain}</span>
                 {r && (
-                  <span className={`inline-flex items-center gap-1 text-[0.7rem] font-medium ${RATING[r].text}`}>
+                  <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[0.7rem] font-medium ${RATING[r].text}`}>
                     <span aria-hidden className={`size-1.5 rounded-full ${RATING[r].bg}`} />
                     {RATING[r].label}
                   </span>
@@ -85,7 +83,9 @@ export function VitalsOverview({
               </span>
               <span className="tabular mt-2.5 text-[1.5rem] font-medium leading-none tracking-[-0.02em] text-ink">{formatVital(m, s.p75)}</span>
               <RatingBar score={s} className="mt-3 h-1" />
-              <span className="mt-1.5 truncate text-[0.7rem] text-muted">{formatCount(s.samples)} page loads</span>
+              <span className="mt-1.5 truncate text-[0.7rem] text-muted">
+                {VITAL_NAMES[m].short} · {formatCount(s.samples)} page loads
+              </span>
               {active && <motion.span layoutId="vital-active" aria-hidden className="absolute inset-x-4 bottom-0 h-[2px] rounded-full bg-accent" transition={reduce ? { duration: 0 } : SPRING} />}
             </Link>
           );

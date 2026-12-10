@@ -1,7 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
+import { useScrollEdges } from "../use-scroll-edges";
 import { NavLink } from "./nav-link";
 import { isSettingsActive, settingsHref, SITE_SETTINGS_NAV } from "./settings-nav";
 
@@ -13,16 +14,11 @@ export function SettingsMenu({ siteId }: { siteId: string }) {
   const pathname = usePathname();
   const ref = useRef<HTMLElement>(null);
 
-  // On narrow screens the menu is one sideways row: bring the current page into view.
-  useEffect(() => {
-    const nav = ref.current;
-    if (!nav || nav.scrollWidth <= nav.clientWidth) return;
-    const current = nav.querySelector<HTMLElement>("[aria-current]");
-    if (current) nav.scrollLeft = current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
-  }, [pathname]);
+  // On narrow screens the menu is one sideways row: bring the current page into view and fade the cut-off edge.
+  const { edges, onScroll } = useScrollEdges(ref, [pathname]);
 
   return (
-    <nav ref={ref} aria-label="Settings pages" className="settings-menu">
+    <nav ref={ref} aria-label="Settings pages" className="settings-menu" data-edges={edges} onScroll={onScroll}>
       {SITE_SETTINGS_NAV.map((g) => (
         <div key={g.label ?? "main"} className="settings-menu-group">
           {g.label && <p className="nav-label hidden lg:block">{g.label}</p>}

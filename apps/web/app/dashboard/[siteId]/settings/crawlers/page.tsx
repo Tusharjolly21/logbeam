@@ -48,7 +48,7 @@ export default async function CrawlerSettingsPage({ params }: { params: Promise<
         icon={<BotIcon width={18} height={18} />}
         title="AI crawlers"
         aside={
-          <span className="flex flex-col items-end gap-2 sm:flex-row sm:items-center">
+          <span className="flex flex-wrap items-center gap-2">
             {status && <StatusPill tone={status.tone}>{status.label}</StatusPill>}
             <Link href={`/dashboard/${site.id}/crawlers`} className="btn btn-sm gap-1">
               Open report <ArrowRightIcon width={14} height={14} />

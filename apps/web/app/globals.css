@@ -443,6 +443,17 @@ html[data-focus-source="pointer"] :focus-visible:not(.field) {
     overflow-x: auto;
     scrollbar-width: none;
   }
+  /* Sideways rows (segmented controls, the settings menu on phones): items cut off by a narrow
+     screen fade out at the edge, a cue that the row scrolls. data-edges comes from useScrollEdges. */
+  [data-edges="end"] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+  [data-edges="start"] {
+    mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+  }
+  [data-edges="both"] {
+    mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  }
   .seg > * {
     position: relative;
     flex-shrink: 0;

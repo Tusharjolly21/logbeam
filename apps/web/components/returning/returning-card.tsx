@@ -103,13 +103,13 @@ function Rows({ rows, filters, params, basePath }: { rows: ReturningRow[]; filte
           <th className="pb-2 text-left font-medium">
             <span className="sr-only">Kind of visitor</span>
           </th>
-          <th className="w-24 pb-2 text-right font-medium">
+          <th className="w-[4.5rem] pb-2 text-right font-medium sm:w-24">
             <span className="inline-flex w-full items-center justify-end gap-1.5 [&>svg]:size-[13px]">
               <PersonIcon />
               Visitors
             </span>
           </th>
-          <th className="w-20 pb-2 text-right font-medium">Share</th>
+          <th className="w-14 pb-2 text-right font-medium sm:w-20">Share</th>
         </tr>
       </thead>
       <tbody>

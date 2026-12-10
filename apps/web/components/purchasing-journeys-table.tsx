@@ -67,7 +67,7 @@ export function PurchasingJourneysTable({
                     className="flex items-center gap-2.5 rounded-lg hover:underline"
                   >
                     <VisitorAvatar label={label} />
-                    <span className="font-medium">{label}</span>
+                    <span className="whitespace-nowrap font-medium">{label}</span>
                     {flag && <span aria-hidden>{flag}</span>}
                   </Link>
                 </td>

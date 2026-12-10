@@ -34,14 +34,14 @@ export function GoalsTable({
   const max = Math.max(1, ...report.rows.map((r) => r.visitors));
   return (
     <div className="tray mt-4 overflow-x-auto">
-      <table className="dtable min-w-[34rem]">
+      <table className="dtable table-fixed max-sm:[&_td]:px-2 max-sm:[&_th]:px-2 sm:min-w-[34rem]">
         <thead>
           <tr>
             <th className="text-left">Goal</th>
-            <th className="w-24 text-right">Visitors</th>
-            <th className="w-28 text-right">Completions</th>
-            <th className="w-24 text-right">Rate</th>
-            {canEdit && <th className="w-12" />}
+            <th className="w-[4.5rem] text-right sm:w-24">Visitors</th>
+            <th className="w-28 text-right max-sm:hidden">Completions</th>
+            <th className="w-16 text-right sm:w-24">Rate</th>
+            {canEdit && <th className="w-12 sm:w-14" />}
           </tr>
         </thead>
         <tbody>
@@ -54,10 +54,10 @@ export function GoalsTable({
                     style={{ width: `${Math.max(2, (g.visitors / max) * 100)}%`, background: "var(--bar-fill)" }}
                   />
                   <div className="relative flex min-w-0 items-baseline gap-2 px-2.5 py-1">
-                    <Link href={detailHref(g.id)} className="truncate font-medium hover:underline" title={`Open ${g.name}: trend, sources and rate`}>
+                    <Link href={detailHref(g.id)} className="min-w-0 break-words font-medium hover:underline sm:truncate" title={`Open ${g.name}: trend, sources and rate`}>
                       {g.name}
                     </Link>
-                    <span className="truncate font-mono text-xs text-muted">
+                    <span className="truncate font-mono text-xs text-muted max-sm:hidden">
                       {g.kind === "page" ? "page " : "event "}
                       {g.match}
                     </span>
@@ -65,7 +65,7 @@ export function GoalsTable({
                 </div>
               </td>
               <td className="tabular text-right">{formatCount(g.visitors)}</td>
-              <td className="tabular text-right text-muted">{formatCount(g.conversions)}</td>
+              <td className="tabular text-right text-muted max-sm:hidden">{formatCount(g.conversions)}</td>
               <td className="tabular text-right font-medium">{formatRate(g.rate)}</td>
               {canEdit && (
                 <td className="text-right">

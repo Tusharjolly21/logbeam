@@ -149,6 +149,23 @@ export function formatDateTime(iso: string, timeZone = "UTC"): string {
   return `${f.date.format(d)}, ${f.time.format(d)}`;
 }
 
+const shortFormats = new Map<string, { year: Intl.DateTimeFormat; day: Intl.DateTimeFormat }>();
+
+/**
+ * "Nov 27, 6:23 PM" for a time in the current year (in that zone), else "Nov 27, 2025, 6:23 PM".
+ * For table cells, where the year on every row only pushes the last columns off screen.
+ */
+export function formatShortDateTime(iso: string, timeZone = "UTC", now: Date = new Date()): string {
+  const d = new Date(iso);
+  let f = shortFormats.get(timeZone);
+  if (!f) {
+    f = { year: new Intl.DateTimeFormat("en", { year: "numeric", timeZone }), day: new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone }) };
+    shortFormats.set(timeZone, f);
+  }
+  if (f.year.format(d) !== f.year.format(now)) return formatDateTime(iso, timeZone);
+  return `${f.day.format(d)}, ${formatsFor(timeZone).time.format(d)}`;
+}
+
 /** "Nov 27, 2026, 6:23 PM UTC+5:30": formatDateTime with the zone's offset after it, for times shown as plain text. */
 export function formatZonedDateTime(iso: string, timeZone = "UTC"): string {
   return `${formatDateTime(iso, timeZone)} ${zoneOffsetLabel(timeZone, new Date(iso))}`;
