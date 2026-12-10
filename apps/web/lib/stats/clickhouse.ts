@@ -4,6 +4,7 @@ import { activeTimesWindow, toActiveTimes, type ActiveTimes } from "./active-tim
 import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import { AI_HOSTS } from "./ai-sources";
 import { channelSql } from "./channels";
+import { CITY_SQL, REGION_SQL } from "./places";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isNegated, narrowsViews, PROP, type Filter } from "./filters";
 import { reachedPerStep } from "./funnel";
@@ -103,6 +104,8 @@ const COLUMN: Record<Dimension, string> = {
   browser: "browser",
   os: "os",
   country: "country",
+  region: REGION_SQL,
+  city: CITY_SQL,
 };
 
 function params(siteId: string, range: DateRange, extra: Record<string, unknown> = {}) {

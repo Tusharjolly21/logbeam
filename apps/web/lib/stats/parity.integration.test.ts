@@ -56,8 +56,12 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
   beforeAll(async () => {
     const admin = createClient({ url, database: "default" });
     await admin.command({ query: "DROP TABLE IF EXISTS logbeam.events" });
-    const ddl = readFileSync(new URL("../../../../db/clickhouse/001_events.sql", import.meta.url), "utf8");
-    for (const stmt of ddl.split(";").map((s) => s.trim()).filter(Boolean)) await admin.command({ query: stmt });
+    // The table as production has it: created, then given region and city.
+    for (const file of ["001_events.sql", "007_events_place.sql"]) {
+      const ddl = readFileSync(new URL(`../../../../db/clickhouse/${file}`, import.meta.url), "utf8");
+      const statements = ddl.split(";").map((s) => s.replace(/^--.*$/gm, "").trim()).filter(Boolean);
+      for (const stmt of statements) await admin.command({ query: stmt });
+    }
     await admin.insert({
       table: "logbeam.events",
       values: events.map((e) => ({ ...e, session_id: "", user_id: e.user_id ?? "" })),
@@ -199,6 +203,10 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
       [{ dimension: "country", op: "is_not", value: await top("country") }, { dimension: "page", op: "not_contains", value: "pricing" }],
       [{ dimension: "source", op: "contains", value: "GOOGLE" }],
       [{ dimension: "channel", value: await top("channel") }],
+      [{ dimension: "region", value: await top("region") }],
+      [{ dimension: "city", value: await top("city") }, { dimension: "device", value: await top("device") }],
+      [{ dimension: "city", op: "is_not", value: await top("city") }, { dimension: "region", op: "contains", value: "CALI" }],
+      [{ dimension: "region", value: "" }],
       [{ dimension: "channel", op: "is_not", value: await top("channel", 1) }, { dimension: "page", value: await top("page") }],
       // Custom properties, read from custom events (the demo's signup plan and CTA location).
       [{ dimension: "prop", property: "plan", op: "is", value: "pro" }],

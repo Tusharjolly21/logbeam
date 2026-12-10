@@ -202,7 +202,7 @@ export const MORE_FEATURES: readonly { icon: IconName; title: string; body: stri
   { icon: "tag", title: "Custom events", body: "Track sign-ups, clicks and anything else, with properties." },
   { icon: "link", title: "UTM campaigns", body: "Sources, referrers and campaign tags on every visit." },
   { icon: "route", title: "Visitor journeys", body: "Every session and page, in the order it happened." },
-  { icon: "filter", title: "Filters everywhere", body: "Slice any report by page, source, country or device." },
+  { icon: "filter", title: "Filters everywhere", body: "Slice any report by page, source, country, city or device." },
   { icon: "note", title: "Chart notes", body: "Mark a launch or a post right on the graph." },
   { icon: "share", title: "Share links", body: "A read-only dashboard for anyone with the link." },
   { icon: "layers", title: "Single-page apps", body: "Route changes are counted with no extra code." },

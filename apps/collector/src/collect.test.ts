@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { autoTrack, createLogBeam, type BrowserLike } from "@logbeam/script";
 import { compileExclusions, parseExclusion } from "@logbeam/sites";
-import { handleCollect, type CollectorDeps, type EventRow, type Site } from "./collect";
+import { handleCollect, visitorPlace, type CollectorDeps, type EventRow, type Site } from "./collect";
 
 const UA = "Mozilla/5.0 (Macintosh) AppleWebKit/605 Safari/605";
 const ORIGIN = "https://example.com";
@@ -442,6 +442,30 @@ describe("browser script to collector, end to end", () => {
     const only = await handleCollect(post({ schema_version: 1, events: [{ ...spam, event_id: id(3) }] }), deps);
     expect(await only.json()).toEqual({ accepted: 0, receipt_version: 1 });
     expect(enqueued).toBe(1);
+  });
+});
+
+describe("visitor place", () => {
+  const withCf = (req: Request, cf: Record<string, unknown>) => Object.defineProperty(req, "cf", { value: cf });
+
+  it("stores the country, region and city Cloudflare worked out, never the address", async () => {
+    const { deps, queued } = setup();
+    await handleCollect(withCf(post({ schema_version: 1, events: [pv()] }, { "cf-ipcountry": "IN" }), { region: "Maharashtra", city: "Mumbai", asn: 55836 }), deps);
+    expect(queued[0]).toMatchObject({ country: "IN", region: "Maharashtra", city: "Mumbai" });
+    expect(JSON.stringify(queued[0])).not.toContain("9.9.9.9");
+  });
+
+  it("reads a self-hosted proxy's headers when there is no Cloudflare data", () => {
+    const req = post({}, { "x-logbeam-country": "DE", "x-logbeam-region": "Bavaria", "x-logbeam-city": "Munich" });
+    expect(visitorPlace(req)).toEqual({ country: "DE", region: "Bavaria", city: "Munich" });
+  });
+
+  it("keeps region and city only with a country, without the report separator, and short", () => {
+    expect(visitorPlace(withCf(post({}), { region: "Maharashtra", city: "Mumbai" }))).toEqual({ country: "", region: "", city: "" });
+    const odd = visitorPlace(withCf(post({}, { "cf-ipcountry": "US" }), { region: " New|York ", city: "x".repeat(300), }));
+    expect(odd.region).toBe("New York");
+    expect(odd.city).toHaveLength(128);
+    expect(visitorPlace(withCf(post({}, { "cf-ipcountry": "US" }), { region: 42, city: null }))).toEqual({ country: "US", region: "", city: "" });
   });
 });
 

@@ -15,6 +15,8 @@ export async function revenueRow(siteId: string, e: IncomingRevenueEvent, now: D
     referrer: "",
     utm: {},
     country: "",
+    region: "",
+    city: "",
     device: "",
     browser: "",
     os: "",

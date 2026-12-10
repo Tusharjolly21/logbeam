@@ -7,6 +7,11 @@ export interface PanelTab {
   keyLabel: string;
   /** Shown for the "" value. */
   emptyLabel: string;
+  /**
+   * Leave the "" row out of the overview card. It stays in View all and in exports. For places:
+   * older events and local testing have none, and "(unknown)" would push real cities off the card.
+   */
+  hideEmpty?: boolean;
 }
 
 export interface Panel {
@@ -49,7 +54,15 @@ export const PANELS: readonly Panel[] = [
       { dimension: "os", label: "OS", keyLabel: "OS", emptyLabel: "(unknown)" },
     ],
   },
-  { id: "countries", title: "Countries", tabs: [{ dimension: "country", label: "Countries", keyLabel: "Country", emptyLabel: "(unknown)" }] },
+  {
+    id: "countries",
+    title: "Locations",
+    tabs: [
+      { dimension: "country", label: "Countries", keyLabel: "Country", emptyLabel: "(unknown)" },
+      { dimension: "region", label: "Regions", keyLabel: "Region", emptyLabel: "(unknown)", hideEmpty: true },
+      { dimension: "city", label: "Cities", keyLabel: "City", emptyLabel: "(unknown)", hideEmpty: true },
+    ],
+  },
 ];
 
 export type PanelSelection = { panel: Panel; tab: PanelTab }[];

@@ -3,6 +3,7 @@ import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import { activeTimesWindow, localWeekdayHour, toActiveTimes, type ActiveHourRow, type ActiveTimes } from "./active-times";
 import { isAiHost } from "./ai-sources";
 import { channelOf } from "./channels";
+import { cityKey, regionKey } from "./places";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isNegated, matchesFilter, narrowsViews, PROP, type Filter } from "./filters";
 import { fillEventSeries, fillGoalSeries, fillSeries, fillVitalsSeries } from "./series";
@@ -36,6 +37,9 @@ export interface StoredEvent {
   utm: Record<string, string>;
   /** ISO 3166-1 alpha-2, or "" when unknown. */
   country: string;
+  /** Region and city names, "" or left out when unknown (rows written before they were recorded). */
+  region?: string;
+  city?: string;
   device: string;
   browser: string;
   os: string;
@@ -82,6 +86,8 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
   browser: (ev) => ev.browser,
   os: (ev) => ev.os,
   country: (ev) => ev.country,
+  region: (ev) => regionKey(ev.country, ev.region ?? ""),
+  city: (ev) => cityKey(ev.country, ev.region ?? "", ev.city ?? ""),
 };
 
 /**

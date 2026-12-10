@@ -1,5 +1,6 @@
 // Package event is the contract between the collector and the events table: the row the collector puts
-// on the queue, its checks, and the row written to ClickHouse (db/clickhouse/001_events.sql).
+// on the queue, its checks, and the row written to ClickHouse (db/clickhouse/001_events.sql, region and city
+// from 007_events_place.sql).
 package event
 
 import (
@@ -22,6 +23,8 @@ type Event struct {
 	Referrer  string            `json:"referrer"`
 	UTM       map[string]string `json:"utm"`
 	Country   string            `json:"country"`
+	Region    string            `json:"region"`
+	City      string            `json:"city"`
 	Device    string            `json:"device"`
 	Browser   string            `json:"browser"`
 	OS        string            `json:"os"`
@@ -43,6 +46,8 @@ type Row struct {
 	Referrer  string            `json:"referrer"`
 	UTM       map[string]string `json:"utm"`
 	Country   string            `json:"country"`
+	Region    string            `json:"region"`
+	City      string            `json:"city"`
 	Device    string            `json:"device"`
 	Browser   string            `json:"browser"`
 	OS        string            `json:"os"`
@@ -80,7 +85,7 @@ func (e Event) ToRow() (Row, error) {
 	if err != nil {
 		return Row{}, fmt.Errorf("ts is not an RFC 3339 time: %q", e.TS)
 	}
-	for name, v := range map[string]string{"name": e.Name, "host": e.Host, "path": e.Path, "referrer": e.Referrer} {
+	for name, v := range map[string]string{"name": e.Name, "host": e.Host, "path": e.Path, "referrer": e.Referrer, "region": e.Region, "city": e.City} {
 		if len(v) > maxText {
 			return Row{}, fmt.Errorf("%s is longer than %d bytes", name, maxText)
 		}
@@ -100,7 +105,7 @@ func (e Event) ToRow() (Row, error) {
 	}
 	return Row{
 		EventID: e.EventID, SiteID: e.SiteID, TS: ts.UTC().Format(tsLayout), Type: e.Type, Name: e.Name,
-		Host: e.Host, Path: e.Path, Referrer: e.Referrer, UTM: utm, Country: e.Country,
+		Host: e.Host, Path: e.Path, Referrer: e.Referrer, UTM: utm, Country: e.Country, Region: e.Region, City: e.City,
 		Device: e.Device, Browser: e.Browser, OS: e.OS,
 		VisitorID: e.VisitorID, SessionID: e.SessionID, UserID: e.UserID, Props: props,
 	}, nil

@@ -62,8 +62,10 @@ export function BreakdownCard({
   /** While comparing with the previous period: its rows, so each row shows whether it went up, down or is new. */
   previousRows?: Row[];
 }) {
+  // Judged on the rows as fetched (CARD_LIMIT + 1), so hiding the "" row never hides View all.
   const more = viewAll && allRows.length > CARD_LIMIT;
-  const rows = viewAll ? allRows.slice(0, CARD_LIMIT) : allRows;
+  const shown = tab.hideEmpty ? allRows.filter((r) => r.key !== "") : allRows;
+  const rows = viewAll ? shown.slice(0, CARD_LIMIT) : shown;
   const tabs = panel.tabs.map((t) => ({
     label: t.label,
     // The first tab is the default, so it gets the shorter URL.

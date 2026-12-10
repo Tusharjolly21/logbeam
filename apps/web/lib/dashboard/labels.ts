@@ -1,4 +1,5 @@
 import { CHANNEL_LABELS, isChannel } from "../stats/channels";
+import { parsePlace, placeName } from "../stats/places";
 import type { Dimension } from "../stats/dimensions";
 import { isContains, PROP, type Filter, type FilterDimension, type FilterOp } from "../stats/filters";
 
@@ -31,6 +32,14 @@ export function dimensionLabel(dimension: Dimension, value: string): string | nu
       const flag = countryFlag(value);
       return flag ? `${flag} ${countryName(value)}` : value;
     }
+    case "region":
+    case "city": {
+      // "IN|Maharashtra|Mumbai" -> "🇮🇳 Mumbai". The flag says which country's place it is.
+      const place = parsePlace(value);
+      if (!place) return value;
+      const flag = countryFlag(place.country);
+      return flag ? `${flag} ${placeName(value)}` : placeName(value);
+    }
     case "channel":
       return isChannel(value) ? CHANNEL_LABELS[value] : value;
     case "device":
@@ -54,6 +63,8 @@ export const FILTER_NAMES: Record<FilterDimension, string> = {
   browser: "Browser",
   os: "OS",
   country: "Country",
+  region: "Region",
+  city: "City",
 };
 
 /** How each operator reads between the dimension and the value. */

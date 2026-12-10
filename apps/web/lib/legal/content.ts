@@ -9,7 +9,7 @@ import { SOURCE_PUBLIC, type IconName } from "../marketing/content";
 /** The address in both documents. Cloudflare Email Routing forwards it to the owner's inbox. */
 export const LEGAL_EMAIL = "hello@logbeam.io";
 /** When either document last changed in substance. Shown at the top of both. */
-export const LEGAL_UPDATED = "2026-12-09";
+export const LEGAL_UPDATED = "2026-12-10";
 
 export type LegalBlock =
   | { kind: "p"; text: string }
@@ -79,7 +79,7 @@ export const PRIVACY: LegalDoc = {
         list(
           "The page address, without the part after `#` and without query parameters, except campaign tags (`utm_*`, `ref`, `source`).",
           "The website you came from (its domain only).",
-          "Your country, worked out from your connection by our hosting network. Your IP address is not stored.",
+          "Your country, region and city, worked out from your connection by our hosting network. Your IP address is not stored.",
           "Browser, operating system and device type (phone, tablet or desktop), read from your browser's user agent. The user agent itself is not stored.",
           "Events the website chooses to send, such as a sign-up or a purchase, with the details the website attaches.",
           "If the website turns them on: page speed measurements (web vitals) and how far you scrolled.",
