@@ -3,7 +3,7 @@ import { AttributionDrawer } from "@/components/attribution-drawer";
 import { AttributionTable, UNKNOWN_LABEL } from "@/components/attribution-table";
 import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { dimensionMark } from "@/components/dimension-mark";
-import { CardIcon, CoinIcon, RouteIcon } from "@/components/icons";
+import { BagIcon, CardIcon, CoinIcon, RouteIcon } from "@/components/icons";
 import { PurchasingJourneysTable } from "@/components/purchasing-journeys-table";
 import { RangeMenu } from "@/components/range-menu";
 import { PageHeader } from "@/components/shell/page-header";
@@ -57,7 +57,18 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <PageHeader title="Revenue" actions={<RangeMenu range={range} basePath={here} params={{ ...query, limit: undefined }} />}>
+      <PageHeader
+        title="Revenue"
+        actions={
+          <>
+            <Link href={hrefWith(`${basePath}/buyers`, { range: query.range, from: query.from, to: query.to }, {})} className="btn h-9 gap-2 !px-3">
+              <BagIcon className="text-muted" />
+              What makes people buy
+            </Link>
+            <RangeMenu range={range} basePath={here} params={{ ...query, limit: undefined }} />
+          </>
+        }
+      >
         What you earned, who paid, and which visits led to each sale.
       </PageHeader>
       {error || !report ? (
