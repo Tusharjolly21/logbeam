@@ -1,5 +1,6 @@
 import { formatLocalDate, localDayKey, localFields } from "../timezone";
 import type { DateRange } from "../range";
+import { CHANNEL_LABELS, isChannel } from "../stats/channels";
 import { DIMENSIONS, type Dimension } from "../stats/dimensions";
 import { isContains, type Filter } from "../stats/filters";
 import type { EngagementStats, EventStats, StatsSource } from "../stats/types";
@@ -18,6 +19,7 @@ const FILE: Record<Dimension, { file: string; column: string }> = {
   exit_page: { file: "exit_pages", column: "exit page" },
   hostname: { file: "hostnames", column: "hostname" },
   source: { file: "sources", column: "source" },
+  channel: { file: "channels", column: "channel" },
   ai_source: { file: "ai_sources", column: "AI source" },
   utm_source: { file: "utm_sources", column: "utm_source" },
   utm_medium: { file: "utm_mediums", column: "utm_medium" },
@@ -27,6 +29,9 @@ const FILE: Record<Dimension, { file: string; column: string }> = {
   os: { file: "operating_systems", column: "operating system" },
   country: { file: "countries", column: "country" },
 };
+
+/** A row's value as a spreadsheet shows it: channels by name ("Organic search"), "" as "(none)". */
+const cell = (d: Dimension, key: string) => (d === "channel" && isChannel(key) ? CHANNEL_LABELS[key] : key || "(none)");
 
 /** "YYYY-MM-DD" of the day an instant falls on, in the range's time zone. */
 const dayIn = (range: DateRange, d: Date) => localDayKey(d.toISOString(), range.timeZone);
@@ -77,7 +82,7 @@ export async function buildExport(stats: ExportStats, input: ExportInput): Promi
     },
     ...DIMENSIONS.map((d, i) => ({
       name: `${FILE[d].file}.csv`,
-      csv: toCsv([FILE[d].column, "visitors", "pageviews"], breakdowns[i]!.map((r) => [r.key || "(none)", r.visitors, r.pageviews])),
+      csv: toCsv([FILE[d].column, "visitors", "pageviews"], breakdowns[i]!.map((r) => [cell(d, r.key), r.visitors, r.pageviews])),
     })),
   ];
   if (events) files.push({ name: "custom_events.csv", csv: toCsv(["event", "visitors", "events"], events.map((e) => [e.key, e.visitors, e.events])) });

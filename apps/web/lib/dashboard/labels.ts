@@ -1,3 +1,4 @@
+import { CHANNEL_LABELS, isChannel } from "../stats/channels";
 import type { Dimension } from "../stats/dimensions";
 import { isContains, PROP, type Filter, type FilterDimension, type FilterOp } from "../stats/filters";
 
@@ -30,6 +31,8 @@ export function dimensionLabel(dimension: Dimension, value: string): string | nu
       const flag = countryFlag(value);
       return flag ? `${flag} ${countryName(value)}` : value;
     }
+    case "channel":
+      return isChannel(value) ? CHANNEL_LABELS[value] : value;
     case "device":
       return value.charAt(0).toUpperCase() + value.slice(1);
     default:
@@ -43,6 +46,7 @@ export const FILTER_NAMES: Record<FilterDimension, string> = {
   exit_page: "Exit page",
   hostname: "Hostname",
   source: "Source",
+  channel: "Channel",
   utm_source: "UTM source",
   utm_medium: "UTM medium",
   utm_campaign: "UTM campaign",

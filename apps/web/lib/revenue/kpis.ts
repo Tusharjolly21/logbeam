@@ -12,6 +12,11 @@ export interface RevenueKpis {
   purchaseRate: number;
   /** Change of the purchase rate in percent; null when the earlier period had no buyers or visitors. */
   purchaseRateChange: number | null;
+  /** The previous period's purchase rate, 0..1. */
+  previousPurchaseRate: number;
+  /** The previous period's figures in the same currency, or null when it was in another one. */
+  previousNetCents: number | null;
+  previousPerVisitorCents: number | null;
 }
 
 /**
@@ -37,5 +42,8 @@ export function revenueKpis(current: RevenueSummary, previous: RevenueSummary, v
     perVisitorChange: comparable && before > 0 ? percentChange(now, before) : null,
     purchaseRate: rateNow,
     purchaseRateChange: rateBefore > 0 ? percentChange(rateNow, rateBefore) : null,
+    previousPurchaseRate: rateBefore,
+    previousNetCents: comparable ? previous.netCents : null,
+    previousPerVisitorCents: comparable ? before : null,
   };
 }

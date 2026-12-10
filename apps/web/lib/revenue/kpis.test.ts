@@ -18,12 +18,15 @@ describe("revenueKpis", () => {
       perVisitorChange: 20,
       purchaseRate: 0.001,
       purchaseRateChange: -20,
+      previousNetCents: 20_000,
+      previousPerVisitorCents: 25,
+      previousPurchaseRate: 0.00125,
     });
   });
 
   it("shows no change without earlier revenue or in another currency", () => {
     expect(revenueKpis(usd(30_000), NO_REVENUE, 1000, 800)).toMatchObject({ netChange: null, perVisitorChange: null });
-    expect(revenueKpis(usd(30_000), { ...usd(20_000), currency: "EUR" }, 1000, 800)).toMatchObject({ netChange: null });
+    expect(revenueKpis(usd(30_000), { ...usd(20_000), currency: "EUR" }, 1000, 800)).toMatchObject({ netChange: null, previousNetCents: null, previousPerVisitorCents: null });
   });
 
   it("shows zero per visitor when nobody visited", () => {

@@ -33,6 +33,8 @@ export function LineChart({
   revenue = null,
   remoteIcons = false,
   sourceLabel = (key) => key || "direct",
+  compare,
+  compareTitle,
 }: {
   series: readonly ChartPoint[];
   metric: ChartMetric;
@@ -53,6 +55,13 @@ export function LineChart({
   remoteIcons?: boolean;
   /** How a buyer's source reads in the hover card. */
   sourceLabel?: (key: string) => string;
+  /**
+   * The previous period, point i lined up with point i (null where it has none): drawn as a quiet
+   * dashed line behind this one, and listed in the tooltip.
+   */
+  compare?: readonly (ChartPoint | null)[];
+  /** Tooltip label of previous point i ("Nov 26"). */
+  compareTitle?: (i: number) => string;
 }) {
   const HEIGHT = height;
   const fillId = `chart-fill-${useId().replace(/:/g, "")}`;
@@ -70,7 +79,10 @@ export function LineChart({
   }, []);
 
   const values = series.map((p) => p[metric]);
-  const ticks = niceTicks(Math.max(0, ...values));
+  // The previous period up to its first gap (it only has gaps at the end, where it is shorter).
+  const gap = compare ? compare.findIndex((p) => p === null) : -1;
+  const before = compare ? (gap === -1 ? compare : compare.slice(0, gap)).map((p) => p![metric]) : [];
+  const ticks = niceTicks(Math.max(0, ...values, ...before));
   const yMax = ticks[ticks.length - 1]!;
   const plotW = width - PAD.left - PAD.right;
   const plotH = HEIGHT - PAD.top - PAD.bottom;
@@ -83,6 +95,7 @@ export function LineChart({
   const buckets = revenue && revenue.buckets.length === n ? revenue.buckets : null;
   const line = smoothPath(points);
   const area = areaPath(line, points, y(0));
+  const ghost = before.length > 1 ? smoothPath(before.map((v, i) => ({ x: x(i), y: y(v) }))) : null;
 
   // About 6-8 x labels regardless of bucket count.
   const labelEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 90))));
@@ -95,6 +108,7 @@ export function LineChart({
   }
 
   const hp = hover !== null ? series[hover] : undefined;
+  const hpBefore = hover !== null && compare ? compare[hover] ?? null : null;
   // Half the hover card's width, so it never runs off either side; revenue lines make it wider.
   const tipHalf = buckets?.[hover ?? -1]?.cents ? 150 : 96;
   const tipLeft = hover !== null ? Math.min(Math.max(x(hover), tipHalf), width - tipHalf) : 0;
@@ -125,6 +139,21 @@ export function LineChart({
           ) : null,
         )}
         {buckets && <RevenueBars buckets={buckets} geometry={bars} />}
+        {ghost && (
+          <path
+            key={`ghost-${metric}-${n}`}
+            d={ghost}
+            fill="none"
+            stroke="var(--text-secondary)"
+            strokeOpacity={0.55}
+            strokeWidth={1.5}
+            strokeDasharray="4 4"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            className="anim-fade"
+            data-testid="compare-line"
+          />
+        )}
         {/* key: a new metric or range redraws the line, which is the one moment of motion on this page. */}
         <g key={`${metric}-${n}`}>
           <path d={area} fill={`url(#${fillId})`} className="anim-fade" />
@@ -209,6 +238,18 @@ export function LineChart({
             </span>
             <span className={metric === "pageviews" ? "font-semibold" : ""}>{formatCount(hp.pageviews)}</span>
           </div>
+          {hpBefore && (
+            <div className="mt-2 border-t border-line pt-2">
+              <div className="text-muted">{compareTitle ? compareTitle(hover!) : "Previous period"}</div>
+              <div className="tabular mt-1 flex items-center justify-between gap-6">
+                <span className="flex items-center gap-1.5 text-muted">
+                  <span className="h-0 w-2.5 border-t-[1.5px] border-dashed border-muted" aria-hidden />
+                  {metricLabel}
+                </span>
+                <span>{formatCount(hpBefore[metric])}</span>
+              </div>
+            </div>
+          )}
           {buckets && revenue && buckets[hover!]!.cents > 0 && <RevenueTip bucket={buckets[hover!]!} currency={revenue.currency} sourceLabel={sourceLabel} />}
         </div>
       )}

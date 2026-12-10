@@ -18,6 +18,9 @@ import { ChangeInsight } from "@/components/change-insight";
 import { loadExplanation } from "@/lib/insights/load";
 import type { Explanation } from "@/lib/insights/explain";
 import { RangeMenu } from "@/components/range-menu";
+import { CompareToggle } from "@/components/compare-toggle";
+import { loadComparison, parseCompare, type Comparison } from "@/lib/stats/compare";
+import { rangeLabel } from "@/lib/range-label";
 import { PageHeader } from "@/components/shell/page-header";
 import { CardColumns, type ColumnCard } from "@/components/card-columns";
 import { RefreshButton } from "@/components/refresh-button";
@@ -58,6 +61,8 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   // ?event_detail=<name> opens the event drawer. Longer names than the collector accepts cannot match.
   // ?details=<dimension> opens the full list of one report card.
   const details = parseDetails(query);
+  // ?compare=previous draws last period behind this one and marks every report row as up, down or new.
+  const compareMode = parseCompare(query);
   const eventName = query.event_detail && query.event_detail.length <= 100 ? query.event_detail : null;
   const basePath = `/dashboard/${site.id}`;
 
@@ -71,6 +76,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   let detailRows: Row[] | null = null;
   let scroll: ScrollReport | null = null;
   let explanation: Explanation | null = null;
+  let comparison: Comparison | null = null;
   let error: string | null = null;
   try {
     const store = getStatsSource();
@@ -85,7 +91,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         console.error("chart purchases query failed", e);
         return null;
       });
-    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll, explanation, chartPurchases] = await Promise.all([
+    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll, explanation, comparison, chartPurchases] = await Promise.all([
       loadOverview(
         store,
         site.id,
@@ -107,6 +113,13 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         console.error("explanation query failed", e);
         return null;
       }),
+      // The comparison is a bonus too: if it fails, the overview shows without it.
+      compareMode
+        ? loadComparison(store, site.id, range, panels.map((p) => p.tab.dimension), now, filters).catch((e) => {
+            console.error("comparison query failed", e);
+            return null;
+          })
+        : null,
       chartLoad,
     ]);
     // Revenue is not filtered yet, so its tiles would not add up against filtered visitors: hide them while filtering.
@@ -151,7 +164,19 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         return {
           key: panel.id,
           weight: listWeight(rows.length) + (tab.dimension === "country" && rows.length > 0 ? 7 : 0),
-          node: <BreakdownCard panel={panel} tab={tab} rows={rows} params={query} basePath={basePath} filterable viewAll siteDomain={site.domain} />,
+          node: (
+            <BreakdownCard
+              panel={panel}
+              tab={tab}
+              rows={rows}
+              params={query}
+              basePath={basePath}
+              filterable
+              viewAll
+              siteDomain={site.domain}
+              previousRows={comparison?.breakdowns[tab.dimension]}
+            />
+          ),
         };
       }),
       // Its setup steps read best across the full width when nothing sits beside it.
@@ -175,6 +200,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
               segments={{ siteId: site.id, list: segments, canEdit }}
             />
             <RangeMenu range={range} basePath={basePath} params={query} />
+            <CompareToggle mode={compareMode} basePath={basePath} params={query} />
             {/* A plain link: the browser downloads the ZIP the export route sends, for this range and these filters. */}
             <a href={exportHref(site.id, query)} download className="btn h-9 !px-2.5 text-muted" title="Download these reports as CSV files" aria-label="Export as CSV">
               <DownloadIcon />
@@ -221,6 +247,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             canEditNotes={canEdit}
             today={localDayKey(new Date().toISOString(), site.timezone)}
             timeZone={site.timezone}
+            compare={comparison ? { series: comparison.series, label: rangeLabel({ ...comparison.range, preset: "custom" }) } : null}
           />
           {explanation && <ChangeInsight explanation={explanation} previous={previousRange(range, new Date())} basePath={basePath} params={query} />}
           <CardColumns cards={overviewCards()} />

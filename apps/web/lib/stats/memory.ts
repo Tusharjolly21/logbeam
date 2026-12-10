@@ -2,6 +2,7 @@ import type { DateRange } from "../range";
 import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import { activeTimesWindow, localWeekdayHour, toActiveTimes, type ActiveHourRow, type ActiveTimes } from "./active-times";
 import { isAiHost } from "./ai-sources";
+import { channelOf } from "./channels";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isNegated, matchesFilter, narrowsViews, PROP, type Filter } from "./filters";
 import { fillEventSeries, fillGoalSeries, fillSeries, fillVitalsSeries } from "./series";
@@ -72,6 +73,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
   exit_page: (ev) => ev.path,
   hostname: (ev) => ev.host,
   source: (ev) => (ev.referrer === ev.host ? "" : ev.referrer),
+  channel: (ev) => channelOf({ referrer: ev.referrer === ev.host ? "" : ev.referrer, utmSource: ev.utm.utm_source ?? "", utmMedium: ev.utm.utm_medium ?? "" }),
   ai_source: (ev) => (ev.referrer === ev.host ? "" : ev.referrer),
   utm_source: (ev) => ev.utm.utm_source ?? "",
   utm_medium: (ev) => ev.utm.utm_medium ?? "",
