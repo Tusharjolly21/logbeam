@@ -4,33 +4,38 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { BrandMark } from "@/components/brand-chip";
 import { Notice } from "@/components/card";
-import { CheckIcon, ClockIcon, FileIcon, KeyIcon, LayersIcon, SettingsIcon, TrashIcon } from "@/components/icons";
+import { ConfirmDelete } from "@/components/confirm-dialog";
+import { Reveal } from "@/components/install/parts";
+import { BanIcon, CheckIcon, ClockIcon, FileIcon, KeyIcon, LayersIcon, ServerIcon, SettingsIcon } from "@/components/icons";
 import { Segmented } from "@/components/segmented";
+import { MENU_DANGER, MENU_ITEM, MenuRule, RowMenu } from "@/components/settings/row-menu";
+import { RowBody, RowTile, SettingsRow, StatusPill, type StatusTone } from "@/components/settings/settings-ui";
 import type { BrandId } from "@/lib/icons/brands";
 import type { ExportFormat, Provider } from "@/lib/warehouse/types";
 import type { ExportStatus, ExportView } from "@/lib/warehouse/view";
 import { saveExport, stopExport, type ExportFormState } from "./actions";
 
-const PROVIDERS: Record<Provider, { label: string; short: string; brand: BrandId; keysHint: string }> = {
+const PROVIDERS: Record<Provider, { label: string; blurb: string; brand: BrandId; keysHint: string }> = {
   r2: {
     label: "Cloudflare R2",
-    short: "R2",
+    blurb: "No fees to read the files back out",
     brand: "cloudflare",
     keysHint: "In Cloudflare, open R2, Manage API tokens, and create an Object Read & Write token for this bucket.",
   },
   s3: {
     label: "Amazon S3",
-    short: "S3",
+    blurb: "Read it with Athena, Redshift or Snowflake",
     brand: "amazons3",
     keysHint: "In AWS IAM, create an access key for a user allowed s3:PutObject on this bucket.",
   },
   gcs: {
     label: "Google Cloud Storage",
-    short: "Cloud Storage",
+    blurb: "Load it into BigQuery as partitions",
     brand: "googlecloud",
     keysHint: "In Cloud Storage, open Settings, Interoperability, and create an HMAC key for a service account that can write to this bucket.",
   },
 };
+const PROVIDER_KEYS = Object.keys(PROVIDERS) as Provider[];
 
 /** When this view is shown, the time and days are already formatted by the server for the site. */
 export interface ExportPanelView extends ExportView {
@@ -38,135 +43,146 @@ export interface ExportPanelView extends ExportView {
   lastDayLabel: string | null;
 }
 
-const STATUS: Record<ExportStatus, { label: string; className: string }> = {
-  exporting: { label: "Exporting", className: "border-good/30 bg-good/10 text-good" },
-  waiting: { label: "Waiting for the first night", className: "border-accent/30 bg-accent/5 text-accent" },
-  failing: { label: "Last run failed", className: "border-critical/35 bg-critical/10 text-critical" },
+const STATUS: Record<ExportStatus, { label: string; tone: StatusTone }> = {
+  exporting: { label: "Exporting", tone: "good" },
+  waiting: { label: "Waiting for the first night", tone: "waiting" },
+  failing: { label: "Last run failed", tone: "bad" },
 };
 
 const SPRING = { type: "spring", stiffness: 380, damping: 34, mass: 0.8 } as const;
 
-export function ExportPanel({ siteId, view, canEdit, ready }: { siteId: string; view: ExportPanelView | null; canEdit: boolean; ready: boolean }) {
-  const [editing, setEditing] = useState(view === null);
-  const reduce = useReducedMotion();
-  const fade = reduce ? { initial: false as const, animate: { opacity: 1 } } : { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 } };
+const brandTile = (provider: Provider) => (
+  <RowTile>
+    <BrandMark id={PROVIDERS[provider].brand} size={20} />
+  </RowTile>
+);
 
-  useEffect(() => {
-    if (view === null) setEditing(true);
-  }, [view]);
+/**
+ * The rows of the Destination tray. With no export: one logo row per storage, each opening its form. With one: the
+ * bucket with its status and a "⋯" menu (change, stop), then what it has written so far.
+ */
+export function ExportRows({ siteId, view, canEdit }: { siteId: string; view: ExportPanelView | null; canEdit: boolean }) {
+  if (view) return <ExportStatusRows siteId={siteId} view={view} canEdit={canEdit} />;
+  if (!canEdit) return <SettingsRow icon={<RowTile><ServerIcon width={16} height={16} /></RowTile>} title="No export is set up" hint="Owners and admins can set one up." />;
+  return <ProviderRows siteId={siteId} />;
+}
 
-  if (!ready) {
-    return (
-      <div className="mt-4">
-        <Notice tone="info">Warehouse export is not set up on this server. It needs LOGBEAM_SECRETS_KEY to keep the bucket keys sealed.</Notice>
-      </div>
-    );
-  }
-
+function ProviderRows({ siteId }: { siteId: string }) {
+  const [open, setOpen] = useState<Provider | null>(null);
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      {editing && canEdit ? (
-        <motion.div key="form" {...fade} transition={SPRING}>
-          <ExportForm siteId={siteId} current={view} onDone={() => setEditing(false)} onCancel={view ? () => setEditing(false) : undefined} />
-        </motion.div>
-      ) : view ? (
-        <motion.div key="status" {...fade} transition={SPRING}>
-          <ExportStatusPanel siteId={siteId} view={view} canEdit={canEdit} onEdit={() => setEditing(true)} />
-        </motion.div>
-      ) : (
-        <motion.p key="none" {...fade} className="mt-4 text-sm text-muted">
-          No export is set up. Owners and admins can set one up.
-        </motion.p>
-      )}
-    </AnimatePresence>
+    <>
+      {PROVIDER_KEYS.map((k) => {
+        const isOpen = open === k;
+        return (
+          <SettingsRow
+            key={k}
+            id={`export-${k}`}
+            icon={brandTile(k)}
+            title={PROVIDERS[k].label}
+            hint={PROVIDERS[k].blurb}
+            control={
+              <button type="button" className="btn btn-sm" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : k)}>
+                {isOpen ? "Cancel" : "Set up"}
+              </button>
+            }
+          >
+            <Reveal open={isOpen}>
+              <RowBody>
+                <ExportForm siteId={siteId} current={null} initialProvider={k} chooseProvider={false} onDone={() => setOpen(null)} />
+              </RowBody>
+            </Reveal>
+          </SettingsRow>
+        );
+      })}
+    </>
   );
 }
 
-function ExportStatusPanel({ siteId, view, canEdit, onEdit }: { siteId: string; view: ExportPanelView; canEdit: boolean; onEdit: () => void }) {
+function ExportStatusRows({ siteId, view, canEdit }: { siteId: string; view: ExportPanelView; canEdit: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const [stopped, stop] = useActionState<ExportFormState, FormData>(stopExport, {});
   const p = PROVIDERS[view.provider];
   const status = STATUS[view.status];
+  const fact = (icon: ReactNode, title: string, value: string) => (
+    <SettingsRow icon={<RowTile>{icon}</RowTile>} title={title} compact control={<span className="text-sm tabular-nums text-muted">{value}</span>} />
+  );
   return (
-    <div className="mt-5 space-y-4">
-      <div className="inset flex flex-wrap items-center gap-4 p-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface-1 ring-1 ring-line">
-          <BrandMark id={p.brand} size={24} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+    <>
+      <SettingsRow
+        icon={brandTile(view.provider)}
+        title={
+          <span className="flex flex-wrap items-center gap-2">
             {p.label}
-            <span className={`rounded-full border px-2 py-0.5 text-[0.7rem] font-medium ${status.className}`}>
-              {view.status === "exporting" && <CheckIcon width={11} height={11} className="mr-0.5 inline -translate-y-px" />}
-              {status.label}
-            </span>
-          </p>
-          <p className="mt-0.5 truncate font-mono text-xs text-muted" title={view.destination}>
-            {view.destination}
-          </p>
-        </div>
-      </div>
-
-      <dl className="grid gap-3 text-sm sm:grid-cols-3">
-        <Fact icon={<CheckIcon />} label="Written through" value={view.lastDayLabel ?? "No day yet"} />
-        <Fact icon={<ClockIcon />} label="Last run" value={view.lastRunLabel ?? "Not run yet"} />
-        <Fact icon={<KeyIcon />} label="Access key" value={`${view.keyHint} · ${view.format === "parquet" ? "Parquet" : "JSON lines"}`} />
-      </dl>
-
-      {view.lastError && (
-        <Notice tone="critical" title="The last run failed." role="alert">
-          {view.lastError} LogBeam tries again every hour; change the keys if they were removed or lost access.
-        </Notice>
-      )}
-
-      {canEdit && (
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn btn-sm" onClick={onEdit}>
-            <SettingsIcon width={14} height={14} />
-            Change keys or place
-          </button>
-          <StopButton siteId={siteId} />
-        </div>
-      )}
-    </div>
+            <StatusPill tone={status.tone}>{status.label}</StatusPill>
+          </span>
+        }
+        hint={stopped.error ? <span className="text-critical">{stopped.error}</span> : <span className="block truncate font-mono" title={view.destination}>{view.destination}</span>}
+        control={
+          canEdit && (
+            <RowMenu label="More export actions">
+              <button type="button" data-close className={MENU_ITEM} onClick={() => setEditing(true)}>
+                <SettingsIcon width={15} height={15} />
+                Change keys or place
+              </button>
+              <MenuRule />
+              <ConfirmDelete
+                action={stop}
+                title="Stop the export?"
+                subject={view.destination}
+                description="No new files are written after tonight. Files already in the bucket stay there."
+                confirmLabel="Stop export"
+                pendingLabel="Stopping…"
+                icon={<BanIcon />}
+                trigger={
+                  <button type="button" data-close className={MENU_DANGER}>
+                    <BanIcon width={15} height={15} />
+                    Stop export
+                  </button>
+                }
+              >
+                <input type="hidden" name="siteId" value={siteId} />
+              </ConfirmDelete>
+            </RowMenu>
+          )
+        }
+      >
+        {view.lastError && !editing && (
+          <RowBody>
+            <Notice tone="critical" title="The last run failed." role="alert">
+              {view.lastError} LogBeam tries again every hour; change the keys if they were removed or lost access.
+            </Notice>
+          </RowBody>
+        )}
+        <Reveal open={editing && canEdit}>
+          <RowBody>
+            <ExportForm siteId={siteId} current={view} initialProvider={view.provider} chooseProvider onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />
+          </RowBody>
+        </Reveal>
+      </SettingsRow>
+      {fact(<CheckIcon width={16} height={16} />, "Written through", view.lastDayLabel ?? "No day yet")}
+      {fact(<ClockIcon width={16} height={16} />, "Last run", view.lastRunLabel ?? "Not run yet")}
+      {fact(<KeyIcon width={16} height={16} />, "Access key", `${view.keyHint} · ${view.format === "parquet" ? "Parquet" : "JSON lines"}`)}
+    </>
   );
 }
 
-function Fact({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
-  return (
-    <div className="rounded-xl bg-surface-2/60 px-3 py-2.5 ring-1 ring-line">
-      <dt className="flex items-center gap-1.5 text-xs text-muted [&>svg]:size-3">
-        {icon}
-        {label}
-      </dt>
-      <dd className="mt-0.5 truncate font-medium">{value}</dd>
-    </div>
-  );
-}
-
-function StopButton({ siteId }: { siteId: string }) {
-  const [confirming, setConfirming] = useState(false);
-  const [state, stop, stopping] = useActionState<ExportFormState, FormData>(stopExport, {});
-  return confirming ? (
-    <form action={stop} className="flex flex-wrap items-center gap-2">
-      <input type="hidden" name="siteId" value={siteId} />
-      <span className="text-sm text-muted">Stop exporting? Files already written stay in the bucket.</span>
-      <button type="submit" disabled={stopping} className="btn btn-sm btn-danger">
-        {stopping ? "Stopping…" : "Stop export"}
-      </button>
-      <button type="button" className="btn btn-sm" onClick={() => setConfirming(false)}>
-        Keep it
-      </button>
-      {state.error && <span className="text-sm text-critical">{state.error}</span>}
-    </form>
-  ) : (
-    <button type="button" className="btn btn-sm text-muted hover:text-critical" onClick={() => setConfirming(true)}>
-      <TrashIcon width={14} height={14} />
-      Stop export
-    </button>
-  );
-}
-
-function ExportForm({ siteId, current, onDone, onCancel }: { siteId: string; current: ExportPanelView | null; onDone: () => void; onCancel?: () => void }) {
-  const [provider, setProvider] = useState<Provider>(current?.provider ?? "r2");
+function ExportForm({
+  siteId,
+  current,
+  initialProvider,
+  chooseProvider,
+  onDone,
+  onCancel,
+}: {
+  siteId: string;
+  current: ExportPanelView | null;
+  initialProvider: Provider;
+  /** Show the storage switch: when changing an export, which may move to another storage. */
+  chooseProvider: boolean;
+  onDone: () => void;
+  onCancel?: () => void;
+}) {
+  const [provider, setProvider] = useState<Provider>(initialProvider);
   const [format, setFormat] = useState<ExportFormat>(current?.format ?? "parquet");
   const [prefix, setPrefix] = useState(current?.prefix ?? "logbeam");
   // Controlled, so a refused check keeps what was typed (React resets uncontrolled fields after a form action).
@@ -186,16 +202,18 @@ function ExportForm({ siteId, current, onDone, onCancel }: { siteId: string; cur
   const path = `${folder ? `${folder}/` : ""}site=${siteId.slice(0, 8)}…/date=2026-12-07/events.${format === "parquet" ? "parquet" : "jsonl.gz"}`;
 
   return (
-    <form action={save} className="mt-5 space-y-4">
+    <form action={save} className="space-y-4">
       <input type="hidden" name="siteId" value={siteId} />
       <input type="hidden" name="provider" value={provider} />
       <input type="hidden" name="format" value={format} />
-      <Segmented
-        label="Storage"
-        items={(Object.keys(PROVIDERS) as Provider[]).map((k) => ({ key: k, label: PROVIDERS[k].label, icon: <BrandMark id={PROVIDERS[k].brand} size={13} /> }))}
-        value={provider}
-        onChange={(k) => setProvider(k as Provider)}
-      />
+      {chooseProvider && (
+        <Segmented
+          label="Storage"
+          items={PROVIDER_KEYS.map((k) => ({ key: k, label: PROVIDERS[k].label, icon: <BrandMark id={PROVIDERS[k].brand} size={13} /> }))}
+          value={provider}
+          onChange={(k) => setProvider(k as Provider)}
+        />
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <AnimatePresence initial={false} mode="popLayout">
@@ -270,12 +288,11 @@ function ExportForm({ siteId, current, onDone, onCancel }: { siteId: string; cur
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" disabled={saving} className="btn btn-primary">
-          <CheckIcon width={15} height={15} />
+        <button type="submit" disabled={saving} className="btn btn-primary btn-sm">
           {saving ? "Writing a check file…" : "Check and save"}
         </button>
         {onCancel && (
-          <button type="button" className="btn" onClick={onCancel}>
+          <button type="button" className="btn btn-sm" onClick={onCancel}>
             Cancel
           </button>
         )}
