@@ -5,6 +5,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { areaPath, smoothPath } from "@/lib/chart";
 import { formatCount, niceTicks } from "@/lib/format";
 import type { NoteMarker } from "@/lib/notes/markers";
+import type { ChartRevenue } from "@/lib/revenue/chart";
+import { PurchaseMarks, RevenueBars, RevenueTip, type BarGeometry } from "./revenue-layer";
 
 export type ChartMetric = "visitors" | "pageviews";
 export interface ChartPoint {
@@ -28,6 +30,9 @@ export function LineChart({
   height = 300,
   description = "",
   names = { visitors: "Visitors", pageviews: "Pageviews" },
+  revenue = null,
+  remoteIcons = false,
+  sourceLabel = (key) => key || "direct",
   compare,
   compareTitle,
 }: {
@@ -44,6 +49,12 @@ export function LineChart({
   description?: string;
   /** Tooltip names of the two values, for charts that plot something else (a goal's visitors and conversions). */
   names?: Record<ChartMetric, string>;
+  /** Revenue per bucket, drawn as green bars on their own scale with buyers' source logos on top. */
+  revenue?: ChartRevenue | null;
+  /** Lets purchase marks fall back to fetched favicons for sources with no bundled logo. */
+  remoteIcons?: boolean;
+  /** How a buyer's source reads in the hover card. */
+  sourceLabel?: (key: string) => string;
   /**
    * The previous period, point i lined up with point i (null where it has none): drawn as a quiet
    * dashed line behind this one, and listed in the tooltip.
@@ -80,6 +91,8 @@ export function LineChart({
   const y = (v: number) => PAD.top + plotH - (v / yMax) * plotH;
 
   const points = values.map((v, i) => ({ x: x(i), y: y(v) }));
+  const bars: BarGeometry = { x, base: y(0), plotHeight: plotH, slot: n <= 1 ? plotW : plotW / (n - 1) };
+  const buckets = revenue && revenue.buckets.length === n ? revenue.buckets : null;
   const line = smoothPath(points);
   const area = areaPath(line, points, y(0));
   const ghost = before.length > 1 ? smoothPath(before.map((v, i) => ({ x: x(i), y: y(v) }))) : null;
@@ -96,7 +109,9 @@ export function LineChart({
 
   const hp = hover !== null ? series[hover] : undefined;
   const hpBefore = hover !== null && compare ? compare[hover] ?? null : null;
-  const tipLeft = hover !== null ? Math.min(Math.max(x(hover), 96), width - 96) : 0;
+  // Half the hover card's width, so it never runs off either side; revenue lines make it wider.
+  const tipHalf = buckets?.[hover ?? -1]?.cents ? 150 : 96;
+  const tipLeft = hover !== null ? Math.min(Math.max(x(hover), tipHalf), width - tipHalf) : 0;
   const metricLabel = names[metric];
 
   return (
@@ -123,6 +138,7 @@ export function LineChart({
             </text>
           ) : null,
         )}
+        {buckets && <RevenueBars buckets={buckets} geometry={bars} />}
         {ghost && (
           <path
             key={`ghost-${metric}-${n}`}
@@ -201,6 +217,7 @@ export function LineChart({
           </g>
         ))}
       </svg>
+      {buckets && <PurchaseMarks buckets={buckets} geometry={bars} remoteIcons={remoteIcons} />}
       {hp && (
         <div
           className="card pointer-events-none absolute top-1 -translate-x-1/2 px-3.5 py-2.5 text-xs !shadow-[var(--shadow-pop)] backdrop-blur"
@@ -233,6 +250,7 @@ export function LineChart({
               </div>
             </div>
           )}
+          {buckets && revenue && buckets[hover!]!.cents > 0 && <RevenueTip bucket={buckets[hover!]!} currency={revenue.currency} sourceLabel={sourceLabel} />}
         </div>
       )}
     </div>

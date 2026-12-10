@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { bucketLabel, bucketTitle, formatCount, formatDuration, formatMoney, formatRate, percentChange } from "@/lib/format";
 import { noteMarkers } from "@/lib/notes/markers";
+import type { ChartRevenue } from "@/lib/revenue/chart";
 import type { RevenueKpis } from "@/lib/revenue/kpis";
 import { bounceRate, type Engagement } from "@/lib/stats/sessions";
 import { alignSeries } from "@/lib/stats/compare";
@@ -10,7 +11,7 @@ import type { Point, Summary } from "@/lib/stats/types";
 import { AllMetrics } from "./all-metrics";
 import { ChartNotes, type NoteView } from "./chart-notes";
 import { CountUp } from "./count-up";
-import { BounceIcon, ClockIcon, CoinIcon, EyeIcon, PeopleIcon } from "./icons";
+import { BounceIcon, CardIcon, ClockIcon, CoinIcon, EyeIcon, PeopleIcon, TargetIcon } from "./icons";
 import { Kpi, KpiStrip } from "./kpi";
 import { LineChart } from "./line-chart";
 import { Segmented } from "./segmented";
@@ -28,6 +29,8 @@ export function OverviewChart({
   engagement,
   previousEngagement,
   revenue = null,
+  chartRevenue = null,
+  remoteIcons = false,
   interval,
   notes = [],
   siteId,
@@ -43,6 +46,10 @@ export function OverviewChart({
   previousEngagement: Engagement;
   /** Left out when the site has no revenue. */
   revenue?: RevenueKpis | null;
+  /** Purchases bucket by bucket, drawn as revenue bars with buyers' source logos. Left out without revenue. */
+  chartRevenue?: ChartRevenue | null;
+  /** Lets purchase marks use fetched favicons for sources with no bundled logo. */
+  remoteIcons?: boolean;
   interval: "hour" | "day";
   /** Notes inside the charted period, shown as markers and in a list under the chart. */
   notes?: NoteView[];
@@ -65,7 +72,7 @@ export function OverviewChart({
   const previousBounce = bounceRate(previousEngagement);
   return (
     <section className="card overflow-hidden">
-      <KpiStrip columns={revenue ? 6 : 4}>
+      <KpiStrip columns={4}>
         {METRICS.map((m) => (
           <Kpi
             variant="cell"
@@ -99,13 +106,14 @@ export function OverviewChart({
           change={previousEngagement.medianDurationSeconds === null || engagement.medianDurationSeconds === null ? null : percentChange(engagement.medianDurationSeconds, previousEngagement.medianDurationSeconds)}
           before={was(previousEngagement.medianDurationSeconds === null ? null : formatDuration(Math.round(previousEngagement.medianDurationSeconds)))}
         />
-        {revenue && (
-          <>
-            <Kpi variant="cell" label="Revenue" icon={<CoinIcon />} hint="Purchases minus refunds, in the currency with the most sales." value={formatMoney(revenue.netCents, revenue.currency)} change={revenue.netChange} before={was(revenue.previousNetCents === null ? null : formatMoney(revenue.previousNetCents, revenue.currency))} />
-            <Kpi variant="cell" label="Revenue / visitor" icon={<CoinIcon />} hint="Net revenue divided by unique visitors in the period." value={formatMoney(revenue.perVisitorCents, revenue.currency)} change={revenue.perVisitorChange} before={was(revenue.previousPerVisitorCents === null ? null : formatMoney(revenue.previousPerVisitorCents, revenue.currency))} />
-          </>
-        )}
       </KpiStrip>
+      {revenue && (
+        <KpiStrip columns={3} stack>
+          <Kpi variant="cell" label="Revenue" icon={<CoinIcon />} hint="Purchases minus refunds, in the currency with the most sales." value={formatMoney(revenue.netCents, revenue.currency)} change={revenue.netChange} before={was(revenue.previousNetCents === null ? null : formatMoney(revenue.previousNetCents, revenue.currency))} />
+          <Kpi variant="cell" label="Purchase rate" icon={<TargetIcon />} hint="Paying customers divided by unique visitors in the period." value={formatRate(revenue.purchaseRate)} change={revenue.purchaseRateChange} before={was(formatRate(revenue.previousPurchaseRate))} />
+          <Kpi variant="cell" label="Revenue / visitor" icon={<CardIcon />} hint="Net revenue divided by unique visitors in the period." value={formatMoney(revenue.perVisitorCents, revenue.currency)} change={revenue.perVisitorChange} before={was(revenue.previousPerVisitorCents === null ? null : formatMoney(revenue.previousPerVisitorCents, revenue.currency))} />
+        </KpiStrip>
+      )}
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-5">
           <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-muted">
             <span className="inline-flex items-center gap-2">
@@ -116,6 +124,12 @@ export function OverviewChart({
               <span className="inline-flex items-center gap-2">
                 <span aria-hidden className="h-0 w-3 border-t-[1.5px] border-dashed border-muted" />
                 Previous period · {compare.label}
+              </span>
+            )}
+            {chartRevenue && (
+              <span className="inline-flex items-center gap-2">
+                <span aria-hidden className="size-2 rounded-[3px] bg-[var(--tone-green)] opacity-60" />
+                Revenue{chartRevenue.partial ? " (latest purchases)" : ""}
               </span>
             )}
           </span>
@@ -142,6 +156,8 @@ export function OverviewChart({
             label={(i) => bucketLabel(series[i]!.t, interval, timeZone)}
             title={(i) => bucketTitle(series[i]!.t, interval, timeZone)}
             markers={noteMarkers(series, notes.map((n) => ({ ...n, siteId, createdAt: new Date(0) })), timeZone)}
+            revenue={chartRevenue}
+            remoteIcons={remoteIcons}
             compare={ghost}
             compareTitle={(i) => {
               const p = ghost?.[i];

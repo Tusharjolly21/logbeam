@@ -10,7 +10,18 @@ describe("revenueKpis", () => {
   });
 
   it("gives net revenue and revenue per visitor with their change", () => {
-    expect(revenueKpis(usd(30_000), usd(20_000), 1000, 800)).toEqual({ currency: "USD", netCents: 30_000, netChange: 50, perVisitorCents: 30, perVisitorChange: 20, previousNetCents: 20_000, previousPerVisitorCents: 25 });
+    expect(revenueKpis(usd(30_000), usd(20_000), 1000, 800)).toEqual({
+      currency: "USD",
+      netCents: 30_000,
+      netChange: 50,
+      perVisitorCents: 30,
+      perVisitorChange: 20,
+      purchaseRate: 0.001,
+      purchaseRateChange: -20,
+      previousNetCents: 20_000,
+      previousPerVisitorCents: 25,
+      previousPurchaseRate: 0.00125,
+    });
   });
 
   it("shows no change without earlier revenue or in another currency", () => {
@@ -20,5 +31,12 @@ describe("revenueKpis", () => {
 
   it("shows zero per visitor when nobody visited", () => {
     expect(revenueKpis(usd(500), NO_REVENUE, 0, 0)).toMatchObject({ perVisitorCents: 0 });
+  });
+
+  it("gives the purchase rate as paying customers out of visitors", () => {
+    const buyers = (n: number): RevenueSummary => ({ ...usd(10_000), payingCustomers: n });
+    expect(revenueKpis(buyers(30), buyers(10), 1000, 1000)).toMatchObject({ purchaseRate: 0.03, purchaseRateChange: 200 });
+    expect(revenueKpis(buyers(5), NO_REVENUE, 100, 0)).toMatchObject({ purchaseRate: 0.05, purchaseRateChange: null });
+    expect(revenueKpis(buyers(5), NO_REVENUE, 0, 0)).toMatchObject({ purchaseRate: 0 });
   });
 });

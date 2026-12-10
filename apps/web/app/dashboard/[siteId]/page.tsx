@@ -31,6 +31,7 @@ import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { selectTabs } from "@/lib/dashboard/panels";
 import { revenueKpis } from "@/lib/revenue/kpis";
 import { loadRevenueComparison } from "@/lib/revenue/load";
+import { chartRevenue as toChartRevenue, loadChartPurchases, type ChartRevenue } from "@/lib/revenue/chart";
 import { previousRange, resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { localDayKey } from "@/lib/timezone";
@@ -70,6 +71,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   let activeTimes: Awaited<ReturnType<AnalyticsStore["activeTimes"]>> | null = null;
   let notes: Awaited<ReturnType<ReturnType<typeof getNoteStore>["list"]>> = [];
   let revenue: ReturnType<typeof revenueKpis> = null;
+  let chartRevenue: ChartRevenue | null = null;
   let eventDetail: EventDetail | null = null;
   let detailRows: Row[] | null = null;
   let scroll: ScrollReport | null = null;
@@ -80,7 +82,16 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
     const store = getStatsSource();
     const now = new Date();
     let revenueSummaries;
-    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll, explanation, comparison] = await Promise.all([
+    let chartPurchases;
+    const revenueLoad = loadRevenueComparison(store, site.id, range, now);
+    // Purchases on the chart are a bonus, and like the revenue tiles they are left out while filtering.
+    const chartLoad = revenueLoad
+      .then((r) => (filters.length === 0 && r.current.currency ? loadChartPurchases(store, site.id, range, r.current.currency) : null))
+      .catch((e) => {
+        console.error("chart purchases query failed", e);
+        return null;
+      });
+    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll, explanation, comparison, chartPurchases] = await Promise.all([
       loadOverview(
         store,
         site.id,
@@ -93,7 +104,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
       ),
       loadEventsReport(store, site.id, range, { event: query.event, prop: query.prop }),
       store.activeTimes(site.id, now, site.timezone),
-      loadRevenueComparison(store, site.id, range, now),
+      revenueLoad,
       eventName ? store.eventDetail(site.id, range, eventName, 10, 20, now) : null,
       details ? store.breakdown(site.id, range, details.tab.dimension, DETAILS_LIMIT, filters) : null,
       store.scrollDepth(site.id, range, CARD_LIMIT),
@@ -109,9 +120,11 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             return null;
           })
         : null,
+      chartLoad,
     ]);
     // Revenue is not filtered yet, so its tiles would not add up against filtered visitors: hide them while filtering.
     revenue = filters.length > 0 ? null : revenueKpis(revenueSummaries.current, revenueSummaries.previous, overview.summary.visitors, overview.previous.visitors);
+    chartRevenue = revenue && chartPurchases ? toChartRevenue(overview.series.map((p) => p.t), revenue.currency, chartPurchases) : null;
   } catch (e) {
     console.error("dashboard query failed", e);
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load analytics data. Check the server logs.";
@@ -227,6 +240,8 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             engagement={overview.engagement}
             previousEngagement={overview.previousEngagement}
             revenue={revenue}
+            chartRevenue={chartRevenue}
+            remoteIcons={remoteIconsEnabled()}
             interval={range.interval}
             siteId={site.id}
             notes={notes.map((n) => ({ id: n.id, day: n.day, text: n.text }))}
