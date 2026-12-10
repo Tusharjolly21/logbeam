@@ -9,6 +9,7 @@ export const BACK_PAGES = {
   overview: { path: "", label: "Overview" },
   realtime: { path: "/realtime", label: "Realtime" },
   revenue: { path: "/revenue", label: "Revenue" },
+  journeys: { path: "/journeys", label: "Journeys" },
   visitors: { path: "/visitors", label: "All visitors" },
   people: { path: "/people", label: "All people" },
 } as const;

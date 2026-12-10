@@ -5,14 +5,15 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { formatCount, formatRate } from "@/lib/format";
 import { pageLabel } from "@/lib/journeys/page-label";
-import { ArrowRightIcon, LogoutIcon, RouteIcon } from "./icons";
+import { ArrowRightIcon, ChartIcon, LogoutIcon, RouteIcon } from "./icons";
 
 export interface ExplorerColumnView {
   /** Stable per position and prefix, so a column re-animates only when what it follows changes. */
   id: string;
   title: string;
   total: number;
-  rows: { key: string; sessions: number; selected: boolean; href: string }[];
+  /** `report`: the page's own report, offered under the picked page. */
+  rows: { key: string; sessions: number; selected: boolean; href: string; report?: string }[];
   exits: number | null;
   others: number;
 }
@@ -82,6 +83,15 @@ export function JourneyExplorer({ columns }: { columns: ExplorerColumnView[] }) 
                             <span className={`tabular text-[0.7rem] ${r.selected ? "text-white/80" : "text-muted"}`}>{formatRate(share)}</span>
                           </span>
                         </Link>
+                        {r.selected && r.report && (
+                          <Link
+                            href={r.report}
+                            className="mt-1 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[0.8125rem] font-medium text-muted transition-colors hover:bg-surface-2/80 hover:text-ink [&>svg]:size-[13px]"
+                          >
+                            <ChartIcon />
+                            Open this page&apos;s report
+                          </Link>
+                        )}
                       </li>
                     );
                   })}

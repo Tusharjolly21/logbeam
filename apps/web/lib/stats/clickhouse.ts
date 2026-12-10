@@ -9,11 +9,12 @@ import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isNegated, narrowsViews, PROP, type Filter } from "./filters";
 import { reachedPerStep } from "./funnel";
 import { fillEventSeries, fillGoalSeries, fillSeries, fillVitalsSeries } from "./series";
-import { DEEP_SCROLL, type ScrollReport, type ScrollStats } from "./scroll";
 import { MAX_PROBLEM_GROUPS, type ProblemGroup, type ProblemStats } from "./problems";
 import { FORM_ABANDON_EVENT, FORM_SUBMIT_EVENT, NOT_FOUND_EVENT, RAGE_CLICK_EVENT } from "@logbeam/shared";
+import { DEEP_SCROLL, type ScrollReport, type ScrollRow, type ScrollStats } from "./scroll";
 import { VITAL_METRICS, VITAL_THRESHOLDS, type VitalMetric, type VitalScore, type VitalsDimension, type VitalsPoint, type VitalsRow, type VitalsStats } from "./vitals";
 import { PATH_EXIT, type NextSteps, type PathAnchor, type PathStats, type TopPath } from "./paths";
+import type { FlowRow, PageFlow, PageGoals, PagePurchases, PageStats } from "./page-flow";
 import type { GoalMatcher } from "../goals/types";
 import { pathPatternToRegex } from "../goals/pattern";
 import { paymentRows } from "../revenue/sql";
@@ -191,7 +192,7 @@ function propVisitCondition(f: Filter, i: number): string {
   return `countIf(${filterPredicate(value, positive, i)}) ${isNegated(f.op) ? "= 0" : "> 0"}`;
 }
 
-export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats, ProblemStats {
+export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats, PageStats, ProblemStats {
   constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
@@ -667,16 +668,111 @@ export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats
   }
 
   async scrollDepth(siteId: string, range: DateRange, limit: number): Promise<ScrollReport> {
-    const views = `SELECT event_id, any(path) AS path, JSONExtractUInt(any(props), 'depth') AS depth
-      FROM ${this.table} WHERE ${IN_RANGE} AND type = 'scroll' GROUP BY event_id`;
-    const cols = `count() AS views, sum(depth) AS total, countIf(depth >= ${DEEP_SCROLL}) AS deep`;
+    const views = this.scrollViewsSql();
     const p = params(siteId, range, { limit });
     const [rows, [all]] = await Promise.all([
-      this.rows<Record<string, string>>(`SELECT path AS key, ${cols} FROM (${views}) GROUP BY key ORDER BY views DESC, key ASC LIMIT {limit:UInt32}`, p),
-      this.rows<Record<string, string>>(`SELECT ${cols} FROM (${views})`, p),
+      this.rows<Record<string, string>>(`SELECT path AS key, ${SCROLL_COLUMNS} FROM (${views}) GROUP BY key ORDER BY views DESC, key ASC LIMIT {limit:UInt32}`, p),
+      this.rows<Record<string, string>>(`SELECT ${SCROLL_COLUMNS} FROM (${views})`, p),
     ]);
-    const read = (r: Record<string, string> | undefined) => ({ views: Number(r?.views ?? 0), total: Number(r?.total ?? 0), deep: Number(r?.deep ?? 0) });
-    return { all: read(all), rows: rows.map((r) => ({ key: r.key!, ...read(r) })) };
+    return { all: scrollTotals(all), rows: rows.map((r) => ({ key: r.key!, ...scrollTotals(r) })) };
+  }
+
+  /** Scroll events in range, each once (retries share an event id), with their page and depth. */
+  private scrollViewsSql(): string {
+    return `SELECT event_id, any(path) AS path, JSONExtractUInt(any(props), 'depth') AS depth
+      FROM ${this.table} WHERE ${IN_RANGE} AND type = 'scroll' GROUP BY event_id`;
+  }
+
+  async pageScroll(siteId: string, range: DateRange, path: string): Promise<Omit<ScrollRow, "key">> {
+    const [r] = await this.rows<Record<string, string>>(`SELECT ${SCROLL_COLUMNS} FROM (${this.scrollViewsSql()}) WHERE path = {path:String}`, params(siteId, range, { path }));
+    return scrollTotals(r);
+  }
+
+  /**
+   * One row per session with a page view: `views`, its page views as (epoch ms, path) in time order (then event
+   * id), and `seq`, their paths with repeats in a row collapsed. Mirrors MemoryStats.pageFlow.
+   */
+  private sessionViewsSql(): string {
+    return `SELECT arrayMap(x -> (x.1, x.2), arraySort(x -> (x.1, x.3), groupUniqArrayIf((toUnixTimestamp64Milli(ts), path, event_id), type = 'pageview'))) AS views,
+             arrayMap(x -> x.2, views) AS raw,
+             arrayFilter((p, i) -> i = 1 OR p != raw[i - 1], raw, arrayEnumerate(raw)) AS seq
+      FROM (${sessionEventsSql(this.table, `${IN_RANGE} AND type IN ('pageview', 'event')`, ["path"])})
+      GROUP BY visitor_id, d, session_no
+      HAVING length(seq) > 0`;
+  }
+
+  async pageFlow(siteId: string, range: DateRange, path: string, limit: number): Promise<PageFlow> {
+    // Per session: where the page sits in the collapsed path (`at`), and the seconds from each of its views to the next page view (`gaps`).
+    const sessions = `SELECT seq, arrayFilter(i -> seq[i] = {path:String}, arrayEnumerate(seq)) AS at,
+             arrayMap(j -> intDiv(views[j + 1].1 - views[j].1, 1000), arrayFilter(j -> views[j].2 = {path:String} AND j < length(views), arrayEnumerate(views))) AS gaps
+      FROM (${this.sessionViewsSql()})`;
+    const p = params(siteId, range, { path, limit });
+    const [[totals], rows] = await Promise.all([
+      this.rows<{ total: string; entries: string; exits: string; timed: string; median: string }>(
+        `SELECT sum(length(at)) AS total,
+                countIf(has(at, 1)) AS entries,
+                countIf(has(at, length(seq))) AS exits,
+                sum(length(gaps)) AS timed,
+                quantileExactLowArray(0.5)(gaps) AS median
+         FROM (${sessions}) WHERE length(at) > 0`,
+        p,
+      ),
+      // Both lists from one pass: one row per appearance and side. Only the constant side names go into the SQL text.
+      this.rows<{ side: string; key: string; n: string }>(
+        `SELECT side, key, count() AS n FROM (
+           SELECT arrayJoin([('previous', if(i = 1, '', seq[i - 1])), ('next', if(i = length(seq), '', seq[i + 1]))]) AS pair, pair.1 AS side, pair.2 AS key
+           FROM (SELECT seq, arrayJoin(at) AS i FROM (${sessions}))
+         )
+         GROUP BY side, key ORDER BY side ASC, n DESC, key ASC
+         LIMIT {limit:UInt32} BY side`,
+        p,
+      ),
+    ]);
+    const list = (side: string): FlowRow[] => rows.filter((r) => r.side === side).map((r) => ({ key: r.key, count: Number(r.n) }));
+    const timed = Number(totals?.timed ?? 0);
+    return {
+      total: Number(totals?.total ?? 0),
+      entries: Number(totals?.entries ?? 0),
+      exits: Number(totals?.exits ?? 0),
+      previous: list("previous"),
+      next: list("next"),
+      timeOnPage: { timed, medianSeconds: timed > 0 ? Number(totals!.median) : null },
+    };
+  }
+
+  async pageGoals(siteId: string, range: DateRange, path: string, goals: readonly GoalMatcher[]): Promise<PageGoals> {
+    const values: Record<string, string> = {};
+    // A goal hit at or after the visit's first view of the page: its latest hit is no earlier than that view.
+    // With no hit, maxIf gives the zero time, which is never.
+    const conds = goalConditions(goals, values);
+    const latest = conds.map((c, i) => `, maxIf(ts, ${c}) AS h${i}`).join("");
+    const reached = conds.map((_, i) => `, countIf(h${i} >= seen) AS r${i}`).join("");
+    const [r] = await this.rows<Record<string, string>>(
+      `SELECT count() AS visits${reached} FROM (
+         SELECT minIf(ts, type = 'pageview' AND path = {path:String}) AS seen${latest}
+         FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
+         GROUP BY toDate(ts, {tz:String}), visitor_id
+         HAVING countIf(type = 'pageview' AND path = {path:String}) > 0
+       )`,
+      params(siteId, range, { ...values, path }),
+    );
+    return { visits: Number(r?.visits ?? 0), reached: goals.map((_, i) => Number(r?.[`r${i}`] ?? 0)) };
+  }
+
+  async pagePurchases(siteId: string, range: DateRange, path: string, currency: string): Promise<PagePurchases> {
+    const [r] = await this.rows<{ purchases: string; buyers: string; revenue: string }>(
+      `SELECT count() AS purchases, uniqExactIf(customer, amount > 0) AS buyers, sum(amount) AS revenue
+       FROM (${paymentRows(this.table, `${IN_RANGE} AND type = 'purchase'`, "AND currency = {currency:String}")}) AS pay
+       INNER JOIN (
+         SELECT visitor_id, min(ts) AS first_ts FROM ${this.table}
+         WHERE site_id = {site:String} AND type = 'pageview' AND path = {path:String}
+           AND ts >= {lookback:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')}
+         GROUP BY visitor_id
+       ) AS seen USING (visitor_id)
+       WHERE seen.first_ts <= pay.ts`,
+      params(siteId, range, { path, currency, lookback: ts(lookbackStart(range)) }),
+    );
+    return { purchases: Number(r?.purchases ?? 0), buyers: Number(r?.buyers ?? 0), revenueCents: Number(r?.revenue ?? 0) };
   }
 
   async problemGroups(siteId: string, range: DateRange): Promise<ProblemGroup[]> {
@@ -894,6 +990,10 @@ export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats
     return rows.map((r) => ({ key: r.key, events: Number(r.events), visitors: Number(r.visitors) }));
   }
 }
+
+/** Page views measured, their depths added up, and how many reached DEEP_SCROLL. Mirrors scrollReport. */
+const SCROLL_COLUMNS = `count() AS views, sum(depth) AS total, countIf(depth >= ${DEEP_SCROLL}) AS deep`;
+const scrollTotals = (r: Record<string, string> | undefined) => ({ views: Number(r?.views ?? 0), total: Number(r?.total ?? 0), deep: Number(r?.deep ?? 0) });
 
 /** Columns a vitals breakdown groups by; only these constants reach the SQL text. */
 const VITALS_COLUMNS: Record<VitalsDimension, string> = { page: "path", device: "device", browser: "browser", country: "country" };

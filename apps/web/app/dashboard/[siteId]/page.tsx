@@ -27,6 +27,7 @@ import { CardColumns, type ColumnCard } from "@/components/card-columns";
 import { RefreshButton } from "@/components/refresh-button";
 import { DownloadIcon } from "@/components/icons";
 import { exportHref } from "@/lib/export/link";
+import { pageReportHref } from "@/lib/pages/href";
 import { loadEventsReport } from "@/lib/dashboard/events";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { selectTabs } from "@/lib/dashboard/panels";
@@ -67,6 +68,8 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   const compareMode = parseCompare(query);
   const eventName = query.event_detail && query.event_detail.length <= 100 ? query.event_detail : null;
   const basePath = `/dashboard/${site.id}`;
+  // A page in the Pages card or its full list opens that page's own report.
+  const openPage = (path: string) => pageReportHref(site.id, path, query, "overview");
   // Every card's share button: the picture shows the whole site over the page's period.
   const shareBase: Omit<ShareCardProps, "card" | "dimension" | "title"> = {
     siteId: site.id,
@@ -190,6 +193,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
               filterable
               viewAll
               siteDomain={site.domain}
+              pageReportHref={openPage}
               previousRows={comparison?.breakdowns[tab.dimension]}
               share={<ShareCardButton {...shareBase} card={panel.id} dimension={tab.dimension} title={panel.title} />}
             />
@@ -282,7 +286,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         </div>
       )}
       {details && detailRows && overview && (
-        <BreakdownDetails panel={details.panel} tab={details.tab} rows={detailRows} totalVisitors={overview.summary.visitors} params={query} basePath={basePath} siteDomain={site.domain} />
+        <BreakdownDetails panel={details.panel} tab={details.tab} rows={detailRows} totalVisitors={overview.summary.visitors} params={query} basePath={basePath} siteDomain={site.domain} pageReportHref={openPage} />
       )}
       {eventName && eventDetail && (
         <EventDrawer

@@ -11,6 +11,7 @@ import { formatExplorePath, loadJourneys, parseAnchor, parseExplorePath, parsePa
 import { resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { getStatsSource } from "@/lib/stats";
+import { pageReportHref } from "@/lib/pages/href";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ export default async function JourneysPage({ params, searchParams }: { params: P
     exits: col.exits,
     others: col.others,
     // Picking a page follows it; picking the picked page again closes the steps after it.
-    rows: col.rows.map((r) => ({ ...r, href: href({ path: formatExplorePath(r.selected ? col.prefix : [...col.prefix, r.key]) }) })),
+    rows: col.rows.map((r) => ({ ...r, href: href({ path: formatExplorePath(r.selected ? col.prefix : [...col.prefix, r.key]) }), report: pageReportHref(site.id, r.key, query, "journeys") })),
   }));
 
   return (
