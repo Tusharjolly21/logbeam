@@ -128,6 +128,9 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
       expect(await ch.funnel(SITE, range, [{ kind: "page", match: "/" }, { kind: "event", match: "signup" }])).toEqual(await memory.funnel(SITE, range, [{ kind: "page", match: "/" }, { kind: "event", match: "signup" }]));
       expect(await ch.eventNames(SITE, range, 10)).toEqual(await memory.eventNames(SITE, range, 10));
       expect(await ch.eventDetail(SITE, range, "signup", 10, 10, now)).toEqual(await memory.eventDetail(SITE, range, "signup", 10, 10, now));
+      const top = (await memory.breakdown(SITE, range, "page", 1))[0]?.key ?? "/";
+      expect(await ch.pageFlow(SITE, range, top, 8)).toEqual(await memory.pageFlow(SITE, range, top, 8));
+      expect(await ch.pageGoals(SITE, range, top, goals)).toEqual(await memory.pageGoals(SITE, range, top, goals));
     }, 60_000);
 
     it("counts a different number of visitors than UTC days would", async () => {
@@ -296,6 +299,33 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     expect(summary.refunds).toBeGreaterThan(0);
     expect(summary.otherCurrencyEvents).toBeGreaterThan(0);
   });
+
+  it("page report: flow, time on page, scroll, goals and purchases", async () => {
+    const goals = [{ kind: "event" as const, match: "signup" }, { kind: "page" as const, match: "/docs/**" }, { kind: "page" as const, match: "/pricing" }];
+    let timed = 0;
+    let bought = 0;
+    for (const range of ranges) {
+      const pages = (await memory.breakdown(SITE, range, "page", 4)).map((r) => r.key);
+      for (const path of [...pages, "/not-a-page"]) {
+        const flow = await memory.pageFlow(SITE, range, path, 8);
+        timed += flow.timeOnPage.timed;
+        expect(await ch.pageFlow(SITE, range, path, 8), `${range.preset} ${path}`).toEqual(flow);
+        expect(await ch.pageScroll(SITE, range, path), `${range.preset} ${path}`).toEqual(await memory.pageScroll(SITE, range, path));
+        expect(await ch.pageGoals(SITE, range, path, goals), `${range.preset} ${path}`).toEqual(await memory.pageGoals(SITE, range, path, goals));
+        for (const currency of ["USD", "EUR"]) {
+          const purchases = await memory.pagePurchases(SITE, range, path, currency);
+          bought += purchases.purchases;
+          expect(await ch.pagePurchases(SITE, range, path, currency), `${range.preset} ${path} ${currency}`).toEqual(purchases);
+        }
+      }
+    }
+    // The demo data must exercise the parts that could disagree.
+    expect(timed).toBeGreaterThan(0);
+    expect(bought).toBeGreaterThan(0);
+    const flow = await memory.pageFlow(FUNNEL_SITE, ranges[5]!, "/pricing", 8);
+    expect(flow.total).toBeGreaterThan(flow.entries);
+    expect(await ch.pageFlow(FUNNEL_SITE, ranges[5]!, "/pricing", 8)).toEqual(flow);
+  }, 120_000);
 
   it("events of several visitors", async () => {
     const range = resolveRange({ range: "7d" }, now);
