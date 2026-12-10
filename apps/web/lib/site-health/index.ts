@@ -66,6 +66,8 @@ export function siteHealthMonitor() {
 }
 
 export type { HealthSiteInfo, SiteHealthNotice } from "./notice";
+export { DISMISS_MAX_AGE_S, dismissCookieName, isDismissed, withDismissed } from "./dismiss";
+export { DISMISS_MAX_AGE_S, dismissCookieName, isDismissed, withDismissed } from "./dismiss";
 
 /**
  * The notice for a site's dashboard, or null when all is well (see chooseNotice). Never throws: a health read that

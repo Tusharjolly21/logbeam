@@ -3,11 +3,15 @@ import { currentRefusals, tagNeedsIds } from "./assess";
 import { problemText, refusalText, tagIdsText, type HealthText } from "./text";
 import type { HealthIncident } from "./types";
 
-/** What the dashboard says about a site's tag, most urgent first. */
-export type SiteHealthNotice =
+/**
+ * What the dashboard says about a site's tag, most urgent first. `key` names the problem itself: closing a notice hides
+ * it until the key changes (a new incident, another refused origin), see dismiss.ts.
+ */
+export type SiteHealthNotice = { key: string } & (
   | ({ tone: "critical" } & HealthText)
   | ({ tone: "warning" } & HealthText)
-  | ({ tone: "info"; tag: string } & HealthText);
+  | ({ tone: "info"; tag: string } & HealthText)
+);
 
 export interface HealthSiteInfo {
   id: string;
@@ -32,12 +36,15 @@ export function chooseNotice(input: {
   now: Date;
 }): SiteHealthNotice | null {
   const { site, incident, signals, lastEventAt, now } = input;
-  if (incident && !incident.resolvedAt) return { tone: "critical", ...problemText(incident.problem, site) };
+  if (incident && !incident.resolvedAt) return { tone: "critical", key: `incident:${incident.startedAt.toISOString()}`, ...problemText(incident.problem, site) };
   const [refusal] = currentRefusals(signals, lastEventAt, now);
   if (refusal) {
     const r = refusalText(refusal.signal, refusal.detail, site.domain, site.id);
-    return { tone: "warning", title: r.headline, body: r.body, fix: r.fix, action: r.action };
+    return { tone: "warning", key: `refused:${refusal.signal}:${refusal.detail}`, title: r.headline, body: r.body, fix: r.fix, action: r.action };
   }
-  if (tagNeedsIds(site.mode, signals, now)) return { tone: "info", ...tagIdsText(site.id, installSnippet({ publicKey: site.publicKey, mode: "product" })) };
+  if (tagNeedsIds(site.mode, signals, now)) {
+    const since = signals.find((s) => s.signal === "ids_missing")?.firstSeenAt.toISOString() ?? "";
+    return { tone: "info", key: `tag-ids:${since}`, ...tagIdsText(site.id, installSnippet({ publicKey: site.publicKey, mode: "product" })) };
+  }
   return null;
 }

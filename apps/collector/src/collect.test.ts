@@ -197,6 +197,33 @@ describe("handleCollect", () => {
       expect(notes).toEqual(["s1 origin_not_allowed https://www.example.com"]);
     });
 
+    it("quietly drops visits from the owner's own machine, without a warning or a count", async () => {
+      const { deps, notes, queued } = noting(priv);
+      for (const origin of ["http://localhost:3247", "http://127.0.0.1:5173", "http://192.168.1.20:3000", "http://macbook.local:3000"]) {
+        const res = await handleCollect(post({ schema_version: 1, events: [pv()] }, { origin }), deps);
+        expect(res.status, origin).toBe(202);
+        expect(await res.json()).toEqual({ accepted: 0, receipt_version: 1 });
+        expect(res.headers.get("access-control-allow-origin")).toBe(origin);
+        const preflight = new Request("https://collect.logbeam.io/v1/events", { method: "OPTIONS", headers: { origin, "x-logbeam-key": "lb_live_x" } });
+        expect((await handleCollect(preflight, deps)).status).toBe(204);
+      }
+      expect(notes).toEqual([]);
+      expect(queued).toEqual([]);
+    });
+
+    it("counts localhost like any origin once the owner adds it to Allowed origins", async () => {
+      const { deps, notes, queued } = noting({ ...priv, allowedOrigins: [ORIGIN, "http://localhost:3000"] });
+      const res = await handleCollect(post({ schema_version: 1, events: [{ ...pv(), url: "http://localhost:3000/" }] }, { origin: "http://localhost:3000" }), deps);
+      expect(res.status).toBe(202);
+      expect(queued).toHaveLength(1);
+      expect(notes).toEqual([]);
+    });
+
+    it("still refuses a dev origin for an unknown key", async () => {
+      const { deps } = setup(null);
+      expect((await handleCollect(post({ schema_version: 1, events: [pv()] }, { origin: "http://localhost:3000" }), deps)).status).toBe(401);
+    });
+
     it("notes broken batches and events from another origin", async () => {
       const { deps, notes } = noting(priv);
       const bad = new Request("https://collect.logbeam.io/v1/events", { method: "POST", headers: { origin: ORIGIN, "user-agent": UA, "x-logbeam-key": "lb_live_x" }, body: "{" });

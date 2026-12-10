@@ -70,7 +70,7 @@ export function SiteSettingsForm({
       <label className="block">
         <span className="text-sm font-medium">Allowed origins</span>
         <textarea name="allowedOrigins" rows={3} required defaultValue={v.allowedOrigins} className={`${input} font-mono text-xs`} />
-        <span className="mt-1.5 block text-xs text-muted">One per line, like https://example.com. Events from other origins are rejected.</span>
+        <span className="mt-1.5 block text-xs text-muted">One per line, like https://example.com. Events from other origins are rejected. Visits from your own machine (localhost, 127.0.0.1, 192.168.x.x) are quietly skipped and never warned about; add one here to count it.</span>
       </label>
       <label className="block">
         <span className="text-sm font-medium">Time zone</span>
