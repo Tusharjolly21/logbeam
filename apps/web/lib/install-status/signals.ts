@@ -10,7 +10,9 @@ export function matchesSignal(signal: FeatureSignal, type: string, name: string)
     case "custom_events":
       return type === "event" && !AUTO_EVENT_NAMES.includes(name);
     case "vitals":
-      return type === "vitals";
+    case "scroll":
+    case "identify":
+      return type === signal;
   }
 }
 
@@ -20,6 +22,8 @@ export function signalCondition(signal: FeatureSignal): string {
     case "custom_events":
       return `type = 'event' AND name NOT IN (${AUTO_EVENT_NAMES.map((n) => `'${n}'`).join(", ")})`;
     case "vitals":
-      return "type = 'vitals'";
+    case "scroll":
+    case "identify":
+      return `type = '${signal}'`;
   }
 }

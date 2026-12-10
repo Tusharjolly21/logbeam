@@ -3,6 +3,7 @@ import { InstallPanel } from "@/components/install/install-panel";
 import { SettingsIntro } from "@/components/settings/settings-ui";
 import { readInstallStatus } from "@/lib/install-status";
 import { installSiteProps } from "@/lib/install/panel-props";
+import { readFeatureMarks } from "@/lib/install/read-feature-marks";
 import { parseFeatures } from "@/lib/install/setup-prompt";
 import { getSiteForPage } from "@/lib/sites";
 
@@ -17,13 +18,13 @@ export default async function InstallSettingsPage({ params, searchParams }: { pa
   const { siteId } = await params;
   const features = parseFeatures((await searchParams).with);
   const { site } = await getSiteForPage(siteId);
-  const installStatus = await readInstallStatus(site.id);
+  const [installStatus, marks] = await Promise.all([readInstallStatus(site.id), readFeatureMarks(site)]);
   return (
     <div className="pb-4">
       <SettingsIntro icon={<CodeIcon width={18} height={18} />} title="Install">
         Let your coding agent set up LogBeam on {site.domain}, everything you pick in one prompt.
       </SettingsIntro>
-      <InstallPanel {...installSiteProps(site, installStatus)} initialFeatures={features} />
+      <InstallPanel {...installSiteProps(site, installStatus)} initialFeatures={features} marks={marks} />
     </div>
   );
 }

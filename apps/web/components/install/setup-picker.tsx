@@ -7,6 +7,8 @@ import { turnOnVisitorIds } from "@/app/dashboard/[siteId]/setup-actions";
 import { ArrowDownIcon, BoltIcon, BotIcon, CheckIcon, CodeIcon, CoinIcon, PersonIcon, TargetIcon } from "@/components/icons";
 import { NEEDS_VISITOR_IDS, SETUP_FEATURES, type SetupFeature, type SetupSelection } from "@/lib/install/setup-prompt";
 import { listPhrase } from "@/lib/install/prompt-builder";
+import type { FeatureMark, FeatureMarks } from "@/lib/install/feature-marks";
+import { StatusPill } from "@/components/settings/settings-ui";
 import { CopyPrompt } from "./copy-prompt";
 import { Reveal } from "./parts";
 
@@ -57,7 +59,7 @@ function Check({ on }: { on: boolean }) {
   );
 }
 
-function Row({ feature, on, onToggle }: { feature: SetupFeature; on: boolean; onToggle: () => void }) {
+function Row({ feature, on, mark, onToggle }: { feature: SetupFeature; on: boolean; mark?: FeatureMark; onToggle: () => void }) {
   const info = FEATURE_INFO[feature];
   return (
     <button
@@ -71,7 +73,14 @@ function Row({ feature, on, onToggle }: { feature: SetupFeature; on: boolean; on
         {info.icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm">{info.title}</span>
+        <span className="flex items-center gap-2 text-sm">
+          {info.title}
+          {mark && (
+            <span title={mark.detail} className="[&>span]:px-2 [&>span]:py-px [&>span]:text-[0.6875rem]">
+              <StatusPill tone={mark.tone}>{mark.label}</StatusPill>
+            </span>
+          )}
+        </span>
         <span className="block text-xs text-muted">{info.hint}</span>
       </span>
       <Check on={on} />
@@ -121,13 +130,15 @@ export interface SetupPickerProps {
   productMode: boolean;
   /** The prompt the picks make, copied again from the bottom so a long list needs no scrolling back up. */
   prompt: string | null;
+  /** What already works on the site ("On", "Connected"), so the list does not read like a to-do list. */
+  marks?: FeatureMarks;
 }
 
 /**
  * "What the prompt sets up": every feature a coding agent can add, as rows to tick. However many are picked, the copy
  * step above stays one prompt.
  */
-export function SetupPicker({ siteId, selection, onChange, productMode, prompt }: SetupPickerProps) {
+export function SetupPicker({ siteId, selection, onChange, productMode, prompt, marks = {} }: SetupPickerProps) {
   const picked = SETUP_FEATURES.filter((f) => selection[f]);
   const all = picked.length === SETUP_FEATURES.length;
   const needIds = productMode ? [] : NEEDS_VISITOR_IDS.filter((f) => selection[f]);
@@ -148,7 +159,7 @@ export function SetupPicker({ siteId, selection, onChange, productMode, prompt }
             <p className="px-4 pb-1.5 pt-2.5 text-xs text-muted">{g.name}</p>
             <div className="tray-body divide-y divide-[var(--border)]" role="group" aria-label={g.name}>
               {g.features.map((f) => (
-                <Row key={f} feature={f} on={selection[f]} onToggle={() => onChange({ ...selection, [f]: !selection[f] })} />
+                <Row key={f} feature={f} on={selection[f]} mark={marks[f]} onToggle={() => onChange({ ...selection, [f]: !selection[f] })} />
               ))}
               {g.features.some((f) => NEEDS_VISITOR_IDS.includes(f)) && (
                 <Reveal open={needIds.length > 0}>
