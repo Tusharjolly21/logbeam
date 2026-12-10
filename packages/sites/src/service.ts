@@ -14,7 +14,7 @@ export function createSiteService(store: SiteStore) {
   return {
     async create(
       workspaceId: string,
-      input: { domain: string; name?: string; mode?: string },
+      input: { domain: string; name?: string; mode?: string; timezone?: string },
       opts: { maxSites: number },
     ): Promise<SiteResult<Site>> {
       const domain = normalizeDomain(input.domain);
@@ -23,7 +23,11 @@ export function createSiteService(store: SiteStore) {
       if (name.length > 100) return { ok: false, error: "invalid_name" };
       const mode = input.mode ?? "private";
       if (!isMode(mode)) return { ok: false, error: "invalid_mode" };
-      const site = { id: randomUUID(), workspaceId, domain, name, publicKey: newPublicKey(), mode, allowedOrigins: defaultOrigins(domain) };
+      // The zone comes from the browser of whoever adds the site, so their "today" is the site's today from the
+      // start. A zone this runtime does not know is not worth failing the form over: it starts in UTC instead.
+      const zone = input.timezone?.trim() ?? "";
+      const timezone = zone && isTimeZone(zone) ? zone : "UTC";
+      const site = { id: randomUUID(), workspaceId, domain, name, publicKey: newPublicKey(), mode, allowedOrigins: defaultOrigins(domain), timezone };
       const r = await store.insert(site, opts.maxSites);
       if (r !== "created") return { ok: false, error: r };
       const saved = await store.get(workspaceId, site.id);
@@ -47,6 +51,13 @@ export function createSiteService(store: SiteStore) {
       if (timezone !== undefined && !isTimeZone(timezone)) return { ok: false, error: "invalid_timezone" };
       const ok = await store.updateSettings(workspaceId, siteId, { name, mode: input.mode as CollectionMode, allowedOrigins: origins.value, timezone });
       return ok ? { ok: true, value: true } : { ok: false, error: "not_found" };
+    },
+
+    /** Only the time zone, as the "use my time zone" prompt changes it. */
+    async setTimeZone(workspaceId: string, siteId: string, timezone: string): Promise<SiteResult<true>> {
+      const zone = timezone.trim();
+      if (!isTimeZone(zone)) return { ok: false, error: "invalid_timezone" };
+      return (await store.setTimeZone(workspaceId, siteId, zone)) ? { ok: true, value: true } : { ok: false, error: "not_found" };
     },
 
     remove: (workspaceId: string, siteId: string) => store.delete(workspaceId, siteId),

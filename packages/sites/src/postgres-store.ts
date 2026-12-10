@@ -42,9 +42,9 @@ export function createPostgresSiteStore(db: Pool): SiteStore & SiteDirectory {
         const result = rows[0]?.dup ? "domain_taken" : (rows[0]?.n ?? 0) >= maxSites ? "site_limit" : "created";
         if (result === "created") {
           await c.query(
-            `INSERT INTO sites (id, workspace_id, domain, name, public_key, mode, allowed_origins)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-            [site.id, site.workspaceId, site.domain, site.name, site.publicKey, site.mode, site.allowedOrigins],
+            `INSERT INTO sites (id, workspace_id, domain, name, public_key, mode, allowed_origins, timezone)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+            [site.id, site.workspaceId, site.domain, site.name, site.publicKey, site.mode, site.allowedOrigins, site.timezone],
           );
         }
         await c.query("COMMIT");
@@ -97,6 +97,11 @@ export function createPostgresSiteStore(db: Pool): SiteStore & SiteDirectory {
         "UPDATE sites SET name = $3, mode = $4, allowed_origins = $5, timezone = COALESCE($6, timezone) WHERE workspace_id = $1 AND id = $2 RETURNING id",
         [ws, id, p.name, p.mode, p.allowedOrigins, p.timezone ?? null],
       );
+      return rows.length === 1;
+    },
+
+    async setTimeZone(ws, id, timezone) {
+      const { rows } = await db.query("UPDATE sites SET timezone = $3 WHERE workspace_id = $1 AND id = $2 RETURNING id", [ws, id, timezone]);
       return rows.length === 1;
     },
 

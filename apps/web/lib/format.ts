@@ -45,6 +45,29 @@ export function bucketLabel(iso: string, interval: "hour" | "day", timeZone = "U
   return (interval === "hour" ? f.hour : f.day).format(new Date(iso));
 }
 
+/**
+ * Axis label of position i on a chart whose buckets start at `times`: like bucketLabel, except that an hour
+ * starting a new day reads as that day ("Dec 10" instead of "12 AM"), so "Last 24 hours" shows where
+ * yesterday ends. The first position is always its hour.
+ */
+export function axisLabel(times: readonly string[], i: number, interval: "hour" | "day", timeZone = "UTC"): string {
+  const iso = times[i];
+  if (iso === undefined) return "";
+  if (interval === "hour" && i > 0) {
+    const f = bucketFormatsFor(timeZone);
+    const prev = times[i - 1]!;
+    if (f.day.format(new Date(prev)) !== f.day.format(new Date(iso))) return f.day.format(new Date(iso));
+  }
+  return bucketLabel(iso, interval, timeZone);
+}
+
+/** The first hourly position that starts a new day (where axisLabel names the day), or 0 when there is none. */
+export function dayStart(times: readonly string[], interval: "hour" | "day", timeZone = "UTC"): number {
+  if (interval !== "hour") return 0;
+  for (let i = 1; i < times.length; i++) if (axisLabel(times, i, interval, timeZone) !== bucketLabel(times[i]!, interval, timeZone)) return i;
+  return 0;
+}
+
 /** Full name of a chart bucket: "Fri, Dec 4, 2026" or "Fri, Dec 4, 2026, 3 PM GMT+5:30". */
 export function bucketTitle(iso: string, interval: "hour" | "day", timeZone = "UTC"): string {
   const d = new Date(iso);

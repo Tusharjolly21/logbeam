@@ -39,11 +39,9 @@ if (d.key) {
       case "identify":
         return lb[cmd](args[0] as string, args[1] as Record<string, unknown> | undefined);
       case "visitorId":
-        return lb.visitorId();
       case "reset":
-        return lb.reset();
       case "page":
-        return lb.page();
+        return lb[cmd]();
       case "consent":
         lb.setConsent(args[0] as Consent);
         // Count the page the visitor is on once they agree.

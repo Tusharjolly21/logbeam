@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { SiteHealthBanner } from "@/components/site-health-banner";
 import { SiteStatusChip } from "@/components/site-status-chip";
+import { TimeZonePrompt } from "@/components/time-zone-prompt";
 import { UsageBanner } from "@/components/usage-banner";
 import { VerifyEmailBanner } from "@/components/verify-email-banner";
 import { DemoShell } from "@/components/shell/demo-shell";
@@ -23,7 +24,7 @@ export default async function SiteLayout({ children, params }: { children: React
   }
   const user = await requireUser();
   confirmEmailFirst(user);
-  const { site, workspaceId } = await getSiteForPage(siteId);
+  const { site, workspaceId, role } = await getSiteForPage(siteId);
   // A self-host without a mail provider cannot deliver the link, so asking would only nag.
   const demo = !process.env.CLICKHOUSE_URL && process.env.LOGBEAM_DEMO_DATA === "1";
   const askToVerify = !user.emailVerifiedAt && (mail().delivers || process.env.NODE_ENV !== "production");
@@ -48,6 +49,7 @@ export default async function SiteLayout({ children, params }: { children: React
       <Suspense>
         <SiteHealthBanner site={{ id: site.id, domain: site.domain, timezone: site.timezone, mode: site.mode, publicKey: site.publicKey }} />
       </Suspense>
+      <TimeZonePrompt siteId={site.id} siteTimeZone={site.timezone} canEdit={role !== "viewer"} />
       {children}
     </AppShell>
   );
