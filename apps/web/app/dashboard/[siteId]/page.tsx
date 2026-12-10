@@ -17,6 +17,11 @@ import { OverviewChart } from "@/components/overview-chart";
 import { ChangeInsight } from "@/components/change-insight";
 import { loadExplanation } from "@/lib/insights/load";
 import type { Explanation } from "@/lib/insights/explain";
+import { comparedWith } from "@/lib/insights/period";
+import { ThingsToKnow } from "@/components/things-to-know";
+import { loadHighlights, type Highlights } from "@/lib/highlights/load";
+import { periodWords } from "@/lib/highlights/text";
+import { memoizeReads } from "@/lib/stats/memo";
 import { RangeMenu } from "@/components/range-menu";
 import { CompareToggle } from "@/components/compare-toggle";
 import { loadComparison, parseCompare, type Comparison } from "@/lib/stats/compare";
@@ -92,10 +97,15 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   let explanation: Explanation | null = null;
   let comparison: Comparison | null = null;
   let returning: ReturningSplit | null = null;
+  let highlights: Highlights | null = null;
   let error: string | null = null;
+  const now = new Date();
+  const previous = previousRange(range, now);
+  // When counting began: read early, since "Things to know" needs it to tell a real change from "not counted yet".
+  const firstEventLoad = readFirstEventAt(site.id);
   try {
-    const store = getStatsSource();
-    const now = new Date();
+    // "Things to know" and "Why did it change?" read many of the same rows: each is queried once.
+    const store = memoizeReads(getStatsSource());
     let revenueSummaries;
     let chartPurchases;
     const revenueLoad = loadRevenueComparison(store, site.id, range, now);
@@ -106,7 +116,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         console.error("chart purchases query failed", e);
         return null;
       });
-    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll, explanation, comparison, chartPurchases, returning] = await Promise.all([
+    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll, explanation, comparison, chartPurchases, returning, highlights] = await Promise.all([
       loadOverview(
         store,
         site.id,
@@ -124,7 +134,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
       details ? store.breakdown(site.id, range, details.tab.dimension, DETAILS_LIMIT, filters) : null,
       store.scrollDepth(site.id, range, CARD_LIMIT),
       // "Why did it change?" is a bonus: if it fails, the rest of the overview still shows.
-      loadExplanation(store, site.id, range, previousRange(range, now), filters).catch((e) => {
+      loadExplanation(store, site.id, range, previous, filters).catch((e) => {
         console.error("explanation query failed", e);
         return null;
       }),
@@ -141,6 +151,15 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         console.error("returning visitors query failed", e);
         return null;
       }),
+      // "Things to know" is about the whole site, so it steps aside while filtering. A bonus too.
+      filters.length === 0
+        ? firstEventLoad
+            .then((first) => loadHighlights(store, site.id, range, previous, first ?? site.createdAt))
+            .catch((e) => {
+              console.error("highlights query failed", e);
+              return null;
+            })
+        : null,
     ]);
     // Revenue is not filtered yet, so its tiles would not add up against filtered visitors: hide them while filtering.
     revenue = filters.length > 0 ? null : revenueKpis(revenueSummaries.current, revenueSummaries.previous, overview.summary.visitors, overview.previous.visitors);
@@ -171,7 +190,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
     events?.kind === "names" && events.rows.length === 0 ? emptyReport(await readLastSeen(site.id, "custom_events"), site.timezone) : undefined;
   // A site that has never sent an event leads with the setup steps instead of a dashboard of zeros.
   // When counting began: the first visit, as the script often goes in after the site is added.
-  const [installStatus, firstEvent] = await Promise.all([readInstallStatus(site.id), readFirstEventAt(site.id)]);
+  const [installStatus, firstEvent] = await Promise.all([readInstallStatus(site.id), firstEventLoad]);
   const countingSince = firstEvent ?? site.createdAt;
   const onHold = installStatus?.state === "on_hold";
 
@@ -286,6 +305,17 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         <ErrorPanel>{error}</ErrorPanel>
       ) : (
         <div className="space-y-5">
+          {highlights && !onHold && (
+            <ThingsToKnow
+              highlights={highlights}
+              words={periodWords(range.preset)}
+              comparedWith={comparedWith(previous)}
+              siteId={site.id}
+              params={query}
+              trackingSince={countingSince}
+              timeZone={site.timezone}
+            />
+          )}
           <OverviewChart
             series={overview.series}
             summary={overview.summary}
@@ -309,7 +339,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             compare={comparison ? { series: comparison.series, label: rangeLabel({ ...comparison.range, preset: "custom" }) } : null}
             share={<ShareCardButton {...shareBase} card="overview" dimension={null} title="Visitors" />}
           />
-          {explanation && <ChangeInsight explanation={explanation} previous={previousRange(range, new Date())} basePath={basePath} params={query} trackingSince={countingSince} />}
+          {explanation && <ChangeInsight explanation={explanation} previous={previous} basePath={basePath} params={query} trackingSince={countingSince} />}
           <CardColumns cards={overviewCards()} />
           <ActiveTimesCard data={activeTimes} />
         </div>

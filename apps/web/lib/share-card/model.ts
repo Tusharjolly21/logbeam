@@ -1,7 +1,8 @@
 import { canonicalReferrerHost } from "@logbeam/shared";
 import { countryName } from "../dashboard/labels";
 import { formatCount, formatDuration, formatRate, percentChange } from "../format";
-import { brandForHost, brandIcon, type BrandId } from "../icons/brands";
+import type { BrandId } from "../icons/brands";
+import { spokenSourceName } from "../dashboard/source-name";
 import { rowIcon, siteDomain, type DeviceKind } from "../icons/resolve";
 import { CHANNEL_LABELS, isChannel, type Channel } from "../stats/channels";
 import type { Dimension } from "../stats/dimensions";
@@ -110,15 +111,10 @@ export function rowLabel(dimension: Dimension, key: string, emptyLabel: string):
   }
 }
 
-/** Where a logo's title names the company rather than what people visit from. */
-const SOURCE_NAMES: Partial<Record<BrandId, string>> = { hackernews: "Hacker News", chatgpt: "ChatGPT", x: "X", producthunt: "Product Hunt" };
-
 /** A known source by the name people call it ("Google" for google.com, "Hacker News"); any other domain as it is. */
 function speakable(dimension: Dimension, label: string): string {
   if (dimension !== "source" && dimension !== "ai_source" && dimension !== "utm_source") return label;
-  const domain = siteDomain(label);
-  const id = domain ? brandForHost(domain) : null;
-  return id ? (SOURCE_NAMES[id] ?? brandIcon(id).title) : label;
+  return siteDomain(label) ? spokenSourceName(label) : label;
 }
 
 function markFor(dimension: Dimension, key: string): MarkRef | null {
