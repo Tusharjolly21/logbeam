@@ -35,7 +35,7 @@ describe("settings kit", () => {
   });
 
   it("status pills carry their tone for each state", () => {
-    for (const tone of ["good", "waiting", "off"] as const) {
+    for (const tone of ["good", "busy", "waiting", "bad", "off"] as const) {
       expect(render(createElement(StatusPill, { tone, children: "x" }))).toContain(`data-tone="${tone}"`);
     }
   });

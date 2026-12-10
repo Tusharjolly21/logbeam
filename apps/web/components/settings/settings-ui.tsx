@@ -71,16 +71,18 @@ export function RowBody({ children }: { children: ReactNode }) {
   return <div className="space-y-3 px-4 pb-4 sm:pl-[4.125rem]">{children}</div>;
 }
 
-export type StatusTone = "good" | "waiting" | "off";
+export type StatusTone = "good" | "busy" | "waiting" | "bad" | "off";
 
-/** A small status pill: a dot and a word. Good is green, waiting amber, off grey. */
+/** A small status pill: a dot and a word. Good is green, busy blue, waiting amber, bad red, off grey. */
 export function StatusPill({ tone, children }: { tone: StatusTone; children: ReactNode }) {
   const look = {
     good: "border-good/25 bg-good/10 text-good",
+    busy: "border-accent/25 bg-accent/10 text-accent",
+    bad: "border-critical/30 bg-critical/10 text-critical",
     waiting: "border-warning/30 bg-warning/10 text-warning",
     off: "border-line bg-[var(--surface-2)] text-muted",
   }[tone];
-  const dot = { good: "bg-good", waiting: "bg-warning", off: "bg-muted" }[tone];
+  const dot = { good: "bg-good", busy: "bg-accent animate-pulse motion-reduce:animate-none", waiting: "bg-warning", bad: "bg-critical", off: "bg-muted" }[tone];
   return (
     <span data-tone={tone} className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs ${look}`}>
       <span className={`size-1.5 rounded-full ${dot}`} aria-hidden />

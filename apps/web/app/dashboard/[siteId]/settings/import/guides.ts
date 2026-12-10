@@ -2,6 +2,8 @@ import type { ImportSource } from "@/lib/imports";
 
 export interface SourceGuide {
   name: string;
+  /** What the export is, in a few words, under the source's name. */
+  blurb: string;
   accept: string;
   steps: string[];
   code?: { label: string; text: string };
@@ -23,6 +25,7 @@ const UMAMI_QUERY = `\\copy (
 export const SOURCE_GUIDES: Record<ImportSource, SourceGuide> = {
   umami: {
     name: "Umami",
+    blurb: "Every visit and event, as a CSV from its database",
     accept: ".csv,.gz,text/csv,application/gzip",
     steps: [
       "Find your website id in Umami under Settings, Websites, Edit.",
@@ -34,6 +37,7 @@ export const SOURCE_GUIDES: Record<ImportSource, SourceGuide> = {
   },
   posthog: {
     name: "PostHog",
+    blurb: "Page views and custom events, from a JSON Lines export",
     accept: ".jsonl,.json,.ndjson,.gz,application/json,application/gzip",
     steps: [
       "In PostHog, open Data pipelines, Destinations, and add an S3 batch export of events in JSON Lines format with a start date as far back as you want.",
@@ -44,6 +48,7 @@ export const SOURCE_GUIDES: Record<ImportSource, SourceGuide> = {
   },
   plausible: {
     name: "Plausible",
+    blurb: "Daily totals, from its ZIP export",
     accept: ".zip,application/zip,application/x-zip-compressed",
     steps: [
       "In Plausible, open your site's settings, then Imports & Exports, and choose Export to CSV.",
