@@ -29,6 +29,7 @@ export function SessionDrawer({
   journeyHref,
   timeZone,
   person,
+  siteDomain,
 }: {
   session: SessionRow;
   visit: JourneyVisit | null;
@@ -38,6 +39,8 @@ export function SessionDrawer({
   timeZone: string;
   /** The signed-in person behind the visitor, if any. */
   person?: KnownPerson;
+  /** The site's domain: pages get a small icon that opens them there. */
+  siteDomain?: string;
 }) {
   const who = visitorWho(session.visitorId, person);
   const flag = countryFlag(session.country);
@@ -75,7 +78,7 @@ export function SessionDrawer({
         </Fact>
         <Fact label="Country">{session.country ? `${flag} ${countryName(session.country)}` : "–"}</Fact>
       </dl>
-      {visit ? <Visit visit={visit} longest={longest} timeZone={timeZone} /> : <p className="text-sm text-muted">The steps of this session could not be found.</p>}
+      {visit ? <Visit visit={visit} longest={longest} timeZone={timeZone} siteDomain={siteDomain} /> : <p className="text-sm text-muted">The steps of this session could not be found.</p>}
       <Link href={journeyHref} className="inline-flex text-sm font-medium text-accent hover:underline">
         See this visitor&apos;s whole journey →
       </Link>

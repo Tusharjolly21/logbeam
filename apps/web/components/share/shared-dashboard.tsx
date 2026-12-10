@@ -70,7 +70,7 @@ export async function SharedDashboard({ site, cards, query, basePath, hero = fal
       {grid > 0 && (
         <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
           {overview &&
-            panels.map(({ panel, tab }) => <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} />)}
+            panels.map(({ panel, tab }) => <BreakdownCard key={panel.id} panel={panel} tab={tab} rows={overview.breakdowns[tab.dimension] ?? []} params={query} basePath={basePath} siteDomain={site.domain} />)}
           {events && <EventsCard report={events} params={query} basePath={basePath} />}
         </div>
       )}

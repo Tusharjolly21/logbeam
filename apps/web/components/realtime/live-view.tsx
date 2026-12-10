@@ -1,6 +1,9 @@
 "use client";
 
 import { pageLabel } from "@/lib/journeys/page-label";
+import { pageUrl } from "@/lib/dashboard/page-url";
+import { barPercent } from "@/lib/ui/bar";
+import { PageOpenLink } from "../page-open-link";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { formatCount } from "@/lib/format";
@@ -166,9 +169,9 @@ export function LiveView({
       <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[2fr_3fr] [&>*]:min-w-0">
         <div className="space-y-5">
           <LiveGlobe countries={snap?.countries ?? []} feed={snap?.feed ?? []} fresh={fresh} />
-          <ActivePages pages={snap?.pages ?? []} total={snap?.visitors ?? 0} />
+          <ActivePages pages={snap?.pages ?? []} total={snap?.visitors ?? 0} domain={domain} />
         </div>
-        <Feed siteId={siteId} feed={snap?.feed ?? []} fresh={fresh} now={now} />
+        <Feed siteId={siteId} domain={domain} feed={snap?.feed ?? []} fresh={fresh} now={now} />
       </div>
     </div>
   );
@@ -255,9 +258,12 @@ function MinuteBars({ minutes, now }: { minutes: MinuteBucket[]; now: Date }) {
 function ActivePages({
   pages,
   total,
+  domain,
 }: {
   pages: { path: string; visitors: number }[];
   total: number;
+  /** The site's domain, for the icon that opens each page. */
+  domain: string;
 }) {
   const max = Math.max(1, ...pages.map((p) => p.visitors));
   return (
@@ -287,27 +293,21 @@ function ActivePages({
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.96 }}
-                className="flex items-center gap-3"
+                className="group flex items-center gap-3"
               >
-                <div className="relative h-8 min-w-0 flex-1">
+                <div className="relative flex h-8 min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-lg px-2.5" style={{ background: "var(--bar-track)" }}>
                   <motion.div
-                    className="absolute inset-y-0 left-0 rounded-lg"
+                    aria-hidden
+                    className="absolute inset-y-0 left-0"
                     initial={false}
-                    animate={{
-                      width: `${Math.max(2, (p.visitors / max) * 100)}%`,
-                    }}
+                    animate={{ width: `${barPercent(p.visitors, max)}%` }}
                     transition={SPRING}
-                    style={{
-                      background:
-                        "var(--bar-fill)",
-                    }}
+                    style={{ background: "var(--bar-fill)" }}
                   />
-                  <span
-                    className="relative block truncate px-2.5 leading-8"
-                    title={p.path}
-                  >
+                  <span className="relative block min-w-0 truncate" title={p.path}>
                     {pageLabel(p.path || "/")}
                   </span>
+                  <PageOpenLink url={pageUrl(domain, p.path || "/")} label={pageLabel(p.path || "/")} className="relative" />
                 </div>
                 <span className="tabular w-10 text-right font-medium">
                   {formatCount(p.visitors)}
@@ -323,11 +323,14 @@ function ActivePages({
 
 function Feed({
   siteId,
+  domain,
   feed: all,
   fresh,
   now,
 }: {
   siteId: string;
+  /** The site's domain, for the icon that opens a viewed page. */
+  domain: string;
   feed: LiveEvent[];
   fresh: Set<string>;
   now: Date;
@@ -378,7 +381,7 @@ function Feed({
                 exit={{ opacity: 0 }}
                 className={`rounded-lg px-1 py-3 ${g.events.some((e) => fresh.has(e.id)) ? "anim-flash" : ""}`}
               >
-                <FeedRow siteId={siteId} events={g.events} now={now} />
+                <FeedRow siteId={siteId} domain={domain} events={g.events} now={now} />
               </motion.li>
             ))}
           </AnimatePresence>
@@ -396,7 +399,7 @@ const EARLIER_SHOWN = 3;
  * friendly visitor name and face), where they are and came from, how often they have been, and
  * what they just did, with the steps before it. The name opens their full timeline.
  */
-function FeedRow({ siteId, events, now }: { siteId: string; events: LiveEvent[]; now: Date }) {
+function FeedRow({ siteId, domain, events, now }: { siteId: string; domain: string; events: LiveEvent[]; now: Date }) {
   const latest = events[0]!;
   const { verb, target } = describeEvent(latest);
   const person = events.find((e) => e.person)?.person;
@@ -437,14 +440,17 @@ function FeedRow({ siteId, events, now }: { siteId: string; events: LiveEvent[];
           )}
           {meta.join(" · ")}
         </p>
-        <p className="mt-1.5 truncate">
-          <span className="text-muted">{verb} </span>
-          {latest.type === "event" && target ? (
-            <span className="rounded bg-[var(--surface-0)] px-1.5 py-px font-mono text-xs text-ink">{target}</span>
-          ) : (
-            <span className="font-medium" title={latest.path}>{target}</span>
-          )}
-          {latest.type === "event" && latest.path && <span className="text-muted"> on {pageLabel(latest.path)}</span>}
+        <p className="group mt-1.5 flex min-w-0 items-center gap-1">
+          <span className="min-w-0 truncate">
+            <span className="text-muted">{verb} </span>
+            {latest.type === "event" && target ? (
+              <span className="rounded bg-[var(--surface-0)] px-1.5 py-px font-mono text-xs text-ink">{target}</span>
+            ) : (
+              <span className="font-medium" title={latest.path}>{target}</span>
+            )}
+            {latest.type === "event" && latest.path && <span className="text-muted"> on {pageLabel(latest.path)}</span>}
+          </span>
+          {(latest.type === "pageview" || latest.path) && <PageOpenLink url={pageUrl(domain, latest.path || "/")} label={pageLabel(latest.path || "/")} />}
         </p>
         {earlier.length > 0 && (
           <p className="mt-1 truncate text-xs text-muted">

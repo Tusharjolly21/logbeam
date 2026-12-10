@@ -1,5 +1,8 @@
 import { pageLabel } from "@/lib/journeys/page-label";
 import { formatCount, formatRate } from "@/lib/format";
+import { pageUrl } from "@/lib/dashboard/page-url";
+import { BarTrack } from "./bar-track";
+import { PageOpenLink } from "./page-open-link";
 import { averageDepth, DEEP_SCROLL, type ScrollReport } from "@/lib/stats/scroll";
 import { Card } from "./card";
 import { ArrowDownIcon, FileIcon } from "./icons";
@@ -8,7 +11,7 @@ import { ArrowDownIcon, FileIcon } from "./icons";
  * How far down each page visitors scroll, from the scroll add-on: the average depth as a bar across
  * the row, and the share of page views that reached 75%. Only shown once the add-on sends data.
  */
-export function ScrollDepthCard({ report }: { report: ScrollReport }) {
+export function ScrollDepthCard({ report, siteDomain }: { report: ScrollReport; /** Adds an icon after each page that opens it on the site. */ siteDomain?: string }) {
   const avg = averageDepth(report.all);
   return (
     <Card
@@ -36,10 +39,13 @@ export function ScrollDepthCard({ report }: { report: ScrollReport }) {
           {report.rows.map((r) => {
             const depth = averageDepth(r) ?? 0;
             return (
-              <tr key={r.key} title={`${formatCount(r.views)} page views measured`}>
-                <td className="relative max-w-0 py-1 pr-3">
-                  <div aria-hidden className="absolute inset-y-1 left-0 rounded-lg" style={{ width: `${Math.max(2, depth)}%`, background: "var(--bar-fill)" }} />
-                  <span className="relative block truncate px-2.5 py-1.5" title={r.key}>{pageLabel(r.key)}</span>
+              <tr key={r.key} className="group" title={`${formatCount(r.views)} page views measured`}>
+                <td className="max-w-0 py-1 pr-3">
+                  <div className="relative flex items-center gap-2 px-2.5 py-1.5">
+                    <BarTrack percent={Math.min(100, Math.max(0, depth))} />
+                    <span className="relative block min-w-0 truncate" title={r.key}>{pageLabel(r.key)}</span>
+                    {siteDomain && <PageOpenLink url={pageUrl(siteDomain, r.key || "/")} label={pageLabel(r.key)} className="relative" />}
+                  </div>
                 </td>
                 <td className="tabular text-right font-medium">{depth}%</td>
                 <td className="tabular text-right text-muted">{formatRate(r.views ? r.deep / r.views : null)}</td>

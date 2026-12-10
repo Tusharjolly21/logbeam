@@ -7,20 +7,9 @@ import { CodeBlock } from "./code-block";
 import { SetupSteps } from "./install/setup-steps";
 import { TRACK_CALL } from "@/lib/install/feature-prompts";
 import { Card } from "./card";
-import { eventLabel, isAutoEvent, type AutoEvent } from "@/lib/dashboard/auto-events";
-import { BoltIcon, DownloadIcon, ExternalIcon, TagIcon } from "./icons";
-import { IconTile } from "./icon-tile";
-import type { ReactNode } from "react";
-
-const AUTO_ICON: Record<AutoEvent, ReactNode> = { outbound_click: <ExternalIcon />, file_download: <DownloadIcon /> };
-
-/** Icon of an event the script records on its own; other events have none. */
-const eventMark = (name: string) =>
-  isAutoEvent(name) ? (
-    <IconTile tone="green" size="sm" className="!size-5 !rounded-md [&>svg]:!size-3">
-      {AUTO_ICON[name]}
-    </IconTile>
-  ) : null;
+import { eventLabel } from "@/lib/dashboard/auto-events";
+import { eventMark } from "./event-mark";
+import { BoltIcon, TagIcon } from "./icons";
 
 const toBars = (rows: EventRow[]) => rows.map((r) => ({ key: r.key, visitors: r.visitors, count: r.events }));
 

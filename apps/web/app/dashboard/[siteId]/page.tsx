@@ -138,13 +138,13 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         return {
           key: panel.id,
           weight: listWeight(rows.length) + (tab.dimension === "country" && rows.length > 0 ? 7 : 0),
-          node: <BreakdownCard panel={panel} tab={tab} rows={rows} params={query} basePath={basePath} filterable viewAll />,
+          node: <BreakdownCard panel={panel} tab={tab} rows={rows} params={query} basePath={basePath} filterable viewAll siteDomain={site.domain} />,
         };
       }),
       // Its setup steps read best across the full width when nothing sits beside it.
       { key: "events", weight: eventsEmpty ? 8 : listWeight(ev.rows.length), wide: eventsEmpty && !sc, node: <EventsCard report={ev} params={query} basePath={basePath} setupPrompt={eventsSetup(site).prompt} /> },
       // From the optional scroll add-on: only once it sends data.
-      ...(sc ? [{ key: "scroll", weight: listWeight(sc.rows.length) + 1, node: <ScrollDepthCard report={sc} /> }] : []),
+      ...(sc ? [{ key: "scroll", weight: listWeight(sc.rows.length) + 1, node: <ScrollDepthCard report={sc} siteDomain={site.domain} /> }] : []),
     ];
   };
 
@@ -213,7 +213,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         </div>
       )}
       {details && detailRows && overview && (
-        <BreakdownDetails panel={details.panel} tab={details.tab} rows={detailRows} totalVisitors={overview.summary.visitors} params={query} basePath={basePath} />
+        <BreakdownDetails panel={details.panel} tab={details.tab} rows={detailRows} totalVisitors={overview.summary.visitors} params={query} basePath={basePath} siteDomain={site.domain} />
       )}
       {eventName && eventDetail && (
         <EventDrawer
@@ -224,6 +224,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
           propertiesHref={hrefWith(basePath, query, { event_detail: null, event: eventName, prop: null })}
           visitorHref={(id) => hrefWith(`${basePath}/visitors/${encodeURIComponent(id)}`, { range: query.range, from: query.from, to: query.to }, { back: "overview" })}
           timeZone={site.timezone}
+          siteDomain={site.domain}
         />
       )}
     </>

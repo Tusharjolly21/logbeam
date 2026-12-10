@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { eventLabel } from "@/lib/dashboard/auto-events";
 import { dimensionLabel } from "@/lib/dashboard/labels";
+import { pageUrl } from "@/lib/dashboard/page-url";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import { formatCount, formatDateTime } from "@/lib/format";
 import { visitorLabel } from "@/lib/journeys/label";
@@ -11,6 +12,7 @@ import { BarList } from "./bar-list";
 import { dimensionMark } from "./dimension-mark";
 import { Drawer } from "./drawer";
 import { MiniBars } from "./mini-bars";
+import { PageOpenLink } from "./page-open-link";
 import { VisitorAvatar } from "./visitor-avatar";
 import { BoltIcon, ChartIcon, ClockIcon, DownloadIcon, ExternalIcon, FileIcon, GlobeIcon, LinkIcon, MonitorIcon } from "./icons";
 import { SectionTitle } from "./section-title";
@@ -52,6 +54,7 @@ export function EventDrawer({
   propertiesHref,
   visitorHref,
   timeZone,
+  siteDomain,
 }: {
   name: string;
   detail: EventDetail;
@@ -61,6 +64,8 @@ export function EventDrawer({
   propertiesHref: string;
   visitorHref: (visitorId: string) => string;
   timeZone: string;
+  /** The site's domain: pages get a small icon that opens them there. */
+  siteDomain?: string;
 }) {
   const remote = remoteIconsEnabled();
   return (
@@ -82,7 +87,14 @@ export function EventDrawer({
         <MiniBars series={detail.series} interval={interval} timeZone={timeZone} />
       </Section>
       <Section title="Pages" icon={<FileIcon />}>
-        <BarList rows={toBars(detail.pages)} keyLabel="Page" emptyLabel="(unknown)" countLabel="Events" tone="green" />
+        <BarList
+          rows={toBars(detail.pages)}
+          keyLabel="Page"
+          emptyLabel="(unknown)"
+          countLabel="Events"
+          tone="green"
+          external={siteDomain ? (k) => (k ? pageUrl(siteDomain, k) : null) : undefined}
+        />
       </Section>
       <Section title="Sources" icon={<LinkIcon />}>
         <p className="mt-1 text-xs text-muted">Where the visits with this event came from: each visit counts once, under the source of its first page view.</p>
@@ -112,7 +124,10 @@ export function EventDrawer({
                       </Link>
                       <span className="text-xs text-muted">{formatDateTime(e.ts, timeZone)}</span>
                     </div>
-                    <p className="truncate text-xs text-muted">on {e.path || "(unknown page)"}</p>
+                    <p className="group flex min-w-0 items-center gap-1 text-xs text-muted">
+                      <span className="truncate">on {e.path || "(unknown page)"}</span>
+                      {siteDomain && e.path && <PageOpenLink url={pageUrl(siteDomain, e.path)} label={e.path} />}
+                    </p>
                     <PropChips props={e.props} />
                   </div>
                 </li>
