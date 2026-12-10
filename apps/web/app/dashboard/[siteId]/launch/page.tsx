@@ -8,6 +8,7 @@ import { getGoalStore } from "@/lib/goals";
 import { getLaunchStore, phaseOf } from "@/lib/launches";
 import { launchRange } from "@/lib/launches/room";
 import { getSiteForPage } from "@/lib/sites";
+import { viewerClock } from "@/lib/viewer-clock-server";
 import { getStatsSource } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ const COUNTED = 20;
 export default async function LaunchesPage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
   const { site, role } = await getSiteForPage(siteId);
+  const clock = await viewerClock(site.timezone);
   const canEdit = role !== "viewer";
   const now = new Date();
 
@@ -81,7 +83,7 @@ export default async function LaunchesPage({ params }: { params: Promise<{ siteI
           </EmptyState>
         </div>
       ) : (
-        <LaunchList siteId={site.id} items={items} timeZone={site.timezone} />
+        <LaunchList siteId={site.id} items={items} timeZone={clock.zone} />
       )}
     </div>
   );

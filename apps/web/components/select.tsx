@@ -14,6 +14,8 @@ export interface SelectOption {
   /** A line icon or logo before the label. */
   icon?: ReactNode;
   disabled?: boolean;
+  /** Draws a quiet line above this option, to set a group apart. */
+  dividerBefore?: boolean;
 }
 
 interface SelectProps {
@@ -36,6 +38,17 @@ interface SelectProps {
   className?: string;
   /** A search field at the top of the list, for long lists (time zones). Its text is the placeholder. */
   searchPlaceholder?: string;
+  /**
+   * Replaces the field-styled button with an inline one holding this content (a small label in running text).
+   * `className` then styles the whole button.
+   */
+  trigger?: ReactNode;
+  /** Tooltip of the button. */
+  title?: string;
+  /** Narrowest the floating list may be, for inline triggers narrower than their options. */
+  listMinWidth?: number;
+  /** A quiet note under the list. */
+  footer?: ReactNode;
 }
 
 const POP = { type: "spring", stiffness: 520, damping: 36, mass: 0.6 } as const;
@@ -45,7 +58,7 @@ const POP = { type: "spring", stiffness: 520, damping: 36, mass: 0.6 } as const;
  * list, with check marks, icons and hints. Keyboard: arrows and Home/End move, Enter or Space
  * picks, Escape closes, letters jump. With `name` it posts like a native select.
  */
-export function Select({ options, value, defaultValue, onChange, name, required, placeholder = "Choose…", id, size = "md", icon, className = "", searchPlaceholder, ...aria }: SelectProps) {
+export function Select({ options, value, defaultValue, onChange, name, required, placeholder = "Choose…", id, size = "md", icon, className = "", searchPlaceholder, trigger: inline, title, listMinWidth = 180, footer, ...aria }: SelectProps) {
   const searchable = searchPlaceholder !== undefined;
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
@@ -58,6 +71,7 @@ export function Select({ options, value, defaultValue, onChange, name, required,
   const [rect, setRect] = useState<{ left: number; top: number; width: number; up: boolean } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
   const typed = useRef({ text: "", at: 0 });
   const reduce = useReducedMotion();
   const autoId = useId();
@@ -69,10 +83,13 @@ export function Select({ options, value, defaultValue, onChange, name, required,
   const place = useCallback(() => {
     const r = trigger.current?.getBoundingClientRect();
     if (!r) return;
-    const want = Math.min(320, options.length * 38 + 12) + (searchable ? 48 : 0);
+    const want = Math.min(footer ? 420 : 320, options.length * 38 + 12 + (searchable ? 48 : 0) + (footer ? 56 : 0));
     const up = window.innerHeight - r.bottom < want + 12 && r.top > want + 12;
-    setRect({ left: r.left, top: up ? r.top - 6 : r.bottom + 6, width: r.width, up });
-  }, [options.length, searchable]);
+    const width = Math.max(r.width, listMinWidth);
+    // Kept inside the window when the button sits near its right edge.
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+    setRect({ left, top: up ? r.top - 6 : r.bottom + 6, width, up });
+  }, [options.length, searchable, listMinWidth, footer]);
 
   const openList = () => {
     place();
@@ -108,7 +125,7 @@ export function Select({ options, value, defaultValue, onChange, name, required,
     if (!open) return;
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (!trigger.current?.contains(t) && !list.current?.contains(t) && !search.current?.contains(t)) close(false);
+      if (!trigger.current?.contains(t) && !pop.current?.contains(t)) close(false);
     };
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
@@ -170,15 +187,22 @@ export function Select({ options, value, defaultValue, onChange, name, required,
         aria-controls={listId}
         aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
         aria-label={aria["aria-label"]}
+        title={title}
         onClick={() => (open ? close() : openList())}
         onKeyDown={onKeyDown}
         data-open={open || undefined}
-        className={`field select-trigger flex items-center gap-2 !py-0 text-left ${height} ${className}`}
+        className={inline !== undefined ? className : `field select-trigger flex items-center gap-2 !py-0 text-left ${height} ${className}`}
       >
-        {icon && <span className="shrink-0 text-muted [&>svg]:size-[15px]">{icon}</span>}
-        {selected?.icon && <span className="shrink-0 [&>svg]:size-[15px]">{selected.icon}</span>}
-        <span className={`min-w-0 flex-1 truncate ${selected && selected.value !== "" ? "" : "text-muted"}`}>{selected?.label ?? placeholder}</span>
-        <ChevronsIcon width={14} height={14} className="shrink-0 text-muted" />
+        {inline !== undefined ? (
+          inline
+        ) : (
+          <>
+            {icon && <span className="shrink-0 text-muted [&>svg]:size-[15px]">{icon}</span>}
+            {selected?.icon && <span className="shrink-0 [&>svg]:size-[15px]">{selected.icon}</span>}
+            <span className={`min-w-0 flex-1 truncate ${selected && selected.value !== "" ? "" : "text-muted"}`}>{selected?.label ?? placeholder}</span>
+            <ChevronsIcon width={14} height={14} className="shrink-0 text-muted" />
+          </>
+        )}
       </button>
       {name !== undefined && (
         <input
@@ -197,12 +221,13 @@ export function Select({ options, value, defaultValue, onChange, name, required,
           <AnimatePresence>
             {open && rect && (
               <motion.div
+                ref={pop}
                 initial={reduce ? false : { opacity: 0, y: rect.up ? 4 : -4, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={reduce ? { opacity: 0 } : { opacity: 0, y: rect.up ? 4 : -4, scale: 0.98, transition: { duration: 0.12 } }}
                 transition={POP}
-                style={{ position: "fixed", left: rect.left, top: rect.top, minWidth: Math.max(rect.width, 180), transformOrigin: rect.up ? "bottom" : "top", translate: rect.up ? "0 -100%" : undefined }}
-                className="card z-[60] flex max-h-80 flex-col overflow-hidden !shadow-[var(--shadow-pop)]"
+                style={{ position: "fixed", left: rect.left, top: rect.top, minWidth: rect.width, ...(inline !== undefined ? { width: rect.width } : {}), transformOrigin: rect.up ? "bottom" : "top", translate: rect.up ? "0 -100%" : undefined }}
+                className={`card z-[60] flex ${footer ? "max-h-[26rem]" : "max-h-80"} flex-col overflow-hidden !shadow-[var(--shadow-pop)]`}
               >
                 {searchable && (
                   <label className="flex shrink-0 items-center gap-2 border-b border-line px-3">
@@ -224,7 +249,7 @@ export function Select({ options, value, defaultValue, onChange, name, required,
                       onKeyDown={onKeyDown}
                       autoComplete="off"
                       spellCheck={false}
-                      className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+                      className="select-search h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
                     />
                   </label>
                 )}
@@ -233,6 +258,7 @@ export function Select({ options, value, defaultValue, onChange, name, required,
                 {shown.map((o, i) => (
                   <li
                     key={o.value}
+                    data-divider={(o.dividerBefore && i > 0) || undefined}
                     id={`${listId}-${i}`}
                     data-index={i}
                     role="option"
@@ -240,7 +266,7 @@ export function Select({ options, value, defaultValue, onChange, name, required,
                     aria-disabled={o.disabled || undefined}
                     onPointerMove={() => !o.disabled && setActive(i)}
                     onClick={() => choose(i)}
-                    className={`flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors ${o.disabled ? "text-muted/70" : i === active ? "bg-[var(--nav-hover)]" : ""}`}
+                    className={`flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors data-[divider]:mt-[9px] data-[divider]:before:pointer-events-none data-[divider]:before:absolute data-[divider]:before:inset-x-1 data-[divider]:before:-top-[5px] data-[divider]:before:h-px data-[divider]:before:bg-line relative ${o.disabled ? "text-muted/70" : i === active ? "bg-[var(--nav-hover)]" : ""}`}
                   >
                     {o.icon && <span className="shrink-0 text-muted [&>svg]:size-[15px]">{o.icon}</span>}
                     <span className="min-w-0 flex-1">
@@ -251,6 +277,7 @@ export function Select({ options, value, defaultValue, onChange, name, required,
                   </li>
                 ))}
               </ul>
+              {footer && <div className="shrink-0 border-t border-line px-3 py-2.5 text-xs leading-relaxed text-muted">{footer}</div>}
               </motion.div>
             )}
           </AnimatePresence>,

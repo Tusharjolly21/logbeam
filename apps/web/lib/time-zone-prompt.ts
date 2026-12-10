@@ -17,7 +17,7 @@ const clock = (tz: string, at: Date) => new Intl.DateTimeFormat("en-US", { timeZ
 /**
  * The words of the "use my time zone" prompt, or null when the site already follows the viewer's zone (or shows
  * the same clock, like London and UTC in winter). The body spells out what the gap means in their own hours:
- * where "Today" begins for them, and what a visit at this very moment reads as.
+ * where "Today" begins for them. Times of visits are not part of it: those already show on the viewer's own clock.
  */
 export function timeZonePrompt(siteTz: string, viewerTz: string, now: Date): TimeZonePromptText | null {
   if (sameZone(siteTz, viewerTz)) return null;
@@ -30,9 +30,10 @@ export function timeZonePrompt(siteTz: string, viewerTz: string, now: Date): Tim
     viewerZone: viewerTz,
     title: `Show this site in ${mine}?`,
     viewerTitle: `This site's times are in ${site}`,
+    // Exact times already follow the viewer's own clock (lib/viewer-clock); only where days start is the site's.
     body:
-      `Days and times here follow ${site}, ${gap} your clock. So "Today" starts at ${clock(viewerTz, siteMidnight)} your time, ` +
-      `and a visit right now shows as ${clock(siteTz, now)} instead of ${clock(viewerTz, now)}.`,
+      `Days here follow ${site}, ${gap} your clock. So "Today" starts at ${clock(viewerTz, siteMidnight)} your time, ` +
+      `and charts split the day at ${siteTz === "UTC" ? "UTC" : zoneLongName(siteTz, now)} midnight.`,
     switchLabel: `Use ${mine}`,
     keepLabel: `Keep ${siteTz === "UTC" ? "UTC" : zoneLongName(siteTz, now)}`,
   };

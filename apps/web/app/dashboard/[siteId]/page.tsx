@@ -42,6 +42,7 @@ import { loadRevenueComparison } from "@/lib/revenue/load";
 import { chartRevenue as toChartRevenue, loadChartPurchases, type ChartRevenue } from "@/lib/revenue/chart";
 import { buckets, intervalChoices, intervalsFor, previousRange, resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
+import { viewerClock } from "@/lib/viewer-clock-server";
 import { localDayKey } from "@/lib/timezone";
 import { zoneSummary } from "@/lib/timezone-names";
 import { getNoteStore } from "@/lib/notes";
@@ -65,6 +66,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 export default async function SiteOverviewPage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
   const { site, role } = await getSiteForPage(siteId);
+  const clock = await viewerClock(site.timezone);
   const query = firstValues(await searchParams);
   const range = resolveRange(query, new Date(), site.timezone);
   const panels = selectTabs(query);
@@ -328,7 +330,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
               siteId={site.id}
               params={query}
               trackingSince={countingSince}
-              timeZone={site.timezone}
+              timeZone={clock.zone}
             />
           )}
           <OverviewChart
@@ -355,7 +357,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             share={<ShareCardButton {...shareBase} card="overview" dimension={null} title="Visitors" />}
             intervals={intervalChoices(range).map((key) => ({ key, href: hrefWith(basePath, query, { interval: key === intervalsFor(range.start, range.end)[0] ? null : key }) }))}
           />
-          {explanation && <ChangeInsight explanation={explanation} previous={previous} basePath={basePath} params={query} trackingSince={countingSince} />}
+          {explanation && <ChangeInsight explanation={explanation} previous={previous} basePath={basePath} params={query} trackingSince={countingSince} clockZone={clock.zone} />}
           <CardColumns cards={overviewCards()} />
           <ActiveTimesCard data={activeTimes} />
         </div>
@@ -372,6 +374,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
           propertiesHref={hrefWith(basePath, query, { event_detail: null, event: eventName, prop: null })}
           visitorHref={(id) => hrefWith(`${basePath}/visitors/${encodeURIComponent(id)}`, { range: query.range, from: query.from, to: query.to }, { back: "overview" })}
           timeZone={site.timezone}
+          clockZone={clock.zone}
           siteDomain={site.domain}
         />
       )}

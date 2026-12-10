@@ -6,12 +6,30 @@ import { brandIcon } from "@/lib/icons/brands";
 import { CalendarIcon, ExternalIcon } from "../icons";
 import { LaunchClock } from "./launch-clock";
 import { PlatformMark } from "./platform-mark";
+import { ZoneTag } from "../viewer-clock";
 
 /**
  * The top of a launch room or recap: the platform's logo on a glow in its brand colour, the launch's name and
- * window, the live clock, and the recap sentence. A beam sweeps across once when it appears.
+ * window, the live clock, and the recap sentence. A beam sweeps across once when it appears. `switchable`: the
+ * window's zone is the viewer's clock and can be changed from it (in the dashboard; a public recap names its zone).
  */
-export function LaunchHero({ launch, timeZone, sentence, now, eyebrow, actions }: { launch: Launch; timeZone: string; sentence: string; now: Date; eyebrow?: ReactNode; actions?: ReactNode }) {
+export function LaunchHero({
+  launch,
+  timeZone,
+  sentence,
+  now,
+  eyebrow,
+  actions,
+  switchable = false,
+}: {
+  launch: Launch;
+  timeZone: string;
+  sentence: string;
+  now: Date;
+  eyebrow?: ReactNode;
+  actions?: ReactNode;
+  switchable?: boolean;
+}) {
   const brand = PLATFORM_INFO[launch.platform].brand;
   const glow = (brand && brandIcon(brand).color) || "var(--accent)";
   return (
@@ -28,7 +46,8 @@ export function LaunchHero({ launch, timeZone, sentence, now, eyebrow, actions }
               <span>{launch.platform === "other" ? "Launch" : `On ${platformName(launch)}`}</span>
               <span className="inline-flex items-center gap-1.5">
                 <CalendarIcon width={13} height={13} />
-                {windowLabel(launch, timeZone)}
+                {windowLabel(launch, timeZone, !switchable)}
+                {switchable && <ZoneTag at={launch.endsAt} dot={false} className="ml-0.5" />}
               </span>
               {launch.postUrl && (
                 <a href={launch.postUrl} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 font-medium text-accent hover:underline">

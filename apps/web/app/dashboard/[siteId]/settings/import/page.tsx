@@ -4,10 +4,11 @@ import { InboxIcon } from "@/components/icons";
 import { LogoStack } from "@/components/settings/logo-stack";
 import { RowBody, RowTile, SettingsGroup, SettingsIntro, SettingsRow, StatusPill, type StatusTone } from "@/components/settings/settings-ui";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { formatDateTime } from "@/lib/format";
+import { formatZonedDateTime } from "@/lib/format";
 import { imports } from "@/lib/imports";
 import { canUndo, importedUnits, importSummary, isActive, SOURCE_LABEL, statusOf, type Tone } from "@/lib/imports/view";
 import { getSiteForPage } from "@/lib/sites";
+import { viewerClock } from "@/lib/viewer-clock-server";
 import { AutoRefresh } from "./auto-refresh";
 import { ImportForm } from "./import-form";
 import { UndoImportForm } from "./undo-form";
@@ -29,6 +30,7 @@ const PILL: Record<Tone, StatusTone> = { neutral: "off", accent: "busy", good: "
 export default async function ImportPage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
+  const clock = await viewerClock(site.timezone);
   const workspace = await getCurrentWorkspace();
   const canEdit = workspace.role !== "viewer";
   const service = imports();
@@ -78,7 +80,7 @@ export default async function ImportPage({ params }: { params: Promise<{ siteId:
                     <StatusPill tone={PILL[status.tone]}>{status.label}</StatusPill>
                   </span>
                 }
-                hint={<span className="block truncate">{`${job.fileName || "No file yet"} · ${formatDateTime(job.createdAt.toISOString(), site.timezone)}`}</span>}
+                hint={<span className="block truncate">{`${job.fileName || "No file yet"} · ${formatZonedDateTime(job.createdAt.toISOString(), clock.zone)}`}</span>}
                 control={canEdit && canUndo(job, now) ? <UndoImportForm siteId={site.id} importId={job.id} events={importedUnits(job)} /> : undefined}
               >
                 <RowBody>

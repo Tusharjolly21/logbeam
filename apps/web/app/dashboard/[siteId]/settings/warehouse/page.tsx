@@ -3,8 +3,9 @@ import { CodeIcon, ServerIcon } from "@/components/icons";
 import { LogoStack } from "@/components/settings/logo-stack";
 import { RowTile, SettingsGroup, SettingsIntro, SettingsRow } from "@/components/settings/settings-ui";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { formatDateTime } from "@/lib/format";
+import { formatZonedDateTime } from "@/lib/format";
 import { getSiteForPage } from "@/lib/sites";
+import { viewerClock } from "@/lib/viewer-clock-server";
 import { siteWarehouse } from "@/lib/warehouse";
 import { toExportView } from "@/lib/warehouse/view";
 import { ExportRows, type ExportPanelView } from "./export-form";
@@ -25,6 +26,7 @@ const dayLabel = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateStrin
 export default async function WarehousePage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
+  const clock = await viewerClock(site.timezone);
   const workspace = await getCurrentWorkspace();
   const canEdit = workspace.role !== "viewer";
   const service = siteWarehouse();
@@ -32,7 +34,7 @@ export default async function WarehousePage({ params }: { params: Promise<{ site
   const view: ExportPanelView | null = row
     ? (() => {
         const v = toExportView(row);
-        return { ...v, lastDayLabel: v.lastExportedDay ? dayLabel(v.lastExportedDay) : null, lastRunLabel: v.lastRunAt ? formatDateTime(v.lastRunAt, site.timezone ?? "UTC") : null };
+        return { ...v, lastDayLabel: v.lastExportedDay ? dayLabel(v.lastExportedDay) : null, lastRunLabel: v.lastRunAt ? formatZonedDateTime(v.lastRunAt, clock.zone) : null };
       })()
     : null;
 

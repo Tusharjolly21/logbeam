@@ -186,7 +186,7 @@ describe("text", () => {
   it("says a stopped site plainly, with how much it usually gets", () => {
     const t = problemText({ kind: "stopped", lastEventAt: new Date("2026-12-09T09:42:00Z"), usualPerHour: 23.4 }, site);
     expect(t.title).toBe("nexus-ui.com stopped sending visits");
-    expect(t.body).toBe("No visit has been counted since Dec 9, 3:12 PM. At this time of day it usually gets about 25 visits an hour.");
+    expect(t.body).toBe("No visit has been counted since Dec 9, 3:12 PM UTC+5:30. At this time of day it usually gets about 25 visits an hour.");
     expect(t.action).toEqual({ label: "Check the install", href: "/dashboard/s1/install" });
     expect(problemText({ kind: "stopped", lastEventAt: NOW, usualPerHour: 0.4 }, site).body).toContain("a few visits a day");
     expect(problemText({ kind: "stopped", lastEventAt: NOW, usualPerHour: 1 }, site).body).toContain("about 1 visit an hour");

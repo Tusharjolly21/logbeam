@@ -8,8 +8,9 @@ import { ClockIcon } from "./icons";
 import { SourceMark } from "./source-mark";
 import { TechMarks } from "./tech-marks";
 import { VisitorAvatar } from "./visitor-avatar";
+import { ZoneTag } from "./viewer-clock";
 
-/** Sessions of the period, newest first. A row opens that session's timeline in the drawer. */
+/** Sessions of the period, newest first. A row opens that session's timeline in the drawer. `timeZone` is the viewer's clock. */
 export function SessionsTable({ rows, href, timeZone = "UTC", people = {} }: { rows: SessionRow[]; href: (row: SessionRow) => string; timeZone?: string; people?: Record<string, KnownPerson> }) {
   if (rows.length === 0)
     return (
@@ -22,7 +23,10 @@ export function SessionsTable({ rows, href, timeZone = "UTC", people = {} }: { r
       <table className="dtable min-w-[760px]">
         <thead>
           <tr>
-            <th className="text-left">Started</th>
+            <th className="text-left">
+              Started
+              <ZoneTag />
+            </th>
             <th className="text-left">Visitor</th>
             <th className="text-left">Came from · landed on</th>
             <th className="text-left">Using</th>

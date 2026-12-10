@@ -19,6 +19,7 @@ import { decodeRow, encodeRow, ROW_PARAM } from "@/lib/revenue/drilldown";
 import { loadRevenue, type RevenueReport } from "@/lib/revenue/load";
 import { isAttributionBy, type AttributionBy } from "@/lib/revenue/types";
 import { getSiteForPage } from "@/lib/sites";
+import { viewerClock } from "@/lib/viewer-clock-server";
 import { SetupSteps } from "@/components/install/setup-steps";
 import { revenueSetup } from "@/lib/install/setup-props";
 import { getStatsSource } from "@/lib/stats";
@@ -37,6 +38,7 @@ const BY_LABEL: Record<AttributionBy, string> = { source: "Source", landing: "La
 export default async function RevenuePage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
   const { site, role } = await getSiteForPage(siteId);
+  const clock = await viewerClock(site.timezone);
   const revenue = revenueSetup(site);
   const query = firstValues(await searchParams);
   const range = resolveRange(query, new Date(), site.timezone);
@@ -124,7 +126,7 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
           >
             {tab === "journeys" ? (
               <>
-                <PurchasingJourneysTable rows={report.journeys.slice(0, limit)} basePath={basePath} query={query} />
+                <PurchasingJourneysTable rows={report.journeys.slice(0, limit)} basePath={basePath} query={query} timeZone={clock.zone} />
                 {more && (
                   <div className="mt-4 text-center">
                     <Link href={hrefWith(here, query, { limit: String(limit + PAGE_SIZE) })} scroll={false} className="btn btn-sm">

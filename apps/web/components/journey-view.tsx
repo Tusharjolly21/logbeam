@@ -9,6 +9,7 @@ import { IconTile } from "./icon-tile";
 import { PageOpenLink } from "./page-open-link";
 import { CalendarIcon, ClockIcon, CodeIcon, CoinIcon, CursorIcon, EnterIcon, GlobeIcon, MonitorIcon, PinIcon, TargetIcon } from "./icons";
 import { WorldMap } from "./world-map";
+import { ZoneTag } from "./viewer-clock";
 import { SourceMark } from "./source-mark";
 import { TechMarks } from "./tech-marks";
 
@@ -91,6 +92,7 @@ function Facts({ journey, timeZone, siteDomain }: { journey: Journey; timeZone: 
       )}
       <Fact icon={<CalendarIcon />} label="First seen">
         {formatDateTime(journey.firstSeen, timeZone)}
+        <ZoneTag at={journey.firstSeen} className="text-sm font-normal" />
       </Fact>
       {bought && (
         <Fact icon={<ClockIcon />} label="Time to purchase">
@@ -236,7 +238,9 @@ export function Visit({ visit, longest, timeZone, siteDomain }: { visit: Journey
             <GlobeIcon />
           </IconTile>
           <div>
-            <h3 className="font-display text-[0.9375rem] font-semibold tracking-tight">Visit on {formatDateTime(visit.start, timeZone)}</h3>
+            <h3 className="font-display text-[0.9375rem] font-semibold tracking-tight">Visit on {formatDateTime(visit.start, timeZone)}
+              <ZoneTag at={visit.start} className="font-sans text-xs font-normal" />
+            </h3>
             <p className="text-xs text-muted">Came from {visit.referrer || "direct"}</p>
           </div>
         </div>
@@ -263,8 +267,10 @@ function Gap({ seconds }: { seconds: number }) {
   );
 }
 
-/** The whole journey: a summary that stays in view on the left, visits in time order on the right. */
-/** `timeZone` is the site's IANA zone; every time on the page is shown in it. */
+/**
+ * The whole journey: a summary that stays in view on the left, visits in time order on the right. `timeZone` is
+ * the viewer's clock (lib/viewer-clock); every time is shown in it, and each visit names it beside its start.
+ */
 export function JourneyView({ journey, lookbackDays, timeZone = "UTC", siteDomain }: { journey: Journey; lookbackDays: number; timeZone?: string; /** Adds an icon after each page that opens it on the site. */ siteDomain?: string }) {
   const longest = longestStay(journey);
   return (
@@ -273,7 +279,7 @@ export function JourneyView({ journey, lookbackDays, timeZone = "UTC", siteDomai
         <Totals journey={journey} />
         <Facts journey={journey} timeZone={timeZone} siteDomain={siteDomain} />
         <p className="px-1 text-xs leading-relaxed text-muted">
-          Everything they did in the {lookbackDays} days {journey.purchase ? "up to this purchase" : "up to now"}. The bar under a page shows how long they stayed before their next step. Times are in {timeZone}.
+          Everything they did in the {lookbackDays} days {journey.purchase ? "up to this purchase" : "up to now"}. The bar under a page shows how long they stayed before their next step.
         </p>
       </aside>
       <div className="space-y-3">

@@ -8,6 +8,7 @@ import { PersonIcon } from "./icons";
 import { SourceMark } from "./source-mark";
 import { TechMarks } from "./tech-marks";
 import { VisitorAvatar } from "./visitor-avatar";
+import { ZoneTag } from "./viewer-clock";
 
 /** Visitors of the period, most recently active first. Each row opens that visitor's journey. */
 export function VisitorsTable({
@@ -47,7 +48,10 @@ export function VisitorsTable({
             <th className="text-left">Using</th>
             <th className="w-16 text-right">Views</th>
             <th className="w-16 text-right">Events</th>
-            <th className="text-right">Last seen</th>
+            <th className="text-right">
+              Last seen
+              <ZoneTag />
+            </th>
           </tr>
         </thead>
         <tbody>

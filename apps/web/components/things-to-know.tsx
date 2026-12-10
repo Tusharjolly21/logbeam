@@ -96,6 +96,7 @@ export function ThingsToKnow({
   params: SearchParams;
   /** The site's first counted visit. */
   trackingSince: Date;
+  /** The viewer's clock (lib/viewer-clock), for when counting started. */
   timeZone: string;
 }) {
   const { items, comparable, visitors } = highlights;

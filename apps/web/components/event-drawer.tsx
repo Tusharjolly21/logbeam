@@ -16,6 +16,7 @@ import { PageOpenLink } from "./page-open-link";
 import { VisitorAvatar } from "./visitor-avatar";
 import { BoltIcon, ChartIcon, ClockIcon, DownloadIcon, ExternalIcon, FileIcon, GlobeIcon, LinkIcon, MonitorIcon } from "./icons";
 import { SectionTitle } from "./section-title";
+import { ZoneTag } from "./viewer-clock";
 
 const toBars = (rows: EventRow[]) => rows.map((r) => ({ key: r.key, visitors: r.visitors, count: r.events }));
 
@@ -54,6 +55,7 @@ export function EventDrawer({
   propertiesHref,
   visitorHref,
   timeZone,
+  clockZone = timeZone,
   siteDomain,
 }: {
   name: string;
@@ -64,6 +66,8 @@ export function EventDrawer({
   propertiesHref: string;
   visitorHref: (visitorId: string) => string;
   timeZone: string;
+  /** The viewer's clock, for the times of recent events (lib/viewer-clock). Charts keep the site's `timeZone`. */
+  clockZone?: string;
   /** The site's domain: pages get a small icon that opens them there. */
   siteDomain?: string;
 }) {
@@ -108,6 +112,10 @@ export function EventDrawer({
         <BarList rows={toBars(detail.countries)} keyLabel="Country" emptyLabel="(unknown)" countLabel="Events" tone="teal" label={(k) => dimensionLabel("country", k)} />
       </Section>
       <Section title="Recent" icon={<ClockIcon />}>
+        <p className="mt-1 text-xs text-muted">
+          Newest first, times in
+          <ZoneTag dot={false} className="ml-1" />
+        </p>
         {detail.recent.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted">None in this period</p>
         ) : (
@@ -122,7 +130,7 @@ export function EventDrawer({
                       <Link href={visitorHref(e.visitorId)} className="font-medium hover:underline">
                         {label}
                       </Link>
-                      <span className="text-xs text-muted">{formatDateTime(e.ts, timeZone)}</span>
+                      <span className="text-xs text-muted">{formatDateTime(e.ts, clockZone)}</span>
                     </div>
                     <p className="group flex min-w-0 items-center gap-1 text-xs text-muted">
                       <span className="truncate">on {e.path || "(unknown page)"}</span>

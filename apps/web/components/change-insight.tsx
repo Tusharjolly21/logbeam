@@ -40,6 +40,7 @@ export function ChangeInsight({
   basePath,
   params,
   trackingSince,
+  clockZone,
 }: {
   explanation: Explanation;
   previous: DateRange;
@@ -47,6 +48,8 @@ export function ChangeInsight({
   params: SearchParams;
   /** When the site's first visit was counted: an empty earlier period that ended before then is "not counted yet", not a rise from nothing. */
   trackingSince?: Date;
+  /** The viewer's clock, for when counting started (lib/viewer-clock). */
+  clockZone?: string;
 }) {
   if (e.current === 0 && e.previous === 0) return null;
   if (trackingSince && beforeTracking(previous, e.previous, trackingSince)) {
@@ -54,7 +57,7 @@ export function ChangeInsight({
       <ChangeInsightView
         direction="flat"
         headline="Nothing to compare with yet."
-        reason={`LogBeam counted this site's first visit on ${trackingSinceLabel(trackingSince, previous.timeZone)}, after the period this one is compared with. From the next period on, this card explains what changed and why.`}
+        reason={`LogBeam counted this site's first visit on ${trackingSinceLabel(trackingSince, clockZone ?? previous.timeZone)}, after the period this one is compared with. From the next period on, this card explains what changed and why.`}
         comparedWith={comparedWith(previous)}
         drivers={[]}
       />

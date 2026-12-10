@@ -1,14 +1,17 @@
 import { PLATFORM_INFO } from "./platforms";
+import { zoneOffsetLabel } from "../timezone-names";
 import type { Launch } from "./types";
 
-/** "Dec 8, 8:00 AM – Dec 9, 8:00 AM UTC": the launch window in the site's time zone, the day left out of the end when it is the same. */
-export function windowLabel(launch: Pick<Launch, "startsAt" | "endsAt">, timeZone: string): string {
+/**
+ * "Dec 8, 8:00 AM – Dec 9, 8:00 AM UTC+5:30": the launch window in `timeZone`, the day left out of the end when it is
+ * the same. `withZone` false leaves the zone off, for pages that show it beside the text (ZoneTag).
+ */
+export function windowLabel(launch: Pick<Launch, "startsAt" | "endsAt">, timeZone: string, withZone = true): string {
   const day = new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric" });
   const time = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" });
-  const zone = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" }).formatToParts(launch.endsAt).find((p) => p.type === "timeZoneName")?.value ?? timeZone;
   const sameDay = day.format(launch.startsAt) === day.format(launch.endsAt);
   const clean = (s: string) => s.replace(/[  ]/g, " ");
-  return clean(`${day.format(launch.startsAt)}, ${time.format(launch.startsAt)} – ${sameDay ? "" : `${day.format(launch.endsAt)}, `}${time.format(launch.endsAt)} ${zone}`);
+  return clean(`${day.format(launch.startsAt)}, ${time.format(launch.startsAt)} – ${sameDay ? "" : `${day.format(launch.endsAt)}, `}${time.format(launch.endsAt)}${withZone ? ` ${zoneOffsetLabel(timeZone, launch.endsAt)}` : ""}`);
 }
 
 /** Text of a "Share on X" post: the recap sentence, tagged with the platform when it has a well-known one. */
