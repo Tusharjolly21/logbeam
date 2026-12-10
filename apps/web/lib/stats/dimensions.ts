@@ -8,6 +8,8 @@
  *   most traffic under "direct / none".
  * - "exit": every visitor-day is grouped by the value on its last page view.
  *
+ * `channel` groups each visit's referrer and UTM tags into a plain bucket (channels.ts).
+ *
  * `ai_source` is `source` narrowed to AI assistants (see ai-sources.ts): rows are the
  * referrer hosts that match, and everything else is left out.
  *
@@ -15,7 +17,7 @@
  * both use `Record<Dimension, ...>` so adding a dimension here fails type checking until
  * every adapter supports it.
  */
-export const DIMENSIONS = ["page", "entry_page", "exit_page", "hostname", "source", "ai_source", "utm_source", "utm_medium", "utm_campaign", "device", "browser", "os", "country"] as const;
+export const DIMENSIONS = ["page", "entry_page", "exit_page", "hostname", "source", "channel", "ai_source", "utm_source", "utm_medium", "utm_campaign", "device", "browser", "os", "country"] as const;
 
 export type Dimension = (typeof DIMENSIONS)[number];
 export type Attribution = "event" | "entry" | "exit";
@@ -26,6 +28,7 @@ export const ATTRIBUTION: Record<Dimension, Attribution> = {
   exit_page: "exit",
   hostname: "event",
   source: "entry",
+  channel: "entry",
   ai_source: "entry",
   utm_source: "entry",
   utm_medium: "entry",

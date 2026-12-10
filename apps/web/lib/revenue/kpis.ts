@@ -8,6 +8,9 @@ export interface RevenueKpis {
   netChange: number | null;
   perVisitorCents: number;
   perVisitorChange: number | null;
+  /** The previous period's figures in the same currency, or null when it was in another one. */
+  previousNetCents: number | null;
+  previousPerVisitorCents: number | null;
 }
 
 /**
@@ -28,5 +31,7 @@ export function revenueKpis(current: RevenueSummary, previous: RevenueSummary, v
     netChange: comparable && previous.netCents > 0 ? percentChange(current.netCents, previous.netCents) : null,
     perVisitorCents: now,
     perVisitorChange: comparable && before > 0 ? percentChange(now, before) : null,
+    previousNetCents: comparable ? previous.netCents : null,
+    previousPerVisitorCents: comparable ? before : null,
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PRESETS } from "../range";
-import { presetForKey, RANGE_KEYS, type KeyPress } from "./range-keys";
+import { COMPARE_KEY, presetForKey, RANGE_KEYS, shortcutLetter, type KeyPress } from "./range-keys";
 
 const press = (key: string, over: Partial<KeyPress> = {}): KeyPress => ({ key, metaKey: false, ctrlKey: false, altKey: false, defaultPrevented: false, isComposing: false, ...over });
 
@@ -27,5 +27,12 @@ describe("range keys", () => {
     expect(presetForKey(press("w", { altKey: true }), null)).toBeNull();
     expect(presetForKey(press("w", { defaultPrevented: true }), null)).toBeNull();
     expect(presetForKey(press("w", { isComposing: true }), null)).toBeNull();
+  });
+
+  it("keeps the compare key apart from the range keys", () => {
+    expect(Object.values(RANGE_KEYS)).not.toContain(COMPARE_KEY);
+    expect(shortcutLetter(press("X"), null)).toBe("x");
+    expect(shortcutLetter(press("Enter"), null)).toBeNull();
+    expect(shortcutLetter(press("x", { metaKey: true }), null)).toBeNull();
   });
 });

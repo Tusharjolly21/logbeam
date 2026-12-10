@@ -23,6 +23,8 @@ interface KpiProps {
   /** May be a count-up. */
   value: ReactNode;
   change: number | null;
+  /** The previous period's figure, shown after the change while comparing ("vs 1,204"). */
+  before?: string | null;
   hint?: string;
   lowerIsBetter?: boolean;
   /** Makes the figure a toggle (the chart metric). `active` then marks it. */
@@ -37,7 +39,7 @@ interface KpiProps {
  * against the previous period. Figures that can be selected mark the chosen one with a thin
  * accent rule, which slides between them.
  */
-export function Kpi({ label, icon, value, change, hint, lowerIsBetter = false, onSelect, active = false, variant: asked }: KpiProps) {
+export function Kpi({ label, icon, value, change, before = null, hint, lowerIsBetter = false, onSelect, active = false, variant: asked }: KpiProps) {
   const reduce = useReducedMotion();
   const inStrip = useContext(InStrip);
   const variant = asked ?? (inStrip ? "cell" : "card");
@@ -48,7 +50,14 @@ export function Kpi({ label, icon, value, change, hint, lowerIsBetter = false, o
         <span className="truncate">{label}</span>
       </span>
       <span className="tabular mt-2.5 truncate text-[1.5rem] font-medium leading-none tracking-[-0.02em] text-ink">{value}</span>
-      <span className="mt-1.5 h-4">{change !== null && <Delta change={change} lowerIsBetter={lowerIsBetter} />}</span>
+      <span className="mt-1.5 flex h-4 min-w-0 items-center gap-1.5">
+        {change !== null && <Delta change={change} lowerIsBetter={lowerIsBetter} />}
+        {before !== null && (
+          <span className="tabular truncate text-xs text-muted" title="The same figure in the previous period">
+            vs {before}
+          </span>
+        )}
+      </span>
       {active && <motion.span layoutId="kpi-active" aria-hidden className="absolute inset-x-4 bottom-0 h-[2px] rounded-full bg-accent" transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 40 }} />}
     </>
   );

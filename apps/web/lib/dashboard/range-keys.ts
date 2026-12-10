@@ -35,8 +35,17 @@ export function isTyping(target: TargetLike): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(target?.isContentEditable);
 }
 
-/** The preset a key press asks for, or null. Shift is allowed (caps), other modifiers are left to the browser. */
-export function presetForKey(e: KeyPress, target: TargetLike): ShortcutPreset | null {
+/** Turns "compare with the previous period" on and off on the Overview. */
+export const COMPARE_KEY = "X";
+
+/** The letter of a plain key press (lower case), or null while typing or with Ctrl, Cmd or Alt held. Shift is allowed (caps). */
+export function shortcutLetter(e: KeyPress, target: TargetLike): string | null {
   if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || isTyping(target)) return null;
-  return BY_KEY.get(e.key.toLowerCase()) ?? null;
+  return e.key.length === 1 ? e.key.toLowerCase() : null;
+}
+
+/** The preset a key press asks for, or null. */
+export function presetForKey(e: KeyPress, target: TargetLike): ShortcutPreset | null {
+  const letter = shortcutLetter(e, target);
+  return letter === null ? null : (BY_KEY.get(letter) ?? null);
 }

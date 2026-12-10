@@ -33,6 +33,7 @@ export const PANELS: readonly Panel[] = [
     title: "Sources",
     tabs: [
       { dimension: "source", label: "Referrers", keyLabel: "Source", emptyLabel: "Direct / none" },
+      { dimension: "channel", label: "Channels", keyLabel: "Channel", emptyLabel: "Direct" },
       { dimension: "ai_source", label: "AI referrals", keyLabel: "AI assistant", emptyLabel: "(none)" },
       { dimension: "utm_source", label: "UTM source", keyLabel: "Source", emptyLabel: "(no UTM source)" },
       { dimension: "utm_medium", label: "Medium", keyLabel: "Medium", emptyLabel: "(no UTM medium)" },

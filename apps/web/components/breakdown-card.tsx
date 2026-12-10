@@ -3,6 +3,7 @@ import { countryName, dimensionLabel } from "@/lib/dashboard/labels";
 import type { Panel, PanelTab } from "@/lib/dashboard/panels";
 import type { Row } from "@/lib/stats";
 import { filterFor, filterPatch } from "@/lib/stats/filters";
+import { rowChanges } from "@/lib/stats/compare";
 import { dimensionUrl } from "@/lib/dashboard/page-url";
 import type { Tone } from "@/lib/dashboard/marks";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
@@ -40,6 +41,7 @@ export function BreakdownCard({
   filterable = false,
   viewAll = false,
   siteDomain,
+  previousRows,
 }: {
   panel: Panel;
   tab: PanelTab;
@@ -57,6 +59,8 @@ export function BreakdownCard({
   viewAll?: boolean;
   /** The site's domain: page rows get a small icon that opens the live page there. */
   siteDomain?: string;
+  /** While comparing with the previous period: its rows, so each row shows whether it went up, down or is new. */
+  previousRows?: Row[];
 }) {
   const more = viewAll && allRows.length > CARD_LIMIT;
   const rows = viewAll ? allRows.slice(0, CARD_LIMIT) : allRows;
@@ -69,6 +73,7 @@ export function BreakdownCard({
     active: t === tab,
   }));
   const icons = remoteIconsEnabled();
+  const changes = previousRows ? rowChanges(rows, previousRows) : null;
   const filterHref = (key: string) => hrefWith(basePath, params, filterPatch(filterFor(tab.dimension, key)));
   return (
     <Card title={panel.title} tabs={tabs} icon={PANEL_ICON[panel.id]} tone={PANEL_TONE[panel.id]}>
@@ -97,6 +102,7 @@ export function BreakdownCard({
         href={filterable ? filterHref : undefined}
         external={siteDomain ? (key) => dimensionUrl(tab.dimension, key, siteDomain) : undefined}
         mark={(key) => dimensionMark(tab.dimension, key, { remote: icons })}
+        change={changes ? (key) => changes.get(key) : undefined}
       />
       {more && (
         <div className="mt-3 flex justify-end">
