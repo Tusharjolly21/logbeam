@@ -2,9 +2,10 @@ import Link from "next/link";
 import { formatCount, formatMoney, formatRate } from "@/lib/format";
 import type { PageGoalRow, PageReport } from "@/lib/pages/report";
 import type { RevenueEmptyState } from "@/lib/revenue/readiness";
+import type { LandingMoney } from "@/lib/revenue/landing";
 import { barPercent } from "@/lib/ui/bar";
 import { BarTrack } from "../bar-track";
-import { BagIcon, CoinIcon, PeopleIcon, PlusIcon, TargetIcon } from "../icons";
+import { BagIcon, CoinIcon, EnterIcon, PeopleIcon, PlusIcon, TargetIcon } from "../icons";
 import { Kpi, KpiStrip } from "../kpi";
 
 /**
@@ -20,7 +21,7 @@ export function PageOutcomes({
   goalsHref,
   revenueHref,
 }: {
-  report: Pick<PageReport, "goals" | "purchases">;
+  report: Pick<PageReport, "goals" | "purchases" | "landing">;
   /** Visits that saw the page: the base of every goal's share. */
   visits: number;
   /** Why there are no purchases to count: read only when the site sold nothing in the period. */
@@ -40,7 +41,9 @@ export function PageOutcomes({
           <Kpi label="Buyers" icon={<PeopleIcon />} value={formatCount(p.buyers)} change={null} hint="Different customers among those purchases, free orders aside." />
           <Kpi label="Revenue" icon={<CoinIcon />} value={formatMoney(p.revenueCents, p.currency)} change={null} hint={`Those purchases added up in ${p.currency}, before refunds.`} />
         </KpiStrip>
-      ) : (
+      ) : null}
+      {p && report.landing && <LandingLine money={report.landing} currency={p.currency} />}
+      {p ? null : (
         <p className="inset flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-sm text-muted [&>svg]:size-[15px] [&>svg]:shrink-0">
           <BagIcon />
           {revenueEmpty?.kind === "setup" ? (
@@ -74,6 +77,31 @@ export function PageOutcomes({
         <GoalTable rows={report.goals} visits={visits} goalHref={goalHref} />
       )}
     </div>
+  );
+}
+
+/** What the page earned as the first page people saw, in one plain sentence. */
+function LandingLine({ money, currency }: { money: LandingMoney; currency: string }) {
+  return (
+    <p className="inset flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-sm text-muted [&>svg]:mt-0.5 [&>svg]:size-[15px] [&>svg]:shrink-0">
+      <EnterIcon />
+      <span>
+        As a landing page:{" "}
+        {money.customers === 0 ? (
+          <>no buyer started on this page.</>
+        ) : (
+          <>
+            <span className="font-medium text-ink">{formatMoney(money.revenueCents, currency)}</span> net from {formatCount(money.customers)} {money.customers === 1 ? "buyer" : "buyers"} whose first visit started here.
+          </>
+        )}
+        {money.landed > 0 && (
+          <>
+            {" "}
+            <span className="font-medium text-ink">{formatRate(money.rate)}</span> of the {formatCount(money.landed)} visitors who landed here bought.
+          </>
+        )}
+              </span>
+    </p>
   );
 }
 

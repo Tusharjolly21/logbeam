@@ -11,10 +11,12 @@ import type { ReactNode } from "react";
 import { BarList } from "./bar-list";
 import { Card } from "./card";
 import { dimensionMark } from "./dimension-mark";
-import { ArrowRightIcon, EyeIcon, FileIcon, GlobeIcon, LinkIcon, MonitorIcon } from "./icons";
+import { ArrowRightIcon, CoinIcon, EyeIcon, FileIcon, GlobeIcon, LinkIcon, MonitorIcon } from "./icons";
 import { CARD_LIMIT, DETAILS_PARAM } from "@/lib/dashboard/details";
 import Link from "next/link";
 import { WorldMap } from "./world-map";
+import type { LandingMoney } from "@/lib/revenue/landing";
+import { formatMoney } from "@/lib/format";
 
 export const PANEL_TONE: Record<Panel["id"], Tone> = {
   pages: "blue",
@@ -44,6 +46,7 @@ export function BreakdownCard({
   previousRows,
   share,
   pageReportHref,
+  landingMoney,
 }: {
   panel: Panel;
   tab: PanelTab;
@@ -67,6 +70,11 @@ export function BreakdownCard({
   share?: ReactNode;
   /** Page rows (Top, Entry and Exit pages) open that page's own report here instead of filtering by it. */
   pageReportHref?: (path: string) => string;
+  /**
+   * Revenue per landing page, when the site sold something in the period: the Entry pages tab then shows each
+   * page's revenue and the share of its landing visitors who bought, in place of the view count.
+   */
+  landingMoney?: { currency: string; byPage: ReadonlyMap<string, LandingMoney> };
 }) {
   // Judged on the rows as fetched (CARD_LIMIT + 1), so hiding the "" row never hides View all.
   const more = viewAll && allRows.length > CARD_LIMIT;
@@ -84,6 +92,7 @@ export function BreakdownCard({
   const changes = previousRows ? rowChanges(rows, previousRows) : null;
   const filterHref = (key: string) => hrefWith(basePath, params, filterPatch(filterFor(tab.dimension, key)));
   const rowHref = rowLink(tab.dimension, filterable ? filterHref : undefined, pageReportHref);
+  const money = tab.dimension === "entry_page" ? landingMoney : undefined;
   return (
     <Card title={panel.title} tabs={tabs} icon={PANEL_ICON[panel.id]} tone={PANEL_TONE[panel.id]} action={share}>
       {tab.dimension === "country" && rows.length > 0 && (
@@ -101,13 +110,17 @@ export function BreakdownCard({
           key: r.key,
           visitors: r.visitors,
           count: r.pageviews,
+          rate: money ? (money.byPage.get(r.key)?.rate ?? null) : undefined,
         }))}
         keyLabel={tab.keyLabel}
         emptyLabel={tab.emptyLabel}
         label={(key) => dimensionLabel(tab.dimension, key)}
         shareOf={totalVisitors}
         tone={PANEL_TONE[panel.id]}
-        countIcon={<EyeIcon />}
+        countIcon={money ? <CoinIcon /> : <EyeIcon />}
+        countLabel={money ? "Revenue" : undefined}
+        countText={money ? (r) => <MoneyText cents={money.byPage.get(r.key)?.revenueCents ?? 0} currency={money.currency} /> : undefined}
+        rateLabel={money ? "Bought" : undefined}
         href={rowHref}
         opensPage={opensPageReport(tab.dimension, pageReportHref)}
         external={siteDomain ? (key) => dimensionUrl(tab.dimension, key, siteDomain) : undefined}
@@ -133,6 +146,11 @@ export function BreakdownCard({
 export function rowLink(dimension: Dimension, filterHref: ((key: string) => string) | undefined, pageReportHref: ((path: string) => string) | undefined): ((key: string) => string) | undefined {
   if (!pageReportHref || !isPageDimension(dimension)) return filterHref;
   return (key) => (key.startsWith("/") ? pageReportHref(key) : (filterHref?.(key) ?? pageReportHref(key)));
+}
+
+/** A landing page's revenue: pages that made money in full ink, the rest quiet so those stand out. */
+function MoneyText({ cents, currency }: { cents: number; currency: string }) {
+  return <span className={cents === 0 ? "" : "font-medium text-ink"}>{formatMoney(cents, currency)}</span>;
 }
 
 /** Which rows open a page report (see rowLink), so their link starts at the top of that page. */

@@ -60,3 +60,28 @@ describe("rowLink", () => {
     expect(rowLink("page", undefined, undefined)).toBeUndefined();
   });
 });
+
+describe("BreakdownCard landing money", () => {
+  const pages = PANELS.find((p) => p.id === "pages")!;
+  const entry = pages.tabs.find((t) => t.dimension === "entry_page")!;
+  const rows = [
+    { key: "/pricing", visitors: 40, pageviews: 60 },
+    { key: "/", visitors: 500, pageviews: 900 },
+  ];
+  const byPage = new Map([["/pricing", { revenueCents: 9800, purchases: 2, customers: 2, landed: 40, rate: 0.05 }]]);
+  const html = (tab = entry) => renderToStaticMarkup(createElement(BreakdownCard, { panel: pages, tab, rows, params: {}, basePath: "/dashboard/s1", landingMoney: { currency: "USD", byPage } }));
+
+  it("shows revenue and the share who bought on the Entry pages tab", () => {
+    const out = html();
+    expect(out).toContain("Revenue");
+    expect(out).toContain("Bought");
+    expect(out).toContain("$98.00");
+    expect(out).toContain("5.0%");
+  });
+
+  it("leaves the other tabs as they were", () => {
+    const out = html(pages.tabs[0]);
+    expect(out).not.toContain("Revenue");
+    expect(out).not.toContain("$98.00");
+  });
+});

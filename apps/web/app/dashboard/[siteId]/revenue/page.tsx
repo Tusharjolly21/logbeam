@@ -22,6 +22,8 @@ import { revenueSetup } from "@/lib/install/setup-props";
 import { getStatsSource } from "@/lib/stats";
 import { RevenueWaiting } from "@/components/revenue-waiting";
 import { readRevenueEmptyState } from "@/lib/revenue/read-readiness";
+import { LANDING_MONEY_LIMIT, landedRate } from "@/lib/revenue/landing";
+import type { Row } from "@/lib/stats/types";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Revenue · LogBeam" };
@@ -45,9 +47,15 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
   const here = `${basePath}/revenue`;
 
   let report: RevenueReport | null = null;
+  let landed: Row[] | null = null;
   let error: string | null = null;
   try {
-    report = await loadRevenue(getStatsSource(), site.id, range, { by, limit, row });
+    const store = getStatsSource();
+    [report, landed] = await Promise.all([
+      loadRevenue(store, site.id, range, { by, limit, row }),
+      // Landing pages also show how many of their visitors bought: out of the Entry pages count.
+      by === "landing" ? store.breakdown(site.id, range, "entry_page", LANDING_MONEY_LIMIT) : null,
+    ]);
   } catch (e) {
     console.error("revenue query failed", e);
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load revenue. Check the server logs.";
@@ -136,9 +144,11 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
                   currency={report.summary.currency}
                   mark={by === "source" ? (k) => dimensionMark("source", k, { remote: remoteIconsEnabled() }) : undefined}
                   href={(k) => hrefWith(here, query, { [ROW_PARAM]: encodeRow(k) })}
+                  rate={landed ? landedRate(report.attribution, landed) : undefined}
                 />
                 <p className="mt-4 text-xs leading-relaxed text-muted">
                   Net revenue goes to the buyer&apos;s first page view in the 30 days before they paid. Refunds count against the same row. Click a row to see who its buyers were.
+                  {landed && " Bought is the paying customers out of the visitors who landed on that page in this period."}
                 </p>
               </>
             )}
