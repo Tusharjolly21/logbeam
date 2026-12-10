@@ -13,6 +13,7 @@ import { formatCount, percentChange } from "@/lib/format";
 import { previousRange, resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { SetupSteps } from "@/components/install/setup-steps";
+import { readCrawlerSetup } from "@/lib/crawlers/setup";
 import { crawlersSetup } from "@/lib/install/setup-props";
 import { getStatsSource } from "@/lib/stats";
 
@@ -58,6 +59,10 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
 
   const t = report?.totals;
   const nothing = report !== null && t !== undefined && t.crawled + t.live + t.visits + t.previousCrawled + t.previousLive + t.previousVisits === 0;
+  // No crawler data in either period: is the server set up to report crawlers (quiet), waiting for its first report,
+  // or not set up at all? Only "not set up" shows zeros as "not tracked" and asks to set it up.
+  const setup = report && !report.crawlerTracking ? await readCrawlerSetup(site) : null;
+  const crawls = setup === null || setup.kind !== "off";
 
   return (
     <>
@@ -66,6 +71,24 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
       </PageHeader>
       {error || !report || !t ? (
         <ErrorPanel>{error}</ErrorPanel>
+      ) : nothing && setup && setup.kind !== "off" ? (
+        <div className="card">
+          <EmptyState
+            icon={<SparkleIcon />}
+            title={setup.kind === "receiving" ? "Nothing from AI in this period" : "Nothing from AI yet"}
+            action={
+              setup.kind === "waiting" ? (
+                <Link href={crawlers.settingsPath ?? ""} className="btn btn-sm">
+                  Open crawler settings
+                </Link>
+              ) : undefined
+            }
+          >
+            {setup.kind === "receiving"
+              ? `No AI crawler read your pages and no visitor came from an AI answer. Your server last reported a crawler on ${setup.lastDay}. Try a longer date range.`
+              : `Your crawler key is ready (made ${setup.keyDay}), but your server has not reported a crawler yet, and no visitor came from an AI answer in this period.`}
+          </EmptyState>
+        </div>
       ) : nothing ? (
         <div className="card">
           <SetupSteps
@@ -103,7 +126,7 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
                       caption: "Training, indexing and general crawlers copied your pages for later.",
                       icon: <BotIcon />,
                       tone: "purple",
-                      value: t.crawled,
+                      value: crawls ? t.crawled : null,
                       change: report.crawlerTracking ? percentChange(t.crawled, t.previousCrawled) : null,
                     },
                     {
@@ -112,7 +135,7 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
                       caption: "An assistant opened a page while answering someone's question.",
                       icon: <EyeIcon />,
                       tone: "teal",
-                      value: t.live,
+                      value: crawls ? t.live : null,
                       change: report.crawlerTracking ? percentChange(t.live, t.previousLive) : null,
                     },
                     {
@@ -125,13 +148,21 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
                       change: percentChange(t.visits, t.previousVisits),
                     },
                   ]}
-                  links={[null, perHundred(t.clickThrough)]}
+                  links={[null, crawls ? perHundred(t.clickThrough) : null]}
                 />
               </div>
             </div>
           </section>
 
-          {!report.crawlerTracking && (
+          {setup?.kind === "waiting" && (
+            <Notice title="Waiting for your server's first crawler report.">
+              Your crawler key was made on {setup.keyDay}. Once your server reports a request from GPTBot, ClaudeBot or another AI crawler, the first two steps fill in.{" "}
+              <Link href={`${basePath}/settings/crawlers`} className="font-medium text-accent hover:underline">
+                Open crawler settings
+              </Link>
+            </Notice>
+          )}
+          {setup?.kind === "off" && (
             <Notice title="Only half the picture.">
               You see the visitors AI sends, but not which pages AI reads: crawlers like GPTBot and ClaudeBot never run the tracking script.{" "}
               <Link href={`${basePath}/settings/crawlers`} className="font-medium text-accent hover:underline">
@@ -142,7 +173,7 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
           )}
 
           <Card title="By AI company" icon={<LayersIcon />} tone="purple" hint="What each company's crawlers read, against the visitors its assistants sent.">
-            <ProviderList rows={report.providers} />
+            <ProviderList rows={report.providers} crawls={crawls} />
           </Card>
 
           <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
@@ -157,7 +188,7 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
                     {formatCount(r.live)} reads · {formatCount(r.visits)} {r.visits === 1 ? "visit" : "visits"}
                   </span>
                 )}
-                empty={report.crawlerTracking ? "Every page AI reads live sends visitors at about your usual rate." : "Needs crawler tracking."}
+                empty={!crawls ? "Needs crawler tracking." : report.crawlerTracking ? "Every page AI reads live sends visitors at about your usual rate." : "No live reads in this period."}
               />
             </Card>
           </div>
@@ -168,7 +199,7 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
             tone="blue"
             hint={`Every page AI read or linked to, most AI visits first.${report.pages.length > TABLE_ROWS ? ` Showing the top ${TABLE_ROWS}.` : ""}`}
           >
-            <AiPagesTable rows={report.pages.slice(0, TABLE_ROWS)} />
+            <AiPagesTable rows={report.pages.slice(0, TABLE_ROWS)} crawls={crawls} />
           </Card>
         </div>
       )}

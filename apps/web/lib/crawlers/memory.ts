@@ -73,6 +73,16 @@ export class MemoryCrawlerStats implements CrawlerStats {
     };
   }
 
+  async lastRequestAt(siteId: string): Promise<Date | null> {
+    let latest: number | null = null;
+    for (const e of this.events) {
+      if (e.siteId !== siteId) continue;
+      const t = Date.parse(e.ts);
+      if (latest === null || t > latest) latest = t;
+    }
+    return latest === null ? null : new Date(latest);
+  }
+
   async pages(siteId: string, range: DateRange, limit: number): Promise<CrawlerPageRow[]> {
     const groups = new Map<string, CrawlerPageRow>();
     for (const e of this.select(siteId, range, {})) {

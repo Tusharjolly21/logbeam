@@ -13,7 +13,8 @@ export interface PathStep {
   caption: string;
   icon: ReactNode;
   tone: Tone | "accent";
-  value: number;
+  /** Null when the step is not tracked (no crawler reports): shown as a dash, not a zero. */
+  value: number | null;
   /** Percent change against the previous period, null when there was none. */
   change: number | null;
 }
@@ -45,8 +46,9 @@ export function AiPath({ steps, links }: { steps: PathStep[]; links: (string | n
                   {s.icon}
                 </IconTile>
                 <span className="tabular font-display text-[1.75rem] font-semibold leading-none tracking-tight">
-                  <CountUp value={s.value} format={num} />
+                  {s.value === null ? <span className="text-muted">–</span> : <CountUp value={s.value} format={num} />}
                 </span>
+                {s.value === null && <span className="text-xs font-medium text-muted">Not tracked</span>}
                 {s.change !== null && <Delta change={s.change} />}
               </div>
               <p className="text-xs leading-relaxed text-muted">{s.caption}</p>

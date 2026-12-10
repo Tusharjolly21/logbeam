@@ -15,7 +15,11 @@ export function getCrawlerStats(env: NodeJS.ProcessEnv = process.env): CrawlerSt
   else if (env.LOGBEAM_DEMO_DATA === "1") {
     const memory = new MemoryCrawlerStats(demoCrawlerEvents("demo"));
     // Demo mode: every site shows the same generated data, whatever its id.
-    source = { report: (_siteId, ...rest) => memory.report("demo", ...rest), pages: (_siteId, ...rest) => memory.pages("demo", ...rest) };
+    source = {
+      report: (_siteId, ...rest) => memory.report("demo", ...rest),
+      pages: (_siteId, ...rest) => memory.pages("demo", ...rest),
+      lastRequestAt: () => memory.lastRequestAt("demo"),
+    };
   } else throw new Error("No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data");
   return source;
 }

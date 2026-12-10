@@ -17,6 +17,7 @@ import { previousRange, resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { SetupSteps } from "@/components/install/setup-steps";
 import { crawlersSetup } from "@/lib/install/setup-props";
+import { readCrawlerSetup } from "@/lib/crawlers/setup";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "AI crawlers · LogBeam" };
@@ -48,6 +49,8 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
   }
   const filtered = filter.purpose !== undefined || filter.provider !== undefined;
   const nothingYet = report !== null && !filtered && report.requests === 0 && report.previousRequests === 0;
+  // Nothing in either period: only a site with no crawler key and no report ever gets the setup steps.
+  const setup = nothingYet ? await readCrawlerSetup(site) : null;
   const shown = filter.purpose ? [filter.purpose] : PURPOSES;
 
   return (
@@ -69,7 +72,27 @@ export default async function CrawlersPage({ params, searchParams }: { params: P
       />
       {error || !report ? (
         <ErrorPanel>{error}</ErrorPanel>
-      ) : nothingYet ? (
+      ) : setup?.kind === "receiving" ? (
+        <div className="card">
+          <EmptyState icon={<BotIcon />} title="No AI crawler visits in this period">
+            Your server last reported one on {setup.lastDay}. Try a longer date range.
+          </EmptyState>
+        </div>
+      ) : setup?.kind === "waiting" ? (
+        <div className="card">
+          <EmptyState
+            icon={<BotIcon />}
+            title="Waiting for your server's first report"
+            action={
+              <Link href={crawlers.settingsPath ?? ""} className="btn btn-sm">
+                Open crawler settings
+              </Link>
+            }
+          >
+            The crawler key was made on {setup.keyDay}, and no AI crawler request has been reported with it yet. They show up here as soon as your server sends one.
+          </EmptyState>
+        </div>
+      ) : setup ? (
         <div className="card">
           <SetupSteps
             icon={<SparkleIcon />}

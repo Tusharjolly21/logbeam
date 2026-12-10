@@ -49,8 +49,15 @@ function Meter({ value, max, color, label }: { value: number; max: number; color
   );
 }
 
-/** Each company: what its crawlers read (crawled and live) against the visitors its assistants sent. */
-export function ProviderList({ rows }: { rows: ProviderRow[] }) {
+/** Shown in place of crawl figures on a site whose server does not report AI crawlers: not a real zero. */
+export const NOT_TRACKED = "Not tracked";
+const NOT_TRACKED_HINT = "Your server does not report AI crawlers yet, so reads are not counted.";
+
+/**
+ * Each company: what its crawlers read (crawled and live) against the visitors its assistants sent. `crawls` false
+ * (the server reports no crawlers) says the reads are not tracked instead of drawing them as zero.
+ */
+export function ProviderList({ rows, crawls = true }: { rows: ProviderRow[]; crawls?: boolean }) {
   if (rows.length === 0) return <EmptyState icon={<InboxIcon />} title="No AI activity in this period" />;
   const maxReads = Math.max(...rows.map((r) => r.crawled + r.live), 1);
   const maxVisits = Math.max(...rows.map((r) => r.visits), 1);
@@ -67,10 +74,16 @@ export function ProviderList({ rows }: { rows: ProviderRow[] }) {
               <span className="block truncate text-xs text-muted">{r.assistants.length > 0 ? `via ${r.assistants.map(assistantName).join(", ")}` : "Crawls only"}</span>
             </span>
           </span>
-          <span className="space-y-1">
-            <Meter label="Crawled" value={r.crawled} max={maxReads} color="var(--tone-purple)" />
-            <Meter label="Read live" value={r.live} max={maxReads} color="var(--tone-teal)" />
-          </span>
+          {crawls ? (
+            <span className="space-y-1">
+              <Meter label="Crawled" value={r.crawled} max={maxReads} color="var(--tone-purple)" />
+              <Meter label="Read live" value={r.live} max={maxReads} color="var(--tone-teal)" />
+            </span>
+          ) : (
+            <span className="text-xs text-muted" title={NOT_TRACKED_HINT}>
+              Reads {NOT_TRACKED.toLowerCase()}
+            </span>
+          )}
           <Meter label="Visits" value={r.visits} max={maxVisits} color="var(--accent)" />
         </li>
       ))}
@@ -107,8 +120,8 @@ const STATUS: Record<PageStatus, { label: string; className: string; hint: strin
   visited: { label: "Visits only", className: "bg-accent/10 text-accent", hint: "AI sends visitors, but no crawler report covers this page." },
 };
 
-/** Every page AI touched: who reads it, how often, and the visitors it got back. */
-export function AiPagesTable({ rows }: { rows: PageRow[] }) {
+/** Every page AI touched: who reads it, how often, and the visitors it got back. `crawls` as on ProviderList. */
+export function AiPagesTable({ rows, crawls = true }: { rows: PageRow[]; crawls?: boolean }) {
   if (rows.length === 0)
     return (
       <EmptyState icon={<InboxIcon />} title="No pages yet">
@@ -144,8 +157,12 @@ export function AiPagesTable({ rows }: { rows: PageRow[] }) {
                 <td>
                   <MarkStack label={r.senders.map(assistantName).join(", ")}>{r.senders.slice(0, 5).map((a) => <AssistantMark key={a} id={a} size={13} />)}</MarkStack>
                 </td>
-                <td className="tabular text-right text-muted">{formatCount(r.crawled)}</td>
-                <td className="tabular text-right text-muted">{formatCount(r.live)}</td>
+                <td className="tabular text-right text-muted" title={crawls ? undefined : NOT_TRACKED_HINT}>
+                  {crawls ? formatCount(r.crawled) : "–"}
+                </td>
+                <td className="tabular text-right text-muted" title={crawls ? undefined : NOT_TRACKED_HINT}>
+                  {crawls ? formatCount(r.live) : "–"}
+                </td>
                 <td className="tabular text-right font-medium">
                   {formatCount(r.visits)}
                   {change !== 0 && <span className={`ml-1.5 text-xs ${change > 0 ? "text-good" : "text-critical"}`}>{change > 0 ? `+${formatCount(change)}` : `−${formatCount(-change)}`}</span>}

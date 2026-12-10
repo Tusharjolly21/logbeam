@@ -79,6 +79,15 @@ export class ClickHouseCrawlerStats implements CrawlerStats {
     };
   }
 
+  async lastRequestAt(siteId: string): Promise<Date | null> {
+    // ORDER BY (site_id, ts, event_id): reads one site in key order and stops at the first row.
+    const [row] = await this.rows<{ ts_ms: string }>(
+      `SELECT toUnixTimestamp64Milli(ts) AS ts_ms FROM crawler_requests WHERE site_id = {site:String} ORDER BY ts DESC LIMIT 1`,
+      { site: siteId },
+    );
+    return row ? new Date(Number(row.ts_ms)) : null;
+  }
+
   async pages(siteId: string, range: DateRange, limit: number): Promise<CrawlerPageRow[]> {
     // Ordered like MemoryCrawlerStats: plain byte order on strings, so both agree on ties.
     const rows = await this.rows<{ path: string; provider: string; purpose: string; requests: string }>(
