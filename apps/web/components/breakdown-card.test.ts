@@ -24,4 +24,13 @@ describe("BreakdownCard", () => {
   it("has no View all where it is not offered (the public share page)", () => {
     expect(render(CARD_LIMIT + 1, false)).not.toContain("View all");
   });
+  it("shows each row's share of the period's visitors when it knows the total", () => {
+    const tab = sources.tabs[0]!;
+    const withTotal = renderToStaticMarkup(createElement(BreakdownCard, { panel: sources, tab, rows: rows(3), totalVisitors: 400, params: {}, basePath: "/dashboard/s1" }));
+    expect(withTotal).toContain(">25%</span>");
+    const small = renderToStaticMarkup(createElement(BreakdownCard, { panel: sources, tab, rows: rows(1), totalVisitors: 2000, params: {}, basePath: "/dashboard/s1" }));
+    expect(small).toContain(">5.0%</span>");
+    const without = renderToStaticMarkup(createElement(BreakdownCard, { panel: sources, tab, rows: rows(3), params: {}, basePath: "/dashboard/s1" }));
+    expect(without).not.toContain("%</span>");
+  });
 });

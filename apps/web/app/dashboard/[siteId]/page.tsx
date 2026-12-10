@@ -156,6 +156,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
               panel={panel}
               tab={tab}
               rows={rows}
+              totalVisitors={ov.summary.visitors}
               params={query}
               basePath={basePath}
               filterable

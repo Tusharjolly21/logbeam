@@ -37,6 +37,7 @@ export function BreakdownCard({
   rows: allRows,
   params,
   basePath,
+  totalVisitors,
   filterable = false,
   viewAll = false,
   siteDomain,
@@ -47,6 +48,8 @@ export function BreakdownCard({
   rows: Row[];
   params: SearchParams;
   basePath: string;
+  /** The period's unique visitors (the KPI): hovering a row shows its share of them. */
+  totalVisitors?: number;
   /** Each row links to the same page filtered by it. */
   filterable?: boolean;
   /**
@@ -93,6 +96,7 @@ export function BreakdownCard({
         keyLabel={tab.keyLabel}
         emptyLabel={tab.emptyLabel}
         label={(key) => dimensionLabel(tab.dimension, key)}
+        shareOf={totalVisitors}
         tone={PANEL_TONE[panel.id]}
         countIcon={<EyeIcon />}
         href={filterable ? filterHref : undefined}

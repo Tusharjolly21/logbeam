@@ -18,6 +18,11 @@ describe("RangeMenu", () => {
     expect(html).toMatch(/aria-current="true"[^>]*>[^<]*<span[^>]*>Last 30 days/);
   });
 
+  it("hints each preset's key, except on the current one", () => {
+    expect(html).toContain('aria-label="or press W"');
+    expect(html).not.toContain('aria-label="or press T"');
+  });
+
   it("offers a custom range form that keeps other parameters", () => {
     expect(html).toContain('name="from"');
     expect(html).toContain('<input type="hidden" name="event" value="signup"/>');
