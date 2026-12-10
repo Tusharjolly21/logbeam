@@ -216,6 +216,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
                   siteId={site.id}
                   canEdit={canEdit}
                   installHref={installPath(site.id)}
+                  weeklyHref={`${basePath}/returning`}
                   filters={filters}
                   params={query}
                   basePath={basePath}

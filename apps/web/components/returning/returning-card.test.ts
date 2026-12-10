@@ -18,6 +18,7 @@ const render = (over: Partial<Props>) =>
       siteId: "s1",
       canEdit: true,
       installHref: "/dashboard/s1/install",
+      weeklyHref: "/dashboard/s1/returning",
       filters: [],
       params: { range: "7d" },
       basePath: "/dashboard/s1",
@@ -58,6 +59,7 @@ describe("ReturningCard", () => {
     expect(html).toContain('href="/dashboard/s1?f_visitor=returning&amp;range=7d"');
     expect(html).toContain('href="/dashboard/s1?f_visitor=new&amp;range=7d"');
     expect(html).not.toContain("without a remembered visitor");
+    expect(html).toContain('href="/dashboard/s1/returning"');
   });
 
   it("the active kind's link clears the filter", () => {
