@@ -46,3 +46,17 @@ describe("BreakdownCard", () => {
     expect(withCountries).toContain(countryTab.emptyLabel);
   });
 });
+
+describe("rowLink", () => {
+  const filter = (k: string) => `filter:${k}`;
+  const report = (p: string) => `report:${p}`;
+  it("opens a page row's report, and filters by every other row", async () => {
+    const { rowLink } = await import("./breakdown-card");
+    expect(rowLink("page", filter, report)!("/pricing")).toBe("report:/pricing");
+    expect(rowLink("entry_page", filter, report)!("/")).toBe("report:/");
+    expect(rowLink("page", filter, report)!("")).toBe("filter:");
+    expect(rowLink("source", filter, report)!("google.com")).toBe("filter:google.com");
+    expect(rowLink("page", filter, undefined)!("/pricing")).toBe("filter:/pricing");
+    expect(rowLink("page", undefined, undefined)).toBeUndefined();
+  });
+});

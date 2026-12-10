@@ -34,6 +34,7 @@ export function BarList({
   shareOf,
   countLabel = "Views",
   href,
+  opensPage,
   external,
   mark,
   keyIcon,
@@ -49,6 +50,8 @@ export function BarList({
   shareOf?: number;
   countLabel?: string;
   href?: (key: string) => string;
+  /** Rows whose link opens another page (a page report) rather than filtering this one, so it starts at the top. */
+  opensPage?: (key: string) => boolean;
   /** The live page a row stands for (pages reports): adds a small icon after the label that opens it. */
   external?: (key: string) => string | null;
   /** Ignored since the Dec 9 redesign: every bar is the same quiet fill (--bar-fill). */
@@ -101,7 +104,7 @@ export function BarList({
                   <div className="relative flex h-8 items-center gap-2 px-2.5">
                     {mark?.(r.key)}
                     {href ? (
-                      <Link href={href(r.key)} scroll={false} className="block min-w-0 truncate hover:underline" title={text ?? emptyLabel}>
+                      <Link href={href(r.key)} scroll={!!opensPage?.(r.key)} className="block min-w-0 truncate hover:underline" title={text ?? emptyLabel}>
                         {text ?? <span className="text-muted">{emptyLabel}</span>}
                       </Link>
                     ) : (
