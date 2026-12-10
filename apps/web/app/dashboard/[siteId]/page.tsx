@@ -138,7 +138,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         return {
           key: panel.id,
           weight: listWeight(rows.length) + (tab.dimension === "country" && rows.length > 0 ? 7 : 0),
-          node: <BreakdownCard panel={panel} tab={tab} rows={rows} params={query} basePath={basePath} filterable viewAll siteDomain={site.domain} />,
+          node: <BreakdownCard panel={panel} tab={tab} rows={rows} totalVisitors={ov.summary.visitors} params={query} basePath={basePath} filterable viewAll siteDomain={site.domain} />,
         };
       }),
       // Its setup steps read best across the full width when nothing sits beside it.

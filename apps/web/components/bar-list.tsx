@@ -30,6 +30,7 @@ export function BarList({
   keyLabel,
   emptyLabel,
   label = (key) => key || null,
+  shareOf,
   countLabel = "Views",
   href,
   external,
@@ -42,6 +43,8 @@ export function BarList({
   keyLabel: string;
   emptyLabel: string;
   label?: (key: string) => string | null;
+  /** The period's unique visitors: hovering a row shows its share of them at the end of its bar. */
+  shareOf?: number;
   countLabel?: string;
   href?: (key: string) => string;
   /** The live page a row stands for (pages reports): adds a small icon after the label that opens it. */
@@ -103,6 +106,7 @@ export function BarList({
                       </span>
                     )}
                     {external && <PageOpenLink url={external(r.key)} label={text ?? emptyLabel} />}
+                    {shareOf !== undefined && <Share visitors={r.visitors} total={shareOf} />}
                   </div>
                 </div>
               </td>
@@ -116,5 +120,14 @@ export function BarList({
         })}
       </tbody>
     </table>
+  );
+}
+
+/** A row's share of the period's visitors, faded in at the end of its bar on hover or keyboard focus. */
+function Share({ visitors, total }: { visitors: number; total: number }) {
+  return (
+    <span className="tabular ml-auto shrink-0 pl-2 text-xs text-muted opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+      {formatRate(total > 0 ? visitors / total : 0)}
+    </span>
   );
 }
