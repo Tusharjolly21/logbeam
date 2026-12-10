@@ -31,6 +31,12 @@ export interface BrowserLike {
   storage: KeyValueStore | null;
   setTimer(fn: () => void, ms: number): unknown;
   clearTimer(handle: unknown): void;
+  /**
+   * While the browser is only preparing the page in the background (Chrome prerenders pages it
+   * guesses you will open next, from the address bar, bookmarks or the new tab page): returns true
+   * and calls `fn` once the visitor actually opens it. Otherwise returns false. Left out, nothing waits.
+   */
+  waitUntilShown?(fn: () => void): boolean;
 }
 
 interface QueuedEvent {
@@ -55,8 +61,7 @@ const K_USER = "lb_uid";
 
 /** Drops the #fragment so hash changes never count as page views. */
 function withoutHash(href: string): string {
-  const i = href.indexOf("#");
-  return i === -1 ? href : href.slice(0, i);
+  return href.split("#")[0]!;
 }
 
 export function createLogBeam(opts: LogBeamOptions) {
@@ -81,7 +86,7 @@ export function createLogBeam(opts: LogBeamOptions) {
 
   function anonymousId(): string {
     const s = store();
-    let id = s?.get(K_ANON) ?? null;
+    let id = s?.get(K_ANON);
     if (!id) {
       id = env.uuid();
       s?.set(K_ANON, id);
@@ -107,8 +112,9 @@ export function createLogBeam(opts: LogBeamOptions) {
     }, flushDelay);
   }
 
-  function push(e: QueuedEvent): string | undefined {
+  function push(fields: Omit<QueuedEvent, "event_id">): string | undefined {
     if (!allowed()) return undefined;
+    const e: QueuedEvent = { event_id: env.uuid(), ...fields };
     if (product) {
       e.anonymous_id = anonymousId();
       e.session_id = sessionId();
@@ -126,7 +132,7 @@ export function createLogBeam(opts: LogBeamOptions) {
     page(): string | undefined {
       const url = withoutHash(env.location.href);
       if (url === lastPageUrl) return undefined;
-      const id = push({ event_id: env.uuid(), type: "pageview", url, referrer: (firstPage && env.referrer) || undefined });
+      const id = push({ type: "pageview", url, referrer: (firstPage && env.referrer) || undefined });
       if (id) {
         lastPageUrl = url;
         firstPage = false;
@@ -136,7 +142,7 @@ export function createLogBeam(opts: LogBeamOptions) {
     /** Call after the successful outcome, not on the click. Returns the event id, or undefined if blocked. */
     track(name: string, props?: Record<string, unknown>): string | undefined {
       if (!NAME_RE.test(name) || name === "identify" || name === "page_view") return undefined;
-      return push({ event_id: env.uuid(), type: "event", name, url: withoutHash(env.location.href), props });
+      return push({ type: "event", name, url: withoutHash(env.location.href), props });
     },
     /**
      * Product mode only: links this browser to your own user id (no emails or names). `props` are
@@ -144,7 +150,7 @@ export function createLogBeam(opts: LogBeamOptions) {
      */
     identify(userId: string, props?: Record<string, unknown>): string | undefined {
       if (!product || !userId || userId.length > 128) return undefined;
-      const id = push({ event_id: env.uuid(), type: "identify", url: withoutHash(env.location.href), user_id: userId, props });
+      const id = push({ type: "identify", url: withoutHash(env.location.href), user_id: userId, props });
       if (id) store()?.set(K_USER, userId);
       return id;
     },
@@ -169,12 +175,17 @@ export function createLogBeam(opts: LogBeamOptions) {
         api.reset();
       }
     },
-    /** Sends everything queued right now. */
+    /**
+     * Sends everything queued right now. On a prerendered page nothing leaves until the visitor
+     * opens it, so a page the browser only guessed at is never counted.
+     */
     flush(unloading = false) {
       if (timer !== null) {
         env.clearTimer(timer);
         timer = null;
       }
+      // Each held flush adds one listener; the first to run sends everything.
+      if (env.waitUntilShown?.(() => api.flush())) return;
       while (queue.length) {
         const events = queue.splice(0, MAX_BATCH);
         env.send(sendUrl, JSON.stringify({ schema_version: 1, events }), unloading);
@@ -279,10 +290,12 @@ function browserEnv(): BrowserLike {
     storage,
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (h) => clearTimeout(h as number),
+    // prerenderingchange fires once, when the visitor opens the page.
+    waitUntilShown: (fn) => !!(document as { prerendering?: boolean }).prerendering && (document.addEventListener("prerenderingchange", fn), true),
     send(url, body, unloading) {
-      // A text/plain body is a "simple" CORS request: no preflight. The key travels in the query string.
+      // A string body is sent as text/plain, a "simple" CORS request: no preflight. The key travels in the query string.
       if (unloading && navigator.sendBeacon && navigator.sendBeacon(url, body)) return;
-      void fetch(url, { method: "POST", body, keepalive: body.length < 60000, headers: { "content-type": "text/plain" } }).catch(() => {});
+      void fetch(url, { method: "POST", body, keepalive: body.length < 60000 }).catch(() => {});
     },
   };
 }

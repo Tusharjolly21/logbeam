@@ -179,6 +179,59 @@ describe("autoTrack (single-page apps)", () => {
   });
 });
 
+describe("prerendered pages (the browser loading a page you might open next)", () => {
+  it("sends nothing while the page is only prerendered, then everything once it is opened", () => {
+    const { env, sent, timers, prerender, show } = fakeEnv();
+    prerender.on = true;
+    const { win } = fakeWindow(env);
+    const lb = createLogBeam({ projectKey: "k", collectionMode: "product", env });
+    autoTrack(lb, win);
+    lb.identify("user_42", { plan: "pro" });
+    timers[0]!();
+    lb.flush(true);
+    expect(sent).toHaveLength(0);
+    show();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body.events.map((e: any) => e.type)).toEqual(["pageview", "identify"]);
+    expect(sent[0]!.body.events[0].url).toBe("https://example.com/pricing");
+  });
+  it("never counts a prerendered page that is not opened", () => {
+    const { env, sent, timers, prerender } = fakeEnv();
+    prerender.on = true;
+    const lb = createLogBeam({ projectKey: "k", env });
+    autoTrack(lb, fakeWindow(env).win);
+    timers[0]!();
+    lb.flush(true);
+    expect(sent).toHaveLength(0);
+  });
+  it("sends a held batch once, however many flushes waited for the page to open", () => {
+    const { env, sent, prerender, show } = fakeEnv();
+    prerender.on = true;
+    const lb = createLogBeam({ projectKey: "k", env });
+    lb.page();
+    lb.flush();
+    lb.flush(true);
+    lb.track("signup_completed");
+    lb.flush();
+    expect(prerender.waiting).toHaveLength(3);
+    show();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body.events.map((e: any) => e.type)).toEqual(["pageview", "event"]);
+  });
+  it("keeps counting as usual after the page is opened", () => {
+    const { env, events, prerender, show } = fakeEnv();
+    prerender.on = true;
+    const { win } = fakeWindow(env);
+    const lb = createLogBeam({ projectKey: "k", env });
+    autoTrack(lb, win);
+    lb.flush();
+    show();
+    win.history.pushState({}, "", "/docs");
+    lb.flush();
+    expect(events().map((e: any) => new URL(e.url).pathname)).toEqual(["/pricing", "/docs"]);
+  });
+});
+
 describe("linkEvent", () => {
   const host = "example.com";
   it("records links to other hosts as outbound, without query or fragment", () => {

@@ -3,6 +3,12 @@ import type { BrowserLike, WindowLike } from "./core.js";
 
 export function fakeEnv(dnt = false) {
   const sent: { url: string; body: any; unloading: boolean }[] = [];
+  /** Set to true to act like a page the browser is prerendering; show() then opens it. */
+  const prerender = { on: false, waiting: [] as (() => void)[] };
+  const show = () => {
+    prerender.on = false;
+    for (const fn of prerender.waiting.splice(0)) fn();
+  };
   const data = new Map<string, string>();
   const timers: (() => void)[] = [];
   let n = 0;
@@ -17,9 +23,10 @@ export function fakeEnv(dnt = false) {
     setTimer: (fn) => timers.push(fn),
     clearTimer: () => void timers.splice(0),
     send: (url, body, unloading) => void sent.push({ url, body: JSON.parse(body), unloading }),
+    waitUntilShown: (fn) => prerender.on && prerender.waiting.push(fn) > 0,
   };
   const events = () => sent.flatMap((s) => s.body.events);
-  return { env, sent, data, timers, events };
+  return { env, sent, data, timers, events, prerender, show };
 }
 
 export function fakeWindow(env: { location: { href: string } }) {
