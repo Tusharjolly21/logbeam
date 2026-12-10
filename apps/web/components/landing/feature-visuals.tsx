@@ -482,3 +482,48 @@ export function AiReferralVisual() {
     </div>
   );
 }
+
+/* ---------------------------------------------------------------- Google search */
+
+const SEARCHES = [
+  { q: "cookieless analytics", clicks: 179 },
+  { q: "google analytics alternative", clicks: 155 },
+  { q: "privacy friendly analytics", clicks: 110 },
+] as const;
+
+/** Sample Search Console figures: top searches, and how much of Google's attention sits in AI answers. */
+export function GoogleSearchVisual() {
+  const max = SEARCHES[0].clicks;
+  return (
+    <div className="mt-6 grid gap-5 sm:grid-cols-2">
+      <ul className="space-y-3" aria-label="Sample searches that showed the site">
+        {SEARCHES.map((s) => (
+          <li key={s.q}>
+            <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
+              <span className="truncate">{s.q}</span>
+              <span className="tabular text-xs text-muted">{s.clicks} clicks</span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-tray">
+              <div className="h-full rounded-full bg-accent" style={{ width: `${(s.clicks / max) * 100}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="rounded-[14px] border border-line bg-surface-2 p-4">
+        <p className="flex items-center gap-2 text-sm font-medium">
+          <BrandGlyph id="google" size={15} />
+          Times Google showed your site
+        </p>
+        <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-tray" role="img" aria-label="Sample: 66% regular results, 34% AI answers">
+          <span className="h-full bg-[var(--border-strong)]" style={{ width: "66%" }} />
+          <span className="h-full bg-accent" style={{ width: "34%" }} />
+        </div>
+        <div className="mt-2 flex justify-between text-xs text-muted">
+          <span>Regular results 66%</span>
+          <span>AI Overviews and AI Mode 34%</span>
+        </div>
+        <p className="mt-3 text-xs text-muted">Sample data</p>
+      </div>
+    </div>
+  );
+}

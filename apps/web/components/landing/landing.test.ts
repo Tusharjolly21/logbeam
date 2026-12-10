@@ -26,13 +26,19 @@ describe("Landing (server render)", () => {
     expect(text).toContain("IP addresses are never stored");
   });
 
+  it("explains what LogBeam does with Google Search Console data, as Google's app review asks", () => {
+    expect(text).toContain("Google Search Console");
+    expect(text).toContain("read-only access");
+    expect(html).toContain('href="/privacy#google"');
+  });
+
   it("has a section for every header link to the home page", () => {
     // "/#features": the header and footer also work from the legal pages and the docs.
     for (const n of NAV.filter((l) => l.href.startsWith("/#"))) expect(html).toContain(`id="${n.href.slice(2)}"`);
   });
 
   it("only links to pages that exist, to sections on the page, or to the source", () => {
-    const legal = ["/privacy", "/terms", "/privacy#cookies"];
+    const legal = ["/privacy", "/terms", "/privacy#cookies", "/privacy#google"];
     const allowed = ["/", "/signup", "/login", "#main", "#features", SOURCE_URL, ...legal, ...NAV.map((n) => n.href), ...publicPages().map((p) => p.path)];
     const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!);
     expect(hrefs.length).toBeGreaterThan(10);
