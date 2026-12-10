@@ -1,6 +1,6 @@
 import { CodeIcon } from "@/components/icons";
 import { InstallPanel } from "@/components/install/install-panel";
-import { SectionTitle } from "@/components/section-title";
+import { SettingsIntro } from "@/components/settings/settings-ui";
 import { readInstallStatus } from "@/lib/install-status";
 import { installSiteProps } from "@/lib/install/panel-props";
 import { parseFeatures } from "@/lib/install/setup-prompt";
@@ -19,10 +19,11 @@ export default async function InstallSettingsPage({ params, searchParams }: { pa
   const { site } = await getSiteForPage(siteId);
   const installStatus = await readInstallStatus(site.id);
   return (
-    <section className="card p-5 sm:p-6">
-      <SectionTitle icon={<CodeIcon />}>Install</SectionTitle>
-      <p className="mt-1 text-sm text-muted">Let your coding agent set up LogBeam on {site.domain}. Pick what you want below and copy one prompt for all of it.</p>
+    <div className="pb-4">
+      <SettingsIntro icon={<CodeIcon width={18} height={18} />} title="Install">
+        Let your coding agent set up LogBeam on {site.domain}, everything you pick in one prompt.
+      </SettingsIntro>
       <InstallPanel {...installSiteProps(site, installStatus)} initialFeatures={features} />
-    </section>
+    </div>
   );
 }
