@@ -23,7 +23,9 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function GoalsPage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
-  const { site } = await getSiteForPage(siteId);
+  const { site, role } = await getSiteForPage(siteId);
+  // Viewers, and everyone on the public demo, read goals but cannot add or delete them.
+  const canEdit = role !== "viewer";
   const query = firstValues(await searchParams);
   const range = resolveRange(query, new Date(), site.timezone);
   const basePath = `/dashboard/${site.id}/goals`;
@@ -43,11 +45,13 @@ export default async function GoalsPage({ params, searchParams }: { params: Prom
         The actions that matter to you, like a signup or a visit to pricing, and how many visitors do them.
       </PageHeader>
       <div className="space-y-5">
-        <Card title="Add a goal" icon={<PlusIcon />} hint="A goal is a page visit or a custom event you want to count, like a sign-up or a look at pricing.">
-          <div className="mt-4">
-            <GoalForm siteId={site.id} />
-          </div>
-        </Card>
+        {canEdit && (
+          <Card title="Add a goal" icon={<PlusIcon />} hint="A goal is a page visit or a custom event you want to count, like a sign-up or a look at pricing.">
+            <div className="mt-4">
+              <GoalForm siteId={site.id} />
+            </div>
+          </Card>
+        )}
         {error || !report ? (
           <ErrorPanel>{error}</ErrorPanel>
         ) : (
@@ -55,6 +59,7 @@ export default async function GoalsPage({ params, searchParams }: { params: Prom
             <GoalsTable
               report={report}
               siteId={site.id}
+              canEdit={canEdit}
               detailHref={(goalId) => hrefWith(`/dashboard/${site.id}/goals/${goalId}`, { range: query.range, from: query.from, to: query.to }, {})}
               empty={
                 <SetupSteps

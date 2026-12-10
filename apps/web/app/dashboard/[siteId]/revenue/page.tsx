@@ -17,7 +17,6 @@ import { decodeRow, encodeRow, ROW_PARAM } from "@/lib/revenue/drilldown";
 import { loadRevenue, type RevenueReport } from "@/lib/revenue/load";
 import { isAttributionBy, type AttributionBy } from "@/lib/revenue/types";
 import { getSiteForPage } from "@/lib/sites";
-import { getCurrentWorkspace } from "@/lib/auth";
 import { SetupSteps } from "@/components/install/setup-steps";
 import { revenueSetup } from "@/lib/install/setup-props";
 import { getStatsSource } from "@/lib/stats";
@@ -31,8 +30,7 @@ const BY_LABEL: Record<AttributionBy, string> = { source: "Source", landing: "La
 
 export default async function RevenuePage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
-  const { site } = await getSiteForPage(siteId);
-  const workspace = await getCurrentWorkspace();
+  const { site, role } = await getSiteForPage(siteId);
   const revenue = revenueSetup(site);
   const query = firstValues(await searchParams);
   const range = resolveRange(query, new Date(), site.timezone);
@@ -81,7 +79,7 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
             prompt={revenue.prompt}
             moreHref={revenue.everythingHref}
             promptHint="It finds how your site takes payments: Stripe, Dodo, Polar or your own checkout."
-            turnOn={site.mode === "product" ? null : { siteId: site.id, canEdit: workspace.role !== "viewer" }}
+            turnOn={site.mode === "product" ? null : { siteId: site.id, canEdit: role !== "viewer" }}
             finish={{ title: "Finish in LogBeam", hint: "Connect your payment provider, or create a revenue key. Your agent says which.", href: revenue.settingsPath ?? "", label: "Open settings" }}
           >
             See what you earn, and which pages, sources and campaigns bring paying customers.

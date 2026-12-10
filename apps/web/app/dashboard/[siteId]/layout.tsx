@@ -4,12 +4,23 @@ import { SiteHealthBanner } from "@/components/site-health-banner";
 import { SiteStatusChip } from "@/components/site-status-chip";
 import { UsageBanner } from "@/components/usage-banner";
 import { VerifyEmailBanner } from "@/components/verify-email-banner";
-import { confirmEmailFirst, requireUser } from "@/lib/auth";
+import { DemoShell } from "@/components/shell/demo-shell";
+import { confirmEmailFirst, currentUser, requireUser } from "@/lib/auth";
+import { isPublicDemo } from "@/lib/demo/public-demo";
 import { mail } from "@/lib/mail";
 import { getSiteForPage } from "@/lib/sites";
 
 export default async function SiteLayout({ children, params }: { children: React.ReactNode; params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
+  // The public demo opens without an account, in its own frame.
+  if (isPublicDemo(siteId)) {
+    const { site } = await getSiteForPage(siteId);
+    return (
+      <DemoShell site={site} signedIn={(await currentUser()) != null}>
+        {children}
+      </DemoShell>
+    );
+  }
   const user = await requireUser();
   confirmEmailFirst(user);
   const { site, workspaceId } = await getSiteForPage(siteId);

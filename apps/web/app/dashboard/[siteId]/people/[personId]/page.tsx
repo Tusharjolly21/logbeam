@@ -12,7 +12,6 @@ import { Reveal } from "@/components/landing/reveal";
 import { SectionTitle } from "@/components/section-title";
 import { TechMarks } from "@/components/tech-marks";
 import { VisitorAvatar } from "@/components/visitor-avatar";
-import { getCurrentWorkspace } from "@/lib/auth";
 import { countryFlag, countryName } from "@/lib/dashboard/labels";
 import { pageUrl } from "@/lib/dashboard/page-url";
 import { formatCount, formatDateTime, formatTime } from "@/lib/format";
@@ -30,9 +29,8 @@ const SHOWN_EVENTS = 200;
 export default async function PersonPage({ params, searchParams }: { params: Promise<{ siteId: string; personId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { siteId, personId: rawId } = await params;
   const personId = decodeURIComponent(rawId);
-  const { site } = await getSiteForPage(siteId);
-  const workspace = await getCurrentWorkspace();
-  const canHandlePrivacy = workspace.role === "owner" || workspace.role === "admin";
+  const { site, role } = await getSiteForPage(siteId);
+  const canHandlePrivacy = role === "owner" || role === "admin";
 
   let person: Person | null = null;
   let events: PersonEvent[] = [];

@@ -1,4 +1,5 @@
 import { currentUser, getCurrentWorkspace } from "@/lib/auth";
+import { isPublicDemo, PUBLIC_DEMO_SITE } from "@/lib/demo/public-demo";
 import { handleExport } from "@/lib/export/handler";
 import { resolveRange } from "@/lib/range";
 import { sites } from "@/lib/sites";
@@ -19,6 +20,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ site
     siteId,
     // Only reached with a valid session, so getCurrentWorkspace does not redirect.
     findSite: async (id) => sites().get((await getCurrentWorkspace()).id, id),
+    publicSite: isPublicDemo(siteId) ? PUBLIC_DEMO_SITE : null,
     stats: getStatsSource,
     range: (timeZone) => resolveRange(query, new Date(), timeZone),
     filters: parseFilters(query),

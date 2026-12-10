@@ -4,6 +4,8 @@ import { readInstallStatus } from "@/lib/install-status";
 import { installSiteProps } from "@/lib/install/panel-props";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import { getSiteForPage } from "@/lib/sites";
+import { redirect } from "next/navigation";
+import { PUBLIC_DEMO_PATH } from "@/lib/demo/public-demo";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Set up · LogBeam" };
@@ -14,7 +16,9 @@ export const metadata = { title: "Set up · LogBeam" };
  */
 export default async function InstallPage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
-  const { site } = await getSiteForPage(siteId);
+  const { site, demo } = await getSiteForPage(siteId);
+  // The public demo is already "installed": there is nothing to set up.
+  if (demo) redirect(PUBLIC_DEMO_PATH);
   const status = await readInstallStatus(site.id);
   return (
     <div className="mx-auto max-w-2xl">

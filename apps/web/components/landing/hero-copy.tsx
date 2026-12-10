@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { DEMO_LINK } from "@/lib/demo/public-demo";
 import { HERO } from "@/lib/marketing/content";
-import { CheckIcon } from "../icons";
+import { CheckIcon, PlayIcon } from "../icons";
 import { LogoMark } from "../logo";
 
 const rise = (ms: number) => ({ ["--delay" as string]: `${ms}ms` });
@@ -29,9 +30,9 @@ export function HeroCopy({ trialDays, align = "left" }: { trialDays: number; ali
         <Link href="/signup" className="btn btn-primary h-11 w-full whitespace-nowrap rounded-full !px-6 text-[0.9375rem] sm:w-auto">
           Start your {trialDays}-day free trial
         </Link>
-        <a href="#features" className="btn h-11 w-full whitespace-nowrap rounded-full !px-6 text-[0.9375rem] sm:w-auto">
-          See what it does
-        </a>
+        <Link href={DEMO_LINK} className="btn h-11 w-full whitespace-nowrap rounded-full !px-6 text-[0.9375rem] sm:w-auto">
+          <PlayIcon width={14} height={14} /> Try the live demo
+        </Link>
       </div>
       <ul className={`anim-rise mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted ${center ? "justify-center" : ""}`} style={rise(320)}>
         {HERO.proof.map((p) => (

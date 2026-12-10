@@ -10,7 +10,6 @@ import { personStore, type PersonSummary } from "@/lib/persons";
 import { LABEL_TRAITS, MAX_SEARCH_LENGTH } from "@/lib/persons/types";
 import { personTitle } from "@/lib/persons/view";
 import { getSiteForPage } from "@/lib/sites";
-import { getCurrentWorkspace } from "@/lib/auth";
 import { SetupSteps } from "@/components/install/setup-steps";
 import { IDENTIFY_CALL, RESET_CALL } from "@/lib/install/feature-prompts";
 import { identifySetup } from "@/lib/install/setup-props";
@@ -24,8 +23,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function PeoplePage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
-  const { site } = await getSiteForPage(siteId);
-  const workspace = await getCurrentWorkspace();
+  const { site, role } = await getSiteForPage(siteId);
   const query = firstValues(await searchParams);
   const search = (query.q ?? "").trim().slice(0, MAX_SEARCH_LENGTH);
   const shown = Math.min(Math.max(Number.parseInt(query.limit ?? "", 10) || PAGE, PAGE), 500);
@@ -90,7 +88,7 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
                 prompt={identifySetup(site).prompt}
                 moreHref={identifySetup(site).everythingHref}
                 promptHint="It adds two small calls: one when someone signs in, one when they sign out."
-                turnOn={site.mode === "product" ? null : { siteId: site.id, canEdit: workspace.role !== "viewer" }}
+                turnOn={site.mode === "product" ? null : { siteId: site.id, canEdit: role !== "viewer" }}
                 byHand={
                   <>
                     <CodeBlock label="After sign-in, and on load when already signed in" text={IDENTIFY_CALL} />

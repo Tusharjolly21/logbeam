@@ -1,4 +1,5 @@
 import { currentUser, getCurrentWorkspace } from "@/lib/auth";
+import { isPublicDemo } from "@/lib/demo/public-demo";
 import { getRealtimeSource } from "@/lib/realtime";
 import { handleRealtime } from "@/lib/realtime/handler";
 import { sites } from "@/lib/sites";
@@ -16,8 +17,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ site
   const res = await handleRealtime({
     userId: user?.id ?? null,
     siteId,
-    // Only reached with a valid session, so getCurrentWorkspace does not redirect.
+    // Only reached with a valid session (the public demo skips it), so getCurrentWorkspace does not redirect.
     canRead: async (id) => (await sites().get((await getCurrentWorkspace()).id, id)) != null,
+    publicRead: isPublicDemo(siteId),
     source: getRealtimeSource,
     now: new Date(),
     options: countOnly ? { pageLimit: 1, feedLimit: 1 } : undefined,

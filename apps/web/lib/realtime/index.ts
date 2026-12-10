@@ -1,4 +1,5 @@
 import { clickHouseClient, type ClickHouseClient } from "../clickhouse-client";
+import { withPublicDemo } from "../demo/public-demo";
 import { LABEL_TRAITS } from "../persons/types";
 import { personTitle } from "../persons/view";
 import { ClickHouseRealtime } from "./clickhouse";
@@ -43,7 +44,7 @@ let visitorContext: VisitorContextSource | null = null;
  */
 export function getVisitorContext(env: NodeJS.ProcessEnv = process.env): VisitorContextSource {
   if (visitorContext) return visitorContext;
-  if (env.CLICKHOUSE_URL) visitorContext = new CachedVisitorContext(new ClickHouseVisitorContext(fastClickHouseClient(env)));
+  if (env.CLICKHOUSE_URL) visitorContext = withPublicDemo<VisitorContextSource>(new CachedVisitorContext(new ClickHouseVisitorContext(fastClickHouseClient(env))), () => new DemoVisitorContext(() => demoPeople(env)), env);
   else if (env.LOGBEAM_DEMO_DATA === "1") visitorContext = new DemoVisitorContext(() => demoPeople(env));
   else throw new Error("No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data");
   return visitorContext;
@@ -68,7 +69,9 @@ export async function peopleOfVisitors(siteId: string, visitorIds: readonly stri
 export function getRealtimeSource(env: NodeJS.ProcessEnv = process.env): RealtimeSource {
   if (source) return source;
   if (env.CLICKHOUSE_URL) {
-    source = withVisitorContext(new ClickHouseRealtime(fastClickHouseClient(env)), getVisitorContext(env));
+    // The public demo's live view: sample events, and sample people from the routed visitor context.
+    const sample = () => withVisitorContext(new MemoryRealtime(demoLiveEvents), getVisitorContext(env));
+    source = withPublicDemo<RealtimeSource>(withVisitorContext(new ClickHouseRealtime(fastClickHouseClient(env)), getVisitorContext(env)), sample, env);
   } else if (env.LOGBEAM_DEMO_DATA === "1") {
     source = withVisitorContext(new MemoryRealtime(demoLiveEvents), getVisitorContext(env));
   } else throw new Error("No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data");

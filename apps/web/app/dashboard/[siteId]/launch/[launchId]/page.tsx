@@ -8,7 +8,6 @@ import { ConfirmButton } from "@/components/launch/confirm-button";
 import { LaunchBody } from "@/components/launch/launch-body";
 import { LaunchHero } from "@/components/launch/launch-hero";
 import { RecapShare } from "@/components/launch/recap-share";
-import { getCurrentWorkspace } from "@/lib/auth";
 import { getLaunchStore, recapSentence, roomFor, type LaunchRoom } from "@/lib/launches";
 import { shareText } from "@/lib/launches/format";
 import { getSiteForPage } from "@/lib/sites";
@@ -20,10 +19,10 @@ export const metadata = { title: "Launch room · LogBeam" };
 /** One launch, live: re-read every 20 seconds while it runs and the tab is open. */
 export default async function LaunchRoomPage({ params }: { params: Promise<{ siteId: string; launchId: string }> }) {
   const { siteId, launchId } = await params;
-  const { site } = await getSiteForPage(siteId);
+  const { site, role } = await getSiteForPage(siteId);
   const launch = await getLaunchStore().get(site.id, launchId);
   if (!launch) notFound();
-  const canEdit = (await getCurrentWorkspace()).role !== "viewer";
+  const canEdit = role !== "viewer";
   const now = new Date();
 
   let room: LaunchRoom | null = null;

@@ -1,3 +1,4 @@
+import { withPublicDemo } from "../demo/public-demo";
 import { fastClickHouseClient } from "../realtime";
 import { demoLiveEvents } from "../realtime/demo";
 import { ClickHouseEventPresence } from "./clickhouse";
@@ -12,7 +13,7 @@ let source: EventPresenceSource | null = null;
 /** Same store selection as the realtime view: ClickHouse when CLICKHOUSE_URL is set, live sample data when LOGBEAM_DEMO_DATA=1. */
 export function getEventPresenceSource(env: NodeJS.ProcessEnv = process.env): EventPresenceSource {
   if (source) return source;
-  if (env.CLICKHOUSE_URL) source = new ClickHouseEventPresence(fastClickHouseClient(env));
+  if (env.CLICKHOUSE_URL) source = withPublicDemo<EventPresenceSource>(new ClickHouseEventPresence(fastClickHouseClient(env)), () => new MemoryEventPresence((siteId) => demoLiveEvents(siteId, new Date())), env);
   else if (env.LOGBEAM_DEMO_DATA === "1") source = new MemoryEventPresence((siteId) => demoLiveEvents(siteId, new Date()));
   else throw new Error("No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data");
   return source;
