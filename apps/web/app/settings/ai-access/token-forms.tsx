@@ -1,6 +1,5 @@
 "use client";
 
-import { ConfirmDelete } from "@/components/confirm-dialog";
 import type { AccessLevel } from "@logbeam/access-tokens";
 import { useActionState, useState, type ReactNode } from "react";
 import { Notice } from "@/components/card";
@@ -10,8 +9,8 @@ import { Segmented } from "@/components/segmented";
 import { setupSnippets, type Snippet } from "@/lib/ai-access-snippets";
 import { createToken, revokeToken, type TokenFormState } from "./actions";
 import { BrandMark } from "@/components/brand-chip";
-import { BranchIcon, KeyIcon, LinkIcon, SparkleIcon, TerminalIcon } from "@/components/icons";
-import { SectionTitle } from "@/components/section-title";
+import { BranchIcon, SparkleIcon, TerminalIcon } from "@/components/icons";
+import { RemoveMenu } from "@/components/settings/remove-menu";
 import type { MarkId } from "@/lib/icons/brands";
 import { Select } from "@/components/select";
 
@@ -43,7 +42,7 @@ export function CreateTokenForm({
 
   return (
     <>
-      <form key={state.created?.secret ?? "new"} action={action} className="mt-4 space-y-5">
+      <form key={state.created?.secret ?? "new"} action={action} className="space-y-5">
         <fieldset>
           <legend className="text-sm font-medium">What it can do</legend>
           <div className="mt-2 space-y-1.5">
@@ -140,14 +139,13 @@ export function SetupSnippets({ snippets }: { snippets: Snippet[] }) {
   );
 }
 
-/** The "How to connect" card: setup steps with a placeholder where the token goes. */
+/** How to connect: setup steps with a placeholder where the token goes, for an AI assistant or a deploy pipeline. */
 export function ConnectGuide({ mcpUrl, notesUrl }: { mcpUrl: string; notesUrl: string }) {
   const [kind, setKind] = useState<"ai" | "pipeline">("ai");
   const snippets = setupSnippets({ access: kind === "ai" ? "read" : "notes", secret: "<token>", mcpUrl, notesUrl, siteIds: [] });
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SectionTitle icon={<LinkIcon />}>How to connect</SectionTitle>
         <Segmented
           label="Connect"
           value={kind}
@@ -158,34 +156,27 @@ export function ConnectGuide({ mcpUrl, notesUrl }: { mcpUrl: string; notesUrl: s
           ]}
         />
       </div>
-      <p className="mt-1 text-xs leading-relaxed text-muted">
+      <p className="text-xs leading-relaxed text-muted">
         {kind === "ai" ? "Claude, Cursor, Codex or any MCP client." : "Pins a note to today's charts after each deploy, with a notes only token."} Put your token where it says
         &lt;token&gt;; a new token shows these steps with it filled in.
       </p>
-      <div className="mt-4">
-        <SetupSnippets key={kind} snippets={snippets} />
-      </div>
+      <SetupSnippets key={kind} snippets={snippets} />
     </>
   );
 }
 
-export function RevokeButton({ tokenId, name }: { tokenId: string; name: string }) {
+/** A live token's "⋯" menu: Revoke, in red, behind a confirm dialog. */
+export function RevokeMenu({ tokenId, name }: { tokenId: string; name: string }) {
   return (
-    <ConfirmDelete
+    <RemoveMenu
+      label={`More actions for ${name}`}
+      itemLabel="Revoke token"
       action={revokeToken}
       title="Revoke this token?"
       subject={name}
       description="Any app or script using it loses access right away. This cannot be undone, but you can make a new token."
-      confirmLabel="Revoke token"
-      icon={<KeyIcon />}
-      pendingLabel="Revoking…"
-      trigger={
-        <button aria-label={`Revoke ${name}`} className="btn btn-danger btn-sm">
-          Revoke
-        </button>
-      }
     >
       <input type="hidden" name="tokenId" value={tokenId} />
-    </ConfirmDelete>
+    </RemoveMenu>
   );
 }
