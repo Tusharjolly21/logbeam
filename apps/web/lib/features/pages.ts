@@ -249,7 +249,7 @@ const FUNNELS: FeaturePage = {
   faq: [
     { icon: "funnel", q: "What is funnel analysis?", a: "It follows visitors through the steps toward a goal, such as pricing page, sign-up and purchase, and shows how many reach each step. The step with the biggest drop is usually the one to fix first." },
     { icon: "tag", q: "Can a funnel step be an event and not a page?", a: "Yes. Each step is either a page or a custom event, so a funnel can mix the two: pricing page, then a signup_started event, then a purchase." },
-    { icon: "sparkle", q: "Can my AI assistant create funnels?", a: "Yes. With a write token, Claude or another MCP client can create goals and funnels for you, and read their results." },
+    { icon: "assistant", q: "Can my AI assistant create funnels?", a: "Yes. With a write token, Claude or another MCP client can create goals and funnels for you, and read their results." },
   ],
   related: ["revenue-attribution", "realtime-analytics", "mcp-analytics"],
   links: [["Install the script", "/docs"]],
@@ -445,7 +445,7 @@ const MCP: FeaturePage = {
   tagline: "Ask Claude about traffic.",
   badge: "claude",
   name: "Ask Claude",
-  icon: "sparkle",
+  icon: "assistant",
   tone: "purple",
   keyword: "MCP analytics",
   metaTitle: "MCP analytics: ask Claude about your website traffic",
@@ -463,7 +463,7 @@ const MCP: FeaturePage = {
   sections: [
     {
       id: "connect",
-      icon: "sparkle",
+      icon: "assistant",
       title: "Connect your AI assistant",
       blocks: [
         { kind: "p", text: "In Claude, add LogBeam as a custom connector with the server address `https://logbeam.io/api/mcp` and sign in. For Claude Code, Cursor and other clients, create a token on the AI access page and add it to the client's settings." },
@@ -493,7 +493,7 @@ const MCP: FeaturePage = {
     },
   ],
   faq: [
-    { icon: "sparkle", q: "What is an MCP server?", a: "MCP (Model Context Protocol) is an open standard that lets AI assistants use tools from other apps. LogBeam's MCP server gives Claude and other clients read access to your analytics, and write access if you allow it." },
+    { icon: "assistant", q: "What is an MCP server?", a: "MCP (Model Context Protocol) is an open standard that lets AI assistants use tools from other apps. LogBeam's MCP server gives Claude and other clients read access to your analytics, and write access if you allow it." },
     { icon: "people", q: "Which AI assistants work with LogBeam?", a: "Claude (web and desktop, as a connector), Claude Code, Cursor and any other client that speaks MCP over HTTP." },
     { icon: "lock", q: "Can the assistant change my data?", a: "Only with a write token, and then only to add goals, funnels and chart notes. It can never delete anything. Read-only tokens can only look." },
   ],

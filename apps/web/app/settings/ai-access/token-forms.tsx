@@ -9,7 +9,7 @@ import { Segmented } from "@/components/segmented";
 import { setupSnippets, type Snippet } from "@/lib/ai-access-snippets";
 import { createToken, revokeToken, type TokenFormState } from "./actions";
 import { BrandMark } from "@/components/brand-chip";
-import { BranchIcon, SparkleIcon, TerminalIcon } from "@/components/icons";
+import { AssistantIcon, BranchIcon, TerminalIcon } from "@/components/icons";
 import { RemoveMenu } from "@/components/settings/remove-menu";
 import type { MarkId } from "@/lib/icons/brands";
 import { Select } from "@/components/select";
@@ -151,7 +151,7 @@ export function ConnectGuide({ mcpUrl, notesUrl }: { mcpUrl: string; notesUrl: s
           value={kind}
           onChange={(k) => setKind(k as "ai" | "pipeline")}
           items={[
-            { key: "ai", label: "AI assistant", icon: <SparkleIcon /> },
+            { key: "ai", label: "AI assistant", icon: <AssistantIcon /> },
             { key: "pipeline", label: "Deploy pipeline", icon: <BranchIcon /> },
           ]}
         />

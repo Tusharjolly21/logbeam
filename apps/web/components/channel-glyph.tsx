@@ -1,5 +1,5 @@
 import type { Channel } from "@/lib/stats/channels";
-import { FlagIcon, GlobeIcon, LinkIcon, MailIcon, MegaphoneIcon, PeopleIcon, PlayIcon, SearchIcon, SparkleIcon, TagIcon } from "./icons";
+import { AssistantIcon, FlagIcon, GlobeIcon, LinkIcon, MailIcon, MegaphoneIcon, PeopleIcon, PlayIcon, SearchIcon, TagIcon } from "./icons";
 
 const SIZE = 18;
 
@@ -10,7 +10,7 @@ export const CHANNEL_ICONS = {
   paid_other: MegaphoneIcon,
   email: MailIcon,
   affiliates: TagIcon,
-  ai: SparkleIcon,
+  ai: AssistantIcon,
   organic_search: SearchIcon,
   organic_video: PlayIcon,
   organic_social: PeopleIcon,

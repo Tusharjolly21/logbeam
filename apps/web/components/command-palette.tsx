@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType, type SVGProps } from "react";
 import { GROUP_ORDER, isPaletteShortcut, paletteItems, searchItems, siteIdFromPath, type CommandIcon, type CommandItem } from "@/lib/command-palette/items";
-import { BellIcon, CardIcon, DownloadIcon, GridIcon, MoonIcon, PeopleIcon, PersonIcon, PlusIcon, SearchIcon, SparkleIcon } from "./icons";
+import { AssistantIcon, BellIcon, CardIcon, DownloadIcon, GridIcon, MoonIcon, PeopleIcon, PersonIcon, PlusIcon, SearchIcon } from "./icons";
 import { SiteIcon } from "./site-icon";
 import { SITE_SECTIONS } from "./shell/nav";
 import { toggleTheme } from "./theme-toggle";
@@ -18,7 +18,7 @@ const NAMED: Record<Extract<CommandIcon, { kind: "named" }>["name"], Icon> = {
   people: PeopleIcon,
   bell: BellIcon,
   card: CardIcon,
-  sparkle: SparkleIcon,
+  assistant: AssistantIcon,
   theme: MoonIcon,
   download: DownloadIcon,
 };

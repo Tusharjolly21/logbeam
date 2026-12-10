@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AiPath } from "@/components/ai-search/ai-path";
 import { AiPagesTable, PageList, ProviderList } from "@/components/ai-search/sections";
 import { Card, EmptyState, ErrorPanel, Notice } from "@/components/card";
-import { ArrowUpIcon, BotIcon, CursorIcon, EyeIcon, FileIcon, LayersIcon, SparkleIcon } from "@/components/icons";
+import { ArrowUpIcon, AssistantIcon, BotIcon, CursorIcon, EyeIcon, FileIcon, LayersIcon } from "@/components/icons";
 import { RangeMenu } from "@/components/range-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import { loadAiSearch } from "@/lib/ai-search/load";
@@ -74,7 +74,7 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
       ) : nothing && setup && setup.kind !== "off" ? (
         <div className="card">
           <EmptyState
-            icon={<SparkleIcon />}
+            icon={<AssistantIcon />}
             title={setup.kind === "receiving" ? "Nothing from AI in this period" : "Nothing from AI yet"}
             action={
               setup.kind === "waiting" ? (
@@ -92,7 +92,7 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
       ) : nothing ? (
         <div className="card">
           <SetupSteps
-            icon={<SparkleIcon />}
+            icon={<AssistantIcon />}
             title="Nothing from AI yet"
             prompt={crawlers.prompt}
             moreHref={crawlers.everythingHref}
@@ -109,7 +109,7 @@ export default async function AiSearchPage({ params, searchParams }: { params: P
             <div className="relative">
               <h2 className="flex items-center gap-2.5 font-display text-base font-semibold tracking-tight">
                 <span className="flex size-7 items-center justify-center rounded-[9px] border border-accent/20 bg-accent/10 text-accent">
-                  <SparkleIcon width={15} height={15} />
+                  <AssistantIcon width={15} height={15} />
                 </span>
                 How AI finds {site.domain}
               </h2>

@@ -94,7 +94,20 @@ export const PlusIcon = icon(<path d="M8 3.2v9.6M3.2 8h9.6" />);
 export const CheckIcon = icon(<path d="m3.5 8.5 3 3 6-7" />);
 export const ArrowUpIcon = icon(<path d="M8 12.5v-9M4 7l4-4 4 4" />);
 export const ArrowDownIcon = icon(<path d="M8 3.5v9M4 9l4 4 4-4" />);
-export const SparkleIcon = icon(<path d="M8 2.2c.5 3 1.8 4.3 4.8 4.8-3 .5-4.3 1.8-4.8 4.8-.5-3-1.8-4.3-4.8-4.8 3-.5 4.3-1.8 4.8-4.8ZM12.5 11.5v3M11 13h3" />);
+/** A chat bubble: an AI assistant (Claude, ChatGPT...), AI search and AI access. */
+export const AssistantIcon = icon(
+  <>
+    <path d="M3.5 3h9a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5H8l-3 2.5v-2.5H3.5A1.5 1.5 0 0 1 2 10V4.5A1.5 1.5 0 0 1 3.5 3Z" />
+    <path d="M5.4 7.25h.01M8 7.25h.01M10.6 7.25h.01" strokeWidth={1.9} />
+  </>,
+);
+/** A light bulb: something worth knowing, worked out from the numbers (insights, "why did it change"). */
+export const BulbIcon = icon(
+  <>
+    <path d="M6 11.2c0-1.4-2.5-2.5-2.5-5A4.5 4.5 0 0 1 8 1.8a4.5 4.5 0 0 1 4.5 4.4c0 2.5-2.5 3.6-2.5 5" />
+    <path d="M6 11.2h4M6.4 13.5h3.2" />
+  </>,
+);
 export const BagIcon = icon(
   <>
     <path d="M3 5.5h10l-.8 8H3.8Z" />

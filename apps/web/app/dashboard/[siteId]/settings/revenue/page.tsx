@@ -2,7 +2,7 @@ import { REVENUE_PROVIDERS } from "@logbeam/sites";
 import Link from "next/link";
 import { Notice } from "@/components/card";
 import { CodeBlock } from "@/components/code-block";
-import { CodeIcon, CoinIcon, KeyIcon, SparkleIcon, TerminalIcon } from "@/components/icons";
+import { CodeIcon, CoinIcon, KeyIcon, TerminalIcon } from "@/components/icons";
 import { CopyPrompt } from "@/components/install/copy-prompt";
 import { AgentStack } from "@/components/install/parts";
 import { DisclosureRow } from "@/components/settings/disclosure-row";
@@ -96,7 +96,7 @@ export default async function RevenueSettingsPage({ params }: { params: Promise<
         }
       >
         <SettingsRow
-          icon={<RowTile><SparkleIcon width={16} height={16} /></RowTile>}
+          icon={<RowTile><TerminalIcon width={16} height={16} /></RowTile>}
           title="Let your coding agent do it"
           hint="Paste the prompt into your agent. It adds the visitor id to your checkout."
           control={

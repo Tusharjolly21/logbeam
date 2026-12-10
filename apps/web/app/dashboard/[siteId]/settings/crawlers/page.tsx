@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CodeBlock } from "@/components/code-block";
-import { ArrowRightIcon, BotIcon, CodeIcon, SparkleIcon } from "@/components/icons";
+import { ArrowRightIcon, BotIcon, CodeIcon, TerminalIcon } from "@/components/icons";
 import { CopyPrompt } from "@/components/install/copy-prompt";
 import { AgentStack } from "@/components/install/parts";
 import { DisclosureRow } from "@/components/settings/disclosure-row";
@@ -61,7 +61,7 @@ export default async function CrawlerSettingsPage({ params }: { params: Promise<
 
       <SettingsGroup title="Report crawler visits" hint={<span className="flex items-center gap-2">Crawlers never run the script, so your server tells LogBeam <LogoStack label="Known AI crawlers" marks={CRAWLER_MARKS} /></span>}>
         <SettingsRow
-          icon={<RowTile><SparkleIcon width={16} height={16} /></RowTile>}
+          icon={<RowTile><TerminalIcon width={16} height={16} /></RowTile>}
           title="Let your coding agent do it"
           hint="It adds a small reporter to your server. LogBeam keeps only known AI crawlers."
           control={

@@ -1,12 +1,12 @@
 import { brandForApp } from "@/lib/icons/brands";
 import { BrandMark } from "./brand-chip";
-import { LinkIcon, SparkleIcon } from "./icons";
+import { AssistantIcon, LinkIcon } from "./icons";
 import { LogoMark } from "./logo";
 
 const SIZE = { md: { box: "size-9 rounded-[11px]", mark: 18 }, lg: { box: "size-12 rounded-[14px]", mark: 24 } } as const;
 
 /**
- * The logo of an app connected by signing in (Claude, Cursor, Codex…) on a white tile, or a sparkle
+ * The logo of an app connected by signing in (Claude, Cursor, Codex…) on a white tile, or a chat bubble
  * for an app we have no logo for. Decorative: always next to the app's name.
  */
 export function AppMark({ name, size = "md" }: { name: string; size?: keyof typeof SIZE }) {
@@ -14,7 +14,7 @@ export function AppMark({ name, size = "md" }: { name: string; size?: keyof type
   const s = SIZE[size];
   return (
     <span aria-hidden className={`flex shrink-0 items-center justify-center border border-line bg-surface-1 shadow-[var(--shadow-card)] ${s.box} ${brand ? "" : "text-accent"}`}>
-      {brand ? <BrandMark id={brand} size={s.mark} /> : <SparkleIcon width={s.mark} height={s.mark} />}
+      {brand ? <BrandMark id={brand} size={s.mark} /> : <AssistantIcon width={s.mark} height={s.mark} />}
     </span>
   );
 }

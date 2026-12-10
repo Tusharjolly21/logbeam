@@ -1,6 +1,6 @@
 import { SHARE_CARDS } from "@logbeam/sites";
 import Link from "next/link";
-import { ArrowRightIcon, LinkIcon, ShareIcon, SparkleIcon } from "@/components/icons";
+import { ArrowRightIcon, AssistantIcon, LinkIcon, ShareIcon } from "@/components/icons";
 import { RowTile, SettingsGroup, SettingsIntro, SettingsRow, StatusPill } from "@/components/settings/settings-ui";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { shareLinks } from "@/lib/share-links";
@@ -45,7 +45,7 @@ export default async function SharingSettingsPage({ params }: { params: Promise<
 
       <SettingsGroup title="AI access">
         <SettingsRow
-          icon={<RowTile><SparkleIcon width={16} height={16} /></RowTile>}
+          icon={<RowTile><AssistantIcon width={16} height={16} /></RowTile>}
           title="Ask AI about this site"
           hint="Claude, Cursor or Codex can read its traffic with a read-only token."
           control={

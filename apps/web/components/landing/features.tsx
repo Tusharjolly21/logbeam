@@ -100,7 +100,7 @@ export function Features() {
           </Reveal>
 
           <Reveal className="lg:col-span-4">
-            <Feature icon="sparkle" tone="purple" kicker="MCP server" page="mcp-analytics" title="Ask your AI assistant" visual={<AskAiVisual />}>
+            <Feature icon="assistant" tone="purple" kicker="MCP server" page="mcp-analytics" title="Ask your AI assistant" visual={<AskAiVisual />}>
               Connect Claude, Claude Code, Cursor or any MCP client and ask about your traffic in plain words. Tokens can be read only, or allowed to add goals, funnels and chart notes.
             </Feature>
           </Reveal>

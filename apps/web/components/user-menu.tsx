@@ -1,7 +1,7 @@
 import type { Role } from "@logbeam/auth";
 import Link from "next/link";
 import { logout, switchWorkspace } from "@/app/login/actions";
-import { BellIcon, CardIcon, CheckIcon, LogoutIcon, MoreIcon, PeopleIcon, PersonIcon, SparkleIcon } from "./icons";
+import { AssistantIcon, BellIcon, CardIcon, CheckIcon, LogoutIcon, MoreIcon, PeopleIcon, PersonIcon } from "./icons";
 import { Menu } from "./menu";
 import { PersonAvatar, WorkspaceTile } from "./team/avatars";
 import { ROLE_LABEL } from "@/lib/teams-core";
@@ -111,7 +111,7 @@ export function UserMenu({
           <CardIcon className="text-muted" /> Billing
         </Link>
         <Link href="/settings/ai-access" className={item}>
-          <SparkleIcon className="text-muted" /> AI access
+          <AssistantIcon className="text-muted" /> AI access
         </Link>
         <Link href="/settings/notifications" className={item}>
           <BellIcon className="text-muted" /> Notifications
