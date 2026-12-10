@@ -4,6 +4,7 @@ All notable changes to `@logbeam/script`. The package follows [semantic versioni
 
 ## Unreleased
 
+- Pages the browser prerenders (Chrome loads a page it guesses you will open next, from the address bar, bookmarks or the new tab page) are no longer counted unless the visitor actually opens them: nothing is sent until then. Custom env objects can opt in with the new optional `waitUntilShown()`.
 - Web vitals add-on: `vitals.js` for the script tag and `trackVitals()` for npm send LCP, INP, CLS, FCP and TTFB as one `web_vitals` event per page load.
 - Scroll depth add-on: `scroll.js` for the script tag and `trackScroll()` for npm send how far down each page the visitor got as a `scroll_depth` event.
 - Outbound link clicks (`outbound_click`) and file downloads (`file_download`) are recorded automatically, with the link as `url` (no query string or fragment). Turn off with `trackLinks: false` or `data-links="false"`. Also exported: `trackLinks()` and `linkEvent()`.
