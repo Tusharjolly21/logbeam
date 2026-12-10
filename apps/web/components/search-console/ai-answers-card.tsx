@@ -8,7 +8,7 @@ import { AssistantIcon, FileIcon } from "../icons";
 import { displayRows } from "./rows";
 import { SearchTable } from "./search-table";
 
-function Figure({ label, value, change }: { label: string; value: string; change?: number | null }) {
+export function Figure({ label, value, change }: { label: string; value: string; change?: number | null }) {
   return (
     <div className="min-w-0">
       <p className="text-xs text-muted">{label}</p>

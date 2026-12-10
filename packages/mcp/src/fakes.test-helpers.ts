@@ -102,6 +102,25 @@ export function fakeReader(calls: Call[] = []): AnalyticsReader {
         visitors: [{ visitorId: "v1", firstSeen: "2026-12-04T10:00:00Z", lastSeen: "2026-12-04T10:05:00Z", pageviews: 3, events: 1, entryPath: "/", entryReferrer: "", country: "DE", device: "desktop", browser: "Firefox", os: "Linux" }],
       };
     },
+    async googleSearch(siteId, period, limit) {
+      calls.push({ method: "googleSearch", siteId, period, limit });
+      if (siteId !== "s1") return { status: "not_connected" };
+      const f = (clicks: number, impressions: number, position: number | null) => ({ clicks, impressions, ctr: impressions ? clicks / impressions : null, position });
+      return {
+        status: "connected",
+        property: "sc-domain:example.com",
+        days: { start: "2026-11-28", end: "2026-12-04" },
+        previousDays: { start: "2026-11-21", end: "2026-11-27" },
+        totals: f(110, 3000, 5.25),
+        previous: f(100, 2000, 6),
+        ai: { totals: f(10, 1000, null), previous: f(10, 500, null), pages: [{ key: "https://example.com/blog", ...f(6, 600, null) }], partial: false },
+        queries: [{ key: "utm builder", ...f(40, 800, 2.44) }],
+        pages: [{ key: "https://example.com/", ...f(70, 1500, 3) }],
+        countries: [{ key: "US", ...f(50, 1000, 4) }],
+        devices: [{ key: "Desktop", ...f(80, 2000, 5) }],
+        incompleteFrom: "2026-12-03",
+      };
+    },
     async notes(siteId, period) {
       calls.push({ method: "notes", siteId, period });
       return { period: P, notes: [{ id: "n1", day: "2026-12-01", text: "Launched on Product Hunt" }] };

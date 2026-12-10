@@ -24,7 +24,7 @@ async function setup() {
 describe("wider analytics tools", () => {
   it("every new tool refuses a site outside the token without reading anything", async () => {
     const { calls, call } = await setup();
-    for (const name of ["get_breakdown", "get_ai_traffic", "get_goals", "get_funnels", "get_custom_events", "get_revenue", "get_recent_visitors"]) {
+    for (const name of ["get_breakdown", "get_ai_traffic", "get_goals", "get_funnels", "get_custom_events", "get_revenue", "get_recent_visitors", "get_google_search"]) {
       const { r } = await call(name, { site_id: "s3", dimension: "country" });
       expect(r.isError, name).toBe(true);
       expect(r.content).toEqual([{ type: "text", text: SITE_NOT_FOUND }]);
@@ -131,6 +131,35 @@ describe("wider analytics tools", () => {
     expect(toMajor(1999, "USD")).toBe(19.99);
     expect(toMajor(1999, "JPY")).toBe(1999);
     expect(toMajor(1999, "KWD")).toBe(1.999);
+  });
+
+  it("get_google_search sets Google's AI answers beside regular results", async () => {
+    const { calls, call } = await setup();
+    const { data } = await call("get_google_search", { site_id: "s1", period: "30d", limit: 5 });
+    expect(calls[0]).toMatchObject({ method: "googleSearch", siteId: "s1", limit: 5, period: { preset: "30d" } });
+    expect(data).toMatchObject({ status: "connected", property: "sc-domain:example.com", still_coming_in_from: "2026-12-03" });
+    expect(data.google_search).toEqual({
+      current: { clicks: 110, impressions: 3000, click_rate_percent: 3.67, average_position: 5.3 },
+      previous: { clicks: 100, impressions: 2000, click_rate_percent: 5, average_position: 6 },
+      change_percent: { clicks: 10, impressions: 50 },
+    });
+    expect(data.ai_answers).toEqual({
+      current: { clicks: 10, impressions: 1000, click_rate_percent: 1 },
+      previous: { clicks: 10, impressions: 500 },
+      change_percent: { clicks: 0, impressions: 100 },
+      share_of_google_impressions_percent: 33.3,
+      counted_from: "2026-11-28",
+      pages: [{ page: "https://example.com/blog", clicks: 6, impressions: 600 }],
+    });
+    expect(data.regular_results).toEqual({ clicks: 100, impressions: 2000, click_rate_percent: 5 });
+    expect(data.searches).toEqual([{ search: "utm builder", clicks: 40, impressions: 800, click_rate_percent: 5, average_position: 2.4 }]);
+    expect(data.countries[0]).toMatchObject({ country: "US" });
+    expect(data.devices[0]).toMatchObject({ device: "Desktop" });
+  });
+
+  it("get_google_search says what to do when Search Console is not connected", async () => {
+    const { data } = await (await setup()).call("get_google_search", { site_id: "s2" });
+    expect(data).toEqual({ site_id: "s2", status: "not_connected", next_step: expect.stringContaining("Connect Google") });
   });
 
   it("get_recent_visitors lists visitors with direct traffic labelled", async () => {

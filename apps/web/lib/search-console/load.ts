@@ -1,6 +1,6 @@
 import type { DateRange } from "../range";
 import { formatLocalDate, localDate } from "../timezone";
-import { AI_DATA_SINCE, buildSearchReport, type SearchReport } from "./report";
+import { AI_DATA_SINCE, buildSearchReport, totalsOf, type SearchReport, type SearchTotals } from "./report";
 import type { SearchAnalytics, SearchDimension, SearchQuery, SearchResult, SearchScope } from "./types";
 
 /** Rows read for each list. The page shows the top ones; more makes the "View all" lists useful later. */
@@ -60,4 +60,35 @@ export async function loadSearchReport(source: SearchAnalytics, range: DateRange
     ai: ai ? { byDate: ai[0].rows, previousByDate: ai[1].rows, pages: ai[2].rows } : null,
     incompleteFrom: current.firstIncompleteDate,
   });
+}
+
+/** Google's AI answers in brief, for pages that show them beside other AI numbers. */
+export interface GoogleAiSummary {
+  /** Google days the figures cover. */
+  days: { start: string; end: string };
+  ai: SearchTotals;
+  previousAi: SearchTotals;
+  /** All of Google Search, AI answers included, for the share. */
+  all: SearchTotals;
+  /** The period starts before Google had AI numbers (2026-05-18). */
+  partial: boolean;
+}
+
+/** A summary where Search Console is connected, or the step that is missing. Null summary: the period is before Google had AI numbers. */
+export type GoogleAiState = { kind: "ready"; summary: GoogleAiSummary | null } | { kind: "not_connected" | "pick" | "broken" };
+
+/**
+ * Only what a summary needs: AI answers for both periods and Google Search as a whole, by day (three asks, shared
+ * with the Search report through the answer cache). Null when the whole period is before Google had AI numbers.
+ */
+export async function loadGoogleAiSummary(source: SearchAnalytics, range: DateRange, previous: DateRange): Promise<GoogleAiSummary | null> {
+  const days = rangeDays(range);
+  if (days.end < AI_DATA_SINCE) return null;
+  const previousDays = rangeDays(previous);
+  const ask = (scope: SearchScope, d: { start: string; end: string }): Promise<SearchResult> => {
+    const start = scope === "generativeAi" && d.start < AI_DATA_SINCE ? AI_DATA_SINCE : d.start;
+    return start > d.end ? Promise.resolve(EMPTY) : source.query({ startDate: start, endDate: d.end, dimensions: ["date"], scope, rowLimit: 1000 });
+  };
+  const [ai, previousAi, all] = await Promise.all([ask("generativeAi", days), ask("generativeAi", previousDays), ask("overall", days)]);
+  return { days, ai: totalsOf(ai.rows), previousAi: totalsOf(previousAi.rows), all: totalsOf(all.rows), partial: days.start < AI_DATA_SINCE };
 }
