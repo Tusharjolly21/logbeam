@@ -1,9 +1,8 @@
 import { canGrant, canLeave, canManage, canManageMembers, INVITE_ROLES, INVITE_TTL_MS, type Role } from "@logbeam/auth";
 import { redirect } from "next/navigation";
 import { WorkspaceShell } from "@/components/app-header";
-import { CheckIcon, MailIcon, PeopleIcon, PersonIcon, ShieldIcon } from "@/components/icons";
-import { SectionTitle } from "@/components/section-title";
-import { Kpi, KpiStrip } from "@/components/kpi";
+import { EyeIcon, ShieldIcon } from "@/components/icons";
+import { RowTile, SettingsGroup, SettingsRow, StatusPill } from "@/components/settings/settings-ui";
 import { PageHeader } from "@/components/shell/page-header";
 import { confirmEmailFirst, currentSession } from "@/lib/auth";
 import { teams } from "@/lib/teams";
@@ -70,77 +69,43 @@ export default async function MembersPage() {
   }));
   const inviteRoles = canManageMembers(actor) ? INVITE_ROLES.filter((r) => canGrant(actor, r)).map(option) : [];
 
-  const pendingInvites = invites.filter((i) => i.left > 0).length;
-  const editors = members.filter((m) => m.role !== "viewer").length;
-
   return (
     <>
-      <WorkspaceShell email={user.email}>
-        <PageHeader title="Members" />
+      <WorkspaceShell email={user.email} width="max-w-3xl">
+        <PageHeader title="Members">Everyone in {workspace.name} sees every site and report. Roles decide who can change things.</PageHeader>
 
-        <KpiStrip standalone columns={4}>
-          <Kpi label="Members" icon={<PeopleIcon />} value={members.length} change={null} />
-          <Kpi label="Can make changes" icon={<ShieldIcon />} value={editors} change={null} hint="The owner and admins" />
-          <Kpi label="Open invitations" icon={<MailIcon />} value={pendingInvites} change={null} />
-          <Kpi
-            label="Seats used"
-            icon={<PersonIcon />}
-            value={seats.limit === null ? `${members.length + pendingInvites}` : `${members.length + pendingInvites} of ${seats.limit}`}
-            change={null}
-            hint="Members plus open invitations"
-          />
-        </KpiStrip>
-        <p className="mb-5 mt-2 text-xs text-muted">Everyone in {workspace.name} sees every site and report. Roles decide who can change things.</p>
-
-        <TeamView workspaceName={workspace.name} members={members} invites={invites} inviteRoles={inviteRoles} seats={{ limit: seats.limit }} roles={<RolesCard actor={actor} />} />
+        <TeamView workspaceName={workspace.name} members={members} invites={invites} inviteRoles={inviteRoles} seats={{ limit: seats.limit }} roles={<RolesGroup actor={actor} />} />
       </WorkspaceShell>
     </>
   );
 }
 
-/** What each role may do, so nobody has to guess. The viewer's own role is highlighted. */
-function RolesCard({ actor }: { actor: Role }) {
+/** What each role may do, so nobody has to guess, as one row per role. The viewer's own role is marked. */
+function RolesGroup({ actor }: { actor: Role }) {
   const roles = ["owner", "admin", "viewer"] as const;
+  const icon = { owner: <CrownTile />, admin: <ShieldIcon width={16} height={16} />, viewer: <EyeIcon width={16} height={16} /> };
   return (
-    <section className="card p-5" aria-labelledby="roles-title">
-      <SectionTitle id="roles-title" icon={<ShieldIcon />}>
-        Roles
-      </SectionTitle>
-      <p className="mt-1 text-xs leading-relaxed text-muted">
-        Yours is <span className="font-medium text-accent">{ROLE_LABEL[actor]}</span>. A workspace has one owner, changed only by handing it over.
-      </p>
-      <div className="tray mt-4 overflow-x-auto">
-        <table className="dtable min-w-[480px]">
-          <thead>
-            <tr>
-              <th className="text-left">What they can do</th>
-              {roles.map((r) => (
-                <th key={r} className={`w-24 text-center ${r === actor ? "!text-accent" : ""}`}>
-                  {ROLE_LABEL[r]}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {ABILITIES.map((a) => (
-              <tr key={a.label}>
-                <td>{a.label}</td>
-                {roles.map((r) => (
-                  <td key={r} className="text-center">
-                    {a.roles.includes(r) ? (
-                      <CheckIcon className="inline text-accent" aria-hidden={false} aria-label="Yes" strokeWidth={1.8} />
-                    ) : (
-                      <span className="text-line-strong" aria-label="No">
-                        –
-                      </span>
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <SettingsGroup title="Roles" hint="A workspace has one owner, changed only by handing it over">
+      {roles.map((r) => (
+        <SettingsRow
+          key={r}
+          compact
+          icon={<RowTile>{icon[r]}</RowTile>}
+          title={ROLE_LABEL[r]}
+          hint={ABILITIES.filter((a) => a.roles.includes(r))
+            .map((a, i) => (i === 0 ? a.label : a.label.charAt(0).toLowerCase() + a.label.slice(1)))
+            .join(", ")}
+          control={r === actor ? <StatusPill tone="good">Yours</StatusPill> : undefined}
+        />
+      ))}
+    </SettingsGroup>
+  );
+}
+
+function CrownTile() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden>
+      <path d="M2 5.5 5 8l3-4.5L11 8l3-2.5-1.2 7H3.2Z" />
+    </svg>
   );
 }
