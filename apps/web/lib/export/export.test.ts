@@ -108,6 +108,12 @@ describe("handleExport", () => {
     expect((await handleExport({ ...base, userId: null, findSite: async () => ({ id: "s1", domain: "acme.dev", timezone: "UTC" }) })).status).toBe(401);
     expect((await handleExport({ ...base, userId: "u1", findSite: async () => null })).status).toBe(404);
   });
+  it("opens the public demo to anyone, without looking up the visitor's sites", async () => {
+    const findSite = vi.fn(async () => null);
+    const res = await handleExport({ ...base, siteId: "demo", userId: null, findSite, publicSite: { id: "demo", domain: "example.com", timezone: "UTC" } });
+    expect(res.status).toBe(200);
+    expect(findSite).not.toHaveBeenCalled();
+  });
   it("sends a ZIP download", async () => {
     const res = await handleExport({ ...base, userId: "u1", findSite: async () => ({ id: "s1", domain: "acme.dev", timezone: "UTC" }) });
     expect(res.status).toBe(200);

@@ -4,7 +4,6 @@ import { Card, EmptyState, ErrorPanel } from "@/components/card";
 import { ArrowRightIcon, RocketIcon } from "@/components/icons";
 import { LaunchForm } from "@/components/launch/launch-form";
 import { LaunchList, type LaunchListItem } from "@/components/launch/launch-list";
-import { getCurrentWorkspace } from "@/lib/auth";
 import { getGoalStore } from "@/lib/goals";
 import { getLaunchStore, phaseOf } from "@/lib/launches";
 import { launchRange } from "@/lib/launches/room";
@@ -19,8 +18,8 @@ const COUNTED = 20;
 
 export default async function LaunchesPage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
-  const { site } = await getSiteForPage(siteId);
-  const canEdit = (await getCurrentWorkspace()).role !== "viewer";
+  const { site, role } = await getSiteForPage(siteId);
+  const canEdit = role !== "viewer";
   const now = new Date();
 
   let items: LaunchListItem[] | null = null;

@@ -1,4 +1,5 @@
 import { createCatalog, DEFAULT_CATALOG } from "@logbeam/billing";
+import { DEMO_LINK } from "../demo/public-demo";
 import { describe, expect, it } from "vitest";
 import { FAQ, NAV } from "./content";
 import { HERO_RANGES, heroData, type HeroRange } from "./demo";
@@ -190,7 +191,7 @@ describe("llms.txt", () => {
 describe("content", () => {
   it("links the header to sections on the home page and to public pages", () => {
     const pages = new Set(publicPages().map((p) => p.path));
-    for (const n of NAV) expect(/^\/#[a-z]+$/.test(n.href) || pages.has(n.href)).toBe(true);
+    for (const n of NAV) expect(/^\/#[a-z]+$/.test(n.href) || pages.has(n.href) || n.href === DEMO_LINK).toBe(true);
     expect(NAV.some((n) => n.href === "/docs")).toBe(true);
   });
 

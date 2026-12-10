@@ -5,7 +5,7 @@ import { isSectionActive, keptQuery, sectionHref, SITE_NAV, SITE_SETTINGS, type 
 import { NavLink } from "./nav-link";
 
 /** A site's pages, grouped, with Settings pinned at the foot. The picked date range follows you between pages. */
-export function SidebarNav({ siteId }: { siteId: string }) {
+export function SidebarNav({ siteId, settings = true }: { siteId: string; /** False leaves Settings out, as on the public demo. */ settings?: boolean }) {
   const pathname = usePathname();
   const qs = keptQuery(useSearchParams());
 
@@ -25,7 +25,7 @@ export function SidebarNav({ siteId }: { siteId: string }) {
           </div>
         ))}
       </div>
-      <ul className="border-t border-line/70 pt-2">{link(SITE_SETTINGS)}</ul>
+      {settings && <ul className="border-t border-line/70 pt-2">{link(SITE_SETTINGS)}</ul>}
     </nav>
   );
 }

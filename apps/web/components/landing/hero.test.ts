@@ -16,7 +16,8 @@ describe("Hero", () => {
     expect(text).toContain(HERO.eyebrow);
     expect(text).toContain("Start your 7-day free trial");
     expect(html).toContain('href="/signup"');
-    expect(html).toContain('href="#features"');
+    expect(html).toContain('href="/demo"');
+    expect(text).toContain("Try the live demo");
     for (const p of HERO.proof) expect(text).toContain(p);
   });
 

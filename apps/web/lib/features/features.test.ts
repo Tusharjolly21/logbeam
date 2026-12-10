@@ -1,4 +1,5 @@
 import { createElement } from "react";
+import { DEMO_LINK } from "@/lib/demo/public-demo";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { FeaturePageView } from "@/components/features/feature-page";
@@ -113,7 +114,7 @@ describe("feature page view", () => {
         expect(text).toContain(q.a);
       }
       const pages = new Set(publicPages().map((p) => p.path));
-      const allowed = new Set([...pages, "/#features", "/#install", "/#pricing", "/#faq", "/privacy#cookies", "#main"]);
+      const allowed = new Set([...pages, DEMO_LINK, "/#features", "/#install", "/#pricing", "/#faq", "/privacy#cookies", "#main"]);
       for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
         if (href!.startsWith("#")) continue;
         expect(allowed.has(href!), href).toBe(true);

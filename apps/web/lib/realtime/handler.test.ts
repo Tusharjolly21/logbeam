@@ -17,6 +17,14 @@ describe("handleRealtime", () => {
     expect((await handleRealtime({ userId: "u1", siteId: "other", canRead: async () => false, source, now })).status).toBe(404);
   });
 
+  it("lets anyone read the public demo, and only that site", async () => {
+    const canRead = vi.fn(() => false);
+    expect((await handleRealtime({ userId: null, siteId: "demo", canRead, source, now, publicRead: true })).status).toBe(200);
+    expect(canRead).not.toHaveBeenCalled();
+    expect((await handleRealtime({ userId: null, siteId: null, canRead, source, now, publicRead: true })).status).toBe(401);
+    expect((await handleRealtime({ userId: null, siteId: "s1", canRead: () => true, source, now, publicRead: false })).status).toBe(401);
+  });
+
   it("returns the snapshot", async () => {
     const r = await handleRealtime({ userId: "u1", siteId: "s1", canRead: () => true, source, now });
     expect(r.status).toBe(200);

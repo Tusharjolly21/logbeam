@@ -1,3 +1,4 @@
+import { DEMO_LINK } from "../demo/public-demo";
 /**
  * Words on the landing page, kept apart from layout so copy changes are small diffs. Every claim
  * here is about something LogBeam does today; check the code before adding one.
@@ -23,6 +24,7 @@ export type IconName =
 
 export const NAV: readonly { href: string; label: string; icon: IconName }[] = [
   { href: "/#features", label: "Features", icon: "sparkle" },
+  { href: DEMO_LINK, label: "Live demo", icon: "eye" },
   { href: "/#install", label: "Install", icon: "code" },
   { href: "/docs", label: "Docs", icon: "file" },
   { href: "/#pricing", label: "Pricing", icon: "card" },

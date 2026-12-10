@@ -8,7 +8,20 @@ import { EmptyState } from "./card";
 import { FlagIcon, TrashIcon } from "./icons";
 
 /** Goals with the visitors who completed them, completions and rate. Each goal's name opens its goal page. */
-export function GoalsTable({ report, siteId, detailHref, empty }: { report: GoalsReport; siteId: string; detailHref: (goalId: string) => string; empty?: ReactNode }) {
+export function GoalsTable({
+  report,
+  siteId,
+  detailHref,
+  empty,
+  canEdit = true,
+}: {
+  report: GoalsReport;
+  siteId: string;
+  detailHref: (goalId: string) => string;
+  empty?: ReactNode;
+  /** False hides the delete buttons, for viewers and the public demo. */
+  canEdit?: boolean;
+}) {
   if (report.rows.length === 0) {
     return (
       empty ?? (
@@ -28,7 +41,7 @@ export function GoalsTable({ report, siteId, detailHref, empty }: { report: Goal
             <th className="w-24 text-right">Visitors</th>
             <th className="w-28 text-right">Completions</th>
             <th className="w-24 text-right">Rate</th>
-            <th className="w-12" />
+            {canEdit && <th className="w-12" />}
           </tr>
         </thead>
         <tbody>
@@ -54,23 +67,25 @@ export function GoalsTable({ report, siteId, detailHref, empty }: { report: Goal
               <td className="tabular text-right">{formatCount(g.visitors)}</td>
               <td className="tabular text-right text-muted">{formatCount(g.conversions)}</td>
               <td className="tabular text-right font-medium">{formatRate(g.rate)}</td>
-              <td className="text-right">
-                <ConfirmDelete
-                  action={deleteGoal}
-                  title="Delete this goal?"
-                  subject={g.name}
-                  description="It disappears from Goals and the dashboard. Your visitors and their activity stay, and you can add the goal again later."
-                  confirmLabel="Delete goal"
-                  trigger={
-                    <button className="icon-btn ml-auto size-8 hover:!bg-critical/10 hover:!text-critical" aria-label={`Delete goal ${g.name}`} title="Delete goal">
-                      <TrashIcon width={15} height={15} aria-hidden />
-                    </button>
-                  }
-                >
-                  <input type="hidden" name="siteId" value={siteId} />
-                  <input type="hidden" name="id" value={g.id} />
-                </ConfirmDelete>
-              </td>
+              {canEdit && (
+                <td className="text-right">
+                  <ConfirmDelete
+                    action={deleteGoal}
+                    title="Delete this goal?"
+                    subject={g.name}
+                    description="It disappears from Goals and the dashboard. Your visitors and their activity stay, and you can add the goal again later."
+                    confirmLabel="Delete goal"
+                    trigger={
+                      <button className="icon-btn ml-auto size-8 hover:!bg-critical/10 hover:!text-critical" aria-label={`Delete goal ${g.name}`} title="Delete goal">
+                        <TrashIcon width={15} height={15} aria-hidden />
+                      </button>
+                    }
+                  >
+                    <input type="hidden" name="siteId" value={siteId} />
+                    <input type="hidden" name="id" value={g.id} />
+                  </ConfirmDelete>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

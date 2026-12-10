@@ -1,5 +1,6 @@
 import "server-only";
 import { createMemoryRateLimiter } from "@logbeam/mcp";
+import { withPublicDemo } from "../demo/public-demo";
 import { accessTokens } from "../mcp";
 import { createAuthenticator } from "../mcp-core";
 import { demoEvents } from "../stats/demo";
@@ -28,8 +29,9 @@ function demoPersons(inner: PersonStore): PersonStore {
 /** ClickHouse when CLICKHOUSE_URL is set (apply db/clickhouse/005_persons.sql), sample data when LOGBEAM_DEMO_DATA=1. */
 export function personStore(env: NodeJS.ProcessEnv = process.env): PersonStore {
   if (!g.__logbeamPersons) {
-    if (env.CLICKHOUSE_URL) g.__logbeamPersons = ClickHousePersons.fromEnv(env);
-    else if (env.LOGBEAM_DEMO_DATA === "1") g.__logbeamPersons = demoPersons(new MemoryPersons(withDemoIdentities(demoEvents("demo"))));
+    const sample = () => new MemoryPersons(withDemoIdentities(demoEvents("demo")));
+    if (env.CLICKHOUSE_URL) g.__logbeamPersons = withPublicDemo<PersonStore>(ClickHousePersons.fromEnv(env), sample, env);
+    else if (env.LOGBEAM_DEMO_DATA === "1") g.__logbeamPersons = demoPersons(sample());
     else throw new Error("No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data");
   }
   return g.__logbeamPersons;

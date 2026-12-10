@@ -1,3 +1,4 @@
+import { withPublicDemo } from "../demo/public-demo";
 import { previousRange, type DateRange } from "../range";
 import { ClickHouseStats } from "./clickhouse";
 import { demoProductHuntVisits } from "../launches/demo";
@@ -22,8 +23,8 @@ let source: AnalyticsStore | null = null;
  */
 export function getStatsSource(env: NodeJS.ProcessEnv = process.env): AnalyticsStore {
   if (source) return source;
-  if (env.CLICKHOUSE_URL) source = withImported(ClickHouseStats.fromEnv(env), ClickHouseImported.fromEnv(env));
-  else if (env.LOGBEAM_DEMO_DATA === "1") source = everySiteIsDemo(new MemoryStats([...demoEvents("demo"), ...demoAiVisits("demo"), ...demoProductHuntVisits("demo")]));
+  if (env.CLICKHOUSE_URL) source = withPublicDemo<AnalyticsStore>(withImported(ClickHouseStats.fromEnv(env), ClickHouseImported.fromEnv(env)), sampleStats, env);
+  else if (env.LOGBEAM_DEMO_DATA === "1") source = everySiteIsDemo(sampleStats());
   else throw new Error("No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data");
   return source;
 }
@@ -51,6 +52,11 @@ export async function loadOverview(
   const breakdowns: Partial<Record<Dimension, Row[]>> = {};
   unique.forEach((d, i) => (breakdowns[d] = rows[i]));
   return { summary, previous, engagement, previousEngagement, series, breakdowns };
+}
+
+/** The generated sample data, for demo mode and the public demo. */
+function sampleStats(): AnalyticsStore {
+  return new MemoryStats([...demoEvents("demo"), ...demoAiVisits("demo"), ...demoProductHuntVisits("demo")]);
 }
 
 /** Demo mode: every site shows the same generated data, whatever its id. */

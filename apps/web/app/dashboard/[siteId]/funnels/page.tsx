@@ -25,7 +25,9 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function FunnelsPage({ params: route, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await route;
-  const { site } = await getSiteForPage(siteId);
+  const { site, role } = await getSiteForPage(siteId);
+  // Viewers, and everyone on the public demo, read funnels but cannot add or delete them.
+  const canEdit = role !== "viewer";
   const params = firstValues(await searchParams);
   const range = resolveRange(params, new Date(), site.timezone);
   const BASE_PATH = `/dashboard/${site.id}/funnels`;
@@ -49,7 +51,7 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
       <PageHeader title="Funnels" actions={<RangeMenu range={range} basePath={BASE_PATH} params={params} />}>
         Steps people take in order, like pricing then signup, and where they drop off along the way.
       </PageHeader>
-      <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
+      <div className={`grid items-start gap-5 ${canEdit ? "lg:grid-cols-[2fr_1fr]" : ""}`}>
         <div className="space-y-5">
           {funnels.length > 1 && (
             <Segmented label="Funnels" items={funnels.map((f) => ({ key: f.id, label: f.name, href: linkTo(f.id) }))} value={selected?.id ?? ""} />
@@ -88,38 +90,42 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
                     {windowLabel(selected.windowDays)}
                   </span>
                 </div>
-                <ConfirmDelete
-                  action={deleteFunnel}
-                  title="Delete this funnel?"
-                  subject={selected.name}
-                  description="Its steps and chart go away. Your visitors and their activity stay, so you can build it again any time."
-                  confirmLabel="Delete funnel"
-                  trigger={
-                    <button className="btn btn-sm gap-1.5 text-muted hover:!border-critical/40 hover:!text-critical">
-                      <TrashIcon width={14} height={14} aria-hidden />
-                      Delete funnel
-                    </button>
-                  }
-                >
-                  <input type="hidden" name="siteId" value={site.id} />
-                  <input type="hidden" name="id" value={selected.id} />
-                </ConfirmDelete>
+                {canEdit && (
+                  <ConfirmDelete
+                    action={deleteFunnel}
+                    title="Delete this funnel?"
+                    subject={selected.name}
+                    description="Its steps and chart go away. Your visitors and their activity stay, so you can build it again any time."
+                    confirmLabel="Delete funnel"
+                    trigger={
+                      <button className="btn btn-sm gap-1.5 text-muted hover:!border-critical/40 hover:!text-critical">
+                        <TrashIcon width={14} height={14} aria-hidden />
+                        Delete funnel
+                      </button>
+                    }
+                  >
+                    <input type="hidden" name="siteId" value={site.id} />
+                    <input type="hidden" name="id" value={selected.id} />
+                  </ConfirmDelete>
+                )}
               </div>
               <FunnelChart report={report} />
             </Card>
           )}
         </div>
-        <Card title="New funnel" icon={<PlusIcon />}>
-          <div className="mt-4">
-            {goals.length < MIN_STEPS ? (
-              <p className="text-sm text-muted">
-                Funnel steps are goals. <Link href={hrefWith(`/dashboard/${site.id}/goals`, { range: params.range, from: params.from, to: params.to }, {})} className="text-accent hover:underline">Add at least {MIN_STEPS} goals</Link> first.
-              </p>
-            ) : (
-              <FunnelForm siteId={site.id} goals={goals.map((g) => ({ id: g.id, name: g.name }))} minSteps={MIN_STEPS} maxSteps={MAX_STEPS} basePath={BASE_PATH} params={params} />
-            )}
-          </div>
-        </Card>
+        {canEdit && (
+          <Card title="New funnel" icon={<PlusIcon />}>
+            <div className="mt-4">
+              {goals.length < MIN_STEPS ? (
+                <p className="text-sm text-muted">
+                  Funnel steps are goals. <Link href={hrefWith(`/dashboard/${site.id}/goals`, { range: params.range, from: params.from, to: params.to }, {})} className="text-accent hover:underline">Add at least {MIN_STEPS} goals</Link> first.
+                </p>
+              ) : (
+                <FunnelForm siteId={site.id} goals={goals.map((g) => ({ id: g.id, name: g.name }))} minSteps={MIN_STEPS} maxSteps={MAX_STEPS} basePath={BASE_PATH} params={params} />
+              )}
+            </div>
+          </Card>
+        )}
       </div>
     </>
   );

@@ -36,7 +36,6 @@ import { previousRange, resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { localDayKey } from "@/lib/timezone";
 import { getNoteStore } from "@/lib/notes";
-import { getCurrentWorkspace } from "@/lib/auth";
 import { getStatsSource, loadOverview, parseFilters, type AnalyticsStore } from "@/lib/stats";
 import { InstallPanel } from "@/components/install/install-panel";
 import { SectionTitle } from "@/components/section-title";
@@ -53,7 +52,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function SiteOverviewPage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Search }) {
   const { siteId } = await params;
-  const { site } = await getSiteForPage(siteId);
+  const { site, role } = await getSiteForPage(siteId);
   const query = firstValues(await searchParams);
   const range = resolveRange(query, new Date(), site.timezone);
   const panels = selectTabs(query);
@@ -137,7 +136,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
     console.error("notes query failed", e);
   }
   // Owners, admins and members can add notes and save segments; viewers only read them.
-  const canEdit = (await getCurrentWorkspace()).role !== "viewer";
+  const canEdit = role !== "viewer";
   let segments: Segment[] = [];
   try {
     // Segments are a bonus too: without them (for example before the migration) the report still works.
