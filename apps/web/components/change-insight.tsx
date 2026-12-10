@@ -2,7 +2,7 @@ import { dimensionLabel } from "@/lib/dashboard/labels";
 import { hrefWith, type SearchParams } from "@/lib/dashboard/href";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import type { Driver, ExplainDimension, Explanation } from "@/lib/insights/explain";
-import { comparedWith } from "@/lib/insights/period";
+import { beforeTracking, comparedWith, trackingSinceLabel } from "@/lib/insights/period";
 import { driverLabel, headline, reason } from "@/lib/insights/text";
 import type { DateRange } from "@/lib/range";
 import { filterFor, filterPatch } from "@/lib/stats/filters";
@@ -34,8 +34,32 @@ function badge(d: Driver, e: Explanation): string | null {
  * "Why did it change?" on the overview: the explanation (lib/insights) as a sentence and up to three driver
  * tiles, each a link that filters the dashboard by it. Renders nothing when neither period has visitors.
  */
-export function ChangeInsight({ explanation: e, previous, basePath, params }: { explanation: Explanation; previous: DateRange; basePath: string; params: SearchParams }) {
+export function ChangeInsight({
+  explanation: e,
+  previous,
+  basePath,
+  params,
+  trackingSince,
+}: {
+  explanation: Explanation;
+  previous: DateRange;
+  basePath: string;
+  params: SearchParams;
+  /** When the site was added: an empty earlier period before then is "not counted yet", not a rise from nothing. */
+  trackingSince?: Date;
+}) {
   if (e.current === 0 && e.previous === 0) return null;
+  if (trackingSince && beforeTracking(previous, e.previous, trackingSince)) {
+    return (
+      <ChangeInsightView
+        direction="flat"
+        headline="Nothing to compare with yet."
+        reason={`LogBeam started counting this site on ${trackingSinceLabel(trackingSince, previous.timeZone)}, after the time this period is compared with. From the next period on, this card explains what changed and why.`}
+        comparedWith={comparedWith(previous)}
+        drivers={[]}
+      />
+    );
+  }
   const remote = remoteIconsEnabled();
   // The lead source's landing page is said on its tile, so an entry page tile for the same page would repeat it.
   const shown = e.drivers.filter((d) => !(e.landing && d.dimension === "entry_page" && d.key === e.landing.key));

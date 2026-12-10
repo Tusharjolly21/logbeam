@@ -32,7 +32,7 @@ import { selectTabs } from "@/lib/dashboard/panels";
 import { revenueKpis } from "@/lib/revenue/kpis";
 import { loadRevenueComparison } from "@/lib/revenue/load";
 import { chartRevenue as toChartRevenue, loadChartPurchases, type ChartRevenue } from "@/lib/revenue/chart";
-import { previousRange, resolveRange } from "@/lib/range";
+import { buckets, previousRange, resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { localDayKey } from "@/lib/timezone";
 import { zoneSummary } from "@/lib/timezone-names";
@@ -248,11 +248,13 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             canEditNotes={canEdit}
             today={localDayKey(new Date().toISOString(), site.timezone)}
             timeZone={site.timezone}
+            axis={buckets(range, range.end).map((t) => t.toISOString())}
+            inProgress={range.end.getTime() > Date.now()}
             zoneLabel={zoneSummary(site.timezone)}
             settingsHref={role === "viewer" ? undefined : `${basePath}/settings`}
             compare={comparison ? { series: comparison.series, label: rangeLabel({ ...comparison.range, preset: "custom" }) } : null}
           />
-          {explanation && <ChangeInsight explanation={explanation} previous={previousRange(range, new Date())} basePath={basePath} params={query} />}
+          {explanation && <ChangeInsight explanation={explanation} previous={previousRange(range, new Date())} basePath={basePath} params={query} trackingSince={site.createdAt} />}
           <CardColumns cards={overviewCards()} />
           <ActiveTimesCard data={activeTimes} />
         </div>
