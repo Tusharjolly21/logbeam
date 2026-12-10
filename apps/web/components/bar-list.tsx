@@ -33,6 +33,7 @@ export function BarList({
   label = (key) => key || null,
   shareOf,
   countLabel = "Views",
+  countText,
   href,
   opensPage,
   external,
@@ -49,6 +50,8 @@ export function BarList({
   /** The period's unique visitors: hovering a row shows its share of them at the end of its bar. */
   shareOf?: number;
   countLabel?: string;
+  /** What the count column shows instead of the count (revenue on the Entry pages tab). */
+  countText?: (row: BarRow) => ReactNode;
   href?: (key: string) => string;
   /** Rows whose link opens another page (a page report) rather than filtering this one, so it starts at the top. */
   opensPage?: (key: string) => boolean;
@@ -127,7 +130,7 @@ export function BarList({
                   formatCount(r.visitors)
                 )}
               </td>
-              <td className="tabular text-right text-muted">{formatCount(r.count)}</td>
+              <td className="tabular text-right text-muted">{countText ? countText(r) : formatCount(r.count)}</td>
               {rateLabel && (
                 <td className="tabular text-right font-medium">{formatRate(r.rate ?? null)}</td>
               )}

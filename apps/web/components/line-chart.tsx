@@ -37,6 +37,7 @@ export function LineChart({
   compareTitle,
   slots,
   inProgress = false,
+  partialFirst = false,
   labelAnchor = 0,
   notCounted = 0,
 }: {
@@ -74,6 +75,8 @@ export function LineChart({
   slots?: number;
   /** The last point is still counting (this hour, today): its segment is dashed, as in Plausible. */
   inProgress?: boolean;
+  /** The first point covers only part of its week or month (the period starts midweek): its segment is dashed too. */
+  partialFirst?: boolean;
   /** A position whose label must show when labels are thinned out, like the midnight in "Last 24 hours". */
   labelAnchor?: number;
   /**
@@ -118,8 +121,12 @@ export function LineChart({
   const area = areaPath(line, points, y(0));
   // A still-counting last point gets a dashed segment of its own; the solid line ends one point before it.
   const dashLast = inProgress && n >= 2;
-  const solid = dashLast ? smoothPath(points.slice(0, -1)) : line;
+  // Likewise a first point that holds only part of a week or month, so its lower count does not read as a dip.
+  const dashFirst = partialFirst && n >= 2;
+  const solidPoints = points.slice(dashFirst ? 1 : 0, dashLast ? -1 : undefined);
+  const solid = dashLast || dashFirst ? (solidPoints.length >= 2 ? smoothPath(solidPoints) : "") : line;
   const tail = dashLast ? smoothPath(points.slice(-2)) : null;
+  const head = dashFirst && !(dashLast && n === 2) ? smoothPath(points.slice(0, 2)) : null;
   const ghost = before.length > 1 ? smoothPath(before.map((v, i) => ({ x: x(i), y: y(v) }))) : null;
 
   // The "not counted yet" band runs from the left edge to halfway to the first counted point.
@@ -209,6 +216,7 @@ export function LineChart({
             className="anim-line"
           />
           {tail && <path d={tail} fill="none" stroke="var(--accent)" strokeWidth={2} strokeDasharray="4 4" strokeLinecap="round" className="anim-fade" data-testid="in-progress" />}
+          {head && <path d={head} fill="none" stroke="var(--accent)" strokeWidth={2} strokeDasharray="4 4" strokeLinecap="round" className="anim-fade" data-testid="part-bucket" />}
           {/* One dot per point while there are few enough to read; each pops in after the line has passed. */}
           {n > 1 &&
             n <= 40 &&

@@ -56,6 +56,21 @@ describe("local days and buckets", () => {
     expect(new Date(bucketStart(t, "day", "America/Los_Angeles")).toISOString()).toBe("2026-12-04T08:00:00.000Z");
   });
 
+  it("finds the start of the local week (Monday) and month", () => {
+    // Saturday Dec 5, 01:40 in India.
+    const t = Date.parse("2026-12-04T20:10:00Z");
+    expect(new Date(bucketStart(t, "week", "Asia/Kolkata")).toISOString()).toBe("2026-11-29T18:30:00.000Z");
+    expect(new Date(bucketStart(t, "month", "Asia/Kolkata")).toISOString()).toBe("2026-11-30T18:30:00.000Z");
+    // Still Friday Dec 4 in UTC, and a Monday stays its own week.
+    expect(new Date(bucketStart(t, "week", "UTC")).toISOString()).toBe("2026-11-30T00:00:00.000Z");
+    expect(new Date(bucketStart(Date.parse("2026-11-30T00:00:00Z"), "week", "UTC")).toISOString()).toBe("2026-11-30T00:00:00.000Z");
+    // Sunday 23:59 belongs to the week before.
+    expect(new Date(bucketStart(Date.parse("2026-12-06T23:59:00Z"), "week", "UTC")).toISOString()).toBe("2026-11-30T00:00:00.000Z");
+    // A month that starts on summer time in New York and a week across the change.
+    expect(new Date(bucketStart(Date.parse("2026-11-15T12:00:00Z"), "month", "America/New_York")).toISOString()).toBe("2026-11-01T04:00:00.000Z");
+    expect(new Date(bucketStart(Date.parse("2026-11-04T12:00:00Z"), "week", "America/New_York")).toISOString()).toBe("2026-11-02T05:00:00.000Z");
+  });
+
   it("does calendar arithmetic on local dates", () => {
     expect(addDays({ year: 2026, month: 12, day: 30 }, 3)).toEqual({ year: 2027, month: 1, day: 2 });
     expect(formatLocalDate(localDate(new Date("2026-12-04T20:00:00Z"), "Asia/Kolkata"))).toBe("2026-12-05");

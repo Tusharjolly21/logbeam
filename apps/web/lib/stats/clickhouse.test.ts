@@ -41,6 +41,20 @@ describe("ClickHouseStats", () => {
     expect(calls[0]!.query_params).toMatchObject({ tz: "Asia/Kolkata", start: "2026-11-27 18:30:00.000" });
   });
 
+  it("groups long ranges by local week or month, cut to the range start, with visitors counted per day", async () => {
+    const { client, calls } = fakeClient([{ t: "2026-11-29T18:30:00Z", pageviews: "7", visitors: "3" }]);
+    const quarter = resolveRange({ range: "90d" }, now, "Asia/Kolkata");
+    const s = await new ClickHouseStats(client).series("s1", quarter, now);
+    expect(calls[0]!.query).toContain("toMonday(ts, {tz:String})");
+    expect(calls[0]!.query).toContain("greatest(");
+    expect(calls[0]!.query).toContain("{start:DateTime64(3, 'UTC')}");
+    expect(calls[0]!.query).toMatch(/GROUP BY t, d/);
+    expect(s.at(-1)).toEqual({ t: "2026-11-29T18:30:00.000Z", pageviews: 7, visitors: 3 });
+    const year = resolveRange({ range: "12m" }, now, "Asia/Kolkata");
+    await new ClickHouseStats(client).series("s1", year, now);
+    expect(calls[1]!.query).toContain("toStartOfMonth(ts, {tz:String})");
+  });
+
   it("fills missing days in the series", async () => {
     const { client } = fakeClient([{ t: "2026-12-02T00:00:00Z", pageviews: "7", visitors: "3" }]);
     const s = await new ClickHouseStats(client).series("s1", range, now);

@@ -6,6 +6,12 @@ describe("postText", () => {
     expect(postText("Visitors from 34 countries", "Last 30 days")).toBe("Visitors from 34 countries, last 30 days.\n\nTracked with LogBeam · logbeam.io");
     expect(postText("Most visited: /pricing", "Dec 1 – Dec 5")).toBe("Most visited: /pricing, Dec 1 – Dec 5.\n\nTracked with LogBeam · logbeam.io");
   });
+
+  it("does not say the period twice when the headline already does", () => {
+    expect(postText("800 visitors in the last 30 days", "Last 30 days")).toBe("800 visitors in the last 30 days.\n\nTracked with LogBeam · logbeam.io");
+    expect(postText("$1,315 earned in 30 days", "Last 30 days")).toBe("$1,315 earned in 30 days.\n\nTracked with LogBeam · logbeam.io");
+    expect(postText("12 people on nexus-ui.com right now", "Right now")).toBe("12 people on nexus-ui.com right now.\n\nTracked with LogBeam · logbeam.io");
+  });
 });
 
 describe("composeUrl", () => {

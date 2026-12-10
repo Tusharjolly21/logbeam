@@ -7,7 +7,10 @@ import { addDays, bucketStart, formatLocalDate, localDate, startOfLocalDay, type
  */
 
 export type Preset = "24h" | "today" | "yesterday" | "7d" | "30d" | "90d" | "12m" | "24m" | "custom";
-export type Interval = "hour" | "day";
+/** How the chart groups time: one point per local hour, day, week (from Monday) or calendar month. */
+export type Interval = "hour" | "day" | "week" | "month";
+
+export const INTERVAL_LABELS: Record<Interval, string> = { hour: "Hours", day: "Days", week: "Weeks", month: "Months" };
 
 export interface DateRange {
   preset: Preset;
@@ -49,8 +52,32 @@ export function formatDay(d: Date): string {
 }
 
 // 50 hours, so two local days still get hours on the day the clocks go back (25 hours long).
-function intervalFor(start: Date, end: Date): Interval {
-  return end.getTime() - start.getTime() <= 2 * DAY + 2 * HOUR ? "hour" : "day";
+const HOURS_ONLY = 2 * DAY + 2 * HOUR;
+
+/**
+ * The groupings that make sense for a range, the default first: hours up to two days, days up to about a
+ * month and a half, weeks up to about half a year, months beyond (Last 12 and 24 months), the way Plausible and
+ * Fathom pick them. Each list stays readable: at most about 170 points (a week of hours, 24 months of days is the
+ * exception people choose themselves).
+ */
+export function intervalsFor(start: Date, end: Date): Interval[] {
+  const span = end.getTime() - start.getTime();
+  if (span <= HOURS_ONLY) return ["hour"];
+  if (span <= 8 * DAY) return ["day", "hour"];
+  if (span <= 45 * DAY) return ["day", "week"];
+  if (span <= 200 * DAY) return ["week", "day", "month"];
+  return ["month", "week", "day"];
+}
+
+/** The groupings offered for a range, in the order a switch shows them (finest first). */
+export function intervalChoices(range: Pick<DateRange, "start" | "end">): Interval[] {
+  const order: Interval[] = ["hour", "day", "week", "month"];
+  const allowed = intervalsFor(range.start, range.end);
+  return order.filter((i) => allowed.includes(i));
+}
+
+function isInterval(v: string | undefined): v is Interval {
+  return v === "hour" || v === "day" || v === "week" || v === "month";
 }
 
 const asLocal = (d: Date): LocalDate => ({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() });
@@ -63,10 +90,15 @@ const asLocal = (d: Date): LocalDate => ({ year: d.getUTCFullYear(), month: d.ge
  * still in progress). Hours follow the site's time zone, so in a zone like UTC+05:30 they start
  * at half past the UTC hour, the same as the hourly buckets of "today".
  */
-export function resolveRange(params: { range?: string; from?: string; to?: string }, now: Date = new Date(), timeZone = "UTC"): DateRange {
+export function resolveRange(params: { range?: string; from?: string; to?: string; interval?: string }, now: Date = new Date(), timeZone = "UTC"): DateRange {
   const today = localDate(now, timeZone);
   const day = (n: number) => startOfLocalDay(addDays(today, n), timeZone);
-  const make = (preset: Preset, start: Date, end: Date): DateRange => ({ preset, start, end, interval: intervalFor(start, end), timeZone });
+  // ?interval= picks another grouping when the range offers it; otherwise the range's default.
+  const make = (preset: Preset, start: Date, end: Date): DateRange => {
+    const allowed = intervalsFor(start, end);
+    const interval = isInterval(params.interval) && allowed.includes(params.interval) ? params.interval : allowed[0]!;
+    return { preset, start, end, interval, timeZone };
+  };
   /** The last `n` days, today included. */
   const last = (preset: Preset, n: number) => make(preset, day(1 - n), day(1));
 
@@ -118,10 +150,37 @@ export function buckets(range: DateRange, now: Date = new Date()): Date[] {
     for (let t = range.start.getTime(); t < stop; t += HOUR) out.push(new Date(t));
     return out;
   }
+  if (range.interval === "week" || range.interval === "month") {
+    // The first bucket starts with the range (a part week or month), the rest on Mondays or on the 1st.
+    for (let t = range.start.getTime(); t < stop; t = nextBucket(t, range.interval, range.timeZone)) out.push(new Date(t));
+    return out;
+  }
   // Local days are 23 to 25 hours long around daylight saving changes, so step by calendar day.
   const first = localDate(range.start, range.timeZone);
   for (let i = 0, t = range.start; t.getTime() < stop; t = startOfLocalDay(addDays(first, ++i), range.timeZone)) out.push(t);
   return out;
+}
+
+/** The start of the local week or month after the one `ms` falls in. */
+function nextBucket(ms: number, interval: "week" | "month", tz: string): number {
+  const start = localDate(new Date(bucketStart(ms, interval, tz)), tz);
+  const next = interval === "week" ? addDays(start, 7) : { year: start.month === 12 ? start.year + 1 : start.year, month: (start.month % 12) + 1, day: 1 };
+  return startOfLocalDay(next, tz).getTime();
+}
+
+/** The exclusive end of the local hour, day, week or month `ms` falls in: when the next one starts. */
+export function bucketEnd(ms: number, interval: Interval, tz: string): number {
+  if (interval === "hour") return bucketStart(ms, "hour", tz) + HOUR;
+  if (interval === "day") return startOfLocalDay(addDays(localDate(new Date(ms), tz), 1), tz).getTime();
+  return nextBucket(ms, interval, tz);
+}
+
+/**
+ * The bucket an instant falls in, as its start: like `bucketStart`, except that a week or month that began
+ * before the range is cut to the range's start, matching `buckets`.
+ */
+export function rangeBucket(ms: number, range: Pick<DateRange, "interval" | "timeZone" | "start">): number {
+  return Math.max(bucketStart(ms, range.interval, range.timeZone), range.start.getTime());
 }
 
 /**

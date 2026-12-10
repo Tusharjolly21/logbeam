@@ -30,12 +30,12 @@ const NETWORKS: { id: Network; label: string; brand: "x" | "linkedin" }[] = [
  * ways out: copy, download, the phone's own share sheet, or straight to X and LinkedIn (the picture is copied first,
  * since neither takes one through a link).
  */
-export function ShareSheet({ open, onClose, siteId, domain, card, dimension, title, rangeLabel, range }: ShareCardProps & { open: boolean; onClose: () => void }) {
+export function ShareSheet({ open, onClose, siteId, domain, card, dimension, title, rangeLabel, range, subject = null }: ShareCardProps & { open: boolean; onClose: () => void }) {
   const titleId = useId();
   const [size, setSize] = useState<ShareSize>("wide");
   const [hideNumbers, setHideNumbers] = useState(false);
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
-  const href = useMemo(() => shareImageHref(siteId, { card, dimension, size, hideNumbers }, range), [siteId, card, dimension, size, hideNumbers, range]);
+  const href = useMemo(() => shareImageHref(siteId, { card, dimension, size, hideNumbers, subject }, range), [siteId, card, dimension, size, hideNumbers, subject, range]);
   const image = useShareImage(open ? href : null);
   const fileName = shareFileName(domain, title, rangeLabel);
   const ready = image.status === "ready" ? image : null;

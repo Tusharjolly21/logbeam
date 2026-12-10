@@ -33,13 +33,14 @@ import { RefreshButton } from "@/components/refresh-button";
 import { DownloadIcon } from "@/components/icons";
 import { exportHref } from "@/lib/export/link";
 import { pageReportHref } from "@/lib/pages/href";
+import { loadLandingMoney, type LandingMoney } from "@/lib/revenue/landing";
 import { loadEventsReport } from "@/lib/dashboard/events";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { selectTabs } from "@/lib/dashboard/panels";
 import { revenueKpis } from "@/lib/revenue/kpis";
 import { loadRevenueComparison } from "@/lib/revenue/load";
 import { chartRevenue as toChartRevenue, loadChartPurchases, type ChartRevenue } from "@/lib/revenue/chart";
-import { buckets, previousRange, resolveRange } from "@/lib/range";
+import { buckets, intervalChoices, intervalsFor, previousRange, resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { localDayKey } from "@/lib/timezone";
 import { zoneSummary } from "@/lib/timezone-names";
@@ -91,6 +92,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   let notes: Awaited<ReturnType<ReturnType<typeof getNoteStore>["list"]>> = [];
   let revenue: ReturnType<typeof revenueKpis> = null;
   let chartRevenue: ChartRevenue | null = null;
+  let landing: { currency: string; byPage: Map<string, LandingMoney> } | null = null;
   let eventDetail: EventDetail | null = null;
   let detailRows: Row[] | null = null;
   let scroll: ScrollReport | null = null;
@@ -116,7 +118,18 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         console.error("chart purchases query failed", e);
         return null;
       });
-    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll, explanation, comparison, chartPurchases, returning, highlights] = await Promise.all([
+    // Revenue per landing page is a bonus for the Entry pages tab, left out while filtering like the revenue tiles.
+    const landingLoad = revenueLoad
+      .then(async (r) => {
+        const currency = r.current.currency;
+        if (filters.length > 0 || !currency || !panels.some((p) => p.tab.dimension === "entry_page")) return null;
+        return { currency, byPage: await loadLandingMoney(store, site.id, range, currency) };
+      })
+      .catch((e) => {
+        console.error("landing page revenue query failed", e);
+        return null;
+      });
+    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll, explanation, comparison, chartPurchases, returning, landing, highlights] = await Promise.all([
       loadOverview(
         store,
         site.id,
@@ -151,6 +164,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         console.error("returning visitors query failed", e);
         return null;
       }),
+      landingLoad,
       // "Things to know" is about the whole site, so it steps aside while filtering. A bonus too.
       filters.length === 0
         ? firstEventLoad
@@ -221,6 +235,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
               viewAll
               siteDomain={site.domain}
               pageReportHref={openPage}
+              landingMoney={landing ?? undefined}
               previousRows={comparison?.breakdowns[tab.dimension]}
               share={<ShareCardButton {...shareBase} card={panel.id} dimension={tab.dimension} title={panel.title} />}
             />
@@ -338,6 +353,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             settingsHref={role === "viewer" ? undefined : `${basePath}/settings`}
             compare={comparison ? { series: comparison.series, label: rangeLabel({ ...comparison.range, preset: "custom" }) } : null}
             share={<ShareCardButton {...shareBase} card="overview" dimension={null} title="Visitors" />}
+            intervals={intervalChoices(range).map((key) => ({ key, href: hrefWith(basePath, query, { interval: key === intervalsFor(range.start, range.end)[0] ? null : key }) }))}
           />
           {explanation && <ChangeInsight explanation={explanation} previous={previous} basePath={basePath} params={query} trackingSince={countingSince} />}
           <CardColumns cards={overviewCards()} />

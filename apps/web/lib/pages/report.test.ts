@@ -3,6 +3,7 @@ import type { Goal } from "../goals/types";
 import { resolveRange } from "../range";
 import { demoEvents } from "../stats/demo";
 import { MemoryStats } from "../stats/memory";
+import { loadPageLandingMoney } from "../revenue/landing";
 import { completedByPage, loadPageReport, parseSourceView, shareChange, shareOf } from "./report";
 
 const now = new Date("2026-12-04T15:30:00Z");
@@ -25,6 +26,7 @@ describe("loadPageReport", () => {
     expect(report.goals[0]!.reached).toBeGreaterThanOrEqual(report.goals[1]!.reached);
     expect(report.goals[0]!.rate).toBe(report.goals[0]!.reached / report.summary.visitors);
     expect(report.purchases?.currency).toBe("USD");
+    expect(report.landing).toEqual(await loadPageLandingMoney(store, "demo", range, "/pricing", "USD"));
   });
 
   it("groups sources by channel when asked, and has nothing for a page nobody saw", async () => {

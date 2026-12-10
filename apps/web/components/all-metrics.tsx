@@ -2,6 +2,7 @@
 
 import { bucketTitle, percentChange } from "@/lib/format";
 import { smoothPath } from "@/lib/chart";
+import type { Interval } from "@/lib/range";
 import { ChartTip, TipRow, useScrub } from "./chart-tip";
 import { Delta } from "./kpi";
 import { ALL_METRICS, metricSeries, type MetricDef } from "@/lib/stats/metrics";
@@ -11,7 +12,7 @@ const W = 320;
 const H = 72;
 
 /** One small chart per metric, each on its own scale, so a quiet metric is not flattened by a busy one. */
-export function AllMetrics({ series, summary, previous, interval, timeZone = "UTC" }: { series: Point[]; summary: Summary; previous: Summary; interval: "hour" | "day"; timeZone?: string }) {
+export function AllMetrics({ series, summary, previous, interval, timeZone = "UTC" }: { series: Point[]; summary: Summary; previous: Summary; interval: Interval; timeZone?: string }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {ALL_METRICS.map((m) => (
@@ -21,7 +22,7 @@ export function AllMetrics({ series, summary, previous, interval, timeZone = "UT
   );
 }
 
-function MetricTile({ def, series, summary, previous, interval, timeZone }: { def: MetricDef; series: Point[]; summary: Summary; previous: Summary; interval: "hour" | "day"; timeZone: string }) {
+function MetricTile({ def, series, summary, previous, interval, timeZone }: { def: MetricDef; series: Point[]; summary: Summary; previous: Summary; interval: Interval; timeZone: string }) {
   const values = metricSeries(def, series);
   const max = Math.max(...values, 0);
   const n = values.length;

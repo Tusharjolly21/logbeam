@@ -33,6 +33,9 @@ const HEROES: ShotHero[] = [
   { kind: "devices" },
   { kind: "pages" },
   { kind: "chart", values: [3, 9, 4], peak: 1, caption: "Busiest day: Dec 2", stats: [{ label: "Visitors", value: "150", note: "↑ 50%" }] },
+  { kind: "rings", goals: [{ name: "Signup", rate: 0.27, share: "27%" }, { name: "Docs", rate: 0, share: "0%" }, { name: "Demo", rate: 1, share: "100%" }] },
+  { kind: "funnel", steps: [{ name: "Pricing", kept: 1, share: "100%", drop: null }, { name: "Signup", kept: 0.08, share: "8.0%", drop: "−92%" }] },
+  { kind: "grid", rows: [{ label: "Nov 30", cells: [{ rate: 0.2, running: false }, { rate: 0.1, running: true }] }, { label: "Dec 7", cells: [] }], max: 0.2 },
 ];
 
 async function png(s: CardShot, size: ShareSize): Promise<Uint8Array> {
@@ -48,6 +51,13 @@ describe("CardShotImage", () => {
       // The PNG header's width and height.
       const view = new DataView(bytes.buffer);
       expect([view.getUint32(16), view.getUint32(20)]).toEqual([SHARE_SIZES[size].width, SHARE_SIZES[size].height]);
+    }
+  }, 30000);
+
+  it("draws a live count with its blue dot and the report icons", async () => {
+    for (const icon of ["pulse", "coin"] as const) {
+      const bytes = await png({ ...shot(HEROES[0]!), live: icon === "pulse", range: "Right now", section: { title: "Realtime", tab: null, icon } }, "wide");
+      expect([...bytes.slice(1, 4)].map((b) => String.fromCharCode(b)).join("")).toBe("PNG");
     }
   }, 30000);
 });

@@ -1,24 +1,17 @@
 import type { DateRange } from "../range";
-import type { EngagementStats, StatsSource } from "../stats/types";
-import { loadShotInput } from "./load";
-import { buildShot, type CardShot } from "./model";
+import type { CardShot } from "./model";
 import { HEADLINE_HEADER, parseShareOptions, shareFileName, type ShareSize } from "./options";
+import { loadShot, ShotNotFound, type ShotSite, type ShotSources } from "./shots";
 
-export interface ShareSite {
-  id: string;
-  name: string;
-  domain: string;
-  timezone: string;
-}
+export type ShareSite = ShotSite;
 
-export interface ShareImageRequest {
+export interface ShareImageRequest extends ShotSources {
   userId: string | null;
   siteId: string;
   /** The site when the signed-in user can read it, else null. */
   findSite: (siteId: string) => Promise<ShareSite | null>;
   /** The site when anyone may read it without an account (the public demo), else null. */
   publicSite?: ShareSite | null;
-  stats: () => StatsSource & EngagementStats;
   query: Readonly<Record<string, string | undefined>>;
   range: (timeZone: string) => DateRange;
   now: Date;
@@ -40,8 +33,9 @@ export async function handleShareImage(req: ShareImageRequest): Promise<Response
   if (!site) return Response.json({ error: "not_found" }, { status: 404 });
   let shot: CardShot;
   try {
-    shot = buildShot(await loadShotInput(req.stats(), site, options, req.range(site.timezone), req.now));
+    shot = await loadShot(req, site, options, req.range(site.timezone), req.now);
   } catch (err) {
+    if (err instanceof ShotNotFound) return Response.json({ error: "not_found" }, { status: 404 });
     console.error("share image query failed", err);
     return Response.json({ error: "unavailable" }, { status: 503 });
   }

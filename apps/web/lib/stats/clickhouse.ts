@@ -10,6 +10,7 @@ import { isDimensionFilter, isNegated, narrowsViews, PROP, VISITOR, type Filter 
 import { buildCohorts, EMPTY_SPLIT, retentionWindow, type Cohort, type ReturningSplit, type ReturningStats, type VisitKind } from "./returning";
 import { reachedPerStep } from "./funnel";
 import { fillEventSeries, fillGoalSeries, fillSeries, fillVitalsSeries } from "./series";
+import { bucketSql } from "./bucket-sql";
 import { MAX_PROBLEM_GROUPS, type ProblemGroup, type ProblemStats } from "./problems";
 import { FORM_ABANDON_EVENT, FORM_SUBMIT_EVENT, NOT_FOUND_EVENT, RAGE_CLICK_EVENT } from "@logbeam/shared";
 import { DEEP_SCROLL, type ScrollReport, type ScrollRow, type ScrollStats } from "./scroll";
@@ -313,13 +314,14 @@ export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats
   }
 
   async series(siteId: string, range: DateRange, now: Date = new Date(), filters: readonly Filter[] = []): Promise<Point[]> {
-    // Hour buckets sit inside one day, so per-bucket uniq is already per day.
-    const bucket = range.interval === "hour" ? "toStartOfHour(ts, {tz:String})" : "toStartOfDay(ts, {tz:String})";
+    // Per bucket and local day, so a week or month counts visitors by the daily rule, like the summary.
     const rows = await this.rows<{ t: string; pageviews: string; visitors: string }>(
-      `SELECT formatDateTime(${bucket}, '%Y-%m-%dT%H:%i:%SZ', 'UTC') AS t,
-              uniqExact(event_id) AS pageviews,
-              uniqExact(visitor_id) AS visitors
-       FROM ${this.table} WHERE ${WHERE}${this.inViews(filters)}
+      `SELECT t, sum(pv) AS pageviews, sum(v) AS visitors FROM (
+         SELECT ${bucketSql(range.interval)} AS t, toDate(ts, {tz:String}) AS d,
+                uniqExact(event_id) AS pv, uniqExact(visitor_id) AS v
+         FROM ${this.table} WHERE ${WHERE}${this.inViews(filters)}
+         GROUP BY t, d
+       )
        GROUP BY t ORDER BY t`,
       params(siteId, range, filterValues(filters)),
     );
@@ -409,11 +411,11 @@ export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats
 
   async eventDetail(siteId: string, range: DateRange, name: string, limit: number, recentLimit: number, now: Date = new Date()): Promise<EventDetail> {
     const p = params(siteId, range, { name, limit, recent: recentLimit });
-    const bucket = range.interval === "hour" ? "toStartOfHour(ts, {tz:String})" : "toStartOfDay(ts, {tz:String})";
+    const bucket = bucketSql(range.interval);
     const [totals, series, pages, sources, devices, countries, recent] = await Promise.all([
       this.eventRows("name", EVENT_WHERE, p),
       this.rows<{ t: string; events: string }>(
-        `SELECT formatDateTime(${bucket}, '%Y-%m-%dT%H:%i:%SZ', 'UTC') AS t, uniqExact(event_id) AS events
+        `SELECT ${bucket} AS t, uniqExact(event_id) AS events
          FROM ${this.table} WHERE ${EVENT_WHERE} GROUP BY t`,
         p,
       ),
@@ -886,10 +888,10 @@ export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats
   }
 
   async vitalsSeries(siteId: string, range: DateRange, metric: VitalMetric, now: Date = new Date()): Promise<VitalsPoint[]> {
-    const bucket = range.interval === "hour" ? "toStartOfHour(ts, {tz:String})" : "toStartOfDay(ts, {tz:String})";
+    const bucket = bucketSql(range.interval);
     const rows = await this.rows<Record<string, number | string | null>>(
       `SELECT t, ${vitalScoreSql(metric, "a", "")} FROM (
-         SELECT formatDateTime(${bucket}, '%Y-%m-%dT%H:%i:%SZ', 'UTC') AS t, ${vitalValuesSql(metric)} AS a
+         SELECT ${bucket} AS t, ${vitalValuesSql(metric)} AS a
          FROM (${this.vitalsRowsSql()}) GROUP BY t
        ) WHERE length(a) > 0`,
       params(siteId, range),
@@ -962,13 +964,13 @@ export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats
     const [cond] = goalConditions([goal], values);
     const p = params(siteId, range, { ...values, limit });
     const where = `${IN_RANGE} AND type IN ('pageview', 'event') AND ${cond}`;
-    const bucket = range.interval === "hour" ? "toStartOfHour(ts, {tz:String})" : "toStartOfDay(ts, {tz:String})";
+    const bucket = bucketSql(range.interval);
     const [[totals], series, pages, sources, devices, countries] = await Promise.all([
       this.goalConversions(siteId, range, [goal]),
       // Per bucket and local day, so visitors follow the daily rule inside a bucket too.
       this.rows<{ t: string; visitors: string; conversions: string }>(
         `SELECT t, sum(v) AS visitors, sum(c) AS conversions FROM (
-           SELECT formatDateTime(${bucket}, '%Y-%m-%dT%H:%i:%SZ', 'UTC') AS t, toDate(ts, {tz:String}) AS d,
+           SELECT ${bucket} AS t, toDate(ts, {tz:String}) AS d,
                   uniqExact(visitor_id) AS v, uniqExact(event_id) AS c
            FROM ${this.table} WHERE ${where}
            GROUP BY t, d

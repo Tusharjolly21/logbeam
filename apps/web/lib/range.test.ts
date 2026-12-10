@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buckets, endOfLocalDay, PRESETS, previousRange, rangeDays, resolveRange, spanRange } from "./range";
+import { bucketEnd, buckets, endOfLocalDay, intervalChoices, intervalsFor, PRESETS, previousRange, rangeBucket, rangeDays, resolveRange, spanRange } from "./range";
 
 const now = new Date("2026-12-04T15:30:00Z");
 const iso = (d: Date) => d.toISOString();
@@ -81,7 +81,7 @@ describe("resolveRange", () => {
     expect(y.preset).toBe("12m");
     expect(iso(y.start)).toBe("2025-12-05T00:00:00.000Z");
     expect(iso(y.end)).toBe("2026-12-05T00:00:00.000Z");
-    expect(y.interval).toBe("day");
+    expect(y.interval).toBe("month");
     const t = resolveRange({ range: "24m" }, now);
     expect(t.preset).toBe("24m");
     expect((t.end.getTime() - t.start.getTime()) / 86_400_000).toBe(730);
@@ -146,5 +146,61 @@ describe("spanRange and endOfLocalDay", () => {
   it("builds an exact range and finds the end of a local day", () => {
     expect(spanRange(new Date(0), new Date(1), "Asia/Kolkata")).toEqual({ preset: "custom", start: new Date(0), end: new Date(1), interval: "day", timeZone: "Asia/Kolkata" });
     expect(iso(endOfLocalDay(new Date("2026-12-04T20:00:00Z"), "Asia/Kolkata"))).toBe("2026-12-05T18:30:00.000Z");
+  });
+});
+
+describe("weeks and months for long ranges", () => {
+  it("picks hours, days, weeks or months by the length of the range", () => {
+    const interval = (range: string) => resolveRange({ range }, now).interval;
+    expect(["24h", "today", "7d", "30d", "90d", "12m", "24m"].map(interval)).toEqual(["hour", "hour", "day", "day", "week", "month", "month"]);
+    expect(resolveRange({ range: "custom", from: "2026-06-01", to: "2026-11-30" }, now).interval).toBe("week");
+    expect(resolveRange({ range: "custom", from: "2026-01-01", to: "2026-11-30" }, now).interval).toBe("month");
+  });
+
+  it("offers the other groupings that still read well, finest first", () => {
+    const choices = (range: string) => intervalChoices(resolveRange({ range }, now));
+    expect(choices("today")).toEqual(["hour"]);
+    expect(choices("7d")).toEqual(["hour", "day"]);
+    expect(choices("30d")).toEqual(["day", "week"]);
+    expect(choices("90d")).toEqual(["day", "week", "month"]);
+    expect(choices("12m")).toEqual(["day", "week", "month"]);
+    expect(intervalsFor(new Date(0), new Date(90 * 86_400_000))[0]).toBe("week");
+  });
+
+  it("takes ?interval= when the range offers it, and ignores it otherwise", () => {
+    expect(resolveRange({ range: "90d", interval: "day" }, now).interval).toBe("day");
+    expect(resolveRange({ range: "12m", interval: "week" }, now).interval).toBe("week");
+    expect(resolveRange({ range: "today", interval: "month" }, now).interval).toBe("hour");
+    expect(resolveRange({ range: "90d", interval: "minute" }, now).interval).toBe("week");
+  });
+
+  it("starts weeks on Monday, the first one cut to the start of the range", () => {
+    // 90 days ending Friday Dec 4: from Sunday Sep 6.
+    const r = resolveRange({ range: "90d" }, now);
+    const b = buckets(r, now).map(iso);
+    expect(b[0]).toBe("2026-09-06T00:00:00.000Z");
+    expect(b[1]).toBe("2026-09-07T00:00:00.000Z");
+    expect(b.at(-1)).toBe("2026-11-30T00:00:00.000Z");
+    expect(b).toHaveLength(14);
+  });
+
+  it("follows the site's weeks and months, so India's start at its own midnight", () => {
+    const r = resolveRange({ range: "12m" }, now, "Asia/Kolkata");
+    const b = buckets(r, now).map(iso);
+    // Dec 5, 2025 to Dec 5, 2026 in India: a part December, then whole months, then the December so far.
+    expect(b[0]).toBe("2025-12-04T18:30:00.000Z");
+    expect(b[1]).toBe("2025-12-31T18:30:00.000Z");
+    expect(b.at(-1)).toBe("2026-11-30T18:30:00.000Z");
+    expect(b).toHaveLength(13);
+  });
+
+  it("puts an instant in its bucket and finds where each bucket ends", () => {
+    const r = resolveRange({ range: "90d" }, now);
+    expect(iso(new Date(rangeBucket(Date.parse("2026-09-06T12:00:00Z"), r)))).toBe("2026-09-06T00:00:00.000Z");
+    expect(iso(new Date(rangeBucket(Date.parse("2026-10-14T12:00:00Z"), r)))).toBe("2026-10-12T00:00:00.000Z");
+    expect(iso(new Date(bucketEnd(Date.parse("2026-10-14T12:00:00Z"), "week", "UTC")))).toBe("2026-10-19T00:00:00.000Z");
+    expect(iso(new Date(bucketEnd(Date.parse("2026-12-14T12:00:00Z"), "month", "Asia/Kolkata")))).toBe("2026-12-31T18:30:00.000Z");
+    expect(iso(new Date(bucketEnd(Date.parse("2026-12-14T12:10:00Z"), "hour", "UTC")))).toBe("2026-12-14T13:00:00.000Z");
+    expect(iso(new Date(bucketEnd(Date.parse("2026-11-01T12:00:00Z"), "day", "America/New_York")))).toBe("2026-11-02T05:00:00.000Z");
   });
 });

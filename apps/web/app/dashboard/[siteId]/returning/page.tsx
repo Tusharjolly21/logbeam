@@ -6,6 +6,7 @@ import { RememberVisitors } from "@/components/returning/remember-visitors";
 import { RetentionGrid } from "@/components/returning/retention-grid";
 import { Segmented } from "@/components/segmented";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShareCardButton } from "@/components/share/share-card-button";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { parseRetentionWeeks, RETENTION_WEEK_CHOICES, retentionView, type RetentionView } from "@/lib/dashboard/retention";
 import { formatCount, formatRate } from "@/lib/format";
@@ -49,7 +50,17 @@ export default async function ReturningPage({ params, searchParams }: { params: 
 
   return (
     <>
-      <PageHeader title="Returning visitors" actions={picker}>
+      <PageHeader
+        title="Returning visitors"
+        actions={
+          <>
+            {view && view.newVisitors > 0 && (
+              <ShareCardButton variant="button" siteId={site.id} domain={site.domain} card="returning" subject={String(weeks)} dimension={null} title="Returning visitors" rangeLabel={`Last ${weeks} weeks`} range={{}} />
+            )}
+            {picker}
+          </>
+        }
+      >
         Of the people who found your site each week, how many came back in the weeks after. Weeks start on Monday, in {site.timezone}.
       </PageHeader>
       {error || !view ? (

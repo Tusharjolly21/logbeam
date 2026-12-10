@@ -5,6 +5,9 @@ import { remoteIconsEnabled, fetchFavicon } from "@/lib/icons/fetch";
 import { CardShotImage } from "@/lib/og/card-shot";
 import { ogFonts } from "@/lib/og/fonts";
 import { resolveRange } from "@/lib/range";
+import { getFunnelStore } from "@/lib/funnels";
+import { getGoalStore } from "@/lib/goals";
+import { getRealtimeSource } from "@/lib/realtime";
 import { handleShareImage } from "@/lib/share-card/handler";
 import { resolveImages } from "@/lib/share-card/images";
 import { logoFiles } from "@/lib/share-card/logo-files";
@@ -15,8 +18,8 @@ import { getStatsSource } from "@/lib/stats";
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/sites/<siteId>/share-image?card=countries&tab=city&size=tall&hide=1&range=…: one dashboard card as a
- * branded PNG to post on social media (lib/share-card). Any workspace member, viewers included.
+ * GET /api/sites/<siteId>/share-image?card=countries&tab=city&size=tall&hide=1&range=…: one dashboard card or report
+ * page (realtime, revenue, goals, funnels, returning) as a branded PNG to post on social media (lib/share-card). Any workspace member, viewers included.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ siteId: string }> }): Promise<Response> {
   const { siteId } = await params;
@@ -29,6 +32,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ site
     findSite: async (id) => sites().get((await getCurrentWorkspace()).id, id),
     publicSite: isPublicDemo(siteId) ? PUBLIC_DEMO_SITE : null,
     stats: getStatsSource,
+    realtime: getRealtimeSource,
+    goals: getGoalStore,
+    funnels: getFunnelStore,
     query,
     range: (timeZone) => resolveRange(query, new Date(), timeZone),
     now: new Date(),

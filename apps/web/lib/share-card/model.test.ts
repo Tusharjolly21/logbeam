@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Row } from "../stats/types";
 import { aggregatePins, buildShot, changeNote, rowLabel, SHOT_ROWS, type ShotInput } from "./model";
-import type { ShareOptions } from "./options";
+import type { StatsShareOptions } from "./options";
 
 const site = { name: "nexus-ui.com", domain: "nexus-ui.com", timezone: "UTC" };
 const row = (key: string, visitors: number): Row => ({ key, visitors, pageviews: visitors * 2 });
 
-function input(options: Partial<ShareOptions> & Pick<ShareOptions, "card">, rows: Row[], extra: Partial<ShotInput> = {}): ShotInput {
+function input(options: Partial<StatsShareOptions> & Pick<StatsShareOptions, "card">, rows: Row[], extra: Partial<ShotInput> = {}): ShotInput {
   return {
-    options: { dimension: null, size: "wide", hideNumbers: false, ...options },
+    options: { dimension: null, size: "wide", hideNumbers: false, subject: null, ...options },
     site,
     rangeLabel: "Last 30 days",
     summary: { visitors: rows.reduce((s, r) => s + r.visitors, 0), pageviews: 5000 },

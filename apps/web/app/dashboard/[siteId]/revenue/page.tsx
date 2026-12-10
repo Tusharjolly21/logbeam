@@ -9,10 +9,12 @@ import { RangeMenu } from "@/components/range-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import { RevenueSummaryCard } from "@/components/revenue-summary";
 import { Segmented } from "@/components/segmented";
+import { ShareCardButton } from "@/components/share/share-card-button";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { remoteIconsEnabled } from "@/lib/icons/fetch";
 import { PAGE_SIZE, parseLimit } from "@/lib/dashboard/limit";
 import { resolveRange } from "@/lib/range";
+import { rangeLabel } from "@/lib/range-label";
 import { decodeRow, encodeRow, ROW_PARAM } from "@/lib/revenue/drilldown";
 import { loadRevenue, type RevenueReport } from "@/lib/revenue/load";
 import { isAttributionBy, type AttributionBy } from "@/lib/revenue/types";
@@ -22,6 +24,8 @@ import { revenueSetup } from "@/lib/install/setup-props";
 import { getStatsSource } from "@/lib/stats";
 import { RevenueWaiting } from "@/components/revenue-waiting";
 import { readRevenueEmptyState } from "@/lib/revenue/read-readiness";
+import { LANDING_MONEY_LIMIT, landedRate } from "@/lib/revenue/landing";
+import type { Row } from "@/lib/stats/types";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Revenue · LogBeam" };
@@ -45,9 +49,15 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
   const here = `${basePath}/revenue`;
 
   let report: RevenueReport | null = null;
+  let landed: Row[] | null = null;
   let error: string | null = null;
   try {
-    report = await loadRevenue(getStatsSource(), site.id, range, { by, limit, row });
+    const store = getStatsSource();
+    [report, landed] = await Promise.all([
+      loadRevenue(store, site.id, range, { by, limit, row }),
+      // Landing pages also show how many of their visitors bought: out of the Entry pages count.
+      by === "landing" ? store.breakdown(site.id, range, "entry_page", LANDING_MONEY_LIMIT) : null,
+    ]);
   } catch (e) {
     console.error("revenue query failed", e);
     error = e instanceof Error && e.message.startsWith("No analytics store") ? e.message : "Could not load revenue. Check the server logs.";
@@ -62,6 +72,9 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
         title="Revenue"
         actions={
           <>
+            {report && !noRevenue && (
+              <ShareCardButton variant="button" siteId={site.id} domain={site.domain} card="revenue" dimension={null} title="Revenue" rangeLabel={rangeLabel(range)} range={{ range: query.range, from: query.from, to: query.to }} />
+            )}
             <Link href={hrefWith(`${basePath}/buyers`, { range: query.range, from: query.from, to: query.to }, {})} className="btn h-9 gap-2 !px-3">
               <BagIcon className="text-muted" />
               What makes people buy
@@ -136,9 +149,11 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
                   currency={report.summary.currency}
                   mark={by === "source" ? (k) => dimensionMark("source", k, { remote: remoteIconsEnabled() }) : undefined}
                   href={(k) => hrefWith(here, query, { [ROW_PARAM]: encodeRow(k) })}
+                  rate={landed ? landedRate(report.attribution, landed) : undefined}
                 />
                 <p className="mt-4 text-xs leading-relaxed text-muted">
                   Net revenue goes to the buyer&apos;s first page view in the 30 days before they paid. Refunds count against the same row. Click a row to see who its buyers were.
+                  {landed && " Bought is the paying customers out of the visitors who landed on that page in this period."}
                 </p>
               </>
             )}

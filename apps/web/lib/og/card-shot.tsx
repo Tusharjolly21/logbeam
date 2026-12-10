@@ -1,10 +1,10 @@
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import { CHANNEL_ICONS } from "@/components/channel-glyph";
-import { ChartIcon, FileIcon, GlobeIcon, LinkIcon, LockIcon, MonitorIcon, PhoneIcon, TabletIcon } from "@/components/icons";
+import { ChartIcon, CoinIcon, FileIcon, FunnelIcon, GlobeIcon, LinkIcon, LockIcon, MonitorIcon, PhoneIcon, PulseIcon, ReturnIcon, TabletIcon, TargetIcon } from "@/components/icons";
 import { MARK } from "../brand/brand";
 import { brandIcon, type BrandId } from "../icons/brands";
 import type { DeviceKind } from "../icons/resolve";
-import type { CardShot, MarkRef, SectionIcon, ShotRow } from "../share-card/model";
+import type { CardShot, MarkRef, SectionIcon, ShotHero, ShotRow } from "../share-card/model";
 import type { ShotImages } from "../share-card/images";
 import { SHARE_SIZES, type ShareSize } from "../share-card/options";
 import { dottedGlobeDataUrl, pinPosition, viewForPins } from "./globe-svg";
@@ -20,7 +20,7 @@ import { dottedGlobeDataUrl, pinPosition, viewForPins } from "./globe-svg";
 const P = { page: "#0b0b0c", panel: "#141415", line: "#262629", text: "#f5f5f7", muted: "#8e8e93", faint: "#5c5c61", blue: "#0a84ff", track: "#1c1c1f", fill: "#2a4466", bar: "#1d3a5e", tile: "#1a1a1c" } as const;
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
-const SECTION_ICONS: Record<SectionIcon, Icon> = { chart: ChartIcon, file: FileIcon, link: LinkIcon, monitor: MonitorIcon, globe: GlobeIcon };
+const SECTION_ICONS: Record<SectionIcon, Icon> = { chart: ChartIcon, file: FileIcon, link: LinkIcon, monitor: MonitorIcon, globe: GlobeIcon, pulse: PulseIcon, coin: CoinIcon, target: TargetIcon, funnel: FunnelIcon, return: ReturnIcon };
 const DEVICE_ICONS: Record<DeviceKind, Icon> = { desktop: MonitorIcon, mobile: PhoneIcon, tablet: TabletIcon };
 
 /** A colour too dark to see on the dark page (X, GitHub) is drawn in the text colour. */
@@ -94,13 +94,19 @@ function Brandline({ shot, images }: { shot: CardShot; images: ShotImages }) {
   );
 }
 
-/** "[icon] Locations · Countries · Last 30 days". */
+/** "[icon] Locations · Countries · Last 30 days"; a live count leads with a blue dot instead of the icon. */
 function Eyebrow({ shot }: { shot: CardShot }) {
   const I = SECTION_ICONS[shot.section.icon];
   const words = [shot.section.title, shot.section.tab, shot.range].filter(Boolean).join(" · ");
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, color: P.muted }}>
-      <I width={15} height={15} stroke={P.muted} />
+      {shot.live ? (
+        <div style={{ display: "flex", width: 15, height: 15, alignItems: "center", justifyContent: "center", borderRadius: 8, background: "rgba(10,132,255,0.22)" }}>
+          <div style={{ display: "flex", width: 7, height: 7, borderRadius: 4, background: P.blue }} />
+        </div>
+      ) : (
+        <I width={15} height={15} stroke={P.muted} />
+      )}
       <span>{words}</span>
     </div>
   );
@@ -311,6 +317,109 @@ function ChartHero({ shot, box }: { shot: CardShot; box: Box }) {
   );
 }
 
+/** The busiest goals as rings, the first big and the others beside it, each filled by its share of visitors. */
+function RingsHero({ shot, box }: { shot: CardShot; box: Box }) {
+  if (shot.hero.kind !== "rings") return null;
+  const big = Math.min(box.height * 0.72, box.width * 0.62);
+  const spots = [
+    { x: 0, y: (box.height - big) / 2 - 20, s: big },
+    { x: big * 1.04, y: 0, s: big * 0.5 },
+    { x: big * 1.1, y: box.height - big * 0.5 - 40, s: big * 0.44 },
+  ];
+  return (
+    <>
+      {shot.hero.goals.map((g, i) => {
+        const spot = spots[i]!;
+        const s = Math.round(spot.s);
+        const stroke = Math.max(8, Math.round(s * 0.075));
+        const r = (s - stroke) / 2;
+        const c = 2 * Math.PI * r;
+        return (
+          <div key={g.name} style={{ position: "absolute", left: box.left + spot.x, top: box.top + spot.y, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+            <div style={{ display: "flex", position: "relative", width: s, height: s, alignItems: "center", justifyContent: "center" }}>
+              <svg width={s} height={s} viewBox={`0 0 ${s} ${s}`} style={{ position: "absolute", left: 0, top: 0 }}>
+                <circle cx={s / 2} cy={s / 2} r={r} fill="none" stroke={P.track} strokeWidth={stroke} />
+                {g.rate > 0 && (
+                  <circle cx={s / 2} cy={s / 2} r={r} fill="none" stroke={P.blue} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${Math.max(stroke, c * Math.min(1, g.rate))} ${c}`} transform={`rotate(-90 ${s / 2} ${s / 2})`} />
+                )}
+              </svg>
+              <span style={{ fontSize: Math.round(s * 0.2), fontWeight: 500, letterSpacing: "-0.02em" }}>{g.share}</span>
+            </div>
+            <span style={{ fontSize: i === 0 ? 18 : 14, color: i === 0 ? P.text : P.muted, maxWidth: s + 60, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.name}</span>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** The funnel's steps as columns narrowing to the right and running off the bottom, each with the drop from the one before. */
+function FunnelHero({ shot, box }: { shot: CardShot; box: Box }) {
+  if (shot.hero.kind !== "funnel") return null;
+  const steps = shot.hero.steps;
+  const n = Math.max(1, steps.length);
+  const gap = Math.round(box.width * 0.05);
+  const w = Math.floor((box.width - gap * (n - 1)) / n);
+  const tall = box.height - 64;
+  // The columns run past the bottom edge, so none of them ends in a hard line.
+  const bleed = 160;
+  return (
+    <div style={{ position: "absolute", left: box.left, top: box.top, width: box.width, height: box.height + bleed, display: "flex", alignItems: "flex-end", gap }}>
+      {steps.map((st, i) => {
+        const last = i === steps.length - 1;
+        const h = Math.round(Math.max(0.05, st.kept) * tall);
+        return (
+          <div key={`${i}-${st.name}`} style={{ display: "flex", flexDirection: "column", width: w }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+              <span style={{ fontSize: last ? 26 : 20, fontWeight: 500, color: last ? P.text : P.muted }}>{st.share}</span>
+              {st.drop && <span style={{ fontSize: 14, color: P.muted }}>{st.drop}</span>}
+            </div>
+            <span style={{ fontSize: 13, color: P.muted, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{st.name}</span>
+            <div style={{ display: "flex", width: w, height: h + bleed, marginTop: 12, borderRadius: 14, background: last ? P.blue : P.bar }} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The newest weeks of the returning grid, blue by how many came back, the running week dashed, off the right edge. */
+function GridHero({ shot, box }: { shot: CardShot; box: Box }) {
+  if (shot.hero.kind !== "grid") return null;
+  const { rows, max } = shot.hero;
+  const cols = Math.max(1, ...rows.map((r) => r.cells.length));
+  const cell = Math.floor(Math.min((box.height - 40) / Math.max(1, rows.length), 72));
+  const gap = Math.max(4, Math.round(cell * 0.12));
+  // Cells widen to fill the box (to a calm proportion), so the grid reaches the edge in either size.
+  const width = Math.floor(Math.min((box.width - 72) / cols - gap, cell * 1.8));
+  return (
+    <div style={{ position: "absolute", left: box.left, top: box.top, display: "flex", flexDirection: "column", gap }}>
+      {rows.map((r) => (
+        <div key={r.label} style={{ display: "flex", alignItems: "center", gap }}>
+          <span style={{ width: 64, fontSize: 13, color: P.muted }}>{r.label}</span>
+          {Array.from({ length: cols }, (_, k) => {
+            const c = r.cells[k];
+            const strength = c && c.rate !== null && max > 0 ? Math.min(1, c.rate / max) : 0;
+            return (
+              <div
+                key={k}
+                style={{
+                  display: "flex",
+                  width,
+                  height: cell - gap,
+                  borderRadius: 8,
+                  background: c ? `rgba(10,132,255,${(0.1 + 0.9 * strength).toFixed(3)})` : P.panel,
+                  border: c?.running ? `1px dashed ${P.blue}` : "none",
+                }}
+              />
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** The overview's four numbers in a tray of two by two. */
 function Stats({ shot, width, big = 34 }: { shot: CardShot; width: number; big?: number }) {
   if (shot.hero.kind !== "chart") return null;
@@ -342,6 +451,12 @@ function Hero({ shot, images, box, scale }: { shot: CardShot; images: ShotImages
       return <PageHero shot={shot} box={box} />;
     case "chart":
       return <ChartHero shot={shot} box={box} />;
+    case "rings":
+      return <RingsHero shot={shot} box={box} />;
+    case "funnel":
+      return <FunnelHero shot={shot} box={box} />;
+    case "grid":
+      return <GridHero shot={shot} box={box} />;
   }
 }
 
@@ -350,19 +465,34 @@ function Frame({ size, children }: { size: ShareSize; children: ReactNode }) {
   return <div style={{ width, height, display: "flex", position: "relative", background: P.page, fontFamily: "Inter", color: P.text, overflow: "hidden" }}>{children}</div>;
 }
 
+/** Where each visual sits in the wide picture, right of the words. */
+const WIDE_BOX: Record<ShotHero["kind"], Box> = {
+  globe: { left: 580, top: 40, width: 620, height: 590 },
+  chart: { left: 650, top: 150, width: 490, height: 390 },
+  devices: { left: 650, top: 90, width: 500, height: 460 },
+  pages: { left: 640, top: 70, width: 520, height: 480 },
+  logos: { left: 650, top: 70, width: 470, height: 480 },
+  rings: { left: 650, top: 70, width: 500, height: 500 },
+  funnel: { left: 650, top: 120, width: 500, height: 450 },
+  grid: { left: 640, top: 90, width: 560, height: 470 },
+};
+
+/** Where each visual sits in the tall picture, under the rows. */
+const TALL_BOX: Record<ShotHero["kind"], Box> = {
+  globe: { left: 70, top: 640, width: 1010, height: 710 },
+  chart: { left: 72, top: 800, width: 936, height: 450 },
+  pages: { left: 72, top: 760, width: 936, height: 520 },
+  devices: { left: 72, top: 720, width: 936, height: 560 },
+  logos: { left: 90, top: 730, width: 820, height: 560 },
+  rings: { left: 110, top: 760, width: 860, height: 520 },
+  funnel: { left: 72, top: 720, width: 936, height: 580 },
+  grid: { left: 72, top: 790, width: 1008, height: 520 },
+};
+
 /** 1200 x 630: words and rows on the left, the visual off the right edge. */
 function Wide({ shot, images }: { shot: CardShot; images: ShotImages }) {
   const chart = shot.hero.kind === "chart";
-  const heroBox: Box =
-    shot.hero.kind === "globe"
-      ? { left: 580, top: 40, width: 620, height: 590 }
-      : chart
-        ? { left: 650, top: 150, width: 490, height: 390 }
-        : shot.hero.kind === "devices"
-          ? { left: 650, top: 90, width: 500, height: 460 }
-          : shot.hero.kind === "pages"
-            ? { left: 640, top: 70, width: 520, height: 480 }
-            : { left: 650, top: 70, width: 470, height: 480 };
+  const heroBox = WIDE_BOX[shot.hero.kind];
   return (
     <Frame size="wide">
       <Hero shot={shot} images={images} box={heroBox} scale={1} />
@@ -379,21 +509,12 @@ function Wide({ shot, images }: { shot: CardShot; images: ShotImages }) {
 /** 1080 x 1350: words, then the rows, then the visual off the bottom edge. */
 function Tall({ shot, images }: { shot: CardShot; images: ShotImages }) {
   const chart = shot.hero.kind === "chart";
-  const heroBox: Box =
-    shot.hero.kind === "globe"
-      ? { left: 70, top: 640, width: 1010, height: 710 }
-      : chart
-        ? { left: 72, top: 800, width: 936, height: 450 }
-        : shot.hero.kind === "pages"
-          ? { left: 72, top: 760, width: 936, height: 520 }
-          : shot.hero.kind === "devices"
-            ? { left: 72, top: 720, width: 936, height: 560 }
-            : { left: 90, top: 730, width: 820, height: 560 };
+  const heroBox = TALL_BOX[shot.hero.kind];
   return (
     <Frame size="tall">
       <Hero shot={shot} images={images} box={heroBox} scale={shot.hero.kind === "globe" ? 1.55 : 1.2} />
       <div style={{ position: "absolute", left: 72, top: 72, display: "flex", flexDirection: "column" }}>
-        <Words shot={shot} images={images} width={936} headline={shot.headline.length > 34 ? 52 : 58} />
+        <Words shot={shot} images={images} width={936} headline={shot.headline.length > 30 ? 52 : 58} />
         <div style={{ display: "flex", marginTop: 40 }}>
           {chart ? <Stats shot={shot} width={936} big={44} /> : <Rows rows={shot.rows.slice(0, chartRows(shot))} width={936} images={images} rowH={50} font={20} />}
         </div>
