@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { ZoneFootnote } from "./zone-footnote";
 import { bucketLabel, bucketTitle, formatCount, formatDuration, formatMoney, formatRate, percentChange } from "@/lib/format";
 import { noteMarkers } from "@/lib/notes/markers";
 import type { ChartRevenue } from "@/lib/revenue/chart";
@@ -37,6 +38,8 @@ export function OverviewChart({
   canEditNotes = false,
   today,
   timeZone = "UTC",
+  zoneLabel,
+  settingsHref,
   compare = null,
 }: {
   series: Point[];
@@ -59,6 +62,10 @@ export function OverviewChart({
   today: string;
   /** The site's time zone: buckets are its hours and days. */
   timeZone?: string;
+  /** The time zone in words, "India Standard Time (UTC+5:30)", for the line under the chart. */
+  zoneLabel?: string;
+  /** Where the time zone is changed, for people who may change it. */
+  settingsHref?: string;
   /** Set while comparing with the previous period: its points, drawn behind this period's line, and its words ("Nov 3 – Nov 9"). */
   compare?: { series: Point[]; label: string } | null;
 }) {
@@ -167,7 +174,7 @@ export function OverviewChart({
         )}
       </div>
       <ChartNotes siteId={siteId} notes={notes} canEdit={canEditNotes} today={today} />
-      <p className="border-t border-line px-5 py-3 text-xs text-muted">Change compares with the previous period, up to the same point in time. Days and hours are in the site's time zone.</p>
+      <ZoneFootnote zone={zoneLabel ?? "the site's time zone"} settingsHref={settingsHref} />
     </section>
   );
 }

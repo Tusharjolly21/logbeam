@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { zoneSummary } from "@/lib/timezone-names";
 import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import { BarList } from "@/components/bar-list";
@@ -87,6 +88,7 @@ export default async function GoalPage({ params, searchParams }: { params: Promi
             change={report.change}
             interval={range.interval}
             timeZone={site.timezone}
+            zoneLabel={zoneSummary(site.timezone)}
           />
           <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
             <Card title="Sources" icon={<LinkIcon />} hint="Visits that completed the goal, under the source of their first page view. Rate is out of all visits from that source.">

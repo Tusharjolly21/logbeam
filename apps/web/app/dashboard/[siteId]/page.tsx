@@ -35,6 +35,7 @@ import { chartRevenue as toChartRevenue, loadChartPurchases, type ChartRevenue }
 import { previousRange, resolveRange } from "@/lib/range";
 import { getSiteForPage } from "@/lib/sites";
 import { localDayKey } from "@/lib/timezone";
+import { zoneSummary } from "@/lib/timezone-names";
 import { getNoteStore } from "@/lib/notes";
 import { getStatsSource, loadOverview, parseFilters, type AnalyticsStore } from "@/lib/stats";
 import { InstallPanel } from "@/components/install/install-panel";
@@ -247,6 +248,8 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             canEditNotes={canEdit}
             today={localDayKey(new Date().toISOString(), site.timezone)}
             timeZone={site.timezone}
+            zoneLabel={zoneSummary(site.timezone)}
+            settingsHref={role === "viewer" ? undefined : `${basePath}/settings`}
             compare={comparison ? { series: comparison.series, label: rangeLabel({ ...comparison.range, preset: "custom" }) } : null}
           />
           {explanation && <ChangeInsight explanation={explanation} previous={previousRange(range, new Date())} basePath={basePath} params={query} />}

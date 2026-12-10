@@ -111,6 +111,32 @@ function serviceTests(name: string, makeStore: () => Promise<SiteStore & SiteDir
       expect((await store.listAllSites()).map((s) => s.id).sort()).toEqual([b.value.id, c.value.id].sort());
     });
 
+    it("starts a new site in the time zone of whoever adds it, and in UTC when that zone is missing or unknown", async () => {
+      const store = await makeStore();
+      const svc = createSiteService(store);
+      const mine = await svc.create("w1", { domain: "ist.example.com", timezone: " Asia/Kolkata " }, { maxSites: 5 });
+      const unknown = await svc.create("w1", { domain: "mars.example.com", timezone: "Mars/Olympus" }, { maxSites: 5 });
+      const none = await svc.create("w1", { domain: "none.example.com" }, { maxSites: 5 });
+      if (!mine.ok || !unknown.ok || !none.ok) throw new Error("create");
+      expect(mine.value.timezone).toBe("Asia/Kolkata");
+      expect(unknown.value.timezone).toBe("UTC");
+      expect(none.value.timezone).toBe("UTC");
+    });
+
+    it("switches only the time zone in one step, within the site's own workspace", async () => {
+      const store = await makeStore();
+      const svc = createSiteService(store);
+      const r = await svc.create("w1", { domain: "switch.example.com", name: "Kept" }, { maxSites: 5 });
+      if (!r.ok) throw new Error("create");
+      expect(await svc.setTimeZone("w1", r.value.id, "Asia/Kolkata")).toEqual({ ok: true, value: true });
+      const after = await svc.get("w1", r.value.id);
+      expect(after?.timezone).toBe("Asia/Kolkata");
+      expect(after?.name).toBe("Kept");
+      expect(await svc.setTimeZone("w1", r.value.id, "Mars/Olympus")).toEqual({ ok: false, error: "invalid_timezone" });
+      expect(await svc.setTimeZone("w2", r.value.id, "Europe/Berlin")).toEqual({ ok: false, error: "not_found" });
+      expect((await svc.get("w1", r.value.id))?.timezone).toBe("Asia/Kolkata");
+    });
+
     it("shows times in UTC until a time zone is set, keeps it when it is not sent, and rejects unknown zones", async () => {
       const store = await makeStore();
       const svc = createSiteService(store);

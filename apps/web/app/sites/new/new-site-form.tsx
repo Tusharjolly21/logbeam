@@ -2,6 +2,9 @@
 
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { LiveSiteMark } from "@/components/live-site-mark";
+import { GlobeIcon } from "@/components/icons";
+import { browserTimeZone } from "@/lib/browser-time-zone";
+import { zoneSummary } from "@/lib/timezone-names";
 import { createSite, type SiteFormState } from "../actions";
 
 /** Waits this long after the last key before showing the typed site's icon, so a half-typed domain fetches nothing. */
@@ -22,6 +25,10 @@ export function NewSiteForm({ heading }: { heading: ReactNode }) {
     const t = setTimeout(() => setDomain(typed), SETTLE_MS);
     return () => clearTimeout(t);
   }, [typed]);
+  // The adder's own zone, read in the browser after the first paint (the server cannot know it), so the
+  // site's "Today" starts at their midnight. Without scripts the field stays empty and the site starts in UTC.
+  const [zone, setZone] = useState("");
+  useEffect(() => setZone(browserTimeZone() ?? ""), []);
   return (
     <>
       <LiveSiteMark domain={domain} />
@@ -43,6 +50,15 @@ export function NewSiteForm({ heading }: { heading: ReactNode }) {
             <ModeOption value="product" checked={v.mode === "product"} title="Product" body="Keeps an anonymous id in the browser so you can follow visitors across days and call identify(). May need consent." />
           </div>
         </fieldset>
+        <input type="hidden" name="timezone" value={zone} />
+        {zone && (
+          <p className="flex items-start gap-2 text-xs leading-relaxed text-muted">
+            <GlobeIcon width={14} height={14} className="mt-px shrink-0" aria-hidden />
+            <span>
+              Days and times will follow your time zone, {zoneSummary(zone)}. You can change it later in the site&apos;s settings.
+            </span>
+          </p>
+        )}
         {state.error && (
           <p role="alert" className="text-sm text-critical">
             {state.error}
