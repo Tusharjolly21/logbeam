@@ -22,7 +22,7 @@ export function SiteHealthNoticeView({ notice, closeButton }: { notice: SiteHeal
   return (
     <div role={notice.tone === "critical" ? "alert" : "status"} className={`mb-4 rounded-2xl border px-4 py-3 text-sm ${tone.box}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 gap-3">
+        <div className="flex min-w-0 grow basis-64 gap-3">
           <span className={`mt-0.5 shrink-0 ${tone.icon}`} aria-hidden>
             {ICON[notice.tone]}
           </span>
@@ -32,7 +32,7 @@ export function SiteHealthNoticeView({ notice, closeButton }: { notice: SiteHeal
             <p className="mt-1 text-muted">{notice.fix}</p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 max-sm:pl-7">
           <Link href={notice.action.href} className={`btn btn-sm ${notice.tone === "info" ? "" : "btn-primary"}`}>
             {notice.action.label}
           </Link>

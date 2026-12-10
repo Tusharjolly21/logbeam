@@ -10,19 +10,21 @@ export function VerifyEmailBanner({ email }: { email: string }) {
   const [state, action, pending] = useActionState<ResendVerificationState>(resendVerification, {});
   return (
     <div role="status" className="card mb-5 flex flex-wrap items-center gap-3 px-3.5 py-3 text-sm">
-      <IconTile>
-        <MailIcon />
-      </IconTile>
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">Confirm your email</p>
-        <p className="text-muted">
-          {state.sent
-            ? `We sent a new link to ${email}.`
-            : state.error ?? `We sent a link to ${email}. Confirming it lets password resets and usage alerts reach you.`}
-        </p>
+      <div className="flex min-w-0 grow basis-64 items-center gap-3">
+        <IconTile>
+          <MailIcon />
+        </IconTile>
+        <div className="min-w-0">
+          <p className="font-medium">Confirm your email</p>
+          <p className="break-words text-muted">
+            {state.sent
+              ? `We sent a new link to ${email}.`
+              : state.error ?? `We sent a link to ${email}. Confirming it lets password resets and usage alerts reach you.`}
+          </p>
+        </div>
       </div>
       {!state.sent && (
-        <form action={action}>
+        <form action={action} className="max-sm:pl-12">
           <button type="submit" disabled={pending} className="btn btn-sm">
             {pending ? "Sending…" : "Resend link"}
           </button>

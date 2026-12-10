@@ -145,7 +145,7 @@ export function ProviderRow({ siteId, provider, name, blurb, events, secretFrom,
                   <label htmlFor={`${provider}-secret`} className="sr-only">
                     {name} signing secret
                   </label>
-                  <input id={`${provider}-secret`} name="secret" type="password" autoComplete="off" spellCheck={false} placeholder="whsec_…" required className="field min-w-0 flex-1 font-mono text-xs" />
+                  <input id={`${provider}-secret`} name="secret" type="password" autoComplete="off" spellCheck={false} placeholder="whsec_…" required className="field min-w-48 flex-1 font-mono text-xs" />
                   <button type="submit" disabled={saving} className="btn btn-primary btn-sm">
                     {saving ? "Saving…" : endpoint.hasSecret ? "Replace secret" : "Save secret"}
                   </button>

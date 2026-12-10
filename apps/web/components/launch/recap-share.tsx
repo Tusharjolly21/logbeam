@@ -57,7 +57,7 @@ export function RecapShare({ siteId, launchId, path, text, canEdit }: { siteId: 
             className="overflow-hidden"
           >
             <div className="flex flex-wrap items-center gap-2 pt-3">
-              <input readOnly value={url} aria-label="Recap link" className="field min-w-0 flex-1 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+              <input readOnly value={url} aria-label="Recap link" className="field min-w-48 flex-1 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
               <CopyButton text={url} label="Copy link" />
               <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
                 <ExternalIcon width={13} height={13} />
