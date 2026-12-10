@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card, EmptyState } from "@/components/card";
 import { BarTrack } from "@/components/bar-track";
-import { InboxIcon, NewPersonIcon, PersonIcon, ReturnIcon } from "@/components/icons";
+import { ArrowRightIcon, InboxIcon, NewPersonIcon, PersonIcon, ReturnIcon } from "@/components/icons";
 import { hrefWith, type SearchParams } from "@/lib/dashboard/href";
 import { returningCardState, type ReturningRow } from "@/lib/dashboard/returning";
 import { formatCount, formatRate } from "@/lib/format";
@@ -26,6 +26,8 @@ export interface ReturningCardProps {
   /** Owners, admins and members may turn remembering on; viewers are told who can. */
   canEdit: boolean;
   installHref: string;
+  /** The Returning page: week-by-week retention. */
+  weeklyHref: string;
   filters: readonly Filter[];
   params: SearchParams;
   basePath: string;
@@ -37,7 +39,7 @@ export interface ReturningCardProps {
  * that filters the whole overview to it. Says plainly when the site cannot tell (Private mode) instead of showing
  * everyone as new.
  */
-export function ReturningCard({ split, mode, siteId, canEdit, installHref, filters, params, basePath, share }: ReturningCardProps) {
+export function ReturningCard({ split, mode, siteId, canEdit, installHref, weeklyHref, filters, params, basePath, share }: ReturningCardProps) {
   const state = returningCardState(split, mode);
   return (
     <Card title="New vs returning" icon={<ReturnIcon />} action={share} hint={state.kind === "data" ? "A visitor is returning when they had been on your site on an earlier day." : undefined}>
@@ -54,6 +56,12 @@ export function ReturningCard({ split, mode, siteId, canEdit, installHref, filte
               {mode !== "product" && " This site is in Private mode, which gives everyone a new id every day."}
             </p>
           )}
+          <div className="mt-3 flex justify-end">
+            <Link href={weeklyHref} className="btn btn-sm gap-1.5 text-muted">
+              Week by week
+              <ArrowRightIcon />
+            </Link>
+          </div>
         </>
       )}
       {state.kind === "private" && (
