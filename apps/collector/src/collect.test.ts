@@ -390,6 +390,22 @@ describe("browser script to collector, end to end", () => {
     expect(bad.status).toBe(400);
   });
 
+  it("stores site problems under their own type, and leaves a site's own form_submit event alone", async () => {
+    const { deps, queued } = setup();
+    const rage = { event_id: id(3), type: "event", name: "lb:rage_click", url: `${ORIGIN}/pricing`, props: { target: 'button "Pay"', clicks: 4 } };
+    const missing = { event_id: id(4), type: "event", name: "lb:not_found", url: `${ORIGIN}/old`, props: { from: "google.com" } };
+    const own = { event_id: id(5), type: "event", name: "form_submit", url: `${ORIGIN}/contact`, props: { topic: "sales" } };
+    const res = await handleCollect(post({ schema_version: 1, events: [rage, missing, own] }), deps);
+    expect(res.status).toBe(202);
+    expect(queued.map((r) => [r.type, r.name, r.path])).toEqual([
+      ["problem", "lb:rage_click", "/pricing"],
+      ["problem", "lb:not_found", "/old"],
+      ["event", "form_submit", "/contact"],
+    ]);
+    const bad = await handleCollect(post({ schema_version: 1, events: [{ ...rage, props: { target: "x", clicks: 1 } }] }), deps);
+    expect(bad.status).toBe(400);
+  });
+
   it("quietly drops visits from data-center networks (Cloudflare's network number)", async () => {
     const { deps, queued } = setup();
     const req = Object.assign(post({ schema_version: 1, events: [pv()] }), { cf: { asn: 16509 } });

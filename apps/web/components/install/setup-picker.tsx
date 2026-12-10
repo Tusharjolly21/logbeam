@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { turnOnVisitorIds } from "@/app/dashboard/[siteId]/setup-actions";
-import { ArrowDownIcon, BoltIcon, BotIcon, CheckIcon, CodeIcon, CoinIcon, PersonIcon, TargetIcon } from "@/components/icons";
+import { AlertIcon, ArrowDownIcon, BoltIcon, BotIcon, CheckIcon, CodeIcon, CoinIcon, PersonIcon, TargetIcon } from "@/components/icons";
 import { NEEDS_VISITOR_IDS, SETUP_FEATURES, type SetupFeature, type SetupSelection } from "@/lib/install/setup-prompt";
 import { listPhrase } from "@/lib/install/prompt-builder";
 import type { FeatureMark, FeatureMarks } from "@/lib/install/feature-marks";
@@ -26,6 +26,7 @@ export const FEATURE_INFO: Record<SetupFeature, FeatureInfo> = {
   script: { title: "Tracking script", hint: "Page views, visitors and where they came from.", icon: <CodeIcon width={16} height={16} />, short: "tracking script" },
   vitals: { title: "Web vitals", hint: "Page speed for real visitors.", icon: <BoltIcon width={16} height={16} />, short: "web vitals" },
   scroll: { title: "Scroll depth", hint: "How far down each page people read.", icon: <ArrowDownIcon width={16} height={16} />, short: "scroll depth" },
+  problems: { title: "Site problems", hint: "Broken pages, rage clicks and forms people give up on.", icon: <AlertIcon width={16} height={16} />, short: "site problems" },
   identify: { title: "Signed-in users", hint: "People shows each user with every visit they made.", icon: <PersonIcon width={16} height={16} />, short: "signed-in users" },
   events: { title: "Key actions", hint: "Sign-ups, checkouts and clicks, ready to become goals.", icon: <TargetIcon width={16} height={16} />, short: "key actions" },
   revenue: { title: "Payments", hint: "Revenue, and which visits led to each sale.", icon: <CoinIcon width={16} height={16} />, short: "payments" },
@@ -33,7 +34,7 @@ export const FEATURE_INFO: Record<SetupFeature, FeatureInfo> = {
 };
 
 const GROUPS: readonly { name: string; features: readonly SetupFeature[] }[] = [
-  { name: "On every page", features: ["script", "vitals", "scroll"] },
+  { name: "On every page", features: ["script", "vitals", "scroll", "problems"] },
   { name: "In your app's code", features: ["identify", "events", "revenue", "crawlers"] },
 ];
 

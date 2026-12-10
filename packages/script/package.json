@@ -49,6 +49,7 @@
       "./script.js": "./dist/script.js",
       "./vitals.js": "./dist/vitals.js",
       "./scroll.js": "./dist/scroll.js",
+      "./problems.js": "./dist/problems.js",
       "./package.json": "./package.json"
     }
   },

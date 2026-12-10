@@ -18,6 +18,7 @@ export type FeatureMarks = Partial<Record<SetupFeature, FeatureMark>>;
 export interface FeatureEvidence {
   vitals: Date | null | undefined;
   scroll: Date | null | undefined;
+  problems: Date | null | undefined;
   identify: Date | null | undefined;
   events: Date | null | undefined;
   /** Revenue's empty state: "waiting" once a provider or a server key can send a sale. Null when it could not be read. */
@@ -34,6 +35,7 @@ export function featureMarks(e: FeatureEvidence): FeatureMarks {
   const marks: FeatureMarks = {
     vitals: seen(e.vitals),
     scroll: seen(e.scroll),
+    problems: seen(e.problems),
     identify: seen(e.identify),
     events: seen(e.events),
     crawlers:

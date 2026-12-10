@@ -1,5 +1,7 @@
+import { PROBLEM_EVENTS, PROBLEM_TYPE, validProblem } from "./problems";
+
 /**
- * Measurements from the optional add-ons (vitals.js, scroll.js), sent through the tracker as events.
+ * Measurements from the optional add-ons (vitals.js, scroll.js, problems.js), sent through the tracker as events.
  *
  * Core Web Vitals. The vitals add-on (packages/script, vitals.js) measures them once per page load
  * and sends them through the tracker as the event `web_vitals`, so consent, Do Not Track and Product
@@ -51,7 +53,8 @@ export function parseScroll(props: unknown): { depth: number } | null {
 export const ADDON_EVENTS: Record<string, { type: string; valid(props: unknown): boolean }> = {
   [VITALS_EVENT]: { type: VITALS_TYPE, valid: (p) => parseVitals(p) !== null },
   [SCROLL_EVENT]: { type: SCROLL_TYPE, valid: (p) => parseScroll(p) !== null },
+  ...Object.fromEntries(PROBLEM_EVENTS.map((name) => [name, { type: PROBLEM_TYPE, valid: (p: unknown) => validProblem(name, p) }])),
 };
 
 /** Types the add-ons' events are stored as. */
-export const ADDON_TYPES: readonly string[] = [VITALS_TYPE, SCROLL_TYPE];
+export const ADDON_TYPES: readonly string[] = [VITALS_TYPE, SCROLL_TYPE, PROBLEM_TYPE];
