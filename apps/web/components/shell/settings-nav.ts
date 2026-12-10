@@ -1,4 +1,4 @@
-import { BellIcon, BotIcon, CodeIcon, CoinIcon, InboxIcon, LockIcon, ServerIcon, SettingsIcon, ShareIcon, ShieldIcon } from "../icons";
+import { BellIcon, BotIcon, CodeIcon, CoinIcon, InboxIcon, LockIcon, SearchIcon, ServerIcon, SettingsIcon, ShareIcon, ShieldIcon } from "../icons";
 import type { NavGroup } from "./nav";
 
 /**
@@ -19,6 +19,7 @@ export const SITE_SETTINGS_NAV: NavGroup[] = [
     items: [
       { path: "revenue", label: "Revenue", icon: CoinIcon },
       { path: "crawlers", label: "AI crawlers", icon: BotIcon },
+      { path: "search-console", label: "Search Console", icon: SearchIcon },
       { path: "import", label: "Import data", icon: InboxIcon },
     ],
   },
