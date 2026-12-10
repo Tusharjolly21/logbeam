@@ -1,31 +1,39 @@
 import { REVENUE_PROVIDERS } from "@logbeam/sites";
-import { collectorUrl } from "@/lib/sites-core";
 import Link from "next/link";
-import { BrandMark } from "@/components/brand-chip";
 import { Notice } from "@/components/card";
 import { CodeBlock } from "@/components/code-block";
-import { CardIcon, CoinIcon } from "@/components/icons";
-import { SectionTitle } from "@/components/section-title";
+import { CodeIcon, CoinIcon, KeyIcon, SparkleIcon, TerminalIcon } from "@/components/icons";
+import { CopyPrompt } from "@/components/install/copy-prompt";
+import { AgentStack } from "@/components/install/parts";
+import { DisclosureRow } from "@/components/settings/disclosure-row";
+import { RowTile, SettingsGroup, SettingsIntro, SettingsRow } from "@/components/settings/settings-ui";
 import { settingsHref } from "@/components/shell/settings-nav";
 import { getCurrentWorkspace } from "@/lib/auth";
+import { revenueSetup } from "@/lib/install/setup-props";
 import { revenueKeys } from "@/lib/revenue-keys";
 import { revenueWebhooks } from "@/lib/revenue-webhooks";
+import { connectedSummary, providerStatus, shortDate } from "@/lib/settings/revenue-view";
 import { getSiteForPage } from "@/lib/sites";
+import { collectorUrl } from "@/lib/sites-core";
 import { PROVIDER_GUIDES } from "../payment-providers";
-import { ProviderWebhookForm, type WebhookEndpoint } from "../provider-webhook-form";
-import { RevenueKeyForm } from "../revenue-key-form";
+import { ProviderRow, type WebhookEndpoint } from "../provider-webhook-form";
+import { RevenueByHand } from "../revenue-by-hand";
+import { RevenueKeyRow } from "../revenue-key-form";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Revenue settings · LogBeam" };
 
-/** Revenue: the server key for the revenue API, and payment providers that send purchases straight to LogBeam. */
+/**
+ * Revenue: payment providers that send purchases straight to LogBeam, the coding-agent prompt that ties each sale to
+ * its visitor, and, for developers, the server key and the revenue API.
+ */
 export default async function RevenueSettingsPage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
   const workspace = await getCurrentWorkspace();
   const canEdit = workspace.role !== "viewer";
   const keyStatus = await revenueKeys().status(workspace.id, site.id);
-  const revenueKey = keyStatus.ok && keyStatus.value ? { prefix: keyStatus.value.prefix, createdAt: keyStatus.value.createdAt.toISOString() } : null;
+  const revenueKey = keyStatus.ok && keyStatus.value ? { prefix: keyStatus.value.prefix, made: shortDate(keyStatus.value.createdAt.toISOString()) } : null;
   const collector = collectorUrl();
   const webhookService = revenueWebhooks();
   const connections = webhookService ? await webhookService.list(workspace.id, site.id) : null;
@@ -33,23 +41,85 @@ export default async function RevenueSettingsPage({ params }: { params: Promise<
     const hit = connections?.ok ? connections.value.find((c) => c.provider === provider) : undefined;
     return hit ? { url: `${collector}/v1/webhooks/${provider}/${hit.webhookId}`, hasSecret: hit.hasSecret } : null;
   };
+  const productMode = site.mode === "product";
+  const setup = revenueSetup(site);
+  const summary = connectedSummary(REVENUE_PROVIDERS.map((p) => providerStatus(endpointFor(p))));
+  const general = (
+    <Link href={settingsHref(site.id, "")} className="font-medium text-ink underline-offset-2 hover:underline">
+      General
+    </Link>
+  );
 
-  const section = "card p-5 sm:p-6";
   return (
-    <>
-      <section className={section}>
-        <SectionTitle icon={<CoinIcon />}>Revenue</SectionTitle>
-        <p className="mt-1 text-sm leading-relaxed text-muted">
-          Record purchases and refunds from your server, and LogBeam shows revenue and which visits led to it. The key is secret: keep it on your server, never in the browser.
-        </p>
-        {site.mode !== "product" && (
-          <div className="mt-4">
-            <Notice>Revenue needs Product mode, so a payment can be tied to the visitor who made it. Switch the tracking mode in <Link href={settingsHref(site.id, "")} className="font-medium text-ink underline-offset-2 hover:underline">General</Link> first.</Notice>
-          </div>
+    <div className="space-y-7 pb-4">
+      <SettingsIntro icon={<CoinIcon width={18} height={18} />} title="Revenue" aside={<span className="text-xs text-muted">{summary}</span>}>
+        See which sources, pages and visits lead to sales.
+      </SettingsIntro>
+
+      {!productMode ? (
+        <Notice>Revenue needs Product mode, so each payment can be tied to the visitor who made it. Switch the tracking mode in {general} first.</Notice>
+      ) : !webhookService ? (
+        <Notice>
+          Set <code>LOGBEAM_SECRETS_KEY</code> (32 random bytes in base64, the same value on the web app and the collector) to connect a payment provider.
+        </Notice>
+      ) : null}
+
+      <SettingsGroup id="payments" title="Payment providers" hint="Once connected, payments and refunds arrive by themselves">
+        {REVENUE_PROVIDERS.map((provider) => {
+          const guide = PROVIDER_GUIDES[provider];
+          return (
+            <ProviderRow
+              key={provider}
+              siteId={site.id}
+              provider={provider}
+              name={guide.name}
+              blurb={guide.blurb}
+              events={guide.events}
+              secretFrom={guide.secretFrom}
+              endpoint={endpointFor(provider)}
+              canEdit={canEdit}
+              available={productMode && webhookService !== null}
+            />
+          );
+        })}
+      </SettingsGroup>
+
+      <SettingsGroup
+        title="Tie each sale to its visitor"
+        footer={
+          <>
+            Setting up more than revenue?{" "}
+            <Link href={setup.everythingHref} className="font-medium text-ink underline-offset-2 hover:underline">
+              Set it all up in one prompt
+            </Link>
+          </>
+        }
+      >
+        <SettingsRow
+          icon={<RowTile><SparkleIcon width={16} height={16} /></RowTile>}
+          title="Let your coding agent do it"
+          hint="Paste the prompt into your agent. It adds the visitor id to your checkout."
+          control={
+            <>
+              <span className="hidden md:flex">
+                <AgentStack />
+              </span>
+              <CopyPrompt text={setup.prompt} />
+            </>
+          }
+        />
+        <DisclosureRow icon={<RowTile><CodeIcon width={16} height={16} /></RowTile>} title="Add it by hand" hint="The checkout code for your payment provider" label="Show code">
+          <RevenueByHand guides={REVENUE_PROVIDERS.map((p) => ({ provider: p, name: PROVIDER_GUIDES[p].name, visitorNote: PROVIDER_GUIDES[p].visitorNote, checkout: PROVIDER_GUIDES[p].checkout }))} />
+        </DisclosureRow>
+      </SettingsGroup>
+
+      <SettingsGroup title="For developers" hint="Send sales from your own server instead">
+        {canEdit ? (
+          <RevenueKeyRow siteId={site.id} existing={revenueKey} canEdit={canEdit} />
+        ) : (
+          <SettingsRow icon={<RowTile><KeyIcon width={16} height={16} /></RowTile>} title="Server key" hint="Owners, admins and members manage the server key." />
         )}
-        {canEdit ? <RevenueKeyForm siteId={site.id} existing={revenueKey} /> : <p className="mt-2 text-sm text-muted">Viewers cannot manage the revenue key.</p>}
-        <p className="mt-5 text-sm font-medium">Record a purchase</p>
-        <div className="mt-2">
+        <DisclosureRow icon={<RowTile><TerminalIcon width={16} height={16} /></RowTile>} title="Record a sale from your server" hint="One POST per purchase or refund, with the server key" label="Show example">
           <CodeBlock
             label="curl"
             text={`curl -X POST ${collector}/v1/revenue \\
@@ -63,61 +133,12 @@ export default async function RevenueSettingsPage({ params }: { params: Promise<
     "anonymous_id": "<the visitor's id from the browser>"
   }]}'`}
           />
-        </div>
-        <p className="mt-3 text-xs leading-relaxed text-muted">
-          Read the visitor id in the browser with <code className="text-ink">logbeam(&quot;visitorId&quot;)</code> and send it to your server with the order. Amounts are in cents. Sending the same order again is safe: it is counted once. Record a refund with{" "}
-          <code className="text-ink">&quot;type&quot;: &quot;refund&quot;</code> and the same <code className="text-ink">order_id</code> (add a <code className="text-ink">refund_id</code> when an order has several refunds).
-        </p>
-      </section>
-
-      <section id="payments" className={`${section} scroll-mt-24`}>
-        <SectionTitle icon={<CardIcon />}>Payment providers</SectionTitle>
-        <p className="mt-1 text-sm leading-relaxed text-muted">
-          Let Dodo Payments, Stripe or Polar send purchases and refunds to LogBeam directly, instead of calling the revenue API from your server. Each delivery is checked with the endpoint&apos;s signing secret, which LogBeam stores encrypted.
-        </p>
-        {site.mode !== "product" ? (
-          <div className="mt-4">
-            <Notice>Payments need Product mode, so each one can be tied to the visitor who made it. Switch the tracking mode in <Link href={settingsHref(site.id, "")} className="font-medium text-ink underline-offset-2 hover:underline">General</Link> first.</Notice>
-          </div>
-        ) : !webhookService ? (
-          <div className="mt-4">
-            <Notice>
-              Set <code>LOGBEAM_SECRETS_KEY</code> (32 random bytes in base64, the same value on the web app and the collector) to connect a payment provider.
-            </Notice>
-          </div>
-        ) : null}
-        {REVENUE_PROVIDERS.map((provider) => {
-          const guide = PROVIDER_GUIDES[provider];
-          return (
-            <div key={provider} id={`payments-${provider}`} className="mt-6 scroll-mt-24 border-t border-line pt-5">
-              <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <BrandMark id={provider} size={16} />
-                {guide.name}
-              </h3>
-              {site.mode === "product" && webhookService ? (
-                canEdit ? (
-                  <ProviderWebhookForm
-                    siteId={site.id}
-                    provider={provider}
-                    name={guide.name}
-                    events={guide.events}
-                    secretFrom={guide.secretFrom}
-                    endpoint={endpointFor(provider)}
-                  />
-                ) : (
-                  <p className="mt-2 text-sm text-muted">Viewers cannot connect a payment provider.</p>
-                )
-              ) : null}
-              <p className="mt-5 text-sm font-medium">Tie each payment to its visitor</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted">{guide.visitorNote}</p>
-              <div className="mt-2">
-                <CodeBlock label="Checkout" text={guide.checkout} />
-              </div>
-            </div>
-          );
-        })}
-      </section>
-
-    </>
+          <p className="text-xs leading-relaxed text-muted">
+            Read the visitor id in the browser with <code className="text-ink">logbeam(&quot;visitorId&quot;)</code> and send it to your server with the order. Amounts are in cents. Sending the same order again is safe: it is counted once. Record a refund with{" "}
+            <code className="text-ink">&quot;type&quot;: &quot;refund&quot;</code> and the same <code className="text-ink">order_id</code> (add a <code className="text-ink">refund_id</code> when an order has several refunds).
+          </p>
+        </DisclosureRow>
+      </SettingsGroup>
+    </div>
   );
 }

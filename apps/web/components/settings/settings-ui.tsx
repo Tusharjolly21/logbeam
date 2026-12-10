@@ -1,0 +1,90 @@
+import type { ReactNode } from "react";
+
+/*
+ * The settings look, shared by every settings page: a page intro (icon, title, one line), then titled groups of icon
+ * rows on a tray, each row with its control at the end. Long text, code and rarely used actions fold away under a row
+ * (DisclosureRow) or into its "more" menu (RowMenu). Server-safe: no hooks here.
+ */
+
+/** A line icon or a brand logo on the soft square tile that leads every row. */
+export function RowTile({ children, size = "md" }: { children: ReactNode; size?: "md" | "lg" }) {
+  const box = size === "lg" ? "size-10" : "size-9";
+  return (
+    <span className={`flex ${box} shrink-0 items-center justify-center rounded-[10px] border border-line bg-[var(--surface-2)] text-ink`} aria-hidden>
+      {children}
+    </span>
+  );
+}
+
+/** The top of a settings page: its icon, its name, one plain sentence, and an optional status at the end. */
+export function SettingsIntro({ icon, title, aside, children }: { icon: ReactNode; title: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <header className="flex items-start gap-3.5">
+      <RowTile size="lg">{icon}</RowTile>
+      <div className="min-w-0 flex-1">
+        <h2 className="font-display text-lg font-semibold tracking-tight">{title}</h2>
+        <p className="mt-0.5 text-sm leading-relaxed text-muted">{children}</p>
+      </div>
+      {aside && <div className="mt-1 shrink-0">{aside}</div>}
+    </header>
+  );
+}
+
+/** A titled tray of rows. `hint` sits at the end of the title line, `footer` under the tray. */
+export function SettingsGroup({ title, hint, footer, id, children }: { title: string; hint?: ReactNode; footer?: ReactNode; id?: string; children: ReactNode }) {
+  return (
+    <section id={id} className="scroll-mt-24">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+        <h3 className="text-sm font-medium">{title}</h3>
+        {hint && <p className="text-xs text-muted">{hint}</p>}
+      </div>
+      <div className="tray mt-2">
+        <div className="tray-body divide-y divide-[var(--border)]">{children}</div>
+      </div>
+      {footer && <div className="mt-2 text-xs leading-relaxed text-muted">{footer}</div>}
+    </section>
+  );
+}
+
+/**
+ * One setting: its tile, a name and a muted line, and its control at the end (under the text on a phone). `children`
+ * under the row (a form, a code block) line up with the text, not the tile.
+ */
+export function SettingsRow({ icon, title, hint, control, id, children }: { icon: ReactNode; title: ReactNode; hint?: ReactNode; control?: ReactNode; id?: string; children?: ReactNode }) {
+  return (
+    <div id={id} className="scroll-mt-24">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3 px-4 py-3.5">
+        {icon}
+        <div className="min-w-[11rem] flex-1">
+          <p className="text-sm">{title}</p>
+          {hint && <p className="text-xs leading-relaxed text-muted">{hint}</p>}
+        </div>
+        {control && <div className="ml-[3.125rem] flex shrink-0 items-center gap-2 sm:ml-0">{control}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** The panel under a row, lined up with the row's text. */
+export function RowBody({ children }: { children: ReactNode }) {
+  return <div className="space-y-3 px-4 pb-4 sm:pl-[4.125rem]">{children}</div>;
+}
+
+export type StatusTone = "good" | "waiting" | "off";
+
+/** A small status pill: a dot and a word. Good is green, waiting amber, off grey. */
+export function StatusPill({ tone, children }: { tone: StatusTone; children: ReactNode }) {
+  const look = {
+    good: "border-good/25 bg-good/10 text-good",
+    waiting: "border-warning/30 bg-warning/10 text-warning",
+    off: "border-line bg-[var(--surface-2)] text-muted",
+  }[tone];
+  const dot = { good: "bg-good", waiting: "bg-warning", off: "bg-muted" }[tone];
+  return (
+    <span data-tone={tone} className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs ${look}`}>
+      <span className={`size-1.5 rounded-full ${dot}`} aria-hidden />
+      {children}
+    </span>
+  );
+}
