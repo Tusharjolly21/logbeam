@@ -6,23 +6,45 @@ import { BarList } from "./bar-list";
 import { CodeBlock } from "./code-block";
 import { SetupSteps } from "./install/setup-steps";
 import { TRACK_CALL } from "@/lib/install/feature-prompts";
-import { Card } from "./card";
+import { Card, EmptyState } from "./card";
+import type { EmptyReport } from "@/lib/dashboard/last-seen";
 import { eventLabel } from "@/lib/dashboard/auto-events";
 import { eventMark } from "./event-mark";
 import { BoltIcon, TagIcon } from "./icons";
 
 const toBars = (rows: EventRow[]) => rows.map((r) => ({ key: r.key, visitors: r.visitors, count: r.events }));
 
-/** Custom events by name; clicking a name opens its drawer, which links to the property breakdown. */
-export function EventsCard({ report, params, basePath, setupPrompt }: { report: EventsReport; params: SearchParams; basePath: string; setupPrompt?: string }) {
+/**
+ * Custom events by name; clicking a name opens its drawer, which links to the property breakdown. With no events in
+ * the period, `empty` says whether the site has sent custom events before: then the card says when the last one came
+ * in, and only a site that never sent one gets the setup steps.
+ */
+export function EventsCard({
+  report,
+  params,
+  basePath,
+  setupPrompt,
+  empty,
+}: {
+  report: EventsReport;
+  params: SearchParams;
+  basePath: string;
+  setupPrompt?: string;
+  empty?: EmptyReport;
+}) {
   if (report.kind === "names") {
+    const quiet = report.rows.length === 0 && empty?.kind === "quiet" ? empty : null;
     return (
       <Card title="Custom events" icon={<BoltIcon />} tone="green">
-        {report.rows.length === 0 && setupPrompt ? (
+        {quiet ? (
+          <EmptyState icon={<BoltIcon />} title="No custom events in this period">
+            The last one came in on {quiet.lastDay}. Try a longer date range.
+          </EmptyState>
+        ) : report.rows.length === 0 && setupPrompt ? (
           <SetupSteps
             compact
             icon={<BoltIcon />}
-            title="No custom events in this period"
+            title={empty?.kind === "setup" && empty.neverSeen ? "No custom events yet" : "No custom events in this period"}
             prompt={setupPrompt}
             promptHint="It finds your key actions, like sign-ups and checkouts, and tracks each one."
             byHand={<CodeBlock label="Where the action succeeds" text={TRACK_CALL} />}

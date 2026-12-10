@@ -41,7 +41,8 @@ import { getStatsSource, loadOverview, parseFilters, type AnalyticsStore } from 
 import { InstallPanel } from "@/components/install/install-panel";
 import { SectionTitle } from "@/components/section-title";
 import { PulseIcon } from "@/components/icons";
-import { readInstallStatus } from "@/lib/install-status";
+import { readInstallStatus, readLastSeen } from "@/lib/install-status";
+import { emptyReport } from "@/lib/dashboard/last-seen";
 import { installSiteProps } from "@/lib/install/panel-props";
 import { installPath } from "@/lib/install/paths";
 import type { EventDetail, Row } from "@/lib/stats/types";
@@ -146,6 +147,9 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
     console.error("segments query failed", e);
   }
   const empty = filters.length === 0 && overview && overview.summary.pageviews === 0 && overview.previous.pageviews === 0;
+  // No custom events in this period: only a site that never sent one is asked to set them up.
+  const eventsState =
+    events?.kind === "names" && events.rows.length === 0 ? emptyReport(await readLastSeen(site.id, "custom_events"), site.timezone) : undefined;
   // A site that has never sent an event leads with the setup steps instead of a dashboard of zeros.
   const installStatus = await readInstallStatus(site.id);
   const onHold = installStatus?.state === "on_hold";
@@ -157,7 +161,8 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
     const ev = events;
     if (!ov || !ev) return [];
     const sc = scroll && scroll.all.views > 0 ? scroll : null;
-    const eventsEmpty = ev.kind === "names" && ev.rows.length === 0;
+    // The setup steps read best across the full width; a short "none in this period" does not need it.
+    const eventsSetupShown = ev.kind === "names" && ev.rows.length === 0 && eventsState?.kind !== "quiet";
     return [
       ...panels.map(({ panel, tab }) => {
         const rows = ov.breakdowns[tab.dimension] ?? [];
@@ -180,8 +185,12 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
           ),
         };
       }),
-      // Its setup steps read best across the full width when nothing sits beside it.
-      { key: "events", weight: eventsEmpty ? 8 : listWeight(ev.rows.length), wide: eventsEmpty && !sc, node: <EventsCard report={ev} params={query} basePath={basePath} setupPrompt={eventsSetup(site).prompt} /> },
+      {
+        key: "events",
+        weight: eventsSetupShown ? 8 : listWeight(ev.rows.length),
+        wide: eventsSetupShown && !sc,
+        node: <EventsCard report={ev} params={query} basePath={basePath} setupPrompt={eventsSetup(site).prompt} empty={eventsState} />,
+      },
       // From the optional scroll add-on: only once it sends data.
       ...(sc ? [{ key: "scroll", weight: listWeight(sc.rows.length) + 1, node: <ScrollDepthCard report={sc} siteDomain={site.domain} /> }] : []),
     ];

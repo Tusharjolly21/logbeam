@@ -53,8 +53,9 @@ describe("markBadge", () => {
     expect(markBadge("nextjs", "Next.js")?.color).toBe("#ffffff");
   });
 
-  it("shows no pill for a name without a bundled logo", () => {
-    expect(markBadge("polar", "Polar")).toBeNull();
+  it("has a logo pill for every product named, payment providers included", () => {
+    expect(markBadge("polar", "Polar")).toMatchObject({ color: "#ffffff", label: "Polar" });
+    expect(markBadge("dodo", "Dodo Payments")).toMatchObject({ color: "#c6fe1e" });
   });
 });
 

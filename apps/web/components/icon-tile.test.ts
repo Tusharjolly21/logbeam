@@ -1,3 +1,4 @@
+import { brandIcon } from "@/lib/icons/brands";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -89,11 +90,14 @@ describe("BrandMark", () => {
     expect(render(createElement(BrandMark, { id: "stripe" }))).toContain('data-brand="stripe"');
   });
 
-  it("draws an icon, never a letter, for a name with no bundled logo", () => {
-    const html = render(createElement(BrandMark, { id: "dodo", size: 16 }));
-    expect(html).toContain('data-brand="dodo"');
-    expect(html).toContain("<svg");
-    expect(html).not.toContain(">D</span>");
+  it("draws the company's own logo for payment providers, never a stand-in icon or a letter", () => {
+    const dodo = render(createElement(BrandMark, { id: "dodo", size: 16 }));
+    expect(dodo).toContain('data-brand="dodo"');
+    expect(dodo).toMatch(/<img[^>]+src="\/logos\/dodo\.svg\?v=[0-9a-f]{8}"/);
+    expect(dodo).not.toContain(">D</span>");
+    const polar = render(createElement(BrandMark, { id: "polar", size: 16 }));
+    expect(polar).toContain('data-brand="polar"');
+    expect(polar).toContain(`d="${brandIcon("polar").path}"`);
   });
 });
 

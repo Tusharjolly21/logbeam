@@ -4,9 +4,9 @@ import { demoLiveEvents } from "../realtime/demo";
 import { ClickHouseEventPresence } from "./clickhouse";
 import { MemoryEventPresence } from "./memory";
 import { toInstallStatus } from "./status";
-import type { EventPresenceSource, InstallStatus } from "./types";
+import type { EventPresenceSource, FeatureSignal, InstallStatus } from "./types";
 
-export type { EventPresenceSource, InstallState, InstallStatus } from "./types";
+export type { EventPresenceSource, FeatureSignal, InstallState, InstallStatus } from "./types";
 
 let source: EventPresenceSource | null = null;
 
@@ -29,5 +29,19 @@ export async function readInstallStatus(siteId: string, now = new Date()): Promi
   } catch (e) {
     console.error("install status read failed", e);
     return null;
+  }
+}
+
+/**
+ * When a feature last sent data, for a report that is empty in the period on screen: a date means it is set up and
+ * just quiet, null means it never sent anything (show its setup steps), undefined means storage could not say.
+ * Never throws, like readInstallStatus.
+ */
+export async function readLastSeen(siteId: string, signal: FeatureSignal): Promise<Date | null | undefined> {
+  try {
+    return await getEventPresenceSource().lastSeen(siteId, signal);
+  } catch (e) {
+    console.error("feature presence read failed", e);
+    return undefined;
   }
 }

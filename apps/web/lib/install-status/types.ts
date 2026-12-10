@@ -12,8 +12,19 @@ export interface InstallStatus {
   lastEventAt: string | null;
 }
 
+/**
+ * Data that only arrives once something beyond the tracking script is set up: custom events sent from the site's
+ * code (not the link clicks the script records by itself), and the web vitals add-on.
+ */
+export type FeatureSignal = "custom_events" | "vitals";
+
 /** Read side: when did this site last send anything? ClickHouse in production, memory in tests and demo mode. */
 export interface EventPresenceSource {
   /** Time of the newest page view or custom event for the site, or null if it has never sent one. */
   lastEventAt(siteId: string): Promise<Date | null>;
+  /**
+   * Time of the newest event of one feature, or null if it has never sent one. Tells "not set up" apart from
+   * "set up, but quiet in the period on screen".
+   */
+  lastSeen(siteId: string, signal: FeatureSignal): Promise<Date | null>;
 }
