@@ -1,4 +1,5 @@
 import { ATTRIBUTION, DIMENSIONS, type Dimension } from "./dimensions";
+import { isVisitorKind } from "./returning";
 
 /**
  * Report filters ("Source is google.com", "Country is not IN", "Page contains /blog"). Several
@@ -34,8 +35,17 @@ export type FilterOp = (typeof FILTER_OPS)[number];
 /** The dimension of a custom property filter; `property` names the property. */
 export const PROP = "prop";
 
+/**
+ * The dimension of the "Visitor is new / returning" filter (see returning.ts). It picks whole visits by whether the
+ * visitor had been on the site on an earlier day. Only `is` and `is_not`; values are VISITOR_KINDS.
+ */
+export const VISITOR = "visitor";
+
+/** Operators the visitor filter takes. */
+export const VISITOR_OPS = ["is", "is_not"] as const satisfies readonly FilterOp[];
+
 export interface Filter {
-  dimension: FilterDimension | typeof PROP;
+  dimension: FilterDimension | typeof PROP | typeof VISITOR;
   /** How the value is compared. Default `is`. */
   op?: FilterOp;
   /** "" means none / unknown (direct traffic, no UTM tag...). Never empty for the contains operators. */
@@ -56,13 +66,16 @@ export const MAX_FILTERS = 20;
  * Query parameter of a filter, e.g. `f_source`, `fn_country` (is not), `fc_page` (contains), `fnc_page` (does not contain),
  * and `f_prop.plan` for the custom property `plan`.
  */
-export const filterParam = (dimension: FilterDimension | typeof PROP, op: FilterOp = "is", property?: string) => `${PARAM_PREFIX[op]}${dimension === PROP ? `prop.${property}` : dimension}`;
+export const filterParam = (dimension: Filter["dimension"], op: FilterOp = "is", property?: string) => `${PARAM_PREFIX[op]}${dimension === PROP ? `prop.${property}` : dimension}`;
 
 /** Query parameter of this filter. */
 export const filterKey = (f: Filter) => filterParam(f.dimension, f.op, f.property);
 
 /** Every dimension filter query parameter, for links that keep the page's filters. Property filters: see isFilterParam. */
-export const FILTER_PARAMS: readonly string[] = FILTER_DIMENSIONS.flatMap((d) => FILTER_OPS.map((op) => filterParam(d, op)));
+export const FILTER_PARAMS: readonly string[] = [
+  ...FILTER_DIMENSIONS.flatMap((d) => FILTER_OPS.map((op) => filterParam(d, op))),
+  ...VISITOR_OPS.map((op) => filterParam(VISITOR, op)),
+];
 
 const PROP_PARAM_RE = /^(f|fn|fc|fnc)_prop\.(.+)$/;
 const OP_OF_PREFIX: Record<string, FilterOp> = { f: "is", fn: "is_not", fc: "contains", fnc: "not_contains" };
@@ -113,6 +126,12 @@ export function parseFilters(query: Record<string, string | undefined>): Filter[
       if (out.length === MAX_FILTERS) return out;
     }
   }
+  // "Visitor is new / returning": only the known kinds, so a typo never turns into a filter that matches nothing.
+  for (const op of VISITOR_OPS) {
+    const raw = query[filterParam(VISITOR, op)];
+    if (isVisitorKind(raw)) out.push({ dimension: VISITOR, op, value: raw });
+    if (out.length === MAX_FILTERS) return out;
+  }
   // Property filters after the dimensions, by property name and then operator, so the order never depends on the URL.
   const props = Object.keys(query)
     .map((key) => ({ key, m: PROP_PARAM_RE.exec(key) }))
@@ -146,5 +165,8 @@ export function matchesFilter(value: string, f: Filter): boolean {
   }
 }
 
-/** Whether this filter also narrows page views, not only visits. Property filters never do. */
-export const narrowsViews = (f: Filter) => f.dimension !== PROP && ATTRIBUTION[f.dimension] === "event";
+/** Whether this filter also narrows page views, not only visits. Property and visitor filters never do. */
+export const narrowsViews = (f: Filter) => f.dimension !== PROP && f.dimension !== VISITOR && ATTRIBUTION[f.dimension] === "event";
+
+/** Filters on a dimension of the page views themselves: everything but property and visitor filters. */
+export const isDimensionFilter = (f: Filter): f is Filter & { dimension: FilterDimension } => f.dimension !== PROP && f.dimension !== VISITOR;

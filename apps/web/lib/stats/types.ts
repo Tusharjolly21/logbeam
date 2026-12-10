@@ -11,6 +11,7 @@ import type { PurchaseRow, RevenueStats } from "../revenue/types";
 import type { ActiveTimes } from "./active-times";
 import type { Engagement } from "./sessions";
 import type { Filter } from "./filters";
+import type { ReturningStats } from "./returning";
 
 export interface Summary {
   /** Distinct pageview events (retried events are counted once). */
@@ -237,4 +238,4 @@ export interface AiReferralStats {
 }
 
 /** Everything the dashboard reads. Both adapters implement all of it. */
-export type AnalyticsStore = StatsSource & AiReferralStats & EventStats & GoalStats & FunnelStats & EngagementStats & ActivityStats & VisitorStats & SessionStats & RevenueStats & PathStats & VitalsStats & ScrollStats & PageStats;
+export type AnalyticsStore = StatsSource & ReturningStats & AiReferralStats & EventStats & GoalStats & FunnelStats & EngagementStats & ActivityStats & VisitorStats & SessionStats & RevenueStats & PathStats & VitalsStats & ScrollStats & PageStats;

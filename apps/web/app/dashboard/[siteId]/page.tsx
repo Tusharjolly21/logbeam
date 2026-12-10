@@ -48,6 +48,8 @@ import { emptyReport } from "@/lib/dashboard/last-seen";
 import { installSiteProps } from "@/lib/install/panel-props";
 import { installPath } from "@/lib/install/paths";
 import type { EventDetail, Row } from "@/lib/stats/types";
+import type { ReturningSplit } from "@/lib/stats/returning";
+import { ReturningCard } from "@/components/returning/returning-card";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard · LogBeam" };
@@ -89,6 +91,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   let scroll: ScrollReport | null = null;
   let explanation: Explanation | null = null;
   let comparison: Comparison | null = null;
+  let returning: ReturningSplit | null = null;
   let error: string | null = null;
   try {
     const store = getStatsSource();
@@ -103,7 +106,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
         console.error("chart purchases query failed", e);
         return null;
       });
-    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll, explanation, comparison, chartPurchases] = await Promise.all([
+    [overview, events, activeTimes, revenueSummaries, eventDetail, detailRows, scroll, explanation, comparison, chartPurchases, returning] = await Promise.all([
       loadOverview(
         store,
         site.id,
@@ -133,6 +136,11 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
           })
         : null,
       chartLoad,
+      // New vs returning is a bonus too: if it fails, the rest of the overview still shows.
+      store.returningSplit(site.id, range, filters).catch((e) => {
+        console.error("returning visitors query failed", e);
+        return null;
+      }),
     ]);
     // Revenue is not filtered yet, so its tiles would not add up against filtered visitors: hide them while filtering.
     revenue = filters.length > 0 ? null : revenueKpis(revenueSummaries.current, revenueSummaries.previous, overview.summary.visitors, overview.previous.visitors);
@@ -200,6 +208,26 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
           ),
         };
       }),
+      ...(returning
+        ? [
+            {
+              key: "returning",
+              weight: 9,
+              node: (
+                <ReturningCard
+                  split={returning}
+                  mode={site.mode}
+                  siteId={site.id}
+                  canEdit={canEdit}
+                  installHref={installPath(site.id)}
+                  filters={filters}
+                  params={query}
+                  basePath={basePath}
+                />
+              ),
+            },
+          ]
+        : []),
       {
         key: "events",
         weight: eventsSetupShown ? 8 : listWeight(ev.rows.length),

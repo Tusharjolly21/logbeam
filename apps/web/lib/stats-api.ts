@@ -57,7 +57,7 @@ const rate = (part: number, whole: number) => (whole === 0 ? null : Math.round((
 function checkFilters(q: Record<string, string>): string | null {
   const keys = Object.keys(q).filter((k) => /^(f|fn|fc|fnc)_/.test(k));
   const unknown = keys.find((k) => !isFilterParam(k));
-  if (unknown) return `Unknown filter ${unknown}. Filters are f_, fn_, fc_ or fnc_ followed by one of: ${FILTER_DIMENSIONS.join(", ")}, or prop.<property name> for a custom event property.`;
+  if (unknown) return `Unknown filter ${unknown}. Filters are f_, fn_, fc_ or fnc_ followed by one of: ${FILTER_DIMENSIONS.join(", ")}, or prop.<property name> for a custom event property; f_visitor and fn_visitor take new or returning.`;
   if (keys.length > MAX_FILTERS) return `Use at most ${MAX_FILTERS} filters.`;
   const bad = keys.find((k) => !q[k]!.trim() || q[k]!.length > 512);
   return bad ? `Filter ${bad} needs a value of 1 to 512 characters ((none) matches an empty value).` : null;
