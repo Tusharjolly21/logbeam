@@ -22,6 +22,7 @@ import { CompareToggle } from "@/components/compare-toggle";
 import { loadComparison, parseCompare, type Comparison } from "@/lib/stats/compare";
 import { rangeLabel } from "@/lib/range-label";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShareCardButton, type ShareCardProps } from "@/components/share/share-card-button";
 import { CardColumns, type ColumnCard } from "@/components/card-columns";
 import { RefreshButton } from "@/components/refresh-button";
 import { DownloadIcon } from "@/components/icons";
@@ -66,6 +67,13 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   const compareMode = parseCompare(query);
   const eventName = query.event_detail && query.event_detail.length <= 100 ? query.event_detail : null;
   const basePath = `/dashboard/${site.id}`;
+  // Every card's share button: the picture shows the whole site over the page's period.
+  const shareBase: Omit<ShareCardProps, "card" | "dimension" | "title"> = {
+    siteId: site.id,
+    domain: site.domain,
+    rangeLabel: rangeLabel(range),
+    range: { range: query.range, from: query.from, to: query.to },
+  };
 
   let overview: Awaited<ReturnType<typeof loadOverview>> | null = null;
   let events: Awaited<ReturnType<typeof loadEventsReport>> | null = null;
@@ -181,6 +189,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
               viewAll
               siteDomain={site.domain}
               previousRows={comparison?.breakdowns[tab.dimension]}
+              share={<ShareCardButton {...shareBase} card={panel.id} dimension={tab.dimension} title={panel.title} />}
             />
           ),
         };
@@ -262,6 +271,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             zoneLabel={zoneSummary(site.timezone)}
             settingsHref={role === "viewer" ? undefined : `${basePath}/settings`}
             compare={comparison ? { series: comparison.series, label: rangeLabel({ ...comparison.range, preset: "custom" }) } : null}
+            share={<ShareCardButton {...shareBase} card="overview" dimension={null} title="Visitors" />}
           />
           {explanation && <ChangeInsight explanation={explanation} previous={previousRange(range, new Date())} basePath={basePath} params={query} trackingSince={site.createdAt} />}
           <CardColumns cards={overviewCards()} />

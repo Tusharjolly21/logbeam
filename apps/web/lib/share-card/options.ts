@@ -1,0 +1,81 @@
+import { PANELS, type Panel } from "../dashboard/panels";
+import type { Dimension } from "../stats/dimensions";
+
+/**
+ * The dashboard cards that can be shared as an image: the overview chart and each breakdown panel. Each is the
+ * card's own id, so the share button and the image route agree on what "sources" means.
+ */
+export const SHARE_CARDS = ["overview", "pages", "sources", "devices", "countries"] as const;
+export type ShareCardId = (typeof SHARE_CARDS)[number];
+
+/**
+ * The image sizes on offer. Wide is the link-preview shape X and LinkedIn show in full; tall is 4:5, the tallest
+ * picture Instagram and LinkedIn keep uncropped in the feed.
+ */
+export const SHARE_SIZES = {
+  wide: { width: 1200, height: 630 },
+  tall: { width: 1080, height: 1350 },
+} as const;
+export type ShareSize = keyof typeof SHARE_SIZES;
+
+export interface ShareOptions {
+  card: ShareCardId;
+  /** The tab of a breakdown card ("country", "city"...); null for the overview chart. */
+  dimension: Dimension | null;
+  size: ShareSize;
+  /** Leave out visitor counts and show shares only, for people who would rather not say how big they are. */
+  hideNumbers: boolean;
+}
+
+/** Response header of the image carrying its headline, URI-encoded (headers are ASCII), for the text of a post. */
+export const HEADLINE_HEADER = "x-share-headline";
+
+/** The query parameters of the image URL besides the date range. */
+export const PARAM = { card: "card", tab: "tab", size: "size", hide: "hide" } as const;
+
+const isCard = (v: string | undefined): v is ShareCardId => (SHARE_CARDS as readonly string[]).includes(v ?? "");
+
+/** The breakdown panel a card id names, or null for the overview chart. */
+export function panelOf(card: ShareCardId): Panel | null {
+  return PANELS.find((p) => p.id === card) ?? null;
+}
+
+/**
+ * Reads the share options from the image URL, or null when they do not name a card. A breakdown card's tab must be
+ * one of its own tabs (anything else falls back to its first); size and hide default to wide and off.
+ */
+export function parseShareOptions(query: Readonly<Record<string, string | undefined>>): ShareOptions | null {
+  const card = query[PARAM.card];
+  if (!isCard(card)) return null;
+  const panel = panelOf(card);
+  const dimension = panel ? (panel.tabs.find((t) => t.dimension === query[PARAM.tab]) ?? panel.tabs[0]).dimension : null;
+  const size: ShareSize = query[PARAM.size] === "tall" ? "tall" : "wide";
+  return { card, dimension, size, hideNumbers: query[PARAM.hide] === "1" };
+}
+
+/** Range parameters the image keeps from the page: the same period the card shows. Filters are left out on purpose. */
+const RANGE_KEYS = ["range", "from", "to"] as const;
+
+/** The image URL for a card, its options and the page's range. */
+export function shareImageHref(siteId: string, options: ShareOptions, page: Readonly<Record<string, string | undefined>>): string {
+  const q = new URLSearchParams();
+  q.set(PARAM.card, options.card);
+  if (options.dimension) q.set(PARAM.tab, options.dimension);
+  if (options.size !== "wide") q.set(PARAM.size, options.size);
+  if (options.hideNumbers) q.set(PARAM.hide, "1");
+  for (const k of RANGE_KEYS) {
+    const v = page[k];
+    if (v) q.set(k, v);
+  }
+  return `/api/sites/${encodeURIComponent(siteId)}/share-image?${q.toString()}`;
+}
+
+/** "nexus-ui-com-locations-last-30-days.png": what the downloaded file is called. */
+export function shareFileName(domain: string, title: string, range: string): string {
+  const slug = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  return `${[slug(domain), slug(title), slug(range)].filter(Boolean).join("-")}.png`;
+}

@@ -43,6 +43,7 @@ export function OverviewChart({
   zoneLabel,
   settingsHref,
   compare = null,
+  share = null,
 }: {
   series: Point[];
   summary: Summary;
@@ -77,6 +78,8 @@ export function OverviewChart({
   settingsHref?: string;
   /** Set while comparing with the previous period: its points, drawn behind this period's line, and its words ("Nov 3 – Nov 9"). */
   compare?: { series: Point[]; label: string } | null;
+  /** The share button for the chart card (components/share), beside the view switch. */
+  share?: ReactNode;
 }) {
   const [metric, setMetric] = useState<Metric>("visitors");
   const [view, setView] = useState<"chart" | "table" | "all">("chart");
@@ -150,6 +153,7 @@ export function OverviewChart({
               </span>
             )}
           </span>
+          <div className="flex items-center gap-1.5">
           <Segmented
             label="Chart view"
             items={[
@@ -160,6 +164,8 @@ export function OverviewChart({
             value={view}
             onChange={(k) => setView(k as typeof view)}
           />
+          {share}
+          </div>
         </div>
       <div className="px-3 pb-2 pt-3 sm:px-4">
         {view === "table" ? (

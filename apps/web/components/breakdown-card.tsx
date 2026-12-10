@@ -42,6 +42,7 @@ export function BreakdownCard({
   viewAll = false,
   siteDomain,
   previousRows,
+  share,
 }: {
   panel: Panel;
   tab: PanelTab;
@@ -61,6 +62,8 @@ export function BreakdownCard({
   siteDomain?: string;
   /** While comparing with the previous period: its rows, so each row shows whether it went up, down or is new. */
   previousRows?: Row[];
+  /** The share button for this card (components/share), shown at its top right. */
+  share?: ReactNode;
 }) {
   // Judged on the rows as fetched (CARD_LIMIT + 1), so hiding the "" row never hides View all.
   const more = viewAll && allRows.length > CARD_LIMIT;
@@ -78,7 +81,7 @@ export function BreakdownCard({
   const changes = previousRows ? rowChanges(rows, previousRows) : null;
   const filterHref = (key: string) => hrefWith(basePath, params, filterPatch(filterFor(tab.dimension, key)));
   return (
-    <Card title={panel.title} tabs={tabs} icon={PANEL_ICON[panel.id]} tone={PANEL_TONE[panel.id]}>
+    <Card title={panel.title} tabs={tabs} icon={PANEL_ICON[panel.id]} tone={PANEL_TONE[panel.id]} action={share}>
       {tab.dimension === "country" && rows.length > 0 && (
         <WorldMap
           className="mt-4"

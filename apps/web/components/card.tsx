@@ -16,11 +16,14 @@ export function Card({
   hint,
   icon,
   tone,
+  action,
   children,
 }: {
   title: string;
   tabs?: CardTab[];
   hint?: ReactNode;
+  /** A small control at the top right, beside the title (the share button). */
+  action?: ReactNode;
   /** A line icon on a tile before the title, tinted with `tone` when given. */
   icon?: ReactNode;
   tone?: Tone;
@@ -28,13 +31,16 @@ export function Card({
 }) {
   return (
     <section className="card p-5">
-      {icon ? (
-        <SectionTitle icon={icon} tone={tone}>
-          {title}
-        </SectionTitle>
-      ) : (
-        <h2 className="font-display text-base font-semibold tracking-tight">{title}</h2>
-      )}
+      <div className="flex items-center justify-between gap-3">
+        {icon ? (
+          <SectionTitle icon={icon} tone={tone}>
+            {title}
+          </SectionTitle>
+        ) : (
+          <h2 className="font-display text-base font-semibold tracking-tight">{title}</h2>
+        )}
+        {action && <div className="-my-1 -mr-1.5 flex shrink-0 items-center">{action}</div>}
+      </div>
       {tabs.length > 1 && (
         <div className="mt-3">
           <Segmented label={`${title} breakdown`} items={tabs.map((t) => ({ key: t.href, label: t.label, href: t.href }))} value={tabs.find((t) => t.active)?.href ?? ""} />
