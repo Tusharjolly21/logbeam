@@ -5,7 +5,10 @@ import { useActionState, useEffect, useMemo, useState } from "react";
 import { CodeBlock } from "@/components/code-block";
 import { deleteSite, updateSite, type SiteFormState } from "../../../sites/actions";
 import { Select } from "@/components/select";
-import { GlobeIcon, PersonIcon, ShieldIcon } from "@/components/icons";
+import { CheckIcon, ChevronDownIcon, ClockIcon, GlobeIcon, LinkIcon, PersonIcon, ShieldIcon, TagIcon, TrashIcon } from "@/components/icons";
+import { Reveal } from "@/components/install/parts";
+import { RowBody, RowTile, SettingsGroup, SettingsRow } from "@/components/settings/settings-ui";
+import { modeHint, originsSummary } from "@/lib/settings/general-view";
 import { browserTimeZone } from "@/lib/browser-time-zone";
 import { sameZone, zoneLongName, zoneOffsetLabel, zoneOptions, zonePlace, zoneSummary } from "@/lib/timezone-names";
 
@@ -18,11 +21,8 @@ function knownZones(): string[] {
   }
 }
 
-/**
- * The time zone picker: a searchable list ("kolkata", "india", "new york") with each zone's name and offset, and
- * a one-click "Use my time zone" when the viewer's own zone differs from the chosen one.
- */
-function TimeZoneField({ defaultValue }: { defaultValue: string }) {
+/** The time zone row: a searchable list ("kolkata", "india", "new york") and a one-click "Use my time zone". */
+function TimeZoneRow({ defaultValue }: { defaultValue: string }) {
   const [value, setValue] = useState(defaultValue);
   // The viewer's zone is only known in the browser, after the first paint.
   const [mine, setMine] = useState<string | null>(null);
@@ -34,33 +34,39 @@ function TimeZoneField({ defaultValue }: { defaultValue: string }) {
   }, [mine, value]);
   const differs = mine !== null && !sameZone(mine, value);
   return (
-    <div>
-      <span className="text-sm font-medium">Time zone</span>
-      <Select
-        name="timezone"
-        aria-label="Time zone"
-        required
-        value={value}
-        onChange={setValue}
-        options={options}
-        icon={<GlobeIcon />}
-        searchPlaceholder="Search a city or time zone"
-        className="mt-1.5 w-full"
-      />
-      <span className="mt-1.5 block text-xs text-muted">
-        {zoneSummary(value)}. Every day on the dashboard starts at midnight here: &quot;Today&quot;, charts, visitor counts, sessions, email reports and exports, and every time
-        shown in lists. Changing it recounts past days in the new zone.
-      </span>
+    <SettingsRow
+      icon={<RowTile><ClockIcon width={16} height={16} /></RowTile>}
+      title="Time zone"
+      hint={`${zoneSummary(value)}. Days, charts and reports start at midnight here; changing it recounts past days`}
+      control={
+        <Select
+          name="timezone"
+          aria-label="Time zone"
+          required
+          value={value}
+          onChange={setValue}
+          options={options}
+          icon={<GlobeIcon />}
+          searchPlaceholder="Search a city or time zone"
+          size="sm"
+          className={FIELD_W}
+        />
+      }
+    >
       {differs && mine && (
-        <button type="button" onClick={() => setValue(mine)} className="btn btn-sm mt-2">
-          Use my time zone, {zonePlace(mine)} ({zoneOffsetLabel(mine)})
-        </button>
+        <RowBody>
+          <button type="button" onClick={() => setValue(mine)} className="btn btn-sm">
+            <GlobeIcon width={14} height={14} />
+            Use my time zone, {zonePlace(mine)} ({zoneOffsetLabel(mine)})
+          </button>
+        </RowBody>
       )}
-    </div>
+    </SettingsRow>
   );
 }
 
-const input = "field mt-1.5";
+/** Width of a field at the end of a row; full width on a phone. */
+const FIELD_W = "w-full sm:w-64";
 
 /**
  * Under Tracking mode while a Private mode site is being switched to Product: the tag it will need. (A Product mode
@@ -68,13 +74,45 @@ const input = "field mt-1.5";
  */
 function ProductTagNotice({ tag }: { tag: string }) {
   return (
-    <div role="status" className="mt-3 rounded-xl border border-line bg-surface-2 p-3 text-xs">
+    <div role="status" className="rounded-xl border border-line bg-surface-2 p-3 text-xs">
       <p className="font-medium text-ink">Product mode needs data-mode=&quot;product&quot; on your tag</p>
-      <p className="mt-0.5 text-muted">Put this tag on your pages after saving. Until then visits are still counted, just not linked to signed-in users.</p>
+      <p className="mt-0.5 text-muted">Put this tag on your pages after saving, or copy the setup prompt from Install again. Until then visits are still counted, just not joined up.</p>
       <div className="mt-2.5">
         <CodeBlock label="Your LogBeam tag" text={tag} copyLabel="Copy tag" />
       </div>
     </div>
+  );
+}
+
+/** Allowed websites: the list in words, and the one-per-line editor on demand. Closed, the value still posts. */
+function OriginsRow({ defaultValue }: { defaultValue: string }) {
+  const [text, setText] = useState(defaultValue);
+  const [open, setOpen] = useState(false);
+  return (
+    <SettingsRow
+      icon={<RowTile><LinkIcon width={16} height={16} /></RowTile>}
+      title="Allowed websites"
+      hint={originsSummary(text)}
+      control={
+        <button type="button" className="btn btn-sm gap-1" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? "Done" : "Edit"}
+          <ChevronDownIcon width={14} height={14} className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`} aria-hidden />
+        </button>
+      }
+    >
+      {!open && <input type="hidden" name="allowedOrigins" value={text} />}
+      <Reveal open={open}>
+        <RowBody>
+          <label className="block">
+            <span className="sr-only">Allowed websites, one per line</span>
+            <textarea name="allowedOrigins" rows={3} required value={text} onChange={(e) => setText(e.target.value)} className="field font-mono text-xs" />
+          </label>
+          <p className="text-xs leading-relaxed text-muted">
+            One per line, like https://example.com. Visits from other websites are refused. Your own machine (localhost, 127.0.0.1, 192.168.x.x) is quietly skipped; add it here to count it.
+          </p>
+        </RowBody>
+      </Reveal>
+    </SettingsRow>
   );
 }
 
@@ -89,79 +127,107 @@ export function SiteSettingsForm({
   const v = state.values ?? site;
   const [mode, setMode] = useState(v.mode);
   return (
-    <form action={action} className="mt-4 space-y-5">
+    <form action={action}>
       <input type="hidden" name="siteId" value={site.id} />
-      <label className="block">
-        <span className="text-sm font-medium">Name</span>
-        <input name="name" required maxLength={100} defaultValue={v.name} className={input} />
-      </label>
-      <label className="block">
-        <span className="text-sm font-medium">Tracking mode</span>
-        <Select
-          name="mode"
-          aria-label="Tracking mode"
-          defaultValue={v.mode}
-          onChange={setMode}
-          className="mt-1.5 w-full"
-          options={[
-            { value: "private", label: "Private", hint: "No cookies or storage", icon: <ShieldIcon /> },
-            { value: "product", label: "Product", hint: "Anonymous id in the browser, identify()", icon: <PersonIcon /> },
-          ]}
+      <SettingsGroup
+        title="Site"
+        footer={
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {state.error ? (
+              <p role="alert" className="mr-auto text-sm text-critical">
+                {state.error}
+              </p>
+            ) : state.saved ? (
+              <p role="status" className="mr-auto flex items-center gap-1.5 text-sm text-good">
+                <CheckIcon width={14} height={14} /> Saved
+              </p>
+            ) : null}
+            <button type="submit" disabled={pending} className="btn btn-primary btn-sm">
+              {pending ? "Saving…" : "Save changes"}
+            </button>
+          </div>
+        }
+      >
+        <SettingsRow
+          icon={<RowTile><TagIcon width={16} height={16} /></RowTile>}
+          title="Name"
+          hint="Shown in the site switcher and on shared pages"
+          control={
+            <>
+              <label htmlFor={`${site.id}-name`} className="sr-only">
+                Name
+              </label>
+              <input id={`${site.id}-name`} name="name" required maxLength={100} defaultValue={v.name} className={`field ${FIELD_W} !py-1.5 text-sm`} />
+            </>
+          }
         />
-        <span className="mt-1.5 block text-xs text-muted">Switching changes the script tag: copy the setup prompt from Install again and give it to your coding agent.</span>
-      </label>
-      {mode === "product" && site.mode !== "product" && <ProductTagNotice tag={productTag} />}
-      <label className="block">
-        <span className="text-sm font-medium">Allowed origins</span>
-        <textarea name="allowedOrigins" rows={3} required defaultValue={v.allowedOrigins} className={`${input} font-mono text-xs`} />
-        <span className="mt-1.5 block text-xs text-muted">One per line, like https://example.com. Events from other origins are rejected. Visits from your own machine (localhost, 127.0.0.1, 192.168.x.x) are quietly skipped and never warned about; add one here to count it.</span>
-      </label>
-      <TimeZoneField defaultValue={v.timezone} />
-      {state.error && (
-        <p role="alert" className="text-sm text-critical">
-          {state.error}
-        </p>
-      )}
-      {state.saved && !state.error && (
-        <p role="status" className="text-sm text-good">
-          Saved.
-        </p>
-      )}
-      <button type="submit" disabled={pending} className="btn btn-primary">
-        {pending ? "Saving…" : "Save"}
-      </button>
+        <SettingsRow
+          icon={<RowTile>{mode === "product" ? <PersonIcon width={16} height={16} /> : <ShieldIcon width={16} height={16} />}</RowTile>}
+          title="Tracking mode"
+          hint={modeHint(mode)}
+          control={
+            <Select
+              name="mode"
+              aria-label="Tracking mode"
+              defaultValue={v.mode}
+              onChange={setMode}
+              size="sm"
+              className={FIELD_W}
+              options={[
+                { value: "private", label: "Private", hint: "No cookies or storage", icon: <ShieldIcon /> },
+                { value: "product", label: "Product", hint: "Anonymous id in the browser", icon: <PersonIcon /> },
+              ]}
+            />
+          }
+        >
+          {mode === "product" && site.mode !== "product" && (
+            <RowBody>
+              <ProductTagNotice tag={productTag} />
+            </RowBody>
+          )}
+        </SettingsRow>
+        <TimeZoneRow defaultValue={v.timezone} />
+        <OriginsRow defaultValue={v.allowedOrigins} />
+      </SettingsGroup>
     </form>
   );
 }
 
-export function DeleteSiteForm({ siteId, domain }: { siteId: string; domain: string }) {
+/** The last row of General: delete the site, after typing its domain. */
+export function DeleteSiteRow({ siteId, domain }: { siteId: string; domain: string }) {
   const [state, action, pending] = useActionState<SiteFormState, FormData>(deleteSite, {});
   return (
-    <div className="mt-4 space-y-3">
-      <ConfirmDelete
-        action={action}
-        title="Delete this website?"
-        subject={domain}
-        description={
-          <>
-            Every visit, page view, goal, funnel and report for {domain} is deleted for good, and new visits stop being counted. <span className="font-medium text-ink">This cannot be undone.</span>
-          </>
-        }
-        confirmLabel="Delete website"
-        typeToConfirm={domain}
-        trigger={
-          <button disabled={pending} className="btn btn-danger">
-            {pending ? "Deleting…" : "Delete website…"}
-          </button>
-        }
-      >
-        <input type="hidden" name="siteId" value={siteId} />
-      </ConfirmDelete>
+    <SettingsRow
+      icon={<RowTile><TrashIcon width={16} height={16} /></RowTile>}
+      title="Delete this website"
+      hint={`Deletes every visit and report for ${domain} for good`}
+      control={
+        <ConfirmDelete
+          action={action}
+          title="Delete this website?"
+          subject={domain}
+          description={
+            <>
+              Every visit, page view, goal, funnel and report for {domain} is deleted for good, and new visits stop being counted. <span className="font-medium text-ink">This cannot be undone.</span>
+            </>
+          }
+          confirmLabel="Delete website"
+          typeToConfirm={domain}
+          trigger={
+            <button disabled={pending} className="btn btn-danger btn-sm">
+              {pending ? "Deleting…" : "Delete…"}
+            </button>
+          }
+        >
+          <input type="hidden" name="siteId" value={siteId} />
+        </ConfirmDelete>
+      }
+    >
       {state.error && (
-        <p role="alert" className="text-sm text-critical">
+        <p role="alert" className="px-4 pb-3 text-sm text-critical sm:pl-[4.125rem]">
           {state.error}
         </p>
       )}
-    </div>
+    </SettingsRow>
   );
 }
