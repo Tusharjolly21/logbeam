@@ -9,7 +9,7 @@ export type StatsCardId = (typeof STATS_CARDS)[number];
  * Everything that can be shared as an image: the dashboard's cards, then whole report pages (who is on the site right
  * now, what it earned). Each is the card's own id, so the share button and the image route agree on what it means.
  */
-export const SHARE_CARDS = [...STATS_CARDS, "realtime", "revenue"] as const;
+export const SHARE_CARDS = [...STATS_CARDS, "realtime", "revenue", "goals", "funnels", "returning"] as const;
 export type ShareCardId = (typeof SHARE_CARDS)[number];
 
 export const isStatsCard = (card: ShareCardId): card is StatsCardId => (STATS_CARDS as readonly string[]).includes(card);
@@ -31,6 +31,8 @@ export interface ShareOptions {
   size: ShareSize;
   /** Leave out visitor counts and show shares only, for people who would rather not say how big they are. */
   hideNumbers: boolean;
+  /** Which one a report page shows: the funnel's id, or the weeks of the returning grid. Null for every other card. */
+  subject: string | null;
 }
 
 /** The options of a dashboard card, drawn from the visits of a period. */
@@ -40,7 +42,11 @@ export type StatsShareOptions = ShareOptions & { card: StatsCardId };
 export const HEADLINE_HEADER = "x-share-headline";
 
 /** The query parameters of the image URL besides the date range. */
-export const PARAM = { card: "card", tab: "tab", size: "size", hide: "hide" } as const;
+export const PARAM = { card: "card", tab: "tab", size: "size", hide: "hide", subject: "of" } as const;
+
+/** The cards that show one of several things, named by `subject`. Each card's reader checks the value itself. */
+const SUBJECT_CARDS: readonly ShareCardId[] = ["funnels", "returning"];
+const SUBJECT = /^[A-Za-z0-9_-]{1,64}$/;
 
 const isCard = (v: string | undefined): v is ShareCardId => (SHARE_CARDS as readonly string[]).includes(v ?? "");
 
@@ -51,7 +57,8 @@ export function panelOf(card: ShareCardId): Panel | null {
 
 /**
  * Reads the share options from the image URL, or null when they do not name a card. A breakdown card's tab must be
- * one of its own tabs (anything else falls back to its first); size and hide default to wide and off.
+ * one of its own tabs (anything else falls back to its first); size and hide default to wide and off. A subject is
+ * kept only for a card that shows one of several things, and only when it looks like an id.
  */
 export function parseShareOptions(query: Readonly<Record<string, string | undefined>>): ShareOptions | null {
   const card = query[PARAM.card];
@@ -59,7 +66,9 @@ export function parseShareOptions(query: Readonly<Record<string, string | undefi
   const panel = panelOf(card);
   const dimension = panel ? (panel.tabs.find((t) => t.dimension === query[PARAM.tab]) ?? panel.tabs[0]).dimension : null;
   const size: ShareSize = query[PARAM.size] === "tall" ? "tall" : "wide";
-  return { card, dimension, size, hideNumbers: query[PARAM.hide] === "1" };
+  const raw = query[PARAM.subject];
+  const subject = SUBJECT_CARDS.includes(card) && raw && SUBJECT.test(raw) ? raw : null;
+  return { card, dimension, size, hideNumbers: query[PARAM.hide] === "1", subject };
 }
 
 /** Range parameters the image keeps from the page: the same period the card shows. Filters are left out on purpose. */
@@ -72,6 +81,7 @@ export function shareImageHref(siteId: string, options: ShareOptions, page: Read
   if (options.dimension) q.set(PARAM.tab, options.dimension);
   if (options.size !== "wide") q.set(PARAM.size, options.size);
   if (options.hideNumbers) q.set(PARAM.hide, "1");
+  if (options.subject) q.set(PARAM.subject, options.subject);
   for (const k of RANGE_KEYS) {
     const v = page[k];
     if (v) q.set(k, v);

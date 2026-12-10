@@ -20,6 +20,9 @@ const snapshot: RealtimeSnapshot = {
   feed: [],
 };
 
+const goal = { id: "g1", siteId: "s1", name: "Signup", kind: "event" as const, match: "signup", createdAt: now };
+const funnel = { id: "f1", siteId: "s1", name: "Pricing to signup", windowDays: 1, createdAt: now, steps: [{ name: "Pricing", kind: "page" as const, match: "/pricing" }, { name: "Signup", kind: "event" as const, match: "signup" }] };
+
 function stats(): Stats {
   return {
     summary: vi.fn(async () => ({ visitors: 10, pageviews: 20 })),
@@ -28,7 +31,15 @@ function stats(): Stats {
     breakdown: vi.fn(async () => [{ key: "US", visitors: 7, pageviews: 9 }, { key: "DE", visitors: 3, pageviews: 4 }]),
     revenueSummary: vi.fn(async () => ({ currency: "USD", grossCents: 50_000, refundedCents: 0, netCents: 50_000, purchases: 5, refunds: 0, payingCustomers: 4, otherCurrencyEvents: 0 })),
     attribution: vi.fn(async () => [{ key: "google.com", revenueCents: 30_000, purchases: 3, customers: 3 }, { key: "", revenueCents: 20_000, purchases: 2, customers: 1 }]),
+    goalConversions: vi.fn(async () => [{ visitors: 4, conversions: 5 }]),
+    funnel: vi.fn(async () => ({ reached: [10, 4], avgCompletionMs: 60_000 })),
+    weeklyRetention: vi.fn(async () => [
+      { week: "2026-11-23", visitors: 10, returned: [4, 2] },
+      { week: "2026-11-30", visitors: 10, returned: [3] },
+      { week: "2026-12-07", visitors: 5, returned: [] },
+    ]),
   } as unknown as Stats;
+
 }
 
 function request(over: Partial<ShareImageRequest> = {}): ShareImageRequest {
@@ -38,6 +49,8 @@ function request(over: Partial<ShareImageRequest> = {}): ShareImageRequest {
     findSite: async (id) => (id === "s1" ? site : null),
     stats,
     realtime: () => ({ snapshot: vi.fn(async () => snapshot) }),
+    goals: () => ({ list: vi.fn(async (id: string) => (id === "s1" ? [goal] : [])) }),
+    funnels: () => ({ list: vi.fn(async (id: string) => (id === "s1" ? [funnel] : [])) }),
     query: { card: "countries" },
     range: (tz) => resolveRange({ range: "7d" }, now, tz),
     now,
@@ -114,5 +127,29 @@ describe("handleShareImage", () => {
     const [shot] = vi.mocked(req.render).mock.calls[0]!;
     expect(shot.headline).toBe("$500.00 earned in 7 days");
     expect(shot.rows.map((r) => r.label)).toEqual(["Google", "Direct / none"]);
+  });
+
+  it("draws the goals the site has, by the share of visitors who reached each", async () => {
+    const req = request({ query: { card: "goals" } });
+    expect((await handleShareImage(req)).status).toBe(200);
+    expect(vi.mocked(req.render).mock.calls[0]![0].headline).toBe("40% of visitors reached Signup");
+  });
+
+  it("draws the funnel asked for, the first when none is, and 404 for one the site does not have", async () => {
+    const first = request({ query: { card: "funnels" } });
+    await handleShareImage(first);
+    expect(vi.mocked(first.render).mock.calls[0]![0].headline).toBe("40% went from Pricing to Signup");
+    expect((await handleShareImage(request({ query: { card: "funnels", of: "f1" } }))).status).toBe(200);
+    const missing = request({ query: { card: "funnels", of: "f9" } });
+    expect((await handleShareImage(missing)).status).toBe(404);
+    expect(missing.render).not.toHaveBeenCalled();
+  });
+
+  it("draws the returning grid over the weeks asked for", async () => {
+    const s = stats();
+    const req = request({ stats: () => s, query: { card: "returning", of: "8" } });
+    expect((await handleShareImage(req)).status).toBe(200);
+    expect(s.weeklyRetention).toHaveBeenCalledWith("s1", 8, now, "UTC");
+    expect(vi.mocked(req.render).mock.calls[0]![0].range).toBe("Last 8 weeks");
   });
 });

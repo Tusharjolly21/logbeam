@@ -6,12 +6,14 @@ import { PlusIcon, TargetIcon } from "@/components/icons";
 import { eventsSetup } from "@/lib/install/setup-props";
 import { GoalsTable } from "@/components/goals-table";
 import { RangeMenu } from "@/components/range-menu";
+import { ShareCardButton } from "@/components/share/share-card-button";
 import { PageHeader } from "@/components/shell/page-header";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { formatCount } from "@/lib/format";
 import { getGoalStore } from "@/lib/goals";
 import { loadGoalsReport, type GoalsReport } from "@/lib/goals/report";
 import { resolveRange } from "@/lib/range";
+import { rangeLabel } from "@/lib/range-label";
 import { getSiteForPage } from "@/lib/sites";
 import { getStatsSource } from "@/lib/stats";
 
@@ -44,7 +46,17 @@ export default async function GoalsPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <PageHeader title="Goals" actions={<RangeMenu range={range} basePath={basePath} params={query} />}>
+      <PageHeader
+        title="Goals"
+        actions={
+          <>
+            {report && report.rows.some((r) => r.visitors > 0) && (
+              <ShareCardButton variant="button" siteId={site.id} domain={site.domain} card="goals" dimension={null} title="Goals" rangeLabel={rangeLabel(range)} range={{ range: query.range, from: query.from, to: query.to }} />
+            )}
+            <RangeMenu range={range} basePath={basePath} params={query} />
+          </>
+        }
+      >
         The actions that matter to you, like a signup or a visit to pricing, and how many visitors do them.
       </PageHeader>
       <div className="space-y-5">

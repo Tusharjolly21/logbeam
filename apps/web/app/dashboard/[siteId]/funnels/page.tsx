@@ -7,6 +7,7 @@ import { FunnelForm } from "@/components/funnel-form";
 import { RangeMenu } from "@/components/range-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import { Segmented } from "@/components/segmented";
+import { ShareCardButton } from "@/components/share/share-card-button";
 import { firstValues, hrefWith } from "@/lib/dashboard/href";
 import { formatRate, formatSpan } from "@/lib/format";
 import { getFunnelStore, MAX_STEPS, MIN_STEPS } from "@/lib/funnels";
@@ -14,6 +15,7 @@ import { loadFunnelReport, type FunnelReport } from "@/lib/funnels/report";
 import { windowLabel } from "@/lib/funnels/types";
 import { getGoalStore } from "@/lib/goals";
 import { resolveRange } from "@/lib/range";
+import { rangeLabel } from "@/lib/range-label";
 import { getSiteForPage } from "@/lib/sites";
 import { getStatsSource } from "@/lib/stats";
 import { deleteFunnel } from "./actions";
@@ -48,7 +50,27 @@ export default async function FunnelsPage({ params: route, searchParams }: { par
 
   return (
     <>
-      <PageHeader title="Funnels" actions={<RangeMenu range={range} basePath={BASE_PATH} params={params} />}>
+      <PageHeader
+        title="Funnels"
+        actions={
+          <>
+            {selected && report && report.conversion !== null && (
+              <ShareCardButton
+                variant="button"
+                siteId={site.id}
+                domain={site.domain}
+                card="funnels"
+                subject={selected.id}
+                dimension={null}
+                title={selected.name}
+                rangeLabel={rangeLabel(range)}
+                range={{ range: params.range, from: params.from, to: params.to }}
+              />
+            )}
+            <RangeMenu range={range} basePath={BASE_PATH} params={params} />
+          </>
+        }
+      >
         Steps people take in order, like pricing then signup, and where they drop off along the way.
       </PageHeader>
       <div className={`grid items-start gap-5 ${canEdit ? "lg:grid-cols-[2fr_1fr]" : ""}`}>

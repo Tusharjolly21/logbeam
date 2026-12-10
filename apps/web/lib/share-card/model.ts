@@ -46,9 +46,15 @@ export type ShotHero =
   | { kind: "logos" }
   | { kind: "pages" }
   | { kind: "devices" }
-  | { kind: "chart"; values: number[]; peak: number | null; caption: string; stats: ShotStat[] };
+  | { kind: "chart"; values: number[]; peak: number | null; caption: string; stats: ShotStat[] }
+  /** The busiest goals as rings filled by the share of visitors who reached each, biggest first. */
+  | { kind: "rings"; goals: { name: string; rate: number; share: string }[] }
+  /** A funnel's steps as columns narrowing left to right, each by the share of starters still there. */
+  | { kind: "funnel"; steps: { name: string; kept: number; share: string; drop: string | null }[] }
+  /** The weekly returning grid, newest cohort last: each cell's rate 0..1 against `max`, null for a week to come. */
+  | { kind: "grid"; rows: { label: string; cells: { rate: number | null; running: boolean }[] }[]; max: number };
 
-export type SectionIcon = "chart" | "file" | "link" | "monitor" | "globe" | "pulse" | "coin";
+export type SectionIcon = "chart" | "file" | "link" | "monitor" | "globe" | "pulse" | "coin" | "target" | "funnel" | "return";
 
 /** Everything a share image shows, as plain data: the renderer only lays it out. */
 export interface CardShot {

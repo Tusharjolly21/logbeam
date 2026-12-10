@@ -1,7 +1,7 @@
 import type { DateRange } from "../range";
 import type { CardShot } from "./model";
 import { HEADLINE_HEADER, parseShareOptions, shareFileName, type ShareSize } from "./options";
-import { loadShot, type ShotSite, type ShotSources } from "./shots";
+import { loadShot, ShotNotFound, type ShotSite, type ShotSources } from "./shots";
 
 export type ShareSite = ShotSite;
 
@@ -35,6 +35,7 @@ export async function handleShareImage(req: ShareImageRequest): Promise<Response
   try {
     shot = await loadShot(req, site, options, req.range(site.timezone), req.now);
   } catch (err) {
+    if (err instanceof ShotNotFound) return Response.json({ error: "not_found" }, { status: 404 });
     console.error("share image query failed", err);
     return Response.json({ error: "unavailable" }, { status: 503 });
   }
