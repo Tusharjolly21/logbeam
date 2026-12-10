@@ -6,7 +6,7 @@ import { MORE_FEATURES, PAYMENT_PROVIDERS, type IconName, type NamedTool } from 
 import { BrandChip } from "../brand-chip";
 import { IconTile } from "../icon-tile";
 import { Icon } from "./icon";
-import { AskAiVisual, CrawlerVisual, FunnelVisual, PrivacyVisual, RealtimeVisual, RevenueVisual, TeamVisual } from "./feature-visuals";
+import { AskAiVisual, CrawlerVisual, FunnelVisual, GoogleSearchVisual, PrivacyVisual, RealtimeVisual, RevenueVisual, TeamVisual } from "./feature-visuals";
 import { Reveal } from "./reveal";
 import { SectionHeading } from "./section-heading";
 
@@ -96,6 +96,22 @@ export function Features() {
           <Reveal className="lg:col-span-2" delay={0.16}>
             <Feature icon="bot" tone="orange" kicker="AI crawlers" page="ai-crawler-tracking" title="See which AI reads you" visual={<CrawlerVisual />}>
               GPTBot, ClaudeBot, PerplexityBot and more, reported from your own server.
+            </Feature>
+          </Reveal>
+
+          <Reveal className="lg:col-span-6">
+            <Feature
+              icon="chart"
+              tone="blue"
+              kicker="Google Search Console"
+              title="See your Google searches and AI answers"
+              visual={<GoogleSearchVisual />}
+              logos={[{ id: "google", label: "Google Search Console" }]}
+            >
+              Connect Google Search Console to a site to see the searches that show it, your clicks and positions, and how often Google&apos;s AI Overviews and AI Mode use your pages. LogBeam asks Google for read-only access to that site&apos;s Search Console data and uses it only to show these reports to you and your team. It never changes anything in Search Console.{" "}
+              <Link href="/privacy#google" className="font-medium text-accent hover:underline">
+                How LogBeam handles Google data
+              </Link>
             </Feature>
           </Reveal>
 
