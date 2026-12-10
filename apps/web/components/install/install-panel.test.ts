@@ -42,7 +42,7 @@ describe("InstallSteps", () => {
     for (const a of CODING_AGENTS) expect(html).toContain(`aria-label="${a.name}"`);
     const items = html.match(/role="listitem"[^>]*>(.*?)<\/span>/g) ?? [];
     expect(items).toHaveLength(CODING_AGENTS.length);
-    for (const item of items) expect(item).toContain("<svg");
+    for (const item of items) expect(item).toMatch(/<svg|<img[^>]+src="\/logos\//);
   });
 
   it("keeps the prompt text and the raw tags folded away until asked for", () => {

@@ -137,6 +137,25 @@
   --bar-track: rgba(255, 255, 255, 0.028);
 }
 
+/* A brand logo drawn in two copies (components/row-glyph.tsx) shows the one made for the current theme. */
+.brand-art-dark {
+  display: none;
+}
+:root[data-theme="dark"] .brand-art-light {
+  display: none;
+}
+:root[data-theme="dark"] .brand-art-dark {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .brand-art-light {
+    display: none;
+  }
+  :root:not([data-theme="light"]) .brand-art-dark {
+    display: block;
+  }
+}
+
 @theme inline {
   --color-surface-0: var(--surface-0);
   --color-surface-1: var(--surface-1);

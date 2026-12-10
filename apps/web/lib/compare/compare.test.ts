@@ -52,7 +52,7 @@ describe("comparisons", () => {
   });
 
   it("show a real logo or an icon tile for each product, never a letter", () => {
-    for (const c of COMPETITORS) expect(c.mark in BRAND_ICON_DATA || ["dodo", "polar", "fathom"].includes(c.mark)).toBe(true);
+    for (const c of COMPETITORS) expect(c.mark in BRAND_ICON_DATA).toBe(true);
   });
 
   it("have indexable metadata with a canonical address and a description that fits a search result", () => {

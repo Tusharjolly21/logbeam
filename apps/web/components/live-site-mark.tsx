@@ -2,9 +2,10 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
-import { brandForHost, brandIcon } from "@/lib/icons/brands";
+import { brandForHost } from "@/lib/icons/brands";
 import { faviconUrl, siteDomain } from "@/lib/icons/resolve";
 import { AppTile, MiniGlobe } from "./add-site-mark";
+import { BrandGlyph } from "./row-glyph";
 
 const SWAP = { type: "spring", stiffness: 420, damping: 26 } as const;
 
@@ -34,9 +35,7 @@ export function LiveSiteMark({ domain, size = 60 }: { domain: string; size?: num
           {key === "globe" ? (
             <MiniGlobe size={Math.round(size * 0.8)} />
           ) : brand ? (
-            <svg viewBox="0 0 24 24" width={inner} height={inner} fill={brandIcon(brand).color ?? "#fff"}>
-              <path d={brandIcon(brand).path} />
-            </svg>
+            <BrandGlyph id={brand} size={inner} surface="dark" />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element -- tiny same-origin icon, cached by the route
             <img src={faviconUrl(host!)} alt="" width={inner} height={inner} onError={() => setBroken(host)} className="rounded-[6px] object-contain" style={{ width: inner, height: inner }} />

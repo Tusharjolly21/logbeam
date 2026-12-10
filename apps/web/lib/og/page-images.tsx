@@ -15,13 +15,8 @@ export function longDate(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
-/**
- * The top-right pill for a product or framework: its bundled logo in its brand colour, or white for a
- * near-black mark (the card is dark). Null for a name with no bundled logo: the card shows no pill rather
- * than a letter tile.
- */
-export function markBadge(mark: MarkId, label: string): NonNullable<PageCardProps["badge"]> | null {
-  if (!(mark in BRAND_ICON_DATA)) return null;
-  const icon = BRAND_ICON_DATA[mark as keyof typeof BRAND_ICON_DATA];
+/** The top-right pill for a product or framework: its logo in its brand colour, or white for a near-black mark (the card is dark). */
+export function markBadge(mark: MarkId, label: string): NonNullable<PageCardProps["badge"]> {
+  const icon = BRAND_ICON_DATA[mark];
   return { path: icon.path, color: icon.color ?? "#ffffff", label };
 }
