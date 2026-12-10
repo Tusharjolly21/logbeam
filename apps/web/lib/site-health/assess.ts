@@ -1,4 +1,4 @@
-import { isRefusalSignal, type RefusalSignal, type SiteSignalRecord } from "@logbeam/sites";
+import { isDevOrigin, isRefusalSignal, type RefusalSignal, type SiteSignalRecord } from "@logbeam/sites";
 import type { ActivitySource, HealthProblem, SiteActivity } from "./types";
 
 const MINUTE = 60_000;
@@ -66,12 +66,16 @@ export async function expectedVisits(source: ActivitySource, activity: SiteActiv
 
 const newestFirst = (a: SiteSignalRecord, b: SiteSignalRecord) => b.lastSeenAt.getTime() - a.lastSeenAt.getTime();
 
-/** Refusals seen in the last hour and after the last counted visit, newest first. */
 export type RefusalRecord = SiteSignalRecord & { signal: RefusalSignal };
 
+/** A refusal the owner should hear about: not their own machine (localhost, a private IP), which is never counted. */
+const worthTelling = (s: RefusalRecord) => !(s.signal === "origin_not_allowed" && isDevOrigin(s.detail));
+
+/** Refusals seen in the last hour and after the last counted visit, newest first. */
 export function currentRefusals(signals: readonly SiteSignalRecord[], lastEventAt: Date | null, now: Date): RefusalRecord[] {
   return signals
     .filter((s): s is RefusalRecord => isRefusalSignal(s.signal))
+    .filter(worthTelling)
     .filter((s) => now.getTime() - s.lastSeenAt.getTime() <= REFUSAL_FRESH_MS)
     .filter((s) => !lastEventAt || s.lastSeenAt > lastEventAt)
     .sort(newestFirst);

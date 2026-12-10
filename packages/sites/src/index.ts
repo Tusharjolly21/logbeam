@@ -17,4 +17,5 @@ export * from "./postgres-revenue-webhooks";
 export * from "./exclusions";
 export * from "./postgres-exclusions";
 export * from "./memory-exclusions";
+export * from "./dev-origin";
 export * from "./health";

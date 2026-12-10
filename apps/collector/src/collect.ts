@@ -10,7 +10,7 @@ import {
   type RejectedEvent,
   type RevenueEventType,
 } from "@logbeam/shared";
-import { cleanOrigin, type ExclusionMatcher, type SiteSignal } from "@logbeam/sites";
+import { cleanOrigin, isDevOrigin, type ExclusionMatcher, type SiteSignal } from "@logbeam/sites";
 import { handleRevenue } from "./revenue";
 import { handleServerEvents } from "./server-events";
 import { handleWebhook, isWebhookPath } from "./webhooks";
@@ -128,9 +128,13 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
     return json(503, { error: "site_lookup_unavailable" }, { "retry-after": "5" });
   }
   const originAllowed = !!site && !!origin && site.allowedOrigins.includes(origin);
+  // The owner running the site on their own machine (localhost, a private IP) unless they allowed it: never counted,
+  // never warned about, and answered quietly so the local console stays clean.
+  const devOrigin = !!site && !originAllowed && isDevOrigin(origin);
 
   if (request.method === "OPTIONS") {
-    return new Response(null, { status: originAllowed ? 204 : 403, headers: cors(origin, originAllowed) });
+    const ok = originAllowed || devOrigin;
+    return new Response(null, { status: ok ? 204 : 403, headers: cors(origin, ok) });
   }
   if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
   if (!site) return json(401, { error: "unknown_project_key" });
@@ -140,6 +144,7 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
     await deps.signal?.(known.id, signal);
     return json(status, { error, ...extra }, h);
   };
+  if (devOrigin) return json(202, { accepted: 0, receipt_version: 1 }, cors(origin, true));
   if (!originAllowed) {
     // Only a browser page names a real origin; a request without one is not the owner's tag, so it is not noted.
     const refused = cleanOrigin(origin);

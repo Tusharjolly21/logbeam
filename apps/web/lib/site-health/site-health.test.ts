@@ -157,6 +157,16 @@ describe("currentRefusals and tagNeedsIds", () => {
     expect(currentRefusals(list, ago(10 * MIN), NOW).map((s) => s.signal)).toEqual(["origin_not_allowed"]);
   });
 
+  it("never tells the owner about their own machine (localhost, private network)", () => {
+    const list = [
+      signal("origin_not_allowed", ago(2 * HOUR), ago(MIN), "http://localhost:3247"),
+      signal("origin_not_allowed", ago(2 * HOUR), ago(2 * MIN), "http://192.168.1.20:3000"),
+      signal("origin_not_allowed", ago(2 * HOUR), ago(3 * MIN), "https://www.one.com"),
+    ];
+    expect(currentRefusals(list, null, NOW).map((s) => s.detail)).toEqual(["https://www.one.com"]);
+    expect(currentRefusals(list.slice(0, 2), null, NOW)).toEqual([]);
+  });
+
   it("flags a Product mode tag without ids until ids arrive", () => {
     expect(tagNeedsIds("product", [signal("ids_missing", ago(DAY), ago(HOUR))], NOW)).toBe(true);
     expect(tagNeedsIds("private", [signal("ids_missing", ago(DAY), ago(HOUR))], NOW)).toBe(false);
@@ -426,6 +436,19 @@ describe("chooseNotice", () => {
     });
     const tag = chooseNotice({ site, incident: null, signals: [refused, noIds], lastEventAt: ago(MIN / 2), now: NOW });
     expect(tag).toMatchObject({ tone: "info", tag: '<script defer src="https://cdn.logbeam.io/script.js" data-key="lb_live_k" data-mode="product"></script>' });
+  });
+  it("names each problem with a key, so closing one hides only that problem", () => {
+    expect(chooseNotice({ site, incident: open, signals: [], lastEventAt: null, now: NOW })?.key).toBe(`incident:${ago(HOUR).toISOString()}`);
+    const later = { ...open, startedAt: ago(MIN) };
+    expect(chooseNotice({ site, incident: later, signals: [], lastEventAt: null, now: NOW })?.key).toBe(`incident:${ago(MIN).toISOString()}`);
+    expect(chooseNotice({ site, incident: null, signals: [refused], lastEventAt: ago(HOUR), now: NOW })?.key).toBe("refused:origin_not_allowed:https://www.one.com");
+    const other = signal("origin_not_allowed", ago(30 * MIN), ago(2 * MIN), "https://shop.one.com");
+    expect(chooseNotice({ site, incident: null, signals: [other], lastEventAt: ago(HOUR), now: NOW })?.key).toBe("refused:origin_not_allowed:https://shop.one.com");
+    expect(chooseNotice({ site, incident: null, signals: [noIds], lastEventAt: null, now: NOW })?.key).toBe(`tag-ids:${ago(DAY).toISOString()}`);
+  });
+  it("shows no notice for visits refused only from localhost", () => {
+    const local = signal("origin_not_allowed", ago(30 * MIN), ago(MIN), "http://localhost:3247");
+    expect(chooseNotice({ site: { ...site, mode: "private" }, incident: null, signals: [local], lastEventAt: ago(HOUR), now: NOW })).toBeNull();
   });
   it("says nothing when all is well", () => {
     expect(chooseNotice({ site, incident: null, signals: [], lastEventAt: null, now: NOW })).toBeNull();
