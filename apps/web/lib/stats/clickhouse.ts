@@ -3,6 +3,7 @@ import type { DateRange } from "../range";
 import { activeTimesWindow, toActiveTimes, type ActiveTimes } from "./active-times";
 import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import { AI_HOSTS } from "./ai-sources";
+import { channelSql } from "./channels";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isNegated, narrowsViews, PROP, type Filter } from "./filters";
 import { reachedPerStep } from "./funnel";
@@ -93,6 +94,7 @@ const COLUMN: Record<Dimension, string> = {
   exit_page: "path",
   hostname: "host",
   source: SOURCE,
+  channel: channelSql(SOURCE, "utm['utm_source']", "utm['utm_medium']"),
   ai_source: SOURCE,
   utm_source: "utm['utm_source']",
   utm_medium: "utm['utm_medium']",

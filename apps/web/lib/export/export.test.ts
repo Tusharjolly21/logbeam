@@ -78,7 +78,7 @@ describe("buildExport", () => {
     const files = await buildExport(fakeStats(calls), { siteId: "s1", domain: "acme.dev", range, filters: [], now: NOW });
     const byName = Object.fromEntries(files.map((f) => [f.name, new TextDecoder().decode(f.data)]));
     expect(Object.keys(byName)).toContain("custom_events.csv");
-    expect(Object.keys(byName)).toHaveLength(2 + 13 + 1);
+    expect(Object.keys(byName)).toHaveLength(2 + 14 + 1);
     expect(byName["summary.csv"]).toBe(
       "site,from,to,filters,visitors,pageviews,visits,bounce rate (%),visit duration (s)\r\nacme.dev,2026-11-01,2026-11-30,,10,25,8,25,71\r\n",
     );
