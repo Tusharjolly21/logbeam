@@ -4,7 +4,7 @@ import { FlagIcon, GlobeIcon, LinkIcon, MailIcon, MegaphoneIcon, PeopleIcon, Pla
 const SIZE = 18;
 
 /** One calm outline per channel. Paid channels share the megaphone; the row label says which one. */
-const CHANNEL_ICONS = {
+export const CHANNEL_ICONS = {
   paid_search: MegaphoneIcon,
   paid_social: MegaphoneIcon,
   paid_other: MegaphoneIcon,
