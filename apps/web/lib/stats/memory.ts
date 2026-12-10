@@ -5,7 +5,8 @@ import { isAiHost } from "./ai-sources";
 import { channelOf } from "./channels";
 import { cityKey, regionKey } from "./places";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
-import { isNegated, matchesFilter, narrowsViews, PROP, type Filter } from "./filters";
+import { isDimensionFilter, isNegated, matchesFilter, narrowsViews, PROP, VISITOR, type Filter, type FilterDimension } from "./filters";
+import { buildCohorts, EMPTY_SPLIT, mondayOf, retentionWindow, visitKind, isDailyId, type Cohort, type CohortCount, type ReturningSplit, type ReturningStats, type VisitKind } from "./returning";
 import { fillEventSeries, fillGoalSeries, fillSeries, fillVitalsSeries } from "./series";
 import { MAX_PROBLEM_GROUPS, problemKey, type ProblemGroup, type ProblemStats } from "./problems";
 import { DEEP_SCROLL, scrollReport, type ScrollReport, type ScrollRow, type ScrollStats } from "./scroll";
@@ -97,7 +98,7 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * distinct event_id for pageviews, distinct visitors per day (in the range's time zone) summed over the range.
  * Used by tests and by demo mode (no ClickHouse configured).
  */
-export class MemoryStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats, PageStats, ProblemStats {
+export class MemoryStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats, PageStats, ReturningStats, ProblemStats {
   constructor(private readonly events: StoredEvent[]) {}
 
   private select(siteId: string, range: Pick<DateRange, "start" | "end">, type = "pageview"): StoredEvent[] {
@@ -118,9 +119,16 @@ export class MemoryStats implements StatsSource, AiReferralStats, EventStats, Go
     if (filters.length === 0) return { visits: all, views: all, keep: () => true };
     const chosen = new Set<string>();
     const visit = visitKey(range.timeZone);
-    const dims = filters.filter((f) => f.dimension !== PROP);
+    const dims = filters.filter(isDimensionFilter);
     const props = filters.filter((f) => f.dimension === PROP);
-    for (const [key, evs] of groupBy(all, visit)) if (dims.every((f) => visitMatches(evs, f))) chosen.add(key);
+    const kinds = filters.filter((f) => f.dimension === VISITOR);
+    // Mirrors the visit kind join in clickhouse.ts: only worked out when a visitor filter asks for it.
+    const kindOf = kinds.length ? this.visitKinds(siteId, range) : null;
+    for (const [key, evs] of groupBy(all, visit)) {
+      if (!dims.every((f) => visitMatches(evs, f))) continue;
+      if (kindOf && !kinds.every((f) => matchesFilter(kindOf(evs[0]!), f))) continue;
+      chosen.add(key);
+    }
     if (props.length) {
       // Property filters look at every event of the visit, custom events included. Mirrors propVisitCondition in clickhouse.ts.
       const withEvents = groupBy([...all, ...this.select(siteId, range, "event")], visit);
@@ -130,6 +138,51 @@ export class MemoryStats implements StatsSource, AiReferralStats, EventStats, Go
     const visits = all.filter(keep);
     const narrow = dims.filter(narrowsViews);
     return { visits, views: visits.filter((ev) => narrow.every((f) => matchesFilter(READ[f.dimension as Dimension](ev), f))), keep };
+  }
+
+  /**
+   * The kind of the visit a page view belongs to (see returning.ts). A visitor's first day is their earliest page
+   * view on the site before the range ends, at any time before it. Mirrors visitKinds in clickhouse.ts.
+   */
+  private visitKinds(siteId: string, range: DateRange): (ev: StoredEvent) => VisitKind {
+    const firstDay = this.firstDays(siteId, range.end, range.timeZone, (day) => day);
+    return (ev) => visitKind(ev.visitor_id, localDayKey(ev.ts, range.timeZone), firstDay.get(ev.visitor_id)!);
+  }
+
+  /** Each visitor's first local day with a page view before `end` (mapped by `as`), for remembered and daily ids alike. */
+  private firstDays(siteId: string, end: Date, timeZone: string, as: (day: string) => string): Map<string, string> {
+    const first = new Map<string, string>();
+    for (const ev of this.select(siteId, { start: new Date(0), end })) {
+      const day = as(localDayKey(ev.ts, timeZone));
+      const seen = first.get(ev.visitor_id);
+      if (seen === undefined || day < seen) first.set(ev.visitor_id, day);
+    }
+    return first;
+  }
+
+  async returningSplit(siteId: string, range: DateRange, filters: readonly Filter[] = []): Promise<ReturningSplit> {
+    const kindOf = this.visitKinds(siteId, range);
+    const out: ReturningSplit = { ...EMPTY_SPLIT };
+    for (const evs of groupBy(this.filtered(siteId, range, filters).visits, visitKey(range.timeZone)).values()) out[kindOf(evs[0]!)] += 1;
+    return out;
+  }
+
+  async weeklyRetention(siteId: string, weeks: number, now: Date, timeZone: string): Promise<Cohort[]> {
+    const window = retentionWindow(now, timeZone, weeks);
+    const firstWeek = this.firstDays(siteId, now, timeZone, mondayOf);
+    const active = new Map<string, Set<string>>();
+    for (const ev of this.select(siteId, { start: window.start, end: now })) {
+      if (isDailyId(ev.visitor_id)) continue;
+      const key = `${firstWeek.get(ev.visitor_id)}|${mondayOf(localDayKey(ev.ts, timeZone))}`;
+      const ids = active.get(key) ?? new Set<string>();
+      ids.add(ev.visitor_id);
+      active.set(key, ids);
+    }
+    const counts: CohortCount[] = [...active].map(([key, ids]) => {
+      const [first, week] = key.split("|") as [string, string];
+      return { firstWeek: first, week, visitors: ids.size };
+    });
+    return buildCohorts(window.weeks, counts);
   }
 
   private customEvents(siteId: string, range: DateRange, name: string): StoredEvent[] {
@@ -633,8 +686,7 @@ function propVisitMatches(evs: StoredEvent[], f: Filter): boolean {
   return isNegated(f.op) ? !any : any;
 }
 
-function visitMatches(evs: StoredEvent[], f: Filter): boolean {
-  if (f.dimension === PROP) return propVisitMatches(evs, f);
+function visitMatches(evs: StoredEvent[], f: Filter & { dimension: FilterDimension }): boolean {
   const read = READ[f.dimension];
   switch (ATTRIBUTION[f.dimension]) {
     case "entry":

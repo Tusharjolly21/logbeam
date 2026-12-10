@@ -89,6 +89,40 @@ function pick<T>(items: T[], weights: number[], r: number): T {
   return items[items.length - 1]!;
 }
 
+interface DemoVisitor {
+  id: string;
+  country: string;
+  client: [string, string, string];
+}
+
+/** A number in [0, 1) from a few integers, without touching the shared generator. */
+function hash01(...parts: number[]): number {
+  let h = 2166136261;
+  for (const p of parts) h = Math.imul(h ^ (p + 0x9e3779b9), 16777619) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
+}
+
+/** About one visitor in five likes the site enough to come back now and then. */
+const loyal = (who: DemoVisitor): boolean => hash01(...[...who.id].map((c) => c.charCodeAt(0))) < 0.2;
+
+/**
+ * Over a quarter of each day's visits are by a loyal visitor from the last two weeks, so
+ * the sample has returning visitors (they keep their country and device). Null for a first-time visitor, and when no
+ * loyal pick is free today.
+ */
+function returningVisitor(seen: readonly DemoVisitor[][], d: number, v: number, used: ReadonlySet<string>): DemoVisitor | null {
+  if (d === 0 || hash01(d, v, 1) >= 0.28) return null;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const lag = 1 + Math.floor(hash01(d, v, 2, attempt) ** 1.5 * Math.min(d, 14));
+    const day = seen[d - lag]!;
+    const who = day[Math.floor(hash01(d, v, 3, attempt) * day.length)];
+    if (who && loyal(who) && !used.has(who.id)) return who;
+  }
+  return null;
+}
+
 /** About 90 days of plausible pageviews and custom events for one site, ending at `now`. */
 export function demoEvents(siteId: string, now: Date = new Date(), days = 90): StoredEvent[] {
   const rand = rng(42);
@@ -97,16 +131,25 @@ export function demoEvents(siteId: string, now: Date = new Date(), days = 90): S
   const dayMs = 86_400_000;
   const firstDay = Math.floor(end / dayMs) - days + 1;
   let n = 0;
+  const seen: DemoVisitor[][] = [];
   for (let d = 0; d < days; d++) {
     const dayStart = (firstDay + d) * dayMs;
     const weekday = new Date(dayStart).getUTCDay();
     const growth = 1 + d / days;
     const visitors = Math.round((weekday === 0 || weekday === 6 ? 70 : 120) * growth * (0.8 + rand() * 0.4));
+    const today: DemoVisitor[] = [];
+    const used = new Set<string>();
     for (let v = 0; v < visitors; v++) {
-      const visitor = `v${d}-${v}`;
       const referrer = pick(REFERRERS, REF_WEIGHTS, rand());
-      const country = pick(COUNTRIES, COUNTRY_WEIGHTS, rand());
-      const [device, browser, os] = pick(CLIENTS, CLIENT_WEIGHTS, rand());
+      const drawn: DemoVisitor = { id: `v${d}-${v}`, country: pick(COUNTRIES, COUNTRY_WEIGHTS, rand()), client: pick(CLIENTS, CLIENT_WEIGHTS, rand()) };
+      // Some visits are by someone who came before (see returningVisitor); the draws above still happen, so the rest stays the same.
+      const back = returningVisitor(seen, d, v, used);
+      const who = back ?? drawn;
+      used.add(who.id);
+      today.push(who);
+      const visitor = who.id;
+      const country = who.country;
+      const [device, browser, os] = who.client;
       const campaign = pick(CAMPAIGNS, CAMPAIGN_WEIGHTS, rand());
       const utm: Record<string, string> = campaign ? { utm_source: campaign[0], utm_medium: campaign[1], utm_campaign: campaign[2] } : {};
       // Traffic peaks in the afternoon UTC.
@@ -143,6 +186,7 @@ export function demoEvents(siteId: string, now: Date = new Date(), days = 90): S
         t += Math.floor(rand() * 240_000);
       }
     }
+    seen.push(today);
   }
   // The launch comes after the everyday traffic, so the generators below draw the same numbers for the views above.
   const views = [...out, ...demoLaunch(siteId, end)];

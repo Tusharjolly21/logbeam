@@ -2,7 +2,8 @@ import Link from "next/link";
 import { negatedOp } from "@/lib/dashboard/add-filter";
 import { filterText, FILTER_OP_LABELS } from "@/lib/dashboard/labels";
 import { hrefWith, type SearchParams } from "@/lib/dashboard/href";
-import { filterKey, filterPatch, isContains, PROP, type Filter } from "@/lib/stats/filters";
+import { filterKey, filterPatch, isContains, isDimensionFilter, VISITOR, type Filter } from "@/lib/stats/filters";
+import { NewPersonIcon, ReturnIcon } from "./icons";
 import { ActiveFilters, type ActiveFilter } from "./active-filters";
 import { dimensionMark } from "./dimension-mark";
 
@@ -21,7 +22,12 @@ export function filterChips(filters: readonly Filter[], basePath: string, params
     const { name, op, value } = filterText(f);
     const flipped = { ...f, op: negatedOp(f.op) };
     // Only an exact value names one thing with a logo; "contains" text does not.
-    const mark = f.dimension !== PROP && !isContains(f.op) ? dimensionMark(f.dimension, f.value, { remote }) : null;
+    const mark =
+      f.dimension === VISITOR ? (
+        f.value === "returning" ? <ReturnIcon className="shrink-0 text-muted" /> : <NewPersonIcon className="shrink-0 text-muted" />
+      ) : isDimensionFilter(f) && !isContains(f.op) ? (
+        dimensionMark(f.dimension, f.value, { remote })
+      ) : null;
     return {
       key: filterKey(f),
       name,
