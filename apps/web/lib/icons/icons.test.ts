@@ -1,6 +1,9 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import { BRAND_ICON_DATA } from "./brand-icons.generated";
-import { brandForApp, brandForCompany, brandIcon, type BrandId } from "./brands";
+import { BRAND_ICON_DATA, type BrandIconData } from "./brand-icons.generated";
+import { brandArtUrl, brandForApp, brandForCompany, brandForHost, brandForName, brandIcon, type BrandId } from "./brands";
 import { faviconSource, fetchFavicon, remoteIconsEnabled } from "./fetch";
 import { faviconUrl, rowIcon, siteDomain } from "./resolve";
 
@@ -123,12 +126,59 @@ describe("bundled brand data", () => {
     for (const id of Object.keys(BRAND_ICON_DATA) as BrandId[]) {
       const icon = brandIcon(id);
       expect(icon.path.length).toBeGreaterThan(20);
+      expect(icon.title.length).toBeGreaterThan(0);
       expect(icon.color === null || /^#[0-9a-f]{6}$/.test(icon.color)).toBe(true);
     }
+  });
+  it("ships the official full-colour artwork for every logo that has it, and no stray files", () => {
+    const dir = join(dirname(fileURLToPath(import.meta.url)), "../../public/logos");
+    const expected = new Set<string>();
+    for (const [id, { art }] of Object.entries(BRAND_ICON_DATA) as [BrandId, BrandIconData][]) {
+      if (!art) continue;
+      expect(art.v, id).toMatch(/^[0-9a-f]{8}$/);
+      expected.add(`${id}.svg`);
+      if (art.dark) expected.add(`${id}-dark.svg`);
+    }
+    expect(new Set(readdirSync(dir))).toEqual(expected);
+    for (const file of expected) {
+      const svg = readFileSync(join(dir, file), "utf8");
+      expect(svg, file).toMatch(/^<svg[^>]+viewBox="[\d. -]+"/);
+      // Static artwork only: nothing that runs or loads from elsewhere.
+      expect(svg, file).not.toMatch(/<script|\son[a-z]+=|href="(?!#)|url\((?!#)/i);
+    }
+  });
+  it("draws the logos whose real mark is more than one colour in full colour", () => {
+    for (const id of ["google", "gemini", "chrome", "slack", "instagram", "gmail", "edge", "firefox", "metaai", "dodo"] as const)
+      expect(BRAND_ICON_DATA[id].art, id).not.toBeNull();
+    // One-colour logos are the mark itself, in the text colour when black.
+    expect(BRAND_ICON_DATA.github.art).toBeNull();
+    expect(BRAND_ICON_DATA.stripe.art).toBeNull();
+  });
+  it("names the payment providers and analytics tools by their own logos", () => {
+    expect(brandIcon("dodo").title).toBe("Dodo Payments");
+    expect(brandIcon("polar").title).toBe("Polar");
+    expect(brandIcon("fathom").title).toBe("Fathom");
+  });
+  it("knows the AI assistants that used to show a globe", () => {
+    expect(brandForHost("copilot.microsoft.com")).toBe("copilot");
+    expect(brandForHost("grok.com")).toBe("grok");
+    expect(brandForHost("www.phind.com")).toBe("phind");
+    expect(brandForName("Copilot")).toBe("copilot");
   });
   it("covers the common sources, browsers and operating systems", () => {
     for (const id of ["google", "duckduckgo", "x", "github", "facebook", "linkedin", "reddit", "youtube", "hackernews", "chatgpt", "perplexity", "claude", "gemini", "chrome", "safari", "firefox", "edge", "opera", "brave", "windows", "apple", "android", "linux"])
       expect(Object.keys(BRAND_ICON_DATA)).toContain(id);
+  });
+});
+
+describe("brandArtUrl", () => {
+  it("points at the same-origin artwork, stamped so a new logo is never served stale", () => {
+    expect(brandArtUrl("gemini")).toBe(`/logos/gemini.svg?v=${BRAND_ICON_DATA.gemini.art!.v}`);
+    expect(brandArtUrl("tiktok", { dark: true })).toBe(`/logos/tiktok-dark.svg?v=${BRAND_ICON_DATA.tiktok.art!.v}`);
+  });
+  it("uses the one copy when a logo needs no dark version, and none for one-colour logos", () => {
+    expect(brandArtUrl("google", { dark: true })).toBe(brandArtUrl("google"));
+    expect(brandArtUrl("github")).toBeNull();
   });
 });
 

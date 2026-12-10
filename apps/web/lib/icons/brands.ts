@@ -8,11 +8,18 @@ export function brandIcon(id: BrandId): BrandIconData {
   return BRAND_ICON_DATA[id];
 }
 
-/** Names the product mentions whose logo is not bundled (Simple Icons has none): drawn as an icon tile. */
-export type MonogramId = "dodo" | "polar" | "fathom";
+/** Anything the product shows with a logo. Every name has its real logo bundled, so this is a BrandId. */
+export type MarkId = BrandId;
 
-/** Anything that can be shown with a mark: a bundled logo or an icon tile. */
-export type MarkId = BrandId | MonogramId;
+/**
+ * Same-origin URL of a brand's official full-colour mark (public/logos), or null when its logo is one colour and is
+ * drawn from `path`. `dark` asks for the copy made for dark backgrounds, where the brand has one.
+ */
+export function brandArtUrl(id: BrandId, { dark = false }: { dark?: boolean } = {}): string | null {
+  const art: BrandIconData["art"] = BRAND_ICON_DATA[id].art;
+  if (!art) return null;
+  return `/logos/${id}${dark && art.dark ? "-dark" : ""}.svg?v=${art.v}`;
+}
 
 /** Companies that run AI crawlers (as services/crawlerd names them), by the logo that stands for them. */
 const COMPANIES: Readonly<Record<string, BrandId>> = {
@@ -50,6 +57,9 @@ const HOSTS: ReadonlyArray<readonly [BrandId, readonly string[]]> = [
   ["qwen", ["qwen.ai"]],
   ["kimi", ["kimi.com", "moonshot.cn"]],
   ["poe", ["poe.com"]],
+  ["copilot", ["copilot.microsoft.com", "copilot.cloud.microsoft"]],
+  ["grok", ["grok.com"]],
+  ["phind", ["phind.com"]],
   ["huggingface", ["huggingface.co"]],
   ["bing", ["bing.com"]],
   ["brave", ["search.brave.com", "brave.com"]],
@@ -187,6 +197,9 @@ const NAMES: Readonly<Record<string, BrandId>> = {
   perplexity: "perplexity",
   claude: "claude",
   gemini: "gemini",
+  copilot: "copilot",
+  grok: "grok",
+  phind: "phind",
   chrome: "chrome",
   chromeos: "chrome",
   safari: "safari",
