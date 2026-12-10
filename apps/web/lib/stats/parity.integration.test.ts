@@ -23,6 +23,26 @@ const url = process.env.CLICKHOUSE_PARITY_URL;
 const now = new Date("2026-12-04T15:30:00Z");
 const SITE = "demo";
 const FUNNEL_SITE = "funnels";
+const CHECKOUT_SITE = "checkout";
+
+/** Buyers coming back from payment checkouts, next to real sources, so the checkout fold is checked in SQL too. */
+function checkoutEvents(): StoredEvent[] {
+  const base = { site_id: CHECKOUT_SITE, host: "example.com", utm: {}, country: "", device: "", browser: "", os: "", props: "{}", type: "pageview", name: "page_view" };
+  const rows: Array<[ts: string, visitor: string, path: string, referrer: string]> = [
+    ["2026-12-03T10:00:00Z", "c1", "/pricing", "google.com"],
+    ["2026-12-03T10:05:00Z", "c1", "/thanks", "checkout.dodopayments.com"],
+    ["2026-12-03T11:00:00Z", "c2", "/thanks", "checkout.stripe.com"],
+    ["2026-12-03T11:01:00Z", "c2", "/", ""],
+    ["2026-12-03T12:00:00Z", "c3", "/thanks", "www.paypal.com"],
+    ["2026-12-03T13:00:00Z", "c4", "/thanks", "test.checkout.dodopayments.com"],
+    ["2026-12-03T14:00:00Z", "c5", "/", "someone.gumroad.com"],
+    ["2026-12-03T15:00:00Z", "c6", "/thanks", "gumroad.com"],
+    ["2026-12-03T16:00:00Z", "c7", "/", "stripe.com"],
+    ["2026-12-03T17:00:00Z", "c8", "/thanks", "x.com"],
+    ["2026-12-03T17:40:00Z", "c8", "/thanks", "buy.polar.sh"],
+  ];
+  return rows.map(([ts, visitor_id, path, referrer], i) => ({ ...base, event_id: `c${String(i).padStart(6, "0")}`, ts, visitor_id, path, referrer }));
+}
 
 /**
  * Visitors who keep one id for days (Product mode), wander between a few pages, sometimes come back
@@ -50,7 +70,7 @@ function funnelEvents(): StoredEvent[] {
 }
 
 describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
-  const events = [...demoEvents(SITE, now), ...funnelEvents()];
+  const events = [...demoEvents(SITE, now), ...funnelEvents(), ...checkoutEvents()];
   const memory = new MemoryStats(events);
   let ch: ClickHouseStats;
 
@@ -74,6 +94,17 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
   }, 120_000);
 
   const ranges = ["24h", "today", "yesterday", "7d", "30d", "90d"].map((range) => resolveRange({ range }, now));
+
+  it("never reports a payment checkout as a source", async () => {
+    const range = resolveRange({ range: "7d" }, now);
+    const sources = await memory.breakdown(CHECKOUT_SITE, range, "source", 50);
+    expect(sources.map((r) => r.key).sort()).toEqual(["", "google.com", "someone.gumroad.com", "stripe.com", "x.com"]);
+    for (const d of ["source", "channel"] as const) expect(await ch.breakdown(CHECKOUT_SITE, range, d, 50), d).toEqual(await memory.breakdown(CHECKOUT_SITE, range, d, 50));
+    expect(await ch.visitors(CHECKOUT_SITE, range, 50, 0)).toEqual(await memory.visitors(CHECKOUT_SITE, range, 50, 0));
+    expect(await ch.sessions(CHECKOUT_SITE, range, 50, 0)).toEqual(await memory.sessions(CHECKOUT_SITE, range, 50, 0));
+    const direct: Filter[] = [{ dimension: "source", value: "" }];
+    expect(await ch.summary(CHECKOUT_SITE, range, direct)).toEqual(await memory.summary(CHECKOUT_SITE, range, direct));
+  });
 
   it("AI referrals by assistant and landing page", async () => {
     const range = resolveRange({ range: "90d" }, now);

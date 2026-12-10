@@ -237,7 +237,7 @@ export function Visit({ visit, longest, timeZone, siteDomain }: { visit: Journey
           </IconTile>
           <div>
             <h3 className="font-display text-[0.9375rem] font-semibold tracking-tight">Visit on {formatDateTime(visit.start, timeZone)}</h3>
-            <p className="text-xs text-muted">Came from {visit.referrer || "direct"}</p>
+            <p className="text-xs text-muted">{visit.fromCheckout ? "Came back from checkout" : `Came from ${visit.referrer || "direct"}`}</p>
           </div>
         </div>
         <span className="rounded-full bg-surface-0 px-2.5 py-1 text-xs text-muted">

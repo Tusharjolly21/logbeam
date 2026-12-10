@@ -81,6 +81,24 @@ describe("MemoryStats", () => {
     expect(await stats.breakdown("s1", range, "source", 1)).toHaveLength(1);
   });
 
+  it("never credits a payment checkout as the source of a buyer coming back from it", async () => {
+    const paid = new MemoryStats([
+      // c found the site on Google, paid on Dodo and came back: the return is not a new source.
+      ev("2026-12-03T10:00:00Z", "c", "/pricing", "google.com"),
+      ev("2026-12-03T10:05:00Z", "c", "/thanks", "checkout.dodopayments.com"),
+      // d's first page view of the day is the return from Stripe (its earlier visit had another id): direct, not Stripe.
+      ev("2026-12-03T11:00:00Z", "d", "/thanks", "checkout.stripe.com"),
+    ]);
+    expect(await paid.breakdown("s1", range, "source", 10)).toEqual([
+      { key: "google.com", pageviews: 2, visitors: 1 },
+      { key: "", pageviews: 1, visitors: 1 },
+    ]);
+    const channels = await paid.breakdown("s1", range, "channel", 10);
+    expect(channels.map((r) => r.key).sort()).toEqual(["direct", "organic_search"]);
+    const visitors = await paid.visitors("s1", range, 10, 0);
+    expect(visitors.map((v) => [v.visitorId, v.entryReferrer]).sort()).toEqual([["c", "google.com"], ["d", ""]]);
+  });
+
   it("attributes UTM tags to the visitor's entry page, not to every page view", async () => {
     const tagged = new MemoryStats([
       ev("2026-12-03T10:00:00Z", "a", "/", "", { utm: { utm_source: "newsletter", utm_campaign: "launch" } }),

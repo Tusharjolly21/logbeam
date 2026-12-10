@@ -23,6 +23,15 @@ const view = (ts: string, path: string, extra: Partial<JourneyEvent> = {}): Jour
 const custom = (ts: string, name: string, path: string, props: Record<string, unknown> = {}) => view(ts, path, { type: "event", name, props });
 
 describe("buildJourney", () => {
+  it("says a visit came back from checkout, without naming the checkout as where it came from", () => {
+    const j = buildJourney([
+      view(at("09:00:00"), "/pricing", { referrer: "google.com" }),
+      view(at("10:00:00"), "/thanks", { referrer: "checkout.dodopayments.com" }),
+    ])!;
+    expect(j.cameFrom).toBe("google.com");
+    expect(j.visits.map((v) => [v.referrer, v.fromCheckout])).toEqual([["google.com", false], ["", true]]);
+  });
+
   const events = [
     view(at("10:00:00", "2026-12-01"), "/blog/a", { referrer: "www.bing.com" }),
     view(at("10:00:30", "2026-12-01"), "/pricing", { referrer: "example.com" }),

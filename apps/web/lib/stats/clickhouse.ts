@@ -4,6 +4,7 @@ import { activeTimesWindow, toActiveTimes, type ActiveTimes } from "./active-tim
 import type { JourneyEvent, VisitorRow } from "../journeys/types";
 import { AI_HOSTS } from "./ai-sources";
 import { channelSql } from "./channels";
+import { SOURCE_SQL } from "./source";
 import { CITY_SQL, REGION_SQL } from "./places";
 import { ATTRIBUTION, type Dimension } from "./dimensions";
 import { isDimensionFilter, isNegated, narrowsViews, PROP, VISITOR, type Filter } from "./filters";
@@ -57,9 +58,9 @@ const PROP_VALUE = `if(JSONType(props, {prop:String}) = 'String', JSONExtractStr
 /**
  * SQL expression for each dimension. These are constants, never user input: the dimension
  * name is validated by `isDimension` before it reaches the adapter.
- * Self-referrals (referrer = own host) count as direct.
+ * Self-referrals and returns from a payment checkout count as direct (source.ts).
  */
-const SOURCE = "if(referrer = host, '', referrer)";
+const SOURCE = SOURCE_SQL;
 
 /** What revenue is attributed to, read from the first touch. Mirrors TOUCH_READ in memory.ts. */
 const TOUCH: Record<AttributionBy, string> = { source: SOURCE, landing: "path", campaign: "utm['utm_campaign']" };
@@ -500,7 +501,7 @@ export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats
               uniqExactIf(event_id, type = 'pageview') AS pageviews,
               uniqExactIf(event_id, type = 'event') AS events,
               argMinIf(path, ts, type = 'pageview') AS entry_path,
-              argMinIf(if(referrer = host, '', referrer), ts, type = 'pageview') AS entry_referrer,
+              argMinIf(${SOURCE}, ts, type = 'pageview') AS entry_referrer,
               argMin(country, ts) AS country, argMin(device, ts) AS device, argMin(browser, ts) AS browser, argMin(os, ts) AS os
        FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
        GROUP BY visitor_id

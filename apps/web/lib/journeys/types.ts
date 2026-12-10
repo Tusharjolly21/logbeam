@@ -63,6 +63,8 @@ export interface JourneyVisit {
   start: string;
   /** Referrer host the visit came from; "" means direct. */
   referrer: string;
+  /** The visit began with the buyer coming back from a payment checkout (its referrer is "", not the checkout). */
+  fromCheckout: boolean;
   /** Seconds from the visit's first to its last step. */
   durationSeconds: number;
   steps: JourneyStep[];
