@@ -15,6 +15,7 @@ import { CountUp } from "./count-up";
 import { BounceIcon, CardIcon, ClockIcon, CoinIcon, EyeIcon, PeopleIcon, TargetIcon } from "./icons";
 import { Kpi, KpiStrip } from "./kpi";
 import { LineChart } from "./line-chart";
+import { notCountedPoints } from "@/lib/insights/period";
 import { Segmented } from "./segmented";
 
 type Metric = "visitors" | "pageviews";
@@ -40,6 +41,7 @@ export function OverviewChart({
   timeZone = "UTC",
   axis,
   inProgress = false,
+  countingSince = null,
   zoneLabel,
   settingsHref,
   compare = null,
@@ -71,6 +73,8 @@ export function OverviewChart({
   axis?: string[];
   /** The last point is still counting (this hour or today), drawn dashed. */
   inProgress?: boolean;
+  /** When LogBeam counted the site's first visit (ISO): earlier points are marked "not counted yet". */
+  countingSince?: string | null;
   /** The time zone in words, "India Standard Time (UTC+5:30)", for the line under the chart. */
   zoneLabel?: string;
   /** Where the time zone is changed, for people who may change it. */
@@ -175,6 +179,7 @@ export function OverviewChart({
             slots={times.length}
             labelAnchor={dayStart(times, interval, timeZone)}
             inProgress={inProgress}
+            notCounted={countingSince ? notCountedPoints(series.map((p) => p.t), series.map((p) => p.visitors + p.pageviews), new Date(countingSince), interval) : 0}
             markers={noteMarkers(series, notes.map((n) => ({ ...n, siteId, createdAt: new Date(0) })), timeZone)}
             revenue={chartRevenue}
             remoteIcons={remoteIcons}

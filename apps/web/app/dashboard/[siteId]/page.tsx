@@ -41,7 +41,7 @@ import { getStatsSource, loadOverview, parseFilters, type AnalyticsStore } from 
 import { InstallPanel } from "@/components/install/install-panel";
 import { SectionTitle } from "@/components/section-title";
 import { PulseIcon } from "@/components/icons";
-import { readInstallStatus, readLastSeen } from "@/lib/install-status";
+import { readFirstEventAt, readInstallStatus, readLastSeen } from "@/lib/install-status";
 import { emptyReport } from "@/lib/dashboard/last-seen";
 import { installSiteProps } from "@/lib/install/panel-props";
 import { installPath } from "@/lib/install/paths";
@@ -151,7 +151,9 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   const eventsState =
     events?.kind === "names" && events.rows.length === 0 ? emptyReport(await readLastSeen(site.id, "custom_events"), site.timezone) : undefined;
   // A site that has never sent an event leads with the setup steps instead of a dashboard of zeros.
-  const installStatus = await readInstallStatus(site.id);
+  // When counting began: the first visit, as the script often goes in after the site is added.
+  const [installStatus, firstEvent] = await Promise.all([readInstallStatus(site.id), readFirstEventAt(site.id)]);
+  const countingSince = firstEvent ?? site.createdAt;
   const onHold = installStatus?.state === "on_hold";
 
   // The breakdown, events and scroll cards, with rough heights in table rows so the two columns come out even.
@@ -259,11 +261,12 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             timeZone={site.timezone}
             axis={buckets(range, range.end).map((t) => t.toISOString())}
             inProgress={range.end.getTime() > Date.now()}
+            countingSince={firstEvent ? firstEvent.toISOString() : null}
             zoneLabel={zoneSummary(site.timezone)}
             settingsHref={role === "viewer" ? undefined : `${basePath}/settings`}
             compare={comparison ? { series: comparison.series, label: rangeLabel({ ...comparison.range, preset: "custom" }) } : null}
           />
-          {explanation && <ChangeInsight explanation={explanation} previous={previousRange(range, new Date())} basePath={basePath} params={query} trackingSince={site.createdAt} />}
+          {explanation && <ChangeInsight explanation={explanation} previous={previousRange(range, new Date())} basePath={basePath} params={query} trackingSince={countingSince} />}
           <CardColumns cards={overviewCards()} />
           <ActiveTimesCard data={activeTimes} />
         </div>

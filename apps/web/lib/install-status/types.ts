@@ -27,4 +27,6 @@ export interface EventPresenceSource {
    * "set up, but quiet in the period on screen".
    */
   lastSeen(siteId: string, signal: FeatureSignal): Promise<Date | null>;
+  /** Time of the oldest page view or custom event: when LogBeam started counting the site. Null if none yet. */
+  firstEventAt(siteId: string): Promise<Date | null>;
 }
