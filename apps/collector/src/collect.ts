@@ -42,6 +42,10 @@ export interface EventRow {
   referrer: string;
   utm: Record<string, string>;
   country: string;
+  /** The visitor's region (state, province) by name, e.g. "Maharashtra", or "" when unknown. */
+  region: string;
+  /** The visitor's city by name, e.g. "Mumbai", or "" when unknown. */
+  city: string;
   device: string;
   browser: string;
   os: string;
@@ -94,6 +98,24 @@ export interface CollectorDeps {
 const MAX_BODY_BYTES = 256 * 1024;
 /** The longest text field the ingestion service stores (services/ingestd, maxText). */
 const MAX_STORED_TEXT = 2048;
+/** Longest region or city name kept. Real ones are far shorter. */
+const MAX_PLACE = 128;
+
+/**
+ * Where the visitor is, as the hosting network worked it out from the connection: Cloudflare's `request.cf`
+ * (region and city) and cf-ipcountry, or the x-logbeam-country / -region / -city headers a self-hosted proxy
+ * sets. This code never reads the IP address for it. Region and city are kept only with a country, and "|"
+ * is taken out of the names, because the reports join country, region and city with it.
+ */
+export function visitorPlace(request: Request): { country: string; region: string; city: string } {
+  const cf = (request as Request & { cf?: { region?: unknown; city?: unknown } }).cf;
+  const name = (v: unknown) => (typeof v === "string" ? v.replace(/\|/g, " ").trim().slice(0, MAX_PLACE) : "");
+  const country = request.headers.get("x-logbeam-country") ?? request.headers.get("cf-ipcountry") ?? "";
+  if (!country) return { country, region: "", city: "" };
+  const region = name(cf?.region) || name(request.headers.get("x-logbeam-region"));
+  const city = name(cf?.city) || name(request.headers.get("x-logbeam-city"));
+  return { country, region, city };
+}
 
 function cors(origin: string | null, allowed: boolean): Record<string, string> {
   const h: Record<string, string> = { "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type, x-logbeam-key", "access-control-max-age": "86400", vary: "origin" };
@@ -159,7 +181,7 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
   if (filtered) return json(202, { accepted: 0, receipt_version: 1 }, headers);
 
   const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
-  const country = request.headers.get("x-logbeam-country") ?? request.headers.get("cf-ipcountry") ?? "";
+  const { country, region, city } = visitorPlace(request);
   // The owner's own rules: excluded senders get the same quiet success, before limits so they cost no quota.
   const exclusions = site.exclusions;
   if (exclusions && !exclusions.empty && exclusions.excludesSender({ ip, country })) return json(202, { accepted: 0, receipt_version: 1 }, headers);
@@ -229,6 +251,8 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
       referrer,
       utm: clean.utm,
       country,
+      region,
+      city,
       ...device,
       visitor_id: visitor,
       session_id: clientIds ? (e.session_id ?? "") : "",

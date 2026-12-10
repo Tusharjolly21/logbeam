@@ -1,6 +1,7 @@
 import { formatLocalDate, localDayKey, localFields } from "../timezone";
 import type { DateRange } from "../range";
 import { CHANNEL_LABELS, isChannel } from "../stats/channels";
+import { parsePlace } from "../stats/places";
 import { DIMENSIONS, type Dimension } from "../stats/dimensions";
 import { isContains, type Filter } from "../stats/filters";
 import type { EngagementStats, EventStats, StatsSource } from "../stats/types";
@@ -28,10 +29,17 @@ const FILE: Record<Dimension, { file: string; column: string }> = {
   browser: { file: "browsers", column: "browser" },
   os: { file: "operating_systems", column: "operating system" },
   country: { file: "countries", column: "country" },
+  region: { file: "regions", column: "region" },
+  city: { file: "cities", column: "city" },
 };
 
-/** A row's value as a spreadsheet shows it: channels by name ("Organic search"), "" as "(none)". */
-const cell = (d: Dimension, key: string) => (d === "channel" && isChannel(key) ? CHANNEL_LABELS[key] : key || "(none)");
+/** A row's value as a spreadsheet shows it: channels by name ("Organic search"), places as "Mumbai, Maharashtra, IN", "" as "(none)". */
+function cell(d: Dimension, key: string): string {
+  if (d === "channel" && isChannel(key)) return CHANNEL_LABELS[key];
+  const place = d === "region" || d === "city" ? parsePlace(key) : null;
+  if (place) return [place.city, place.region, place.country].filter(Boolean).join(", ");
+  return key || "(none)";
+}
 
 /** "YYYY-MM-DD" of the day an instant falls on, in the range's time zone. */
 const dayIn = (range: DateRange, d: Date) => localDayKey(d.toISOString(), range.timeZone);

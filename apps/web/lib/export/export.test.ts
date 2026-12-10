@@ -65,6 +65,8 @@ function fakeStats(calls: string[] = []): ExportStats {
     ],
     breakdown: async (_s, _r, d, limit, filters) => {
       calls.push(`${d}:${limit}:${filters?.length ?? 0}`);
+      if (d === "city") return [{ key: "IN|Maharashtra|Mumbai", visitors: 2, pageviews: 3 }, { key: "", visitors: 1, pageviews: 1 }];
+      if (d === "region") return [{ key: "IN|Maharashtra", visitors: 2, pageviews: 3 }];
       return d === "source" ? [{ key: "", visitors: 6, pageviews: 12 }, { key: "google.com", visitors: 4, pageviews: 13 }] : [];
     },
     engagement: async () => ({ sessions: 8, bounces: 2, medianDurationSeconds: 71 }),
@@ -78,13 +80,15 @@ describe("buildExport", () => {
     const files = await buildExport(fakeStats(calls), { siteId: "s1", domain: "acme.dev", range, filters: [], now: NOW });
     const byName = Object.fromEntries(files.map((f) => [f.name, new TextDecoder().decode(f.data)]));
     expect(Object.keys(byName)).toContain("custom_events.csv");
-    expect(Object.keys(byName)).toHaveLength(2 + 14 + 1);
+    expect(Object.keys(byName)).toHaveLength(2 + 16 + 1);
     expect(byName["summary.csv"]).toBe(
       "site,from,to,filters,visitors,pageviews,visits,bounce rate (%),visit duration (s)\r\nacme.dev,2026-11-01,2026-11-30,,10,25,8,25,71\r\n",
     );
     expect(byName["visitors.csv"]).toBe("date (UTC),visitors,pageviews\r\n2026-11-01,4,9\r\n2026-11-02,6,16\r\n");
     expect(byName["sources.csv"]).toBe("source,visitors,pageviews\r\n(none),6,12\r\ngoogle.com,4,13\r\n");
     expect(byName["custom_events.csv"]).toBe("event,visitors,events\r\nsignup,3,4\r\n");
+    expect(byName["regions.csv"]).toBe('region,visitors,pageviews\r\n"Maharashtra, IN",2,3\r\n');
+    expect(byName["cities.csv"]).toBe('city,visitors,pageviews\r\n"Mumbai, Maharashtra, IN",2,3\r\n(none),1,1\r\n');
     expect(calls).toContain(`page:${ROW_LIMIT}:0`);
   });
 

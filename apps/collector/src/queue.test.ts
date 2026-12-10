@@ -4,7 +4,7 @@ import { MAX_MESSAGE_BYTES, packRows, queueEnqueue, type QueueMessageBody } from
 
 const row = (id: string, path = "/"): EventRow => ({
   event_id: id, site_id: "s1", ts: "2026-12-08T10:00:00.000Z", type: "pageview", name: "page_view", host: "example.com", path, referrer: "",
-  utm: {}, country: "IN", device: "desktop", browser: "Chrome", os: "macOS", visitor_id: "v", session_id: "", user_id: "", props: {},
+  utm: {}, country: "IN", region: "", city: "", device: "desktop", browser: "Chrome", os: "macOS", visitor_id: "v", session_id: "", user_id: "", props: {},
 });
 
 describe("packRows", () => {

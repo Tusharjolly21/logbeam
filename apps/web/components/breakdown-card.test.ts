@@ -33,4 +33,16 @@ describe("BreakdownCard", () => {
     const without = renderToStaticMarkup(createElement(BreakdownCard, { panel: sources, tab, rows: rows(3), params: {}, basePath: "/dashboard/s1" }));
     expect(without).not.toContain("%</span>");
   });
+  it("leaves the unknown row out of the Cities card but keeps View all", () => {
+    const countries = PANELS.find((p) => p.id === "countries")!;
+    const cities = countries.tabs.find((t) => t.dimension === "city")!;
+    const placeRows = [{ key: "", visitors: 900, pageviews: 900 }, ...Array.from({ length: CARD_LIMIT }, (_, i) => ({ key: `IN|Maharashtra|City${i}`, visitors: 50 - i, pageviews: 60 - i }))];
+    const html = renderToStaticMarkup(createElement(BreakdownCard, { panel: countries, tab: cities, rows: placeRows, params: {}, basePath: "/dashboard/s1", viewAll: true }));
+    expect(html).not.toContain("(unknown)");
+    expect(html).toContain("City0");
+    expect(html).toContain("View all");
+    const countryTab = countries.tabs[0]!;
+    const withCountries = renderToStaticMarkup(createElement(BreakdownCard, { panel: countries, tab: countryTab, rows: [{ key: "", visitors: 5, pageviews: 5 }], params: {}, basePath: "/dashboard/s1" }));
+    expect(withCountries).toContain(countryTab.emptyLabel);
+  });
 });

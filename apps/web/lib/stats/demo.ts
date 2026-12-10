@@ -16,6 +16,35 @@ const REF_WEIGHTS = [34, 30, 9, 7, 6, 5, 4, 3, 2];
 
 const COUNTRIES = ["US", "DE", "GB", "IN", "FR", "CA", "NL", "BR", "AU", "ES", "JP", ""];
 const COUNTRY_WEIGHTS = [32, 11, 9, 9, 6, 5, 4, 4, 3, 3, 2, 2];
+/** [region, city, weight] by country, for the Regions and Cities tabs. */
+const PLACES: Record<string, [string, string, number][]> = {
+  US: [["California", "San Francisco", 9], ["New York", "New York", 8], ["California", "Los Angeles", 5], ["Texas", "Austin", 4], ["Washington", "Seattle", 4], ["Illinois", "Chicago", 3], ["Massachusetts", "Boston", 3]],
+  DE: [["Berlin", "Berlin", 6], ["Bavaria", "Munich", 4], ["Hamburg", "Hamburg", 3], ["Hesse", "Frankfurt am Main", 2]],
+  GB: [["England", "London", 10], ["England", "Manchester", 3], ["Scotland", "Edinburgh", 2]],
+  IN: [["Karnataka", "Bengaluru", 8], ["Maharashtra", "Mumbai", 6], ["Delhi", "New Delhi", 5], ["Telangana", "Hyderabad", 4], ["Maharashtra", "Pune", 3]],
+  FR: [["Île-de-France", "Paris", 7], ["Auvergne-Rhône-Alpes", "Lyon", 2]],
+  CA: [["Ontario", "Toronto", 5], ["British Columbia", "Vancouver", 3], ["Quebec", "Montreal", 2]],
+  NL: [["North Holland", "Amsterdam", 5], ["South Holland", "Rotterdam", 2]],
+  BR: [["São Paulo", "São Paulo", 5], ["Rio de Janeiro", "Rio de Janeiro", 2]],
+  AU: [["New South Wales", "Sydney", 4], ["Victoria", "Melbourne", 3]],
+  ES: [["Madrid", "Madrid", 3], ["Catalonia", "Barcelona", 3]],
+  JP: [["Tokyo", "Tokyo", 5], ["Osaka", "Osaka", 2]],
+};
+
+/**
+ * A visitor's region and city, picked from their country by a hash of their id. It draws nothing from the
+ * shared generator, so every other number in the sample data stays as it was. About one in twenty is unknown.
+ */
+export function demoPlace(country: string, visitor: string): { region: string; city: string } {
+  const places = PLACES[country];
+  let h = 2166136261;
+  for (let i = 0; i < visitor.length; i++) h = Math.imul(h ^ visitor.charCodeAt(i), 16777619) >>> 0;
+  const r = h / 2 ** 32;
+  if (!places || r < 0.05) return { region: "", city: "" };
+  const [region, city] = pick(places, places.map((p) => p[2]), (r - 0.05) / 0.95);
+  return { region, city };
+}
+
 /** [device, browser, os] combinations, so the three breakdowns stay consistent with each other. */
 const CLIENTS: [string, string, string][] = [
   ["desktop", "Chrome", "Windows"],
@@ -97,6 +126,7 @@ export function demoEvents(siteId: string, now: Date = new Date(), days = 90): S
           // UTM tags are only on the landing URL.
           utm: p === 0 ? utm : {},
           country,
+          ...demoPlace(country, visitor),
           device,
           browser,
           os,
@@ -156,6 +186,7 @@ export function demoLaunch(siteId: string, end: number, daysAgo = 2): StoredEven
         referrer: p === 0 ? "news.ycombinator.com" : "example.com",
         utm: {},
         country,
+        ...demoPlace(country, `hn-${v}`),
         device,
         browser,
         os,

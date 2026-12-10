@@ -1,3 +1,4 @@
+import { demoPlace } from "../stats/demo";
 import type { StoredEvent } from "../stats/memory";
 
 const DAY = 86_400_000;
@@ -57,6 +58,9 @@ export function demoAiVisits(siteId: string, now: Date = new Date(), days = 90):
         const views = 1 + Math.floor(rand() * 2.4);
         const client = CLIENTS[Math.floor(rand() * CLIENTS.length)]!;
         for (let p = 0; p < views && t < end; p++) {
+          // Same draw order as before: page first, then country.
+          const path = p === 0 ? pick(s.pages, rand()) : pick([["/pricing", 3], ["/signup", 2], ["/docs", 1]], rand());
+          const country = pick([["US", 5], ["GB", 2], ["DE", 2], ["IN", 2], ["CA", 1]], rand());
           out.push({
             event_id: `00000000-0000-4000-d000-${(++n).toString(16).padStart(12, "0")}`,
             site_id: siteId,
@@ -64,10 +68,11 @@ export function demoAiVisits(siteId: string, now: Date = new Date(), days = 90):
             type: "pageview",
             name: "page_view",
             host: "example.com",
-            path: p === 0 ? pick(s.pages, rand()) : pick([["/pricing", 3], ["/signup", 2], ["/docs", 1]], rand()),
+            path,
             referrer: p === 0 ? s.host : "example.com",
             utm: {},
-            country: pick([["US", 5], ["GB", 2], ["DE", 2], ["IN", 2], ["CA", 1]], rand()),
+            country,
+            ...demoPlace(country, visitor),
             ...client,
             visitor_id: visitor,
             props: "{}",

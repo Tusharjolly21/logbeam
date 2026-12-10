@@ -11,7 +11,7 @@ import (
 func valid() Event {
 	return Event{
 		EventID: "e1", SiteID: "s1", TS: "2026-12-08T10:15:30.123Z", Type: "pageview", Name: "page_view",
-		Host: "example.com", Path: "/pricing", UTM: map[string]string{"source": "x"}, Country: "IN",
+		Host: "example.com", Path: "/pricing", UTM: map[string]string{"source": "x"}, Country: "IN", Region: "Maharashtra", City: "Mumbai",
 		VisitorID: "v1", Props: json.RawMessage(`{ "plan" : "pro" }`),
 	}
 }
@@ -27,7 +27,7 @@ func TestToRowConvertsTimeAndProps(t *testing.T) {
 	if r.Props != `{"plan":"pro"}` {
 		t.Errorf("props = %q", r.Props)
 	}
-	if r.UTM["source"] != "x" || r.Path != "/pricing" {
+	if r.UTM["source"] != "x" || r.Path != "/pricing" || r.Region != "Maharashtra" || r.City != "Mumbai" {
 		t.Errorf("fields not copied: %+v", r)
 	}
 }
@@ -59,6 +59,7 @@ func TestToRowRejectsBadEvents(t *testing.T) {
 		"bad time":       func(e *Event) { e.TS = "yesterday" },
 		"long path":      func(e *Event) { e.Path = strings.Repeat("/", 2049) },
 		"long user":      func(e *Event) { e.UserID = strings.Repeat("u", 2049) },
+		"long city":      func(e *Event) { e.City = strings.Repeat("c", 2049) },
 		"array props":    func(e *Event) { e.Props = json.RawMessage(`[1]`) },
 		"broken props":   func(e *Event) { e.Props = json.RawMessage(`{"a":`) },
 		"oversize props": func(e *Event) { e.Props = json.RawMessage(`{"a":"` + strings.Repeat("x", 70000) + `"}`) },

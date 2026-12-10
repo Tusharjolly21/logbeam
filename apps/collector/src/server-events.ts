@@ -16,6 +16,8 @@ export async function serverEventRow(siteId: string, e: IncomingServerEvent, now
     referrer: "",
     utm: {},
     country: "",
+    region: "",
+    city: "",
     device: "",
     browser: "",
     os: "",

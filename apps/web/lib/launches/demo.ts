@@ -1,3 +1,4 @@
+import { demoPlace } from "../stats/demo";
 import type { StoredEvent } from "../stats/memory";
 import type { LaunchStore, NewLaunch } from "./types";
 
@@ -79,6 +80,7 @@ export function demoProductHuntVisits(siteId: string, now: Date = new Date()): S
           referrer: p === 0 ? referrer : "example.com",
           utm: p === 0 && referrer.includes("producthunt") ? { utm_source: "producthunt" } : {},
           country,
+          ...demoPlace(country, visitor),
           ...client,
           visitor_id: visitor,
           props: "{}",
