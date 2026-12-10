@@ -78,4 +78,12 @@ describe("noteMarkers", () => {
     const series = [0, 1, 2].map((h) => point(`2026-12-05T0${h}:00:00.000Z`));
     expect(noteMarkers(series, [note("2026-12-05", "a"), note("2026-12-04", "gone")]).map((m) => m.index)).toEqual([0]);
   });
+  it("sits on the week or month that holds the day, and skips days past the last one", () => {
+    // Weeks in India: a part week from Thu Nov 26, then Mon Nov 30 to Sun Dec 6.
+    const weeks = ["2026-11-25T18:30:00.000Z", "2026-11-29T18:30:00.000Z"].map(point);
+    const notes = [note("2026-11-26", "a"), note("2026-11-29", "b"), note("2026-12-02", "c"), note("2026-12-06", "d"), note("2026-12-07", "late"), note("2026-11-25", "early")];
+    expect(noteMarkers(weeks, notes, "Asia/Kolkata", "week").map((m) => [m.index, m.notes.map((n) => n.text)])).toEqual([[0, ["a", "b"]], [1, ["c", "d"]]]);
+    const months = ["2026-11-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z"].map(point);
+    expect(noteMarkers(months, [note("2026-11-30", "a"), note("2026-12-31", "b"), note("2027-01-01", "late")], "UTC", "month").map((m) => m.index)).toEqual([0, 1]);
+  });
 });

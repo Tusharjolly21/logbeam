@@ -89,18 +89,26 @@ export function addEngagement(e: Engagement, t: ImportedTotals): Engagement {
 }
 
 export function addSeries(points: readonly Point[], daily: readonly { date: string; pageviews: number; visitors: number }[], timeZone: string): Point[] {
-  const byDay = new Map(daily.map((d) => [d.date, d]));
-  return points.map((p) => {
-    const d = byDay.get(formatLocalDate(localDate(new Date(p.t), timeZone)));
-    return d ? { t: p.t, pageviews: p.pageviews + d.pageviews, visitors: p.visitors + d.visitors } : p;
-  });
+  // Each imported day goes to the point whose bucket holds it: the last one starting on or before that day, so a
+  // week or month point sums its days. Points are in order and "YYYY-MM-DD" keys sort as text.
+  const starts = points.map((p) => formatLocalDate(localDate(new Date(p.t), timeZone)));
+  const out = points.map((p) => ({ ...p }));
+  for (const d of daily) {
+    let i = starts.length - 1;
+    while (i >= 0 && starts[i]! > d.date) i--;
+    if (i < 0) continue;
+    out[i]!.pageviews += d.pageviews;
+    out[i]!.visitors += d.visitors;
+  }
+  return out;
 }
 
 type Overridden = Pick<AnalyticsStore, "summary" | "series" | "breakdown" | "engagement" | "eventNames">;
 
 /**
  * Adds imported daily totals to the reports they can answer, and passes every other call through.
- * Calls with filters, ranges without a whole day, and hour charts are answered from collected events only.
+ * Calls with filters, ranges without a whole day, and hour charts are answered from collected events only. Day, week
+ * and month charts add each imported day to the point that holds it.
  */
 export function withImported<T extends AnalyticsStore>(store: T, imported: ImportedSource): T {
   const days = (range: DateRange, filters: readonly Filter[] = []) => (filters.length > 0 ? null : wholeDays(range));
@@ -113,7 +121,7 @@ export function withImported<T extends AnalyticsStore>(store: T, imported: Impor
     },
     async series(siteId, range, now, filters) {
       const span = days(range, filters);
-      if (!span || range.interval !== "day") return store.series(siteId, range, now, filters);
+      if (!span || range.interval === "hour") return store.series(siteId, range, now, filters);
       const [own, daily] = await Promise.all([store.series(siteId, range, now, filters), imported.daily(siteId, span)]);
       return addSeries(own, daily, range.timeZone);
     },

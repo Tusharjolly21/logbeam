@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { axisLabel, bucketTitle, dayStart, formatCount, formatDuration, formatMoney, formatRate, percentChange } from "@/lib/format";
+import { axisLabel, bucketTitle, dayStart, partBucketTitle, formatCount, formatDuration, formatMoney, formatRate, percentChange } from "@/lib/format";
 import { ZoneFootnote } from "./zone-footnote";
 import { noteMarkers } from "@/lib/notes/markers";
 import type { ChartRevenue } from "@/lib/revenue/chart";
@@ -16,6 +16,8 @@ import { BounceIcon, CardIcon, ClockIcon, CoinIcon, EyeIcon, PeopleIcon, TargetI
 import { Kpi, KpiStrip } from "./kpi";
 import { LineChart } from "./line-chart";
 import { notCountedPoints } from "@/lib/insights/period";
+import { bucketEnd, INTERVAL_LABELS, type Interval } from "@/lib/range";
+import { bucketStart } from "@/lib/timezone";
 import { Segmented } from "./segmented";
 
 type Metric = "visitors" | "pageviews";
@@ -46,6 +48,7 @@ export function OverviewChart({
   settingsHref,
   compare = null,
   share = null,
+  intervals = [],
 }: {
   series: Point[];
   summary: Summary;
@@ -58,7 +61,7 @@ export function OverviewChart({
   chartRevenue?: ChartRevenue | null;
   /** Lets purchase marks use fetched favicons for sources with no bundled logo. */
   remoteIcons?: boolean;
-  interval: "hour" | "day";
+  interval: Interval;
   /** Notes inside the charted period, shown as markers and in a list under the chart. */
   notes?: NoteView[];
   siteId: string;
@@ -84,6 +87,8 @@ export function OverviewChart({
   compare?: { series: Point[]; label: string } | null;
   /** The share button for the chart card (components/share), beside the view switch. */
   share?: ReactNode;
+  /** The other groupings this period offers (Days, Weeks, Months), each a link; the switch shows when there are two or more. */
+  intervals?: { key: Interval; href: string }[];
 }) {
   const [metric, setMetric] = useState<Metric>("visitors");
   const [view, setView] = useState<"chart" | "table" | "all">("chart");
@@ -91,6 +96,13 @@ export function OverviewChart({
   const count = (n: number, format: (n: number) => string): ReactNode => <CountUp value={n} format={format} />;
   const ghost = compare ? alignSeries(series, compare.series) : undefined;
   const times = axis && axis.length >= series.length ? axis : series.map((p) => p.t);
+  // A period that starts midweek (or mid-month) makes its first week or month a short one.
+  const first = series[0] ? Date.parse(series[0].t) : NaN;
+  const partFirst = (interval === "week" || interval === "month") && series.length > 1 && bucketStart(first, interval, timeZone) !== first;
+  const titleAt = (i: number) =>
+    i === 0 && partFirst && (interval === "week" || interval === "month")
+      ? partBucketTitle(series[0]!.t, new Date(bucketEnd(first, interval, timeZone)).toISOString(), interval, timeZone)
+      : bucketTitle(series[i]!.t, interval, timeZone);
   // While comparing, every figure also shows what it was in the previous period.
   const was = (text: string | null) => (compare ? text : null);
   const previousBounce = bounceRate(previousEngagement);
@@ -157,7 +169,10 @@ export function OverviewChart({
               </span>
             )}
           </span>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+          {intervals.length > 1 && (
+            <Segmented label="Group the chart by" items={intervals.map((i) => ({ key: i.key, label: INTERVAL_LABELS[i.key], href: i.href }))} value={interval} />
+          )}
           <Segmented
             label="Chart view"
             items={[
@@ -173,7 +188,7 @@ export function OverviewChart({
         </div>
       <div className="px-3 pb-2 pt-3 sm:px-4">
         {view === "table" ? (
-          <SeriesTable series={series} interval={interval} timeZone={timeZone} />
+          <SeriesTable series={series} interval={interval} title={titleAt} />
         ) : view === "all" ? (
           <AllMetrics series={series} summary={summary} previous={previous} interval={interval} timeZone={timeZone} />
         ) : (
@@ -181,12 +196,13 @@ export function OverviewChart({
             series={series}
             metric={metric}
             label={(i) => axisLabel(times, i, interval, timeZone)}
-            title={(i) => bucketTitle(series[i]!.t, interval, timeZone)}
+            title={titleAt}
             slots={times.length}
+            partialFirst={partFirst}
             labelAnchor={dayStart(times, interval, timeZone)}
             inProgress={inProgress}
-            notCounted={countingSince ? notCountedPoints(series.map((p) => p.t), series.map((p) => p.visitors + p.pageviews), new Date(countingSince), interval) : 0}
-            markers={noteMarkers(series, notes.map((n) => ({ ...n, siteId, createdAt: new Date(0) })), timeZone)}
+            notCounted={countingSince ? notCountedPoints(series.map((p) => p.t), series.map((p) => p.visitors + p.pageviews), new Date(countingSince), interval, timeZone) : 0}
+            markers={noteMarkers(series, notes.map((n) => ({ ...n, siteId, createdAt: new Date(0) })), timeZone, interval)}
             revenue={chartRevenue}
             remoteIcons={remoteIcons}
             compare={ghost}
@@ -207,21 +223,23 @@ function rateChange(current: number | null, previous: number | null): number | n
   return current === null || previous === null ? null : percentChange(current, previous);
 }
 
-function SeriesTable({ series, interval, timeZone }: { series: Point[]; interval: "hour" | "day"; timeZone: string }) {
+const COLUMN: Record<Interval, string> = { hour: "Hour", day: "Day", week: "Week", month: "Month" };
+
+function SeriesTable({ series, interval, title }: { series: Point[]; interval: Interval; title: (i: number) => string }) {
   return (
     <div className="max-h-72 overflow-auto">
       <table className="w-full text-sm">
         <thead className="sticky top-0 bg-surface-1 text-xs text-muted">
           <tr>
-            <th className="py-1.5 text-left font-medium">{interval === "hour" ? "Hour" : "Day"}</th>
+            <th className="py-1.5 text-left font-medium">{COLUMN[interval]}</th>
             <th className="py-1.5 text-right font-medium">Visitors</th>
             <th className="py-1.5 text-right font-medium">Pageviews</th>
           </tr>
         </thead>
         <tbody className="tabular">
-          {series.map((p) => (
+          {series.map((p, i) => (
             <tr key={p.t} className="row-hover border-t border-line">
-              <td className="py-1.5">{bucketTitle(p.t, interval, timeZone)}</td>
+              <td className="py-1.5">{title(i)}</td>
               <td className="py-1.5 text-right">{formatCount(p.visitors)}</td>
               <td className="py-1.5 text-right">{formatCount(p.pageviews)}</td>
             </tr>

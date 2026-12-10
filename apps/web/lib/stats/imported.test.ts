@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { previousRange, resolveRange, spanRange, wholeDays } from "../range";
-import { addEngagement, mergeRows, withImported } from "./imported";
+import { addEngagement, addSeries, mergeRows, withImported } from "./imported";
 import { MemoryImported, type ImportedDailyRow } from "./imported-sources";
 import { MemoryStats, type StoredEvent } from "./memory";
 
@@ -91,6 +91,16 @@ describe("withImported", () => {
     expect(await store.eventNames("s1", week, 10)).toEqual([{ key: "Signup", events: 4, visitors: 3 }]);
   });
 
+  it("adds each imported day to the week that holds it", async () => {
+    // Dec 2 to Dec 8 by week: the part week Wed Dec 2 to Sun Dec 6, then the week from Monday Dec 7.
+    const weeks = { ...week, interval: "week" as const };
+    const series = await store.series("s1", weeks, now);
+    expect(series).toEqual([
+      { t: "2026-12-02T00:00:00.000Z", pageviews: 30, visitors: 15 },
+      { t: "2026-12-07T00:00:00.000Z", pageviews: 2, visitors: 1 },
+    ]);
+  });
+
   it("adds imported visits to engagement", async () => {
     // Collected: a (two page views, 300 s apart) and b (one custom event). Imported: 17 visits, 5 bounced.
     expect(await store.engagement("s1", week)).toEqual({ sessions: 19, bounces: 5, medianDurationSeconds: 300 });
@@ -125,5 +135,23 @@ describe("merging", () => {
     expect(addEngagement({ sessions: 1, bounces: 0, medianDurationSeconds: 12 }, totals)).toEqual({ sessions: 5, bounces: 2, medianDurationSeconds: 12 });
     expect(addEngagement({ sessions: 0, bounces: 0, medianDurationSeconds: null }, totals)).toEqual({ sessions: 4, bounces: 2, medianDurationSeconds: 45 });
     expect(addEngagement({ sessions: 0, bounces: 0, medianDurationSeconds: null }, { ...totals, bounces: 4 }).medianDurationSeconds).toBeNull();
+  });
+});
+
+describe("addSeries", () => {
+  const point = (t: string) => ({ t, pageviews: 1, visitors: 1 });
+  it("sums imported days into month points in the site's time zone and skips days before the chart", () => {
+    const months = [point("2026-10-31T18:30:00.000Z"), point("2026-11-30T18:30:00.000Z")];
+    const daily = [
+      { date: "2026-10-31", pageviews: 50, visitors: 50 },
+      { date: "2026-11-01", pageviews: 4, visitors: 2 },
+      { date: "2026-11-30", pageviews: 6, visitors: 3 },
+      { date: "2026-12-02", pageviews: 8, visitors: 4 },
+    ];
+    expect(addSeries(months, daily, "Asia/Kolkata")).toEqual([
+      { t: "2026-10-31T18:30:00.000Z", pageviews: 11, visitors: 6 },
+      { t: "2026-11-30T18:30:00.000Z", pageviews: 9, visitors: 5 },
+    ]);
+    expect(months[0]!.pageviews).toBe(1);
   });
 });

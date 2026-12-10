@@ -1,3 +1,5 @@
+import type { Interval } from "./range";
+
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 const full = new Intl.NumberFormat("en");
 
@@ -24,7 +26,10 @@ export function niceTicks(max: number, count = 4): number[] {
   return ticks;
 }
 
-const bucketFormats = new Map<string, { day: Intl.DateTimeFormat; hour: Intl.DateTimeFormat; full: Intl.DateTimeFormat; zone: Intl.DateTimeFormat }>();
+const bucketFormats = new Map<
+  string,
+  { day: Intl.DateTimeFormat; hour: Intl.DateTimeFormat; full: Intl.DateTimeFormat; zone: Intl.DateTimeFormat; month: Intl.DateTimeFormat; monthYear: Intl.DateTimeFormat; monthLong: Intl.DateTimeFormat }
+>();
 function bucketFormatsFor(timeZone: string) {
   let f = bucketFormats.get(timeZone);
   if (!f) {
@@ -33,26 +38,40 @@ function bucketFormatsFor(timeZone: string) {
       hour: new Intl.DateTimeFormat("en", { hour: "numeric", timeZone }),
       full: new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone }),
       zone: new Intl.DateTimeFormat("en", { timeZoneName: "short", timeZone }),
+      month: new Intl.DateTimeFormat("en", { month: "short", timeZone }),
+      monthYear: new Intl.DateTimeFormat("en", { month: "short", year: "numeric", timeZone }),
+      monthLong: new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone }),
     };
     bucketFormats.set(timeZone, f);
   }
   return f;
 }
 
-/** Short axis label of a chart bucket, in the site's time zone: "3 PM" or "Dec 4". */
-export function bucketLabel(iso: string, interval: "hour" | "day", timeZone = "UTC"): string {
+/**
+ * Short axis label of a chart bucket, in the site's time zone: "3 PM" for an hour, "Dec 4" for a day or for the
+ * week starting that day, "Dec 2026" for a month.
+ */
+export function bucketLabel(iso: string, interval: Interval, timeZone = "UTC"): string {
   const f = bucketFormatsFor(timeZone);
-  return (interval === "hour" ? f.hour : f.day).format(new Date(iso));
+  const fmt = interval === "hour" ? f.hour : interval === "month" ? f.monthYear : f.day;
+  return fmt.format(new Date(iso));
 }
 
 /**
  * Axis label of position i on a chart whose buckets start at `times`: like bucketLabel, except that an hour
  * starting a new day reads as that day ("Dec 10" instead of "12 AM"), so "Last 24 hours" shows where
- * yesterday ends. The first position is always its hour.
+ * yesterday ends. The first position is always its hour. Months name the year only on the first point and on
+ * January ("Jan 2026", "Feb", "Mar"), so twelve labels fit.
  */
-export function axisLabel(times: readonly string[], i: number, interval: "hour" | "day", timeZone = "UTC"): string {
+export function axisLabel(times: readonly string[], i: number, interval: Interval, timeZone = "UTC"): string {
   const iso = times[i];
   if (iso === undefined) return "";
+  if (interval === "month") {
+    const f = bucketFormatsFor(timeZone);
+    const d = new Date(iso);
+    const short = f.month.format(d);
+    return i === 0 || short === "Jan" ? f.monthYear.format(d) : short;
+  }
   if (interval === "hour" && i > 0) {
     const f = bucketFormatsFor(timeZone);
     const prev = times[i - 1]!;
@@ -62,19 +81,35 @@ export function axisLabel(times: readonly string[], i: number, interval: "hour" 
 }
 
 /** The first hourly position that starts a new day (where axisLabel names the day), or 0 when there is none. */
-export function dayStart(times: readonly string[], interval: "hour" | "day", timeZone = "UTC"): number {
+export function dayStart(times: readonly string[], interval: Interval, timeZone = "UTC"): number {
   if (interval !== "hour") return 0;
   for (let i = 1; i < times.length; i++) if (axisLabel(times, i, interval, timeZone) !== bucketLabel(times[i]!, interval, timeZone)) return i;
   return 0;
 }
 
-/** Full name of a chart bucket: "Fri, Dec 4, 2026" or "Fri, Dec 4, 2026, 3 PM GMT+5:30". */
-export function bucketTitle(iso: string, interval: "hour" | "day", timeZone = "UTC"): string {
+/**
+ * Full name of a chart bucket: "Fri, Dec 4, 2026", "Fri, Dec 4, 2026, 3 PM GMT+5:30", "Week of Mon, Nov 30, 2026"
+ * or "December 2026".
+ */
+export function bucketTitle(iso: string, interval: Interval, timeZone = "UTC"): string {
   const d = new Date(iso);
   const f = bucketFormatsFor(timeZone);
   if (interval === "day") return f.full.format(d);
+  if (interval === "week") return `Week of ${f.full.format(d)}`;
+  if (interval === "month") return f.monthLong.format(d);
   const zone = f.zone.formatToParts(d).find((p) => p.type === "timeZoneName")?.value ?? timeZone;
   return `${f.full.format(d)}, ${f.hour.format(d)} ${zone}`;
+}
+
+/**
+ * Name of a week or month bucket that the period cuts short, from its first to its last day:
+ * "Sep 12 – Sep 13, 2026 (part week)". `endIso` is where the bucket ends (exclusive).
+ */
+export function partBucketTitle(iso: string, endIso: string, interval: "week" | "month", timeZone = "UTC"): string {
+  const f = bucketFormatsFor(timeZone);
+  const last = new Date(Date.parse(endIso) - 1);
+  const year = new Intl.DateTimeFormat("en", { year: "numeric", timeZone }).format(last);
+  return `${f.day.format(new Date(iso))} – ${f.day.format(last)}, ${year} (part ${interval})`;
 }
 
 /** Conversion rate 0..1 as "12.3%" (one decimal under 10%, none above); "–" when unknown. */

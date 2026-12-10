@@ -59,4 +59,12 @@ describe("notCountedPoints", () => {
     const hours = ["08:00", "09:00", "10:00", "11:00"].map((h) => `2026-12-09T${h}:00.000Z`);
     expect(notCountedPoints(hours, [0, 0, 3, 5], since, "hour")).toBe(2);
   });
+
+  it("works on weeks, the last one ending on Monday in the site's time zone", () => {
+    const weeks = ["2026-11-15T18:30:00.000Z", "2026-11-22T18:30:00.000Z", "2026-11-29T18:30:00.000Z"];
+    expect(notCountedPoints(weeks, [0, 0, 9], since, "week", "Asia/Kolkata")).toBe(2);
+    // Counting began after the last week ended: every point is before it.
+    expect(notCountedPoints(weeks, [0, 0, 0], new Date("2026-12-06T18:30:00Z"), "week", "Asia/Kolkata")).toBe(3);
+    expect(notCountedPoints(weeks, [0, 0, 0], new Date("2026-12-06T18:29:00Z"), "week", "Asia/Kolkata")).toBe(2);
+  });
 });

@@ -106,11 +106,17 @@ export function localDayKey(iso: string, tz: string): string {
   return new Date(ms + cachedOffset(ms, tz)).toISOString().slice(0, 10);
 }
 
-/** Start of the local hour (interval "hour") or local day (interval "day") an instant falls in. */
-export function bucketStart(ms: number, interval: "hour" | "day", tz: string): number {
+/**
+ * Start of the local hour, day, week (Monday) or month an instant falls in. Weeks start on Monday, as in
+ * ClickHouse's toMonday and ISO 8601.
+ */
+export function bucketStart(ms: number, interval: "hour" | "day" | "week" | "month", tz: string): number {
   const offset = tz === "UTC" ? 0 : cachedOffset(ms, tz);
   const wall = ms + offset;
   if (interval === "hour") return wall - (((wall % 3_600_000) + 3_600_000) % 3_600_000) - offset;
   const d = new Date(wall);
-  return startOfLocalDay({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }, tz).getTime();
+  const day: LocalDate = { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+  if (interval === "week") return startOfLocalDay(addDays(day, -weekdayMonday0(day)), tz).getTime();
+  if (interval === "month") return startOfLocalDay({ ...day, day: 1 }, tz).getTime();
+  return startOfLocalDay(day, tz).getTime();
 }

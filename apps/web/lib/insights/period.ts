@@ -1,4 +1,4 @@
-import type { DateRange } from "../range";
+import { bucketEnd, type DateRange, type Interval } from "../range";
 
 const DAY = 86_400_000;
 
@@ -40,17 +40,16 @@ export function beforeTracking(previous: DateRange, previousVisitors: number, tr
   return previousVisitors === 0 && previous.end.getTime() <= trackingSince.getTime();
 }
 
-const HOUR = 3_600_000;
 
 /**
  * How many points at the start of a chart lie wholly before counting began (`since`, the first visit), so the chart
  * can mark them "not counted yet" instead of passing their zeros off as quiet days. `times` are the buckets' starts
  * in order; the count stops at the first point with data (imported history), and at the bucket counting began in.
  */
-export function notCountedPoints(times: readonly string[], values: readonly number[], since: Date, interval: "hour" | "day"): number {
+export function notCountedPoints(times: readonly string[], values: readonly number[], since: Date, interval: Interval, timeZone = "UTC"): number {
   let n = 0;
   for (let i = 0; i < times.length; i++) {
-    const end = i + 1 < times.length ? Date.parse(times[i + 1]!) : Date.parse(times[i]!) + (interval === "hour" ? HOUR : DAY);
+    const end = i + 1 < times.length ? Date.parse(times[i + 1]!) : bucketEnd(Date.parse(times[i]!), interval, timeZone);
     if (end > since.getTime() || (values[i] ?? 0) > 0) break;
     n = i + 1;
   }

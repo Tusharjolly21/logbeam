@@ -47,9 +47,16 @@ const firstDay = (range: DateRange) => dayIn(range, range.start);
 /** The last day inside the range: `end` is exclusive. */
 export const lastDay = (range: DateRange) => dayIn(range, new Date(range.end.getTime() - 1));
 
-/** A bucket's start as local wall time: "2026-12-04" for days, "2026-12-04 15:00" for hours. */
+/** Column heading of the visitors file: what each row's first cell is. */
+const BUCKET_COLUMN: Record<DateRange["interval"], string> = { hour: "hour", day: "date", week: "week starting", month: "month" };
+
+/**
+ * A bucket's start as local wall time: "2026-12-04" for days and weeks (the day the week, or the range, starts),
+ * "2026-12" for months, "2026-12-04 15:00" for hours.
+ */
 function bucketCell(range: DateRange, iso: string): string {
-  if (range.interval === "day") return localDayKey(iso, range.timeZone);
+  if (range.interval === "day" || range.interval === "week") return localDayKey(iso, range.timeZone);
+  if (range.interval === "month") return localDayKey(iso, range.timeZone).slice(0, 7);
   const f = localFields(new Date(iso), range.timeZone);
   return `${formatLocalDate(f)} ${String(f.hour).padStart(2, "0")}:${String(f.minute).padStart(2, "0")}`;
 }
@@ -86,7 +93,7 @@ export async function buildExport(stats: ExportStats, input: ExportInput): Promi
     },
     {
       name: "visitors.csv",
-      csv: toCsv([`${range.interval === "hour" ? "hour" : "date"} (${range.timeZone})`, "visitors", "pageviews"], series.map((p) => [bucketCell(range, p.t), p.visitors, p.pageviews])),
+      csv: toCsv([`${BUCKET_COLUMN[range.interval]} (${range.timeZone})`, "visitors", "pageviews"], series.map((p) => [bucketCell(range, p.t), p.visitors, p.pageviews])),
     },
     ...DIMENSIONS.map((d, i) => ({
       name: `${FILE[d].file}.csv`,

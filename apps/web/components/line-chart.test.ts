@@ -26,6 +26,18 @@ describe("LineChart", () => {
     expect(done).not.toContain('data-testid="in-progress"');
   });
 
+  it("dashes the first segment when the first point holds only part of a week or month", () => {
+    const part = renderToStaticMarkup(createElement(LineChart, { series, metric: "visitors", label, title: label, partialFirst: true, inProgress: true }));
+    const whole = renderToStaticMarkup(createElement(LineChart, { series, metric: "visitors", label, title: label, inProgress: true }));
+    expect(part).toContain('data-testid="part-bucket"');
+    expect(part).toContain('data-testid="in-progress"');
+    expect(whole).not.toContain('data-testid="part-bucket"');
+    const two = renderToStaticMarkup(createElement(LineChart, { series: series.slice(0, 2), metric: "visitors", label, title: label, partialFirst: true, inProgress: true }));
+    // Two points, both partial: one dashed segment, not two drawn over each other.
+    expect(two).toContain('data-testid="in-progress"');
+    expect(two).not.toContain('data-testid="part-bucket"');
+  });
+
   it("shades and labels the points before counting began, and only when there are some", () => {
     const early = renderToStaticMarkup(createElement(LineChart, { series, metric: "visitors", label, title: label, notCounted: 5 }));
     const none = renderToStaticMarkup(createElement(LineChart, { series, metric: "visitors", label, title: label }));

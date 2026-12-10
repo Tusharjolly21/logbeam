@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { axisLabel, dayStart, formatCount, formatDateTime, formatDuration, formatGap, formatMoney, formatRate, formatSpan, formatTime, niceTicks, percentChange } from "./format";
+import { axisLabel, bucketLabel, bucketTitle, dayStart, partBucketTitle, formatCount, formatDateTime, formatDuration, formatGap, formatMoney, formatRate, formatSpan, formatTime, niceTicks, percentChange } from "./format";
 
 describe("format", () => {
   it("formats counts", () => {
@@ -99,5 +99,25 @@ describe("axisLabel", () => {
   it("labels days as days, and nothing past the end", () => {
     expect(axisLabel(["2026-12-08T18:30:00Z"], 0, "day", "Asia/Kolkata")).toBe("Dec 9");
     expect(axisLabel([], 3, "day")).toBe("");
+  });
+});
+
+describe("week and month labels", () => {
+  it("names a week by the day it starts and a month by its name", () => {
+    expect(bucketLabel("2026-11-29T18:30:00Z", "week", "Asia/Kolkata")).toBe("Nov 30");
+    expect(bucketTitle("2026-11-29T18:30:00Z", "week", "Asia/Kolkata")).toBe("Week of Mon, Nov 30, 2026");
+    expect(bucketLabel("2026-11-30T18:30:00Z", "month", "Asia/Kolkata")).toBe("Dec 2026");
+    expect(bucketTitle("2026-11-30T18:30:00Z", "month", "Asia/Kolkata")).toBe("December 2026");
+  });
+
+  it("names a short first week or month by its days", () => {
+    expect(partBucketTitle("2026-09-11T18:30:00Z", "2026-09-13T18:30:00Z", "week", "Asia/Kolkata")).toBe("Sep 12 – Sep 13, 2026 (part week)");
+    expect(partBucketTitle("2025-12-10T00:00:00Z", "2026-01-01T00:00:00Z", "month")).toBe("Dec 10 – Dec 31, 2025 (part month)");
+  });
+
+  it("shows the year on the first month and on January only", () => {
+    const months = ["2025-11-30T18:30:00Z", "2025-12-31T18:30:00Z", "2026-01-31T18:30:00Z"];
+    expect(months.map((_, i) => axisLabel(months, i, "month", "Asia/Kolkata"))).toEqual(["Dec 2025", "Jan 2026", "Feb"]);
+    expect(dayStart(months, "month", "Asia/Kolkata")).toBe(0);
   });
 });
