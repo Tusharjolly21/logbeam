@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import { CHANNEL_ICONS } from "@/components/channel-glyph";
-import { ChartIcon, FileIcon, GlobeIcon, LinkIcon, LockIcon, MonitorIcon, PhoneIcon, TabletIcon } from "@/components/icons";
+import { ChartIcon, CoinIcon, FileIcon, GlobeIcon, LinkIcon, LockIcon, MonitorIcon, PhoneIcon, PulseIcon, TabletIcon } from "@/components/icons";
 import { MARK } from "../brand/brand";
 import { brandIcon, type BrandId } from "../icons/brands";
 import type { DeviceKind } from "../icons/resolve";
@@ -20,7 +20,7 @@ import { dottedGlobeDataUrl, pinPosition, viewForPins } from "./globe-svg";
 const P = { page: "#0b0b0c", panel: "#141415", line: "#262629", text: "#f5f5f7", muted: "#8e8e93", faint: "#5c5c61", blue: "#0a84ff", track: "#1c1c1f", fill: "#2a4466", bar: "#1d3a5e", tile: "#1a1a1c" } as const;
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
-const SECTION_ICONS: Record<SectionIcon, Icon> = { chart: ChartIcon, file: FileIcon, link: LinkIcon, monitor: MonitorIcon, globe: GlobeIcon };
+const SECTION_ICONS: Record<SectionIcon, Icon> = { chart: ChartIcon, file: FileIcon, link: LinkIcon, monitor: MonitorIcon, globe: GlobeIcon, pulse: PulseIcon, coin: CoinIcon };
 const DEVICE_ICONS: Record<DeviceKind, Icon> = { desktop: MonitorIcon, mobile: PhoneIcon, tablet: TabletIcon };
 
 /** A colour too dark to see on the dark page (X, GitHub) is drawn in the text colour. */
@@ -94,13 +94,19 @@ function Brandline({ shot, images }: { shot: CardShot; images: ShotImages }) {
   );
 }
 
-/** "[icon] Locations · Countries · Last 30 days". */
+/** "[icon] Locations · Countries · Last 30 days"; a live count leads with a blue dot instead of the icon. */
 function Eyebrow({ shot }: { shot: CardShot }) {
   const I = SECTION_ICONS[shot.section.icon];
   const words = [shot.section.title, shot.section.tab, shot.range].filter(Boolean).join(" · ");
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, color: P.muted }}>
-      <I width={15} height={15} stroke={P.muted} />
+      {shot.live ? (
+        <div style={{ display: "flex", width: 15, height: 15, alignItems: "center", justifyContent: "center", borderRadius: 8, background: "rgba(10,132,255,0.22)" }}>
+          <div style={{ display: "flex", width: 7, height: 7, borderRadius: 4, background: P.blue }} />
+        </div>
+      ) : (
+        <I width={15} height={15} stroke={P.muted} />
+      )}
       <span>{words}</span>
     </div>
   );
@@ -393,7 +399,7 @@ function Tall({ shot, images }: { shot: CardShot; images: ShotImages }) {
     <Frame size="tall">
       <Hero shot={shot} images={images} box={heroBox} scale={shot.hero.kind === "globe" ? 1.55 : 1.2} />
       <div style={{ position: "absolute", left: 72, top: 72, display: "flex", flexDirection: "column" }}>
-        <Words shot={shot} images={images} width={936} headline={shot.headline.length > 34 ? 52 : 58} />
+        <Words shot={shot} images={images} width={936} headline={shot.headline.length > 30 ? 52 : 58} />
         <div style={{ display: "flex", marginTop: 40 }}>
           {chart ? <Stats shot={shot} width={936} big={44} /> : <Rows rows={shot.rows.slice(0, chartRows(shot))} width={936} images={images} rowH={50} font={20} />}
         </div>

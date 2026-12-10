@@ -7,8 +7,11 @@ export type Network = "x" | "linkedin";
  */
 export function postText(headline: string, range: string): string {
   // "Last 30 days" reads as "last 30 days" mid-sentence; a date ("Dec 1 – Dec 5") keeps its capital.
-  const period = /^(Last|Today|Yesterday)\b/.test(range) ? range.charAt(0).toLowerCase() + range.slice(1) : range;
-  return `${headline}, ${period}.\n\nTracked with LogBeam · logbeam.io`;
+  const period = /^(Last|Today|Yesterday|Right now)\b/.test(range) ? range.charAt(0).toLowerCase() + range.slice(1) : range;
+  // "12 people on the site right now", "800 visitors in the last 30 days" and "$1,315 earned in 30 days" already say when.
+  const h = headline.toLowerCase();
+  const said = h.includes(period.toLowerCase()) || (/^last /i.test(period) && h.includes(`in ${period.slice(5).toLowerCase()}`));
+  return `${said ? headline : `${headline}, ${period}`}.\n\nTracked with LogBeam · logbeam.io`;
 }
 
 /**

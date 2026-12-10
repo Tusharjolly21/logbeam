@@ -50,4 +50,11 @@ describe("CardShotImage", () => {
       expect([view.getUint32(16), view.getUint32(20)]).toEqual([SHARE_SIZES[size].width, SHARE_SIZES[size].height]);
     }
   }, 30000);
+
+  it("draws a live count with its blue dot and the report icons", async () => {
+    for (const icon of ["pulse", "coin"] as const) {
+      const bytes = await png({ ...shot(HEROES[0]!), live: icon === "pulse", range: "Right now", section: { title: "Realtime", tab: null, icon } }, "wide");
+      expect([...bytes.slice(1, 4)].map((b) => String.fromCharCode(b)).join("")).toBe("PNG");
+    }
+  }, 30000);
 });

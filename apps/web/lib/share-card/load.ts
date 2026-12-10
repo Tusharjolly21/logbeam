@@ -1,7 +1,7 @@
 import { previousRange, type DateRange } from "../range";
 import { rangeLabel } from "../range-label";
 import type { EngagementStats, StatsSource } from "../stats/types";
-import type { ShareOptions } from "./options";
+import type { StatsShareOptions } from "./options";
 import type { ShotInput } from "./model";
 
 /** Rows read for a breakdown: enough to count the countries or sources of nearly any site, while staying one query. */
@@ -14,7 +14,7 @@ export const READ_LIMIT = 500;
 export async function loadShotInput(
   stats: StatsSource & EngagementStats,
   site: { id: string; name: string; domain: string; timezone: string },
-  options: ShareOptions,
+  options: StatsShareOptions,
   range: DateRange,
   now: Date,
 ): Promise<ShotInput> {

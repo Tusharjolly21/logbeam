@@ -8,7 +8,7 @@ import type { Dimension } from "../stats/dimensions";
 import { parsePlace, placeName } from "../stats/places";
 import type { Engagement } from "../stats/sessions";
 import type { Point, Row, Summary } from "../stats/types";
-import { panelOf, type ShareCardId, type ShareOptions } from "./options";
+import { panelOf, type StatsCardId, type StatsShareOptions } from "./options";
 
 /** What stands before a row's label in the image. Never a letter: a logo, a drawn glyph, or nothing. */
 export type MarkRef =
@@ -48,7 +48,7 @@ export type ShotHero =
   | { kind: "devices" }
   | { kind: "chart"; values: number[]; peak: number | null; caption: string; stats: ShotStat[] };
 
-export type SectionIcon = "chart" | "file" | "link" | "monitor" | "globe";
+export type SectionIcon = "chart" | "file" | "link" | "monitor" | "globe" | "pulse" | "coin";
 
 /** Everything a share image shows, as plain data: the renderer only lays it out. */
 export interface CardShot {
@@ -56,6 +56,8 @@ export interface CardShot {
   /** "Last 30 days". */
   range: string;
   section: { title: string; tab: string | null; icon: SectionIcon };
+  /** A live count (realtime) rather than a period: the eyebrow says so with a blue dot. */
+  live?: boolean;
   headline: string;
   sub: string;
   rows: ShotRow[];
@@ -63,7 +65,7 @@ export interface CardShot {
 }
 
 export interface ShotInput {
-  options: ShareOptions;
+  options: StatsShareOptions;
   site: { name: string; domain: string; timezone: string };
   rangeLabel: string;
   summary: Summary;
@@ -80,7 +82,7 @@ export interface ShotInput {
 /** How many rows an image draws. */
 export const SHOT_ROWS = 6;
 
-const SECTION_ICON: Record<ShareCardId, SectionIcon> = { overview: "chart", pages: "file", sources: "link", devices: "monitor", countries: "globe" };
+const SECTION_ICON: Record<StatsCardId, SectionIcon> = { overview: "chart", pages: "file", sources: "link", devices: "monitor", countries: "globe" };
 
 /** The name a row goes by in the image: countries spelt out, "/" as Home page, channels in words, sources by brand. */
 export function rowLabel(dimension: Dimension, key: string, emptyLabel: string): string {
@@ -114,14 +116,14 @@ export function rowLabel(dimension: Dimension, key: string, emptyLabel: string):
 const SOURCE_NAMES: Partial<Record<BrandId, string>> = { hackernews: "Hacker News", chatgpt: "ChatGPT", x: "X", producthunt: "Product Hunt" };
 
 /** A known source by the name people call it ("Google" for google.com, "Hacker News"); any other domain as it is. */
-function speakable(dimension: Dimension, label: string): string {
+export function speakable(dimension: Dimension, label: string): string {
   if (dimension !== "source" && dimension !== "ai_source" && dimension !== "utm_source") return label;
   const domain = siteDomain(label);
   const id = domain ? brandForHost(domain) : null;
   return id ? (SOURCE_NAMES[id] ?? brandIcon(id).title) : label;
 }
 
-function markFor(dimension: Dimension, key: string): MarkRef | null {
+export function markFor(dimension: Dimension, key: string): MarkRef | null {
   if (dimension === "channel") return isChannel(key) ? { kind: "channel", id: key } : null;
   if (key === "" && (dimension === "source" || dimension === "ai_source" || dimension === "utm_source")) return { kind: "direct" };
   const icon = rowIcon(dimension, key, { remote: true });
@@ -136,8 +138,8 @@ function countryOf(dimension: Dimension, key: string): string | null {
   return null;
 }
 
-const plural = (n: number, one: string, many: string) => `${formatCount(n)} ${n === 1 ? one : many}`;
-const counted = (n: number, capped: boolean, one: string, many: string) => (capped ? `${formatCount(n)}+ ${many}` : plural(n, one, many));
+export const plural = (n: number, one: string, many: string) => `${formatCount(n)} ${n === 1 ? one : many}`;
+export const counted = (n: number, capped: boolean, one: string, many: string) => (capped ? `${formatCount(n)}+ ${many}` : plural(n, one, many));
 
 /** "↑ 39% on the 30 days before", "same as the 7 days before", or "" with nothing to compare against. */
 export function changeNote(current: number, previous: number, rangeLabel: string): string {
@@ -202,10 +204,10 @@ function breakdownWords(input: ShotInput, dimension: Dimension, rows: readonly S
   }
 }
 
-const HERO: Record<Exclude<ShareCardId, "overview">, ShotHero["kind"]> = { pages: "pages", sources: "logos", devices: "devices", countries: "globe" };
+const HERO: Record<Exclude<StatsCardId, "overview">, ShotHero["kind"]> = { pages: "pages", sources: "logos", devices: "devices", countries: "globe" };
 
 /** A breakdown card (pages, sources, devices, locations) as the data of its share image. */
-function breakdownShot(input: ShotInput, card: Exclude<ShareCardId, "overview">, dimension: Dimension): CardShot {
+function breakdownShot(input: ShotInput, card: Exclude<StatsCardId, "overview">, dimension: Dimension): CardShot {
   const panel = panelOf(card)!;
   const tab = panel.tabs.find((t) => t.dimension === dimension) ?? panel.tabs[0];
   // Places and sources read the visitors; every list shares out of the rows' own total, as the card does on hover.
@@ -298,7 +300,7 @@ function formatPercentChange(current: number, previous: number): string {
   return pct === null ? "–" : `${pct > 0 ? "+" : ""}${pct}%`;
 }
 
-/** The share image of one card, as data. */
+/** The share image of a dashboard card (the overview chart or a breakdown), as data. */
 export function buildShot(input: ShotInput): CardShot {
   const { card, dimension } = input.options;
   if (card === "overview") return overviewShot(input);
