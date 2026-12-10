@@ -239,14 +239,17 @@ describe("Search Console service", () => {
     const q = { startDate: "2026-12-01", endDate: "2026-12-09", dimensions: ["query" as const], scope: "overall" as const };
     expect((await a.value.source.query(q)).rows).toHaveLength(1);
     expect(tokens).toEqual(["at1", "at2"]);
+    // The same question again is answered from the cache; another one reuses the refreshed token.
     await a.value.source.query(q);
+    await a.value.source.query({ ...q, startDate: "2026-12-02" });
+    expect(tokens).toEqual(["at1", "at2", "at2"]);
     expect(refreshes).toBe(1);
 
     // Google refuses the token: the next 401 cannot be refreshed and the site is marked broken.
     google.query = async () => {
       throw new GoogleApiError("expired", "revoked", 401);
     };
-    await expect(a.value.source.query(q)).rejects.toThrow();
+    await expect(a.value.source.query({ ...q, startDate: "2026-12-03" })).rejects.toThrow();
     expect((await store.get("s1"))?.brokenAt).toEqual(T0);
     expect(await svc.analytics("s1")).toMatchObject({ ok: false, reason: "broken" });
     // Connecting again clears it.
