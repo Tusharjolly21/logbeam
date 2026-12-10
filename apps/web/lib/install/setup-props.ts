@@ -46,6 +46,11 @@ export function crawlersSetup(site: SiteInfo, env: Env = process.env): FeatureSe
   };
 }
 
+export function problemsSetup(site: SiteInfo, env: Env = process.env): FeatureSetup & { tag: string } {
+  const src = addonScriptUrl("problems", env);
+  return { prompt: agentAddonPrompt({ domain: site.domain, addon: "problems", src, scriptSrc: scriptUrl(env) }), tag: addonTag(src), everythingHref: setupEverythingPath(site.id, "problems") };
+}
+
 export function vitalsSetup(site: SiteInfo, env: Env = process.env): FeatureSetup & { tag: string } {
   const src = addonScriptUrl("vitals", env);
   return { prompt: agentAddonPrompt({ domain: site.domain, addon: "vitals", src, scriptSrc: scriptUrl(env) }), tag: addonTag(src), everythingHref: setupEverythingPath(site.id, "vitals") };

@@ -4,7 +4,7 @@
  */
 
 /** The files copied from packages/script/dist. Install snippets point at these names (see @logbeam/sites). */
-export const SCRIPT_FILES = ["script.js", "vitals.js", "scroll.js"] as const;
+export const SCRIPT_FILES = ["script.js", "vitals.js", "scroll.js", "problems.js"] as const;
 
 /**
  * Response headers for every script (Cloudflare Workers static assets `_headers` syntax).

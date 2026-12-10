@@ -11,7 +11,7 @@ import { combinedPrompt, type PromptSection } from "./prompt-builder";
 export type SetupFeature = "script" | InstallAddon | "identify" | "events" | "revenue" | "crawlers";
 
 /** Every feature, in the order the prompt's parts and the picker's rows follow. */
-export const SETUP_FEATURES: readonly SetupFeature[] = ["script", "vitals", "scroll", "identify", "events", "revenue", "crawlers"];
+export const SETUP_FEATURES: readonly SetupFeature[] = ["script", "vitals", "scroll", "problems", "identify", "events", "revenue", "crawlers"];
 
 /** Features that link visits to a person or a payment, so the site must keep a visitor id (Product mode). */
 export const NEEDS_VISITOR_IDS: readonly SetupFeature[] = ["identify", "revenue"];

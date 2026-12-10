@@ -10,7 +10,7 @@ describe("cdn files", () => {
   });
 
   it("serves the add-ons next to it", () => {
-    expect(SCRIPT_FILES).toEqual(expect.arrayContaining(["vitals.js", "scroll.js"]));
+    expect(SCRIPT_FILES).toEqual(expect.arrayContaining(["vitals.js", "scroll.js", "problems.js"]));
   });
 
   it("caches scripts for an hour and lets any site load them", () => {

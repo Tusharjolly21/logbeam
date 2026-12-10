@@ -49,7 +49,7 @@ export function crawlerUrl(env: Env = process.env): string {
   return env.LOGBEAM_CRAWLER_URL || "https://crawl.logbeam.io";
 }
 
-/** An optional add-on, served next to the script (vitals.js or scroll.js in the same folder). */
-export function addonScriptUrl(name: "vitals" | "scroll", env: Env = process.env): string {
+/** An optional add-on, served next to the script (vitals.js, scroll.js or problems.js in the same folder). */
+export function addonScriptUrl(name: "vitals" | "scroll" | "problems", env: Env = process.env): string {
   return scriptUrl(env).replace(/[^/]*$/, `${name}.js`);
 }

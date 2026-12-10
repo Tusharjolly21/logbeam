@@ -39,6 +39,7 @@ describe("MemoryEventPresence.lastSeen", () => {
     { site_id: "s1", ts: "2026-12-06T08:00:00.000Z", type: "vitals", name: "web_vitals" },
     { site_id: "s1", ts: "2026-12-05T08:00:00.000Z", type: "scroll", name: "" },
     { site_id: "s1", ts: "2026-12-04T08:00:00.000Z", type: "identify", name: "" },
+    { site_id: "s1", ts: "2026-12-03T08:00:00.000Z", type: "problem", name: "lb:rage_click" },
     { site_id: "s2", ts: "2026-12-07T09:59:00.000Z", type: "event", name: "file_download" },
   ];
 
@@ -59,6 +60,12 @@ describe("MemoryEventPresence.lastSeen", () => {
     expect(await presence.lastSeen("s1", "scroll")).toEqual(new Date("2026-12-05T08:00:00.000Z"));
     expect(await presence.lastSeen("s1", "identify")).toEqual(new Date("2026-12-04T08:00:00.000Z"));
     expect(await presence.lastSeen("s2", "identify")).toBeNull();
+  });
+
+  it("finds the newest site problem, and never mistakes one for a custom event", async () => {
+    const presence = MemoryEventPresence.of(events);
+    expect(await presence.lastSeen("s1", "problem")).toEqual(new Date("2026-12-03T08:00:00.000Z"));
+    expect(await presence.lastSeen("s2", "problem")).toBeNull();
   });
 });
 
@@ -99,6 +106,8 @@ describe("ClickHouseEventPresence", () => {
     expect(calls[2]!.query).toContain("type = 'scroll'");
     await presence.lastSeen("s1", "identify");
     expect(calls[3]!.query).toContain("type = 'identify'");
+    await presence.lastSeen("s1", "problem");
+    expect(calls[4]!.query).toContain("type = 'problem'");
   });
 
   it("reads the oldest event in key order for when counting began", async () => {
