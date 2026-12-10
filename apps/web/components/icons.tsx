@@ -192,6 +192,7 @@ export const SearchIcon = icon(
 export const BellIcon = icon(<path d="M4 11V7.3a4 4 0 0 1 8 0V11l1.2 1.4H2.8Z M6.6 14.2h2.8" />);
 export const FileIcon = icon(<path d="M4 1.8h5.2L12.5 5v9.2H4Z M9 1.8V5h3.5" />);
 export const DownloadIcon = icon(<path d="M8 2.5V10M4.8 7 8 10.2 11.2 7M3 13.5h10" />);
+export const UploadIcon = icon(<path d="M8 13.5V6M4.8 9 8 5.8 11.2 9M3 2.5h10" />);
 export const HelpIcon = icon(
   <>
     <circle cx="8" cy="8" r="6" />
