@@ -1,7 +1,7 @@
 import { createMemoryRateLimiter, type Principal } from "@logbeam/mcp";
 import { describe, expect, it, vi } from "vitest";
 import { createPersonsApi } from "./api";
-import { PERSON_EVENTS, personAt as at } from "./fixture";
+import { PAYMENT_EVENTS, PERSON_EVENTS, personAt as at } from "./fixture";
 import { MemoryPersons } from "./memory";
 
 const store = new MemoryPersons(PERSON_EVENTS);
@@ -15,6 +15,18 @@ describe("people", () => {
     ]);
     expect((await store.list("s1", { limit: 1, offset: 1 })).map((p) => p.personId)).toEqual(["u2"]);
     expect((await store.list("s2", { limit: 10, offset: 0 })).map((p) => p.personId)).toEqual(["u1"]);
+  });
+
+  it("never makes a person of a payment provider's customer id", async () => {
+    const payments = new MemoryPersons(PAYMENT_EVENTS);
+    expect(await payments.list("s3", { limit: 10, offset: 0 })).toEqual([
+      { personId: "u6", firstSeen: at(25), lastSeen: at(25), deviceCount: 1 },
+      { personId: "u5", firstSeen: at(22), lastSeen: at(23), deviceCount: 1 },
+    ]);
+    expect(await payments.personOf("s3", "p1")).toBe("u5");
+    expect(await payments.personOf("s3", "p2")).toBeNull();
+    expect(await payments.get("s3", "cus_guest")).toBeNull();
+    expect((await payments.traitsOf("s3", ["u5"], ["name", "email"])).u5).toEqual({ name: "Guest Buyer", email: "guest@example.com" });
   });
 
   it("searches user ids and current trait values, ignoring case", async () => {

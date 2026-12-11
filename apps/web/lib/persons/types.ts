@@ -5,6 +5,7 @@ import type { JourneyEvent } from "../journeys/types";
  * anonymous id ever linked to a user id is one of that person's devices, so their visits before sign-in and
  * on other devices read as one person. The first user id an anonymous id was linked to wins. Server events
  * sent with only a user_id are stored under the anonymous id "user:<id>", which links the same way.
+ * Purchases and refunds never link: a payment provider's webhook stores its own customer id as user_id.
  * Stored in ClickHouse person_aliases and person_properties (db/clickhouse/005_persons.sql).
  */
 
