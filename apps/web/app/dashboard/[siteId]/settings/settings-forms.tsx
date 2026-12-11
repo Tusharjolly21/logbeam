@@ -142,7 +142,7 @@ export function SiteSettingsForm({
                 <CheckIcon width={14} height={14} /> Saved
               </p>
             ) : null}
-            <button type="submit" disabled={pending} className="btn btn-primary btn-sm">
+            <button type="submit" disabled={pending} className="btn btn-primary btn-sm w-full justify-center py-2.5 sm:w-auto sm:py-[0.3rem]">
               {pending ? "Saving…" : "Save changes"}
             </button>
           </div>
