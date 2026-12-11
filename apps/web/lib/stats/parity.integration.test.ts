@@ -66,6 +66,11 @@ function payerEvents(): StoredEvent[] {
     pay("pay-2", "2026-12-03T11:00:00Z", "b2", {}),
     pay("pay-2", "2026-12-03T11:00:00Z", "b2", { payer_name: "Bo Li", payer_email: "bo@example.com" }),
     pay("pay-3", "2026-12-03T12:00:00Z", "b3", {}),
+    // Paid in rupees; the resent copy says what it is worth in dollars.
+    { ...pay("pay-4", "2026-12-03T13:00:00Z", "b4", {}), props: JSON.stringify({ provider: "dodo", amount_cents: 349900, currency: "INR", order_id: "pay-4" }) },
+    { ...pay("pay-4", "2026-12-03T13:00:00Z", "b4", {}), props: JSON.stringify({ provider: "dodo", amount_cents: 349900, currency: "INR", order_id: "pay-4", base_amount_cents: 3788, base_currency: "USD" }) },
+    // Paid in euros with no base amount: left out of the dollar totals.
+    { ...pay("pay-5", "2026-12-03T14:00:00Z", "b5", {}), props: JSON.stringify({ provider: "stripe", amount_cents: 900, currency: "EUR", order_id: "pay-5" }) },
   ];
 }
 
@@ -135,12 +140,18 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     const range = resolveRange({ range: "7d" }, now);
     const bought = await memory.purchases(PAYER_SITE, range, 10, 0);
     expect(bought.map((p) => [p.eventId, p.payer])).toEqual([
+      ["pay-5", null],
+      ["pay-4", null],
       ["pay-3", null],
       ["pay-2", { name: "Bo Li", email: "bo@example.com" }],
       ["pay-1", { name: "Ada King", email: "ada@example.com" }],
     ]);
     expect(await ch.purchases(PAYER_SITE, range, 10, 0)).toEqual(bought);
-    for (const v of ["b1", "b2", "b3"]) {
+    expect(bought[1]).toMatchObject({ amountCents: 3788, currency: "USD", charged: { amountCents: 349900, currency: "INR" } });
+    const summary = await memory.revenueSummary(PAYER_SITE, range);
+    expect(summary).toMatchObject({ currency: "USD", grossCents: 3 * 7999 + 3788, purchases: 4, otherCurrencyEvents: 1 });
+    expect(await ch.revenueSummary(PAYER_SITE, range)).toEqual(summary);
+    for (const v of ["b1", "b2", "b3", "b4", "b5"]) {
       expect(await ch.visitorPurchases(PAYER_SITE, v, range.start, range.end, 5), v).toEqual(await memory.visitorPurchases(PAYER_SITE, v, range.start, range.end, 5));
     }
   });

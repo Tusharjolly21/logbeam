@@ -1,5 +1,5 @@
 import type { DateRange } from "../range";
-import type { Payer } from "./props";
+import type { Money, Payer } from "./props";
 import type { JourneyEvent } from "../journeys/types";
 
 /**
@@ -50,6 +50,11 @@ export interface PurchaseRow {
   orderId: string;
   /** Who paid, as the payment provider knows them (Dodo, Stripe, Polar); null when it did not say. */
   payer: Payer | null;
+  /**
+   * What the buyer was charged when it was in another currency than `currency`: then amountCents and currency
+   * are what the provider credits the merchant for it (Dodo's settlement). Null when nothing was converted.
+   */
+  charged: Money | null;
 }
 
 /** What revenue can be attributed to. All use the visitor's first page view in the 30 days before the purchase. */

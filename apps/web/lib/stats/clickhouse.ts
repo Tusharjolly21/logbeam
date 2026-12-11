@@ -75,8 +75,8 @@ const TOTAL = "total";
 /** Net revenue, purchases and paying customers of a group of touched payments. */
 const REVENUE_COLUMNS = "sum(signed) AS revenue, countIf(type = 'purchase') AS purchases, uniqExactIf(customer, type = 'purchase' AND amount > 0) AS customers";
 
-type PurchaseSqlRow = { event_id: string; visitor_id: string; customer: string; ts_ms: string; amount: string; currency: string; order_id: string; payer_name: string; payer_email: string };
-const PURCHASE_COLUMNS = "event_id, visitor_id, customer, toUnixTimestamp64Milli(ts) AS ts_ms, amount, currency, order_id, payer_name, payer_email";
+type PurchaseSqlRow = { event_id: string; visitor_id: string; customer: string; ts_ms: string; amount: string; currency: string; order_id: string; payer_name: string; payer_email: string; charged_amount: string; charged_currency: string };
+const PURCHASE_COLUMNS = "event_id, visitor_id, customer, toUnixTimestamp64Milli(ts) AS ts_ms, amount, currency, order_id, payer_name, payer_email, charged_amount, charged_currency";
 const purchaseRow = (r: PurchaseSqlRow): PurchaseRow => ({
   eventId: r.event_id,
   visitorId: r.visitor_id,
@@ -86,6 +86,7 @@ const purchaseRow = (r: PurchaseSqlRow): PurchaseRow => ({
   currency: r.currency,
   orderId: r.order_id,
   payer: payerOf(r.payer_name, r.payer_email),
+  charged: r.charged_currency ? { amountCents: Number(r.charged_amount), currency: r.charged_currency } : null,
 });
 
 const revenueRow = (key: string, r: { revenue: string; purchases: string; customers: string }): AttributionRow => ({

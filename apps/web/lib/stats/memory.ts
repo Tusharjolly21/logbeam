@@ -19,7 +19,7 @@ import type { GoalMatcher } from "../goals/types";
 import { averageCompletion, funnelProgress, reachedPerStep } from "./funnel";
 import { parseProps } from "./props";
 import { SESSION_GAP_SECONDS, sessionize, summarizeSessions, type Engagement } from "./sessions";
-import { paymentProps, payerOf, type Payer } from "../revenue/props";
+import { paymentProps, payerOf, type Money, type Payer } from "../revenue/props";
 import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
 import { ATTRIBUTION_LOOKBACK_DAYS, BUYER_DIMENSIONS, type AttributionBy, type AttributionDetail, type AttributionRow, type BuyerDimension, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
 import type { AiReferralRow, AiReferralStats, ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalDetail, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
@@ -71,6 +71,7 @@ interface PaymentEvent {
   amountCents: number;
   currency: string;
   orderId: string;
+  charged: Money | null;
   payer: Payer | null;
 }
 
@@ -82,6 +83,7 @@ const purchaseRow = (p: PaymentEvent): PurchaseRow => ({
   amountCents: p.amountCents,
   currency: p.currency,
   orderId: p.orderId,
+  charged: p.charged,
   payer: p.payer,
 });
 
@@ -334,9 +336,12 @@ export class MemoryStats implements StatsSource, AiReferralStats, EventStats, Go
         const payer = prior ? payerOf(maxText(prior.payer?.name, read.payer?.name), maxText(prior.payer?.email, read.payer?.email)) : read.payer;
         if (prior && prior.t >= ts) {
           prior.payer = payer;
+          // A copy that says what the payment is worth in the merchant's currency wins, like argMax by has_base in paymentRows.
+          if (!prior.charged && read.charged) Object.assign(prior, { amountCents: read.amountCents, currency: read.currency, charged: read.charged });
           continue;
         }
-        seen.set(ev.event_id, { ev, t: ts, type: type_, customer: ev.user_id || ev.visitor_id, ...read, payer });
+        const keep = prior?.charged && !read.charged ? { amountCents: prior.amountCents, currency: prior.currency, charged: prior.charged } : {};
+        seen.set(ev.event_id, { ev, t: ts, type: type_, customer: ev.user_id || ev.visitor_id, ...read, ...keep, payer });
       }
     }
     return [...seen.values()];

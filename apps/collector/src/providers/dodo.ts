@@ -13,6 +13,20 @@ export const DODO_VISITOR_METADATA_KEY = VISITOR_METADATA_KEY;
 
 const customerOf = (data: Obj): string | undefined => (isObj(data.customer) ? str(data.customer.customer_id) : undefined);
 
+/**
+ * What a payment is worth in the merchant's own currency when the buyer paid in another one: Dodo's
+ * settlement_amount in settlement_currency (after its currency conversion). Kept as base_amount_cents and
+ * base_currency, so Revenue can count a ₹3,499 sale as the dollars Dodo credits for it. Left out when the
+ * buyer paid in the settlement currency already, so those sales keep the amount charged.
+ */
+function baseOf(data: Obj): { base_amount_cents?: number; base_currency?: string } {
+  const amount = data.settlement_amount;
+  const currency = str(data.settlement_currency)?.toUpperCase();
+  const charged = str(data.currency)?.toUpperCase();
+  if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 0 || !currency || !/^[A-Z]{3}$/.test(currency) || currency === charged) return {};
+  return { base_amount_cents: amount, base_currency: currency };
+}
+
 /** The name and email the buyer gave at checkout. */
 const payerOf = (data: Obj) => (isObj(data.customer) ? payerProps(data.customer.name, data.customer.email) : {});
 
@@ -34,7 +48,7 @@ export function mapDodoEvent(body: unknown): ProviderEvent {
           anonymous_id: visitorFromMetadata(data.metadata),
           user_id: customerOf(data),
           occurred_at: data.created_at,
-          props: { provider: "dodo", ...(subscription ? { subscription_id: subscription } : {}), ...payerOf(data) },
+          props: { provider: "dodo", ...(subscription ? { subscription_id: subscription } : {}), ...payerOf(data), ...baseOf(data) },
         },
       };
     }

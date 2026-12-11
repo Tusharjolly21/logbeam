@@ -61,7 +61,8 @@ export async function loadJourney(
   const found = await stats.visitorEvents(siteId, visitorId, new Date(end.getTime() - LOOKBACK_DAYS * DAY), end, MAX_JOURNEY_EVENTS);
   const matchGoal = goalMatcher(goals);
   if (!paid) return buildJourney(found, { until, matchGoal });
-  const amount = formatMoney(paid.amountCents, paid.currency);
+  // What the buyer paid, in their own currency, as their receipt shows it.
+  const amount = paid.charged ? formatMoney(paid.charged.amountCents, paid.charged.currency) : formatMoney(paid.amountCents, paid.currency);
   const journey = buildJourney([...found, paymentStep(paid, found)], { until: end, matchGoal, purchaseOf: (e) => (e.id === paid.eventId ? { amount } : null) });
   if (journey?.purchase) journey.purchase.payer = paid.payer;
   return journey;
