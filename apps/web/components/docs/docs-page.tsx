@@ -112,6 +112,8 @@ export function DocsShell({
   /** The closing card's words. */
   cta?: { title: string; body: string };
 }) {
+  // The side rail holds `aside` and the contents; a page with neither (a hub) uses the full width.
+  const rail = aside !== undefined || sections.length > 0;
   return (
     <>
       <SiteHeader />
@@ -145,25 +147,29 @@ export function DocsShell({
 
         {intro}
 
-        <div className="mt-14 grid gap-12 lg:grid-cols-[15rem_1fr]">
-          <div className="hidden space-y-8 lg:sticky lg:top-24 lg:block lg:self-start">
-            {aside}
-            <nav aria-label="On this page">
-              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">On this page</p>
-              <ol className="mt-3 space-y-1 text-sm">
-                {sections.map((s) => (
-                  <li key={s.id}>
-                    <a href={`#${s.id}`} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-ink">
-                      <Icon name={s.icon} width={15} height={15} className="shrink-0" aria-hidden />
-                      {s.title}
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-          </div>
+        <div className={`mt-14 grid gap-12 ${rail ? "lg:grid-cols-[15rem_1fr]" : ""}`}>
+          {rail && (
+            <div className="hidden space-y-8 lg:sticky lg:top-24 lg:block lg:self-start">
+              {aside}
+              {sections.length > 0 && (
+                <nav aria-label="On this page">
+                  <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">On this page</p>
+                  <ol className="mt-3 space-y-1 text-sm">
+                    {sections.map((s) => (
+                      <li key={s.id}>
+                        <a href={`#${s.id}`} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-ink">
+                          <Icon name={s.icon} width={15} height={15} className="shrink-0" aria-hidden />
+                          {s.title}
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
+                </nav>
+              )}
+            </div>
+          )}
 
-          <article className="min-w-0 max-w-3xl space-y-14">
+          <article className={`min-w-0 space-y-14 ${rail ? "max-w-3xl" : ""}`}>
             {sections.map((s, i) => (
               <DocSectionView key={s.id} section={s} step={i < numbered ? i + 1 : undefined} />
             ))}

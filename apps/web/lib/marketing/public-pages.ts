@@ -4,6 +4,7 @@ import { COMPARE_HUB } from "../compare/seo";
 import { GUIDES, guidePath } from "../docs/guides";
 import { DOCS_HUB, guideTitle } from "../docs/seo";
 import { FEATURES, FEATURES_HUB, featurePath } from "../features/pages";
+import { GLOSSARY_HUB, GLOSSARY_TERMS, glossaryPath } from "../glossary/terms";
 import { LEGAL_UPDATED } from "../legal/content";
 import { UTM_PAGE } from "../tools/utm-guide";
 
@@ -52,12 +53,18 @@ export const FEATURE_PAGES: readonly PublicPage[] = [
   ...FEATURES.map((f): PublicPage => ({ path: featurePath(f), name: f.metaTitle, summary: f.description, changeFrequency: "monthly", priority: 0.8 })),
 ];
 
-/** All public pages, in sitemap order. */
+/** The web analytics glossary: the hub, then one page per term. */
+export const GLOSSARY_PAGES: readonly PublicPage[] = [
+  { path: GLOSSARY_HUB.path, name: GLOSSARY_HUB.title, summary: GLOSSARY_HUB.description, changeFrequency: "monthly", priority: 0.6 },
+  ...GLOSSARY_TERMS.map((t): PublicPage => ({ path: glossaryPath(t), name: t.question, summary: t.description, changeFrequency: "monthly", priority: 0.5 })),
+];
+
 /** Free tools: useful without an account, and the pages other sites link to. */
 export const TOOL_PAGES: readonly PublicPage[] = [
   { path: UTM_PAGE.path, name: UTM_PAGE.title, summary: UTM_PAGE.description, changeFrequency: "monthly", priority: 0.7 },
 ];
 
+/** All public pages, in sitemap order. */
 export function publicPages(): readonly PublicPage[] {
-  return [...CORE_PAGES, ...FEATURE_PAGES, ...DOC_PAGES, ...COMPARE_PAGES, ...TOOL_PAGES];
+  return [...CORE_PAGES, ...FEATURE_PAGES, ...DOC_PAGES, ...COMPARE_PAGES, ...TOOL_PAGES, ...GLOSSARY_PAGES];
 }
