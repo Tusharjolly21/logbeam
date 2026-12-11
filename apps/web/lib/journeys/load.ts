@@ -62,5 +62,7 @@ export async function loadJourney(
   const matchGoal = goalMatcher(goals);
   if (!paid) return buildJourney(found, { until, matchGoal });
   const amount = formatMoney(paid.amountCents, paid.currency);
-  return buildJourney([...found, paymentStep(paid, found)], { until: end, matchGoal, purchaseOf: (e) => (e.id === paid.eventId ? { amount } : null) });
+  const journey = buildJourney([...found, paymentStep(paid, found)], { until: end, matchGoal, purchaseOf: (e) => (e.id === paid.eventId ? { amount } : null) });
+  if (journey?.purchase) journey.purchase.payer = paid.payer;
+  return journey;
 }

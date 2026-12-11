@@ -5,7 +5,7 @@ import { MemoryStats } from "../stats/memory";
 import { buyerInsights, loadBuyerInsights, MIN_RATE_VISITORS, type InsightInput } from "./insights";
 import type { PurchaseRow, VisitorEvent } from "./types";
 
-const purchase = (visitorId: string, ts: string, amountCents: number, currency = "USD"): PurchaseRow => ({ eventId: `p-${visitorId}-${ts}`, visitorId, customer: visitorId, ts, amountCents, currency, orderId: "" });
+const purchase = (visitorId: string, ts: string, amountCents: number, currency = "USD"): PurchaseRow => ({ eventId: `p-${visitorId}-${ts}`, visitorId, customer: visitorId, ts, amountCents, currency, orderId: "", payer: null });
 const view = (visitorId: string, ts: string, over: Partial<VisitorEvent> = {}): VisitorEvent => ({
   visitorId,
   id: `${visitorId}-${ts}`,

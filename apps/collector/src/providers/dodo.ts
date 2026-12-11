@@ -1,4 +1,4 @@
-import { isObj, str, visitorFromMetadata, VISITOR_METADATA_KEY, type Obj, type ProviderEvent } from "./common";
+import { isObj, payerProps, str, visitorFromMetadata, VISITOR_METADATA_KEY, type Obj, type ProviderEvent } from "./common";
 
 /**
  * Turns a Dodo Payments webhook (already signature-checked) into a LogBeam revenue event.
@@ -7,10 +7,14 @@ import { isObj, str, visitorFromMetadata, VISITOR_METADATA_KEY, type Obj, type P
  *
  * The site ties a payment to its visitor by putting the browser's id, from `logbeam("visitorId")`,
  * in the checkout's metadata under `logbeam_visitor_id`. Dodo copies checkout metadata onto the payment.
+ * The customer's name and email from Dodo are kept as payer_name and payer_email, so Revenue shows who paid.
  */
 export const DODO_VISITOR_METADATA_KEY = VISITOR_METADATA_KEY;
 
 const customerOf = (data: Obj): string | undefined => (isObj(data.customer) ? str(data.customer.customer_id) : undefined);
+
+/** The name and email the buyer gave at checkout. */
+const payerOf = (data: Obj) => (isObj(data.customer) ? payerProps(data.customer.name, data.customer.email) : {});
 
 export function mapDodoEvent(body: unknown): ProviderEvent {
   if (!isObj(body) || !isObj(body.data)) return { ok: false, ignored: "not_a_dodo_event" };
@@ -30,7 +34,7 @@ export function mapDodoEvent(body: unknown): ProviderEvent {
           anonymous_id: visitorFromMetadata(data.metadata),
           user_id: customerOf(data),
           occurred_at: data.created_at,
-          props: { provider: "dodo", ...(subscription ? { subscription_id: subscription } : {}) },
+          props: { provider: "dodo", ...(subscription ? { subscription_id: subscription } : {}), ...payerOf(data) },
         },
       };
     }
@@ -47,7 +51,7 @@ export function mapDodoEvent(body: unknown): ProviderEvent {
           anonymous_id: visitorFromMetadata(data.metadata),
           user_id: customerOf(data),
           occurred_at: data.created_at,
-          props: { provider: "dodo" },
+          props: { provider: "dodo", ...payerOf(data) },
         },
       };
     }

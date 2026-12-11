@@ -23,6 +23,7 @@ import { viewerClock } from "@/lib/viewer-clock-server";
 import { SetupSteps } from "@/components/install/setup-steps";
 import { revenueSetup } from "@/lib/install/setup-props";
 import { getStatsSource } from "@/lib/stats";
+import { peopleOfVisitors } from "@/lib/realtime";
 import { RevenueWaiting } from "@/components/revenue-waiting";
 import { readRevenueEmptyState } from "@/lib/revenue/read-readiness";
 import { LANDING_MONEY_LIMIT, landedRate } from "@/lib/revenue/landing";
@@ -67,6 +68,8 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
   const noRevenue = report !== null && report.summary.currency === "" && report.previous.currency === "";
   const more = report !== null && report.journeys.length > limit;
   const empty = noRevenue ? await readRevenueEmptyState(site.id) : null;
+  // Buyers who signed in on the device they paid from are named by their account when the provider said nothing.
+  const buyers = report && tab === "journeys" ? await peopleOfVisitors(site.id, report.journeys.slice(0, limit).map((j) => j.purchase.visitorId)) : {};
 
   return (
     <>
@@ -126,7 +129,7 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
           >
             {tab === "journeys" ? (
               <>
-                <PurchasingJourneysTable rows={report.journeys.slice(0, limit)} basePath={basePath} query={query} timeZone={clock.zone} />
+                <PurchasingJourneysTable rows={report.journeys.slice(0, limit)} people={buyers} basePath={basePath} query={query} timeZone={clock.zone} />
                 {more && (
                   <div className="mt-4 text-center">
                     <Link href={hrefWith(here, query, { limit: String(limit + PAGE_SIZE) })} scroll={false} className="btn btn-sm">

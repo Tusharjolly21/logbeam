@@ -28,6 +28,7 @@ import { sessionEventsSql, sessionsSql } from "./sessions-sql";
 import type { Engagement } from "./sessions";
 import type { AiReferralRow, AiReferralStats, ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalDetail, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
 import { DEFAULT_VISITOR_SORT, type VisitorSort } from "./visitor-sort";
+import { payerOf } from "../revenue/props";
 
 /**
  * Queries the `events` table written by the ingestion consumer:
@@ -74,8 +75,8 @@ const TOTAL = "total";
 /** Net revenue, purchases and paying customers of a group of touched payments. */
 const REVENUE_COLUMNS = "sum(signed) AS revenue, countIf(type = 'purchase') AS purchases, uniqExactIf(customer, type = 'purchase' AND amount > 0) AS customers";
 
-type PurchaseSqlRow = { event_id: string; visitor_id: string; customer: string; ts_ms: string; amount: string; currency: string; order_id: string };
-const PURCHASE_COLUMNS = "event_id, visitor_id, customer, toUnixTimestamp64Milli(ts) AS ts_ms, amount, currency, order_id";
+type PurchaseSqlRow = { event_id: string; visitor_id: string; customer: string; ts_ms: string; amount: string; currency: string; order_id: string; payer_name: string; payer_email: string };
+const PURCHASE_COLUMNS = "event_id, visitor_id, customer, toUnixTimestamp64Milli(ts) AS ts_ms, amount, currency, order_id, payer_name, payer_email";
 const purchaseRow = (r: PurchaseSqlRow): PurchaseRow => ({
   eventId: r.event_id,
   visitorId: r.visitor_id,
@@ -84,6 +85,7 @@ const purchaseRow = (r: PurchaseSqlRow): PurchaseRow => ({
   amountCents: Number(r.amount),
   currency: r.currency,
   orderId: r.order_id,
+  payer: payerOf(r.payer_name, r.payer_email),
 });
 
 const revenueRow = (key: string, r: { revenue: string; purchases: string; customers: string }): AttributionRow => ({

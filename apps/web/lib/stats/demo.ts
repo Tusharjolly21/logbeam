@@ -1,5 +1,6 @@
 import type { StoredEvent } from "./memory";
 import { parseProps } from "./props";
+import { demoIdentity } from "../persons/demo";
 
 /** Small deterministic PRNG so demo data is stable across reloads. */
 function rng(seed: number) {
@@ -283,13 +284,23 @@ function demoRevenue(events: readonly StoredEvent[], end: number): StoredEvent[]
       ts: new Date(t).toISOString(),
       type,
       name: type,
-      props: JSON.stringify({ amount_cents: euro ? Math.round(cents * 0.92) : cents, currency: euro ? "EUR" : "USD", order_id: order, plan }),
+      // Who paid, as a payment provider reports it: the buyer's own name and email.
+      props: JSON.stringify({ amount_cents: euro ? Math.round(cents * 0.92) : cents, currency: euro ? "EUR" : "USD", order_id: order, plan, ...demoPayer(base.user_id) }),
     });
     out.push(payment("purchase", at, "a"));
     const refundAt = at + (1 + Math.floor(rand() * 5)) * 3_600_000;
     if (rand() < 0.08 && refundAt < end) out.push(payment("refund", refundAt, "b"));
   }
   return out;
+}
+
+/** A demo payment's payer: most buyers pay under their own name; about one in six types it short at checkout ("A. Okafor"). */
+function demoPayer(userId: string): { payer_name: string; payer_email: string } {
+  const { name, email } = demoIdentity(userId);
+  const [first, last] = name.split(" ");
+  let h = 0;
+  for (let i = 0; i < userId.length; i++) h = (h * 31 + userId.charCodeAt(i)) >>> 0;
+  return { payer_name: h % 6 === 0 ? `${first![0]}. ${last}` : name, payer_email: email };
 }
 
 /** Extra time to the largest paint by page: blog posts have big images, docs have code blocks. */

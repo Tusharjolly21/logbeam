@@ -1,5 +1,5 @@
 import { standardWebhookKey, verifyWithKeys } from "@logbeam/shared";
-import { isObj, str, visitorFromMetadata, type ProviderEvent, type SignatureResult } from "./common";
+import { isObj, payerProps, str, visitorFromMetadata, type ProviderEvent, type SignatureResult } from "./common";
 
 /**
  * Turns a Polar webhook (already signature-checked) into a LogBeam revenue event.
@@ -8,7 +8,8 @@ import { isObj, str, visitorFromMetadata, type ProviderEvent, type SignatureResu
  *
  * The visitor comes from `logbeam_visitor_id` in the checkout's metadata, which Polar copies onto
  * the order and the subscription, so renewals find it on the order's subscription.
- * Amounts are already in the currency's smallest unit, as LogBeam stores them.
+ * Amounts are already in the currency's smallest unit, as LogBeam stores them. The order's customer name
+ * and email are kept as payer_name and payer_email, so Revenue shows who paid.
  */
 export function mapPolarEvent(body: unknown): ProviderEvent {
   if (!isObj(body) || !isObj(body.data) || typeof body.type !== "string") return { ok: false, ignored: "not_a_polar_event" };
@@ -20,6 +21,7 @@ export function mapPolarEvent(body: unknown): ProviderEvent {
       if (typeof data.total_amount !== "number" || data.total_amount <= 0) return { ok: false, ignored: "zero_amount" };
       const subscription = str(data.subscription_id);
       const reason = str(data.billing_reason);
+      const customer = isObj(data.customer) ? data.customer : {};
       return {
         ok: true,
         event: {
@@ -30,7 +32,7 @@ export function mapPolarEvent(body: unknown): ProviderEvent {
           anonymous_id: visitorFromMetadata(data.metadata, isObj(data.subscription) ? data.subscription.metadata : undefined),
           user_id: str(data.customer_id),
           occurred_at: data.created_at,
-          props: { provider: "polar", ...(subscription ? { subscription_id: subscription } : {}), ...(reason ? { billing_reason: reason } : {}) },
+          props: { provider: "polar", ...(subscription ? { subscription_id: subscription } : {}), ...(reason ? { billing_reason: reason } : {}), ...payerProps(customer.name, customer.email) },
         },
       };
     }

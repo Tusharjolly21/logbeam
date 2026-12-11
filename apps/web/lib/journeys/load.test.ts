@@ -66,9 +66,9 @@ describe("loadJourney", () => {
   });
 
   it("ends at a given payment, whatever goals the site has, and says what was paid", async () => {
-    const payment = { eventId: "pay-1", visitorId: "v1", customer: "v1", ts: "2026-12-02T10:30:00Z", amountCents: 4900, currency: "USD", orderId: "ord_7" };
+    const payment = { eventId: "pay-1", visitorId: "v1", customer: "v1", ts: "2026-12-02T10:30:00Z", amountCents: 4900, currency: "USD", orderId: "ord_7", payer: { name: "Ada Buyer", email: "ada@example.com" } };
     const j = (await loadJourney(stats, goals, "s1", "v1", now, payment))!;
-    expect(j.purchase).toMatchObject({ amount: "$49.00", path: "/welcome", ts: payment.ts });
+    expect(j.purchase).toMatchObject({ amount: "$49.00", path: "/welcome", ts: payment.ts, payer: payment.payer });
     expect(j.goals.map((g) => g.goal)).toEqual(["Welcome"]);
     const last = j.visits.at(-1)!.steps.at(-1)!;
     expect(last).toMatchObject({ kind: "event", purchase: { amount: "$49.00" }, goal: null, props: { order: "ord_7" } });

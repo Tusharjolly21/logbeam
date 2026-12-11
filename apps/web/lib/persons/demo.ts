@@ -12,6 +12,19 @@ function hash(s: string): number {
   return h;
 }
 
+/** The made-up name, email and company of demo user `userId` (names invented, emails on the reserved .example domain). */
+export function demoIdentity(userId: string): { name: string; email: string; company: string } {
+  const h = hash(userId);
+  const first = NAMES[h % NAMES.length]!;
+  const last = SURNAMES[(h >>> 8) % SURNAMES.length]!;
+  const company = COMPANIES[(h >>> 16) % COMPANIES.length]!;
+  return {
+    name: `${first} ${last}`,
+    email: `${first.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "")}@${company.toLowerCase().replace(/[^a-z]/g, "")}.example`,
+    company,
+  };
+}
+
 /**
  * Sample sign-ins for demo mode: every demo signup calls identify("u_<visitor>") with made-up traits (all names and
  * companies are invented, emails use the reserved .example domain), and every third person also signs in on a
@@ -25,14 +38,9 @@ export function withDemoIdentities(events: readonly StoredEvent[]): StoredEvent[
     if (ev.type !== "event" || ev.name !== "signup" || ev.user_id) continue;
     const userId = `u_${ev.visitor_id}`;
     const h = hash(userId);
-    const first = NAMES[h % NAMES.length]!;
-    const last = SURNAMES[(h >>> 8) % SURNAMES.length]!;
-    const company = COMPANIES[(h >>> 16) % COMPANIES.length]!;
     const signup = parseProps(ev.props);
     const traits = {
-      name: `${first} ${last}`,
-      email: `${first.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "")}@${company.toLowerCase().replace(/[^a-z]/g, "")}.example`,
-      company,
+      ...demoIdentity(userId),
       plan: typeof signup.plan === "string" ? signup.plan : "free",
     };
     const identify = (visitorId: string, ts: string, id: string): StoredEvent => ({

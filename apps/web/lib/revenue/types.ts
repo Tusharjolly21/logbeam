@@ -1,4 +1,5 @@
 import type { DateRange } from "../range";
+import type { Payer } from "./props";
 import type { JourneyEvent } from "../journeys/types";
 
 /**
@@ -47,6 +48,8 @@ export interface PurchaseRow {
   amountCents: number;
   currency: string;
   orderId: string;
+  /** Who paid, as the payment provider knows them (Dodo, Stripe, Polar); null when it did not say. */
+  payer: Payer | null;
 }
 
 /** What revenue can be attributed to. All use the visitor's first page view in the 30 days before the purchase. */

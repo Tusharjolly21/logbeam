@@ -1,3 +1,5 @@
+import type { Payer } from "../revenue/props";
+
 /** One stored event of a visitor, as read for a journey. */
 export interface JourneyEvent {
   /** Retried events share an id and count once. */
@@ -79,6 +81,8 @@ export interface Purchase {
   amount: string;
   /** Seconds from the visitor's first event to the purchase. */
   afterFirstSeenSeconds: number;
+  /** Who paid, as the payment provider knows them; null or missing when it did not say. */
+  payer?: Payer | null;
 }
 
 /** The first time the visitor completed one goal. */

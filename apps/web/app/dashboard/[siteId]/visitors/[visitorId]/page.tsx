@@ -11,6 +11,7 @@ import { viewerClock } from "@/lib/viewer-clock-server";
 import { ZoneTag } from "@/components/viewer-clock";
 import { getGoalStore } from "@/lib/goals";
 import { visitorWho } from "@/lib/journeys/who";
+import { buyerWho } from "@/lib/revenue/buyer";
 import { peopleOfVisitors } from "@/lib/realtime";
 import { loadJourney, LOOKBACK_DAYS } from "@/lib/journeys/load";
 import { getSiteForPage } from "@/lib/sites";
@@ -52,7 +53,10 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
   // A purchase opened from Revenue goes back there; other links name their page in `?back=`.
   const back = backTarget(site.id, query, query.payment ? "revenue" : "visitors");
   const { zone } = await viewerClock(site.timezone);
-  const who = visitorWho(visitorId, (await peopleOfVisitors(site.id, [visitorId]))[visitorId]);
+  const person = (await peopleOfVisitors(site.id, [visitorId]))[visitorId];
+  const who = visitorWho(visitorId, person);
+  // A buyer is named as they paid (the provider's name and email), with the account signed in here below.
+  const buyer = journey?.purchase ? buyerWho(visitorId, journey.purchase.payer, person) : null;
 
   return (
     <>
@@ -65,9 +69,10 @@ export default async function VisitorPage({ params, searchParams }: { params: Pr
         <>
           <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <VisitorAvatar label={who.avatarSeed} size={52} />
+              <VisitorAvatar label={buyer?.avatarSeed ?? who.avatarSeed} size={52} />
               <div>
-                <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight">{who.name}</h1>
+                <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight">{buyer?.name ?? who.name}</h1>
+                {buyer?.detail && <p className="mt-0.5 text-sm text-muted">{buyer.detail}</p>}
                 {who.person && (
                   <p className="mt-0.5 text-sm text-muted">
                     Signed in on this device ·{" "}

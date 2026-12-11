@@ -72,13 +72,17 @@ describe("mapDodoEvent", () => {
         anonymous_id: "anon-7",
         user_id: "cus_9",
         occurred_at: "2026-12-05T11:59:50Z",
-        props: { provider: "dodo", subscription_id: "sub_3" },
+        props: { provider: "dodo", subscription_id: "sub_3", payer_name: "Buyer", payer_email: "buyer@example.com" },
       },
     });
   });
 
-  it("keeps the customer's email and name out of what is stored", () => {
-    expect(JSON.stringify(mapDodoEvent(payment))).not.toMatch(/buyer|Buyer/);
+  it("keeps who paid, cutting a very long name", () => {
+    const long = { ...payment, data: { ...payment.data, customer: { customer_id: "cus_9", name: "N".repeat(500), email: "buyer@example.com" } } };
+    const mapped = mapDodoEvent(long);
+    expect(mapped.ok && (mapped.event.props as Record<string, string>).payer_name).toBe("N".repeat(200));
+    expect(mapDodoEvent(refund)).toMatchObject({ ok: true, event: { props: { provider: "dodo" } } });
+    expect(JSON.stringify(mapDodoEvent(refund))).not.toMatch(/payer/);
   });
 
   it("maps a successful refund to a refund of the same order", () => {
@@ -104,7 +108,7 @@ describe("POST /v1/webhooks/dodo/<id>", () => {
       visitor_id: "anon-7",
       user_id: "cus_9",
       ts: "2026-12-05T11:59:50.000Z",
-      props: { provider: "dodo", subscription_id: "sub_3", amount_cents: 4900, currency: "USD", order_id: "pay_1" },
+      props: { provider: "dodo", subscription_id: "sub_3", payer_name: "Buyer", payer_email: "buyer@example.com", amount_cents: 4900, currency: "USD", order_id: "pay_1" },
     });
     await handleCollect(await delivery(payment, { id: "msg_2" }), deps);
     expect(queued[1]!.event_id).toBe(queued[0]!.event_id);
