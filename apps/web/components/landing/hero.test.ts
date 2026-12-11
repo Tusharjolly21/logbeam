@@ -5,6 +5,7 @@ import { countryName } from "@/lib/dashboard/labels";
 import { HERO } from "@/lib/marketing/content";
 import { SAMPLE_VISITS } from "@/lib/marketing/hero-samples";
 import { Hero } from "./hero";
+import { LAUNCH, launchCopy } from "@/lib/marketing/launch";
 
 const html = renderToStaticMarkup(createElement(Hero, { trialDays: 7 }));
 const text = html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&");
@@ -14,8 +15,8 @@ describe("Hero", () => {
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
     expect(text).toContain("See which visits");
     expect(text).toContain(HERO.eyebrow);
-    expect(text).toContain("Start your 7-day free trial");
-    expect(html).toContain('href="/signup"');
+    expect(text).toContain(launchCopy(undefined, 7).heroLabel);
+    expect(html).toContain(`href="${LAUNCH.href}"`);
     expect(html).toContain('href="/demo"');
     expect(text).toContain("Try the live demo");
     for (const p of HERO.proof) expect(text).toContain(p);

@@ -5,6 +5,7 @@ import { Icon } from "@/components/landing/icon";
 import { glossaryCrumbs, glossaryJsonLd, glossaryTermMetadata } from "@/lib/glossary/seo";
 import { GLOSSARY_TERMS, glossaryTerm } from "@/lib/glossary/terms";
 import { jsonLdScript } from "@/lib/marketing/seo";
+import { LAUNCH } from "@/lib/marketing/launch";
 
 type Params = Promise<{ slug: string }>;
 
@@ -34,7 +35,7 @@ export default async function GlossaryTermPage({ params }: { params: Params }) {
         sections={t.sections}
         intro={<DefinitionCard term={t} />}
         aside={<RelatedTerms term={t} />}
-        cta={{ title: "See it for your own site", body: "One script tag, no cookies. Start a free trial and see your first visits in a minute." }}
+        cta={{ title: "See it for your own site", body: `One script tag, no cookies. ${LAUNCH.tryLine}` }}
       />
     </>
   );

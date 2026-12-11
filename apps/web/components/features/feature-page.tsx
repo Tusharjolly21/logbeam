@@ -11,6 +11,7 @@ import { AiReferralVisual, AskAiVisual, CrawlerVisual, FunnelVisual, PrivacyVisu
 import { Icon } from "../landing/icon";
 import { ClosingCta, SiteFooter } from "../landing/site-footer";
 import { SiteHeader } from "../landing/site-header";
+import { LAUNCH } from "@/lib/marketing/launch";
 
 const VISUALS: Record<FeatureVisual, () => ReactNode> = {
   realtime: () => <RealtimeVisual />,
@@ -97,8 +98,8 @@ export function FeaturePageView({ f, trialDays }: { f: FeaturePage; trialDays: n
                 </div>
               )}
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Link href="/signup" className="btn btn-primary h-11 rounded-full !px-6">
-                  Start free trial
+                <Link href={LAUNCH.href} className="btn btn-primary h-11 rounded-full !px-6">
+                  {LAUNCH.label}
                 </Link>
                 <Link href="/docs" className="btn h-11 rounded-full !px-6">
                   <Icon name="code" width={15} height={15} aria-hidden />

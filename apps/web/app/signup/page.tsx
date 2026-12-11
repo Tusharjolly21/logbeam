@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { signupEnabled } from "@/lib/auth-core";
 import { turnstileConfig } from "@/lib/turnstile";
+import { signupRoute, WAITLIST_PATH } from "@/lib/marketing/launch";
 import { authMetadata } from "@/lib/marketing/seo";
 import { AuthCard } from "../auth-card";
 import { AuthForm } from "../login/login-form";
@@ -16,7 +17,9 @@ export const metadata = authMetadata({
 });
 
 export default async function SignupPage() {
-  if (!signupEnabled()) notFound();
+  const route = signupRoute(signupEnabled());
+  if (route === "not_found") notFound();
+  if (route === "redirect") redirect(WAITLIST_PATH);
   if (await currentUser()) redirect("/dashboard");
   return (
     <AuthCard icon={<PersonIcon />} title="Create your account" subtitle="Start measuring in a couple of minutes.">

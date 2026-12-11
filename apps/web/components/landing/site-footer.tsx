@@ -3,6 +3,7 @@ import { comparePath, COMPETITORS } from "@/lib/compare/competitors";
 import { COMPARE_HUB, HUB_NAMED } from "@/lib/compare/seo";
 import { FEATURES, featurePath } from "@/lib/features/pages";
 import { NAV, SOURCE_PUBLIC, SOURCE_URL, type IconName } from "@/lib/marketing/content";
+import { LAUNCH, launchCopy } from "@/lib/marketing/launch";
 import { TOOLS_HUB } from "@/lib/tools/tool-page";
 import { UTM_PAGE } from "@/lib/tools/utm-guide";
 import { GLOSSARY_HUB } from "@/lib/glossary/terms";
@@ -23,10 +24,10 @@ export function ClosingCta({ trialDays }: { trialDays: number }) {
         <h2 className="font-display text-[clamp(2.25rem,5.5vw,3.75rem)] font-semibold leading-[1.04] tracking-[-0.035em]">
           Start seeing what works.
         </h2>
-        <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted">Add one line to your site and watch the first visitors arrive. {trialDays} days free, and nothing is charged until the trial ends.</p>
+        <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted">{launchCopy(undefined, trialDays).closingLine}</p>
         <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Link href="/signup" className="btn btn-primary h-12 w-full rounded-full !px-7 text-[0.95rem] sm:w-auto">
-            Start free trial
+          <Link href={LAUNCH.href} className="btn btn-primary h-12 w-full rounded-full !px-7 text-[0.95rem] sm:w-auto">
+            {LAUNCH.label}
           </Link>
           <Link href="/login" className="btn h-12 w-full rounded-full !px-7 text-[0.95rem] sm:w-auto">
             Sign in
@@ -44,7 +45,7 @@ export function SiteFooter() {
     {
       title: "Account",
       links: [
-        { href: "/signup", label: "Start free trial", icon: "arrow" },
+        { href: LAUNCH.href, label: LAUNCH.label, icon: "arrow" },
         { href: "/login", label: "Sign in", icon: "enter" },
       ],
     },

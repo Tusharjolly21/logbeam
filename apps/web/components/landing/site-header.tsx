@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { NAV } from "@/lib/marketing/content";
 import { Logo } from "../logo";
 import { ThemeToggle } from "../theme-toggle";
+import { LAUNCH } from "@/lib/marketing/launch";
 
 const SHEET = { type: "spring", stiffness: 420, damping: 34 } as const;
 
@@ -50,8 +51,8 @@ export function SiteHeader() {
           <Link href="/login" className="btn btn-sm hidden h-9 sm:inline-flex">
             Sign in
           </Link>
-          <Link href="/signup" className="btn btn-primary btn-sm hidden h-9 sm:inline-flex">
-            Start free trial
+          <Link href={LAUNCH.href} className="btn btn-primary btn-sm hidden h-9 sm:inline-flex">
+            {LAUNCH.label}
           </Link>
           <button
             type="button"
@@ -90,8 +91,8 @@ export function SiteHeader() {
               <Link href="/login" className="btn">
                 Sign in
               </Link>
-              <Link href="/signup" className="btn btn-primary">
-                Start free trial
+              <Link href={LAUNCH.href} className="btn btn-primary">
+                {LAUNCH.label}
               </Link>
             </div>
           </motion.div>

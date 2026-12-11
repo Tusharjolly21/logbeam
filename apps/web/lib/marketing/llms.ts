@@ -4,6 +4,7 @@ import { FAQ, MORE_FEATURES, PRIVACY_POINTS } from "./content";
 import { formatPrice, pricingView } from "./pricing";
 import { publicPages } from "./public-pages";
 import { HOME_DESCRIPTION } from "./seo";
+import { LAUNCH, WAITLIST_PATH } from "./launch";
 
 type Env = Record<string, string | undefined>;
 
@@ -43,6 +44,7 @@ export function llmsTxt(env: Env, catalog: PlanCatalog): string {
     "## Pricing",
     "",
     `Every feature is on every plan; plans differ in monthly events, sites, seats and data retention. ${pricing.trialDays}-day free trial on any plan: a card is taken at checkout and charged only when the trial ends. Paying yearly gives ${pricing.yearlyMonthsFree} months free.`,
+    ...(LAUNCH.waitlist ? ["", `LogBeam opens for new accounts soon. Until then, join the waitlist at ${base}${WAITLIST_PATH}.`] : []),
     "",
     ...pricing.tiers.map(
       (t) =>

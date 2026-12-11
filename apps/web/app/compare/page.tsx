@@ -8,6 +8,7 @@ import { comparePath, compareTitle, COMPETITORS } from "@/lib/compare/competitor
 import { COMPARE_HUB, compareHubMetadata } from "@/lib/compare/seo";
 import { docsJsonLd } from "@/lib/docs/seo";
 import { jsonLdScript } from "@/lib/marketing/seo";
+import { LAUNCH } from "@/lib/marketing/launch";
 
 export const metadata = compareHubMetadata();
 
@@ -50,14 +51,14 @@ export default function CompareHub() {
           ))}
           {/* Seven comparisons and this card fill two rows of four, and four of two. */}
           <li>
-            <Link href="/signup" className="card group flex h-full flex-col p-6 transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:border-line-strong">
+            <Link href={LAUNCH.href} className="card group flex h-full flex-col p-6 transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:border-line-strong">
               <span className="flex items-center gap-2.5 text-ink">
                 <LogoMark height="13px" />
               </span>
               <span className="mt-5 font-display text-xl font-semibold tracking-tight text-ink">Try it on your own site</span>
               <span className="mt-2 flex-1 text-sm leading-relaxed text-muted">The best comparison is your own numbers. Add LogBeam next to your current tool and look at both for a week.</span>
               <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-accent">
-                Start free trial
+                {LAUNCH.label}
                 <Icon name="arrow" width={14} height={14} aria-hidden />
               </span>
             </Link>

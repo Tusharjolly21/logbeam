@@ -8,6 +8,7 @@ import { formatPrice, type PricingView } from "@/lib/marketing/pricing";
 import { CountUp } from "../count-up";
 import { ClockIcon, CoinIcon, GlobeIcon, LayersIcon, PeopleIcon, ShieldIcon } from "../icons";
 import { Segmented } from "../segmented";
+import { LAUNCH, launchCopy } from "@/lib/marketing/launch";
 
 const THUMB = { type: "spring", stiffness: 520, damping: 34, mass: 0.7 } as const;
 
@@ -125,10 +126,10 @@ export function Pricing({ view }: { view: PricingView }) {
 
         <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
           <p className="text-sm text-muted">
-            {view.trialDays}-day free trial on any plan. Add a card to start; cancel before it ends and pay nothing.
+            {launchCopy(undefined, view.trialDays).pricingNote}
           </p>
-          <Link href="/signup" className="btn btn-primary h-11 w-full rounded-full !px-6 sm:w-auto">
-            Start free trial
+          <Link href={LAUNCH.href} className="btn btn-primary h-11 w-full shrink-0 whitespace-nowrap rounded-full !px-6 sm:w-auto">
+            {LAUNCH.label}
           </Link>
         </div>
       </div>

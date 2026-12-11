@@ -9,7 +9,7 @@ import { SOURCE_PUBLIC, type IconName } from "../marketing/content";
 /** The address in both documents. Cloudflare Email Routing forwards it to the owner's inbox. */
 export const LEGAL_EMAIL = "hello@logbeam.io";
 /** When either document last changed in substance. Shown at the top of both. */
-export const LEGAL_UPDATED = "2026-12-10";
+export const LEGAL_UPDATED = "2026-12-11";
 
 export type LegalBlock =
   | { kind: "p"; text: string }
@@ -106,6 +106,15 @@ export const PRIVACY: LegalDoc = {
       ],
     },
     {
+      id: "waitlist",
+      icon: "bell",
+      title: "The waitlist",
+      blocks: [
+        p("If you join the waitlist on logbeam.io, we keep your **email address**, the page of our site you joined from, and when you joined. We use them only to email you once to say you've joined, and once more when LogBeam opens for new accounts."),
+        p("Every waitlist email has a link to leave the list, which deletes your address straight away. You can also email us and we'll delete it."),
+      ],
+    },
+    {
       id: "cookies",
       icon: "ban",
       title: "Cookies",
@@ -172,6 +181,7 @@ export const PRIVACY: LegalDoc = {
           "**Analytics data** is kept for the period your plan includes (12, 24 or 48 months), then deleted automatically.",
           "**A deleted site's** analytics data is deleted within a day.",
           "**Your account** is kept while you use LogBeam. When you delete it, we delete your account and workspace data within 30 days, apart from billing records we must keep for tax law.",
+          "**Waitlist addresses** are kept until you leave the list, or until we have told you LogBeam is open and you have had time to sign up, at most 90 days after that email.",
           "**Backups** roll over and are gone within 30 days of a deletion.",
         ),
       ],

@@ -4,6 +4,7 @@ import { Icon } from "@/components/landing/icon";
 import { glossaryCrumbs, glossaryHubMetadata, glossaryJsonLd } from "@/lib/glossary/seo";
 import { GLOSSARY_HUB } from "@/lib/glossary/terms";
 import { jsonLdScript } from "@/lib/marketing/seo";
+import { LAUNCH } from "@/lib/marketing/launch";
 
 export const metadata = glossaryHubMetadata();
 
@@ -19,7 +20,7 @@ export default function GlossaryPage() {
         lead={GLOSSARY_HUB.lead}
         sections={[]}
         intro={<GlossaryIndex />}
-        cta={{ title: "See these numbers for your own site", body: "One script tag, no cookies. Start a free trial and see your first visits in a minute." }}
+        cta={{ title: "See these numbers for your own site", body: `One script tag, no cookies. ${LAUNCH.tryLine}` }}
       />
     </>
   );
