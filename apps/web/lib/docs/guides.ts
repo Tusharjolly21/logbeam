@@ -1,5 +1,6 @@
-import type { MarkId } from "@/lib/icons/brands";
-import type { IconName } from "@/lib/marketing/content";
+import { BUILDER_GUIDES } from "./guides-builders";
+import { MORE_FRAMEWORK_GUIDES } from "./guides-frameworks";
+import { code, KEY_PLACEHOLDER, p, SCRIPT_SRC, SCRIPT_TAG, SPA_NOTE, STUB, TS_GLOBAL, type DocSection, type InstallGuide } from "./blocks";
 
 /**
  * The public install guides at /docs, as data: components/docs renders them, the sitemap and llms.txt list
@@ -7,66 +8,14 @@ import type { IconName } from "@/lib/marketing/content";
  * tag from cdn.logbeam.io, which works today on any site. Text supports the marks in lib/inline-text.ts.
  */
 
-/** The address every snippet loads. */
-export const SCRIPT_SRC = "https://cdn.logbeam.io/script.js";
-/** Stands in for the project key; the site's settings in LogBeam show the real one. */
-export const KEY_PLACEHOLDER = "lb_live_...";
+export { KEY_PLACEHOLDER, SCRIPT_SRC, SCRIPT_TAG, STUB } from "./blocks";
+export type { DocBlock, DocSection, GuideKind, InstallGuide } from "./blocks";
 
-export const SCRIPT_TAG = `<script defer src="${SCRIPT_SRC}" data-key="${KEY_PLACEHOLDER}"></script>`;
-
-/** Queues calls made before the script has loaded; the script replays them. */
-export const STUB = `<script>
-  window.logbeam = window.logbeam || function () { (logbeam.q = logbeam.q || []).push(arguments) };
-</script>`;
-
-export type DocBlock =
-  | { kind: "p"; text: string }
-  | { kind: "list"; items: readonly string[] }
-  | { kind: "code"; label: string; code: string }
-  | { kind: "table"; head: readonly string[]; rows: readonly (readonly string[])[] };
-
-export interface DocSection {
-  /** Anchor on the page. */
-  id: string;
-  icon: IconName;
-  title: string;
-  blocks: readonly DocBlock[];
-}
-
-export interface InstallGuide {
-  /** /docs/install/<slug>. */
-  slug: string;
-  /** "Next.js". */
-  name: string;
-  mark: MarkId;
-  /** The page's meta description. */
-  description: string;
-  /** One or two sentences under the title. */
-  lead: string;
-  /** Where the tag goes in this framework: the part that differs between guides. */
-  setup: readonly DocSection[];
-}
-
-const p = (text: string): DocBlock => ({ kind: "p", text });
-const code = (label: string, text: string): DocBlock => ({ kind: "code", label, code: text });
-
-/** Page views on client-side navigation: true of every single-page framework, said once per guide. */
-const SPA_NOTE = p(
-  "Client-side navigations are recorded as page views automatically: the script follows `history.pushState`, `replaceState` and back and forward. Changes to the `#hash` alone are ignored.",
-);
-
-const TS_GLOBAL = `// logbeam.d.ts: lets TypeScript know about the function the script adds
-declare global {
-  interface Window {
-    logbeam?: (command: string, ...args: unknown[]) => unknown;
-  }
-}
-export {};`;
-
-export const GUIDES: readonly InstallGuide[] = [
+const CORE_FRAMEWORK_GUIDES: readonly InstallGuide[] = [
   {
     slug: "html",
     name: "HTML",
+    kind: "framework",
     mark: "html",
     description: "Add LogBeam to any website with one script tag in the page head: no build step, no cookies, under 2 KB.",
     lead: "Works on any site where you can edit the `<head>`: hand-written HTML, static site generators, or a CMS with a custom code field.",
@@ -87,6 +36,7 @@ export const GUIDES: readonly InstallGuide[] = [
   {
     slug: "nextjs",
     name: "Next.js",
+    kind: "framework",
     mark: "nextjs",
     description: "Add privacy-friendly analytics to a Next.js app, App Router or Pages Router, with next/script. Route changes are counted automatically.",
     lead: "For the App Router and the Pages Router. `next/script` loads the tag after the page is interactive.",
@@ -152,6 +102,7 @@ export default function App({ Component, pageProps }: AppProps) {
   {
     slug: "react",
     name: "React",
+    kind: "framework",
     mark: "react",
     description: "Add LogBeam analytics to a React app built with Vite, Create React App or React Router. One tag, route changes counted automatically.",
     lead: "For React apps without a server framework: Vite, Create React App, or React Router in single-page mode. Using Next.js? See the [Next.js guide](/docs/install/nextjs).",
@@ -177,6 +128,7 @@ export default function App({ Component, pageProps }: AppProps) {
   {
     slug: "vue",
     name: "Vue",
+    kind: "framework",
     mark: "vue",
     description: "Add LogBeam analytics to a Vue 3 app built with Vite, with or without Vue Router. One tag in index.html, route changes counted automatically.",
     lead: "For Vue 3 apps built with Vite, with or without Vue Router. Using Nuxt? See the [Nuxt guide](/docs/install/nuxt).",
@@ -192,6 +144,7 @@ export default function App({ Component, pageProps }: AppProps) {
   {
     slug: "nuxt",
     name: "Nuxt",
+    kind: "framework",
     mark: "nuxt",
     description: "Add LogBeam analytics to a Nuxt 3 or Nuxt 4 app through app.head in nuxt.config. Navigations with NuxtLink are counted automatically.",
     lead: "For Nuxt 3 and 4. Nuxt adds the tag to every page it renders.",
@@ -220,6 +173,7 @@ export default function App({ Component, pageProps }: AppProps) {
   {
     slug: "svelte",
     name: "Svelte",
+    kind: "framework",
     mark: "svelte",
     description: "Add LogBeam analytics to a Svelte app built with Vite. One tag in index.html, no cookies, under 2 KB.",
     lead: "For Svelte apps built with Vite, without SvelteKit. Using SvelteKit? See the [SvelteKit guide](/docs/install/sveltekit).",
@@ -235,6 +189,7 @@ export default function App({ Component, pageProps }: AppProps) {
   {
     slug: "sveltekit",
     name: "SvelteKit",
+    kind: "framework",
     mark: "svelte",
     description: "Add LogBeam analytics to a SvelteKit app in src/app.html. Client-side navigations with links and goto are counted automatically.",
     lead: "SvelteKit renders every page from one template, `src/app.html`. Add the tag there.",
@@ -261,6 +216,7 @@ export default function App({ Component, pageProps }: AppProps) {
   {
     slug: "astro",
     name: "Astro",
+    kind: "framework",
     mark: "astro",
     description: "Add LogBeam analytics to an Astro site from the base layout. Works with view transitions and the ClientRouter.",
     lead: "The simplest setup for content sites: the tag in the `<head>` of your base layout.",
@@ -288,6 +244,9 @@ export default function App({ Component, pageProps }: AppProps) {
     ],
   },
 ];
+
+/** Every guide: the core frameworks first (the landing page names them), then the rest, then site builders. */
+export const GUIDES: readonly InstallGuide[] = [...CORE_FRAMEWORK_GUIDES, ...MORE_FRAMEWORK_GUIDES, ...BUILDER_GUIDES];
 
 /** The parts that are the same for every framework: events, options, modes and checking the install. */
 export const COMMON_SECTIONS: readonly DocSection[] = [
@@ -379,3 +338,11 @@ export function guide(slug: string): InstallGuide | undefined {
 }
 
 export const guidePath = (g: Pick<InstallGuide, "slug">) => `/docs/install/${g.slug}`;
+
+/** The guide lists on /docs and in each guide's side rail, by kind. */
+export const GUIDE_GROUPS: readonly { kind: InstallGuide["kind"]; title: string }[] = [
+  { kind: "framework", title: "Frameworks" },
+  { kind: "builder", title: "Site builders" },
+];
+
+export const guidesOfKind = (kind: InstallGuide["kind"]): readonly InstallGuide[] => GUIDES.filter((g) => g.kind === kind);

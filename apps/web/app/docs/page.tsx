@@ -3,7 +3,7 @@ import { BrandMark } from "@/components/brand-chip";
 import { CodeBlock } from "@/components/code-block";
 import { DocsShell } from "@/components/docs/docs-page";
 import { Icon } from "@/components/landing/icon";
-import { COMMON_SECTIONS, GUIDES, guidePath, SCRIPT_TAG } from "@/lib/docs/guides";
+import { COMMON_SECTIONS, GUIDE_GROUPS, guidePath, guidesOfKind, SCRIPT_TAG } from "@/lib/docs/guides";
 import { DOCS_HUB, docsHubMetadata, docsJsonLd } from "@/lib/docs/seo";
 import { jsonLdScript } from "@/lib/marketing/seo";
 
@@ -34,18 +34,22 @@ export default function DocsPage() {
                 <CodeBlock label="In your page's <head>" text={SCRIPT_TAG} />
               </div>
             </div>
-            <div>
-              <h2 className="text-sm font-semibold text-ink">Guides</h2>
-              <ul className="mt-4 grid grid-cols-2 gap-2.5">
-                {GUIDES.map((g) => (
-                  <li key={g.slug}>
-                    <Link href={guidePath(g)} className="flex items-center gap-3 rounded-[14px] border border-line bg-surface-1 px-3.5 py-3 text-sm font-medium transition-colors hover:border-line-strong">
-                      <BrandMark id={g.mark} size={18} />
-                      {g.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+            <div className="space-y-8">
+              {GUIDE_GROUPS.map((group) => (
+                <div key={group.kind}>
+                  <h2 className="text-sm font-semibold text-ink">{group.title}</h2>
+                  <ul className="mt-4 grid grid-cols-2 gap-2.5">
+                    {guidesOfKind(group.kind).map((g) => (
+                      <li key={g.slug} className="min-w-0">
+                        <Link href={guidePath(g)} className="flex min-w-0 items-center gap-3 rounded-[14px] border border-line bg-surface-1 px-3.5 py-3 text-sm font-medium transition-colors hover:border-line-strong">
+                          <BrandMark id={g.mark} size={18} />
+                          <span className="truncate">{g.name}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           </div>
         }
