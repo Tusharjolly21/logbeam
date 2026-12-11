@@ -28,8 +28,12 @@
       "localConnectionString": "postgres://postgres:postgres@localhost:5432/logbeam"
     }
   ],
-  // Run near the databases rather than near each visitor: a dashboard page makes many queries.
-  "placement": { "mode": "smart" },
+  // Run next to the databases, not next to each visitor: one dashboard request makes many queries,
+  // and ClickHouse Cloud and Neon (Postgres) both live in AWS eu-central-1 (Frankfurt). Smart
+  // placement only learns from where the Worker already runs, so with most visits coming from one
+  // country it kept the Worker there (cf-placement: local-SIN), and every query crossed the world:
+  // realtime polls took 1.5-2 s and sometimes hit their timeout. Change this if the databases move.
+  "placement": { "region": "aws:eu-central-1" },
   "observability": { "enabled": true },
   "limits": { "cpu_ms": 30000 }
 }
