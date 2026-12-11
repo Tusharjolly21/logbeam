@@ -7,11 +7,16 @@ type Env = Record<string, string | undefined>;
 export const DOCS_HUB = {
   path: "/docs",
   title: "Install LogBeam",
-  description: "Add privacy-friendly analytics to any site with one script tag: guides for HTML, Next.js, React, Vue, Nuxt, Svelte, SvelteKit and Astro, custom events and options.",
-  lead: "One script tag, under 2 KB, no cookies. Pick your framework, or paste the tag into any page's `<head>`.",
+  description: "Add privacy-friendly analytics to any site with one script tag: guides for Next.js, React, WordPress, Shopify, Webflow and 20 more, plus custom events and options.",
+  lead: "One script tag, under 2 KB, no cookies. Pick your framework or site builder, or paste the tag into any page's `<head>`.",
 } as const;
 
-export const guideTitle = (g: Pick<InstallGuide, "name">) => `Add analytics to ${g.name === "HTML" ? "any website" : `a ${g.name} site`}`;
+/** "Add analytics to a Next.js site", "an Astro site"; a guide can name its own title where that reads wrong. */
+export function guideTitle(g: Pick<InstallGuide, "name" | "title">): string {
+  if (g.title) return g.title;
+  if (g.name === "HTML") return "Add analytics to any website";
+  return `Add analytics to ${/^[AEIOU]/.test(g.name) ? "an" : "a"} ${g.name} site`;
+}
 
 function pageMetadata(path: string, title: string, description: string): Metadata {
   const full = `${title} · LogBeam`;

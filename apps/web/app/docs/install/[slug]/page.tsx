@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BrandMark } from "@/components/brand-chip";
 import { DocsShell } from "@/components/docs/docs-page";
-import { COMMON_SECTIONS, GUIDES, guide, guidePath } from "@/lib/docs/guides";
+import { COMMON_SECTIONS, GUIDE_GROUPS, GUIDES, guide, guidePath, guidesOfKind } from "@/lib/docs/guides";
 import { DOCS_HUB, docsJsonLd, guideMetadata, guideTitle } from "@/lib/docs/seo";
 import { jsonLdScript } from "@/lib/marketing/seo";
 
@@ -39,22 +39,26 @@ export default async function GuidePage({ params }: { params: Params }) {
         lead={g.lead}
         sections={[...g.setup, ...COMMON_SECTIONS]}
         aside={
-          <nav aria-label="Other guides">
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">Guides</p>
-            <ul className="mt-3 space-y-1 text-sm">
-              {GUIDES.map((o) => (
-                <li key={o.slug}>
-                  <Link
-                    href={guidePath(o)}
-                    aria-current={o.slug === g.slug ? "page" : undefined}
-                    className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-surface-2 hover:text-ink ${o.slug === g.slug ? "bg-surface-2 text-ink" : "text-muted"}`}
-                  >
-                    <BrandMark id={o.mark} size={15} />
-                    {o.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <nav aria-label="Other guides" className="space-y-6">
+            {GUIDE_GROUPS.map((group) => (
+              <div key={group.kind}>
+                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">{group.title}</p>
+                <ul className="mt-3 space-y-1 text-sm">
+                  {guidesOfKind(group.kind).map((o) => (
+                    <li key={o.slug}>
+                      <Link
+                        href={guidePath(o)}
+                        aria-current={o.slug === g.slug ? "page" : undefined}
+                        className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-surface-2 hover:text-ink ${o.slug === g.slug ? "bg-surface-2 text-ink" : "text-muted"}`}
+                      >
+                        <BrandMark id={o.mark} size={15} />
+                        {o.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </nav>
         }
       />

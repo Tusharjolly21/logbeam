@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { BRAND_ICON_DATA } from "@/lib/icons/brand-icons.generated";
 import { parseInline } from "@/lib/inline-text";
 import { publicPages } from "@/lib/marketing/public-pages";
-import { COMMON_SECTIONS, GUIDES, guide, guidePath, SCRIPT_SRC, type DocBlock, type DocSection } from "./guides";
+import { COMMON_SECTIONS, GUIDE_GROUPS, GUIDES, guide, guidePath, guidesOfKind, SCRIPT_SRC, type DocBlock, type DocSection } from "./guides";
 import { docsJsonLd, guideMetadata, guideTitle } from "./seo";
 
 const embed = readFileSync(new URL("../../../../packages/script/src/embed.ts", import.meta.url), "utf8");
@@ -17,9 +17,17 @@ const allSections = [...GUIDES.flatMap((g) => g.setup), ...COMMON_SECTIONS];
 describe("install guides", () => {
   it("have unique slugs and a guide for every framework the landing page names", () => {
     expect(new Set(GUIDES.map((g) => g.slug)).size).toBe(GUIDES.length);
-    expect(GUIDES.map((g) => g.name)).toEqual(["HTML", "Next.js", "React", "Vue", "Nuxt", "Svelte", "SvelteKit", "Astro"]);
+    expect(GUIDES.slice(0, 8).map((g) => g.name)).toEqual(["HTML", "Next.js", "React", "Vue", "Nuxt", "Svelte", "SvelteKit", "Astro"]);
+    expect(GUIDES.filter((g) => g.kind === "builder").map((g) => g.name)).toEqual(["WordPress", "Shopify", "Webflow", "Framer", "Wix", "Squarespace", "Ghost", "Google Tag Manager"]);
     for (const g of GUIDES) expect(guide(g.slug)).toBe(g);
     expect(guide("nope")).toBeUndefined();
+  });
+
+  it("list every guide in exactly one group, frameworks first", () => {
+    const grouped = GUIDE_GROUPS.flatMap((group) => guidesOfKind(group.kind));
+    expect(grouped).toHaveLength(GUIDES.length);
+    expect(new Set(grouped)).toEqual(new Set(GUIDES));
+    expect(GUIDE_GROUPS.map((group) => group.kind)).toEqual(["framework", "builder"]);
   });
 
   it("use a bundled logo for every framework", () => {
@@ -70,6 +78,8 @@ describe("install guides", () => {
     }
     expect(guideTitle({ name: "Next.js" })).toBe("Add analytics to a Next.js site");
     expect(guideTitle({ name: "HTML" })).toBe("Add analytics to any website");
+    expect(guideTitle({ name: "Astro" })).toBe("Add analytics to an Astro site");
+    expect(guideTitle({ name: "Google Tag Manager", title: "Add analytics with Google Tag Manager" })).toBe("Add analytics with Google Tag Manager");
   });
 
   it("are all in the sitemap", () => {
