@@ -65,11 +65,22 @@ export const ROLE_HELP: Record<Exclude<Role, "owner">, string> = {
   viewer: "Can see every report, but cannot change anything.",
 };
 
+/** Any address on this site resolves against this origin; one that leaves it is someone else's. */
+const SAME_SITE = "https://logbeam.invalid";
+
 /**
  * Where to go after logging in. Only paths on this site, so a crafted link cannot send someone
- * elsewhere after they type their password.
+ * elsewhere after they type their password. Browsers drop tabs and line breaks from addresses and
+ * read a backslash as "/", so "/<tab>/evil.com" opens evil.com: the path is checked as the browser will read it,
+ * and anything with control characters or backslashes is refused outright.
  */
 export function safeNextPath(next: unknown, fallback = "/dashboard"): string {
-  if (typeof next !== "string" || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
-  return next;
+  if (typeof next !== "string" || !next.startsWith("/") || /[\u0000-\u001f\u007f\\]/.test(next)) return fallback;
+  let url: URL;
+  try {
+    url = new URL(next, SAME_SITE);
+  } catch {
+    return fallback;
+  }
+  return url.origin === SAME_SITE ? `${url.pathname}${url.search}${url.hash}` : fallback;
 }

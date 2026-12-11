@@ -476,6 +476,19 @@ describe("visitor place", () => {
     expect(visitorPlace(req)).toEqual({ country: "DE", region: "Bavaria", city: "Munich" });
   });
 
+  it("on Cloudflare, never lets the visitor pick their own place with the self-hosting headers", () => {
+    const forged = { "x-logbeam-country": "KP", "x-logbeam-region": "Nowhere", "x-logbeam-city": "Fake" };
+    expect(visitorPlace(withCf(post({}, { ...forged, "cf-ipcountry": "IN" }), { country: "IN", region: "Maharashtra", city: "Mumbai" }))).toEqual({
+      country: "IN",
+      region: "Maharashtra",
+      city: "Mumbai",
+    });
+    // Cloudflare knew the country but not the city: the forged city is still ignored.
+    expect(visitorPlace(withCf(post({}, forged), { country: "IN" }))).toEqual({ country: "IN", region: "", city: "" });
+    // Cloudflare knew nothing: nothing rather than the forged place.
+    expect(visitorPlace(withCf(post({}, forged), {}))).toEqual({ country: "", region: "", city: "" });
+  });
+
   it("keeps region and city only with a country, without the report separator, and short", () => {
     expect(visitorPlace(withCf(post({}), { region: "Maharashtra", city: "Mumbai" }))).toEqual({ country: "", region: "", city: "" });
     const odd = visitorPlace(withCf(post({}, { "cf-ipcountry": "US" }), { region: " New|York ", city: "x".repeat(300), }));
@@ -502,6 +515,14 @@ describe("site exclusion rules", () => {
     return { deps, queued, checked: () => checked };
   };
   const page = (n: number, path: string, host = "example.com") => ({ event_id: id(n), type: "pageview", url: `https://${host}${path}` });
+
+  it("does not let a forged country header slip past a country rule on Cloudflare", async () => {
+    const { deps, queued } = withRules(["country", "IN"]);
+    const req = Object.defineProperty(post({ schema_version: 1, events: [pv()] }, { "cf-ipcountry": "IN", "x-logbeam-country": "US" }), "cf", { value: { country: "IN" } });
+    const res = await handleCollect(req, deps);
+    expect(await res.json()).toEqual({ accepted: 0, receipt_version: 1 });
+    expect(queued).toHaveLength(0);
+  });
 
   it("drops the owner's own address quietly, before rate and plan limits", async () => {
     const { deps, queued, checked } = withRules(["ip", "9.9.9.0/24"]);
