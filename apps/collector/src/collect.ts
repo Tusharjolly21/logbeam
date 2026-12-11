@@ -103,18 +103,21 @@ const MAX_PLACE = 128;
 
 /**
  * Where the visitor is, as the hosting network worked it out from the connection: Cloudflare's `request.cf`
- * (region and city) and cf-ipcountry, or the x-logbeam-country / -region / -city headers a self-hosted proxy
+ * (country, region and city) and cf-ipcountry, or the x-logbeam-country / -region / -city headers a self-hosted proxy
  * sets. This code never reads the IP address for it. Region and city are kept only with a country, and "|"
  * is taken out of the names, because the reports join country, region and city with it.
+ *
+ * On Cloudflare (`request.cf` is there) only Cloudflare's own answer counts: the x-logbeam-* headers come from
+ * whoever sent the request, so a visitor could otherwise pick their own country, and with it slip past a
+ * country exclusion rule.
  */
 export function visitorPlace(request: Request): { country: string; region: string; city: string } {
-  const cf = (request as Request & { cf?: { region?: unknown; city?: unknown } }).cf;
+  const cf = (request as Request & { cf?: { country?: unknown; region?: unknown; city?: unknown } }).cf;
   const name = (v: unknown) => (typeof v === "string" ? v.replace(/\|/g, " ").trim().slice(0, MAX_PLACE) : "");
-  const country = request.headers.get("x-logbeam-country") ?? request.headers.get("cf-ipcountry") ?? "";
+  const proxy = (header: string) => (cf ? "" : name(request.headers.get(`x-logbeam-${header}`)));
+  const country = (cf ? name(cf.country) || name(request.headers.get("cf-ipcountry")) : proxy("country") || name(request.headers.get("cf-ipcountry"))).slice(0, 8);
   if (!country) return { country, region: "", city: "" };
-  const region = name(cf?.region) || name(request.headers.get("x-logbeam-region"));
-  const city = name(cf?.city) || name(request.headers.get("x-logbeam-city"));
-  return { country, region, city };
+  return { country, region: name(cf?.region) || proxy("region"), city: name(cf?.city) || proxy("city") };
 }
 
 function cors(origin: string | null, allowed: boolean): Record<string, string> {
