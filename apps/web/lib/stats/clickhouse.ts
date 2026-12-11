@@ -22,6 +22,7 @@ import type { GoalMatcher } from "../goals/types";
 import { pathPatternToRegex } from "../goals/pattern";
 import { paymentRows } from "../revenue/sql";
 import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
+import { latestRates, noRates, type RatesSource } from "../revenue/rates";
 import { ATTRIBUTION_LOOKBACK_DAYS, BUYER_DIMENSIONS, type AttributionBy, type AttributionDetail, type AttributionRow, type BuyerDimension, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
 import { parseProps } from "./props";
 import { sessionEventsSql, sessionsSql } from "./sessions-sql";
@@ -205,12 +206,15 @@ function propVisitCondition(f: Filter, i: number): string {
 }
 
 export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats, PageStats, ReturningStats, ProblemStats {
-  constructor(private readonly client: ClickHouseClient, private readonly table = "events") {}
+  constructor(
+    private readonly client: ClickHouseClient,
+    private readonly table = "events",
+    /** Exchange rates for revenue totals across currencies; none by default, so other currencies are only counted. */
+    private readonly rates: RatesSource = noRates,
+  ) {}
 
-  static fromEnv(env: NodeJS.ProcessEnv = process.env): ClickHouseStats {
-    return new ClickHouseStats(
-      clickHouseClient(env, { timeoutMs: 15_000, readonly: true }),
-    );
+  static fromEnv(env: NodeJS.ProcessEnv = process.env, rates: RatesSource = latestRates): ClickHouseStats {
+    return new ClickHouseStats(clickHouseClient(env, { timeoutMs: 15_000, readonly: true }), "events", rates);
   }
 
   /** `AND ...` that keeps rows of the visits the filters pick (see filters.ts). Empty without filters. */
@@ -602,12 +606,12 @@ export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats
   }
 
   async revenueSummary(siteId: string, range: DateRange): Promise<RevenueSummary> {
-    const rows = await this.rows<{ currency: string; type: string; events: string; cents: string; customers: string }>(
+    const [rows, rates] = await Promise.all([this.rows<{ currency: string; type: string; events: string; cents: string; customers: string }>(
       `SELECT currency, type, count() AS events, sum(amount) AS cents, uniqExactIf(customer, type = 'purchase' AND amount > 0) AS customers
        FROM (${paymentRows(this.table, `${IN_RANGE} AND type IN ('purchase', 'refund')`)})
        GROUP BY currency, type`,
       params(siteId, range),
-    );
+    ), this.rates()]);
     const groups: RevenueGroup[] = rows.map((r) => ({
       currency: r.currency,
       type: r.type === "refund" ? "refund" : "purchase",
@@ -615,7 +619,7 @@ export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats
       cents: Number(r.cents),
       payingCustomers: Number(r.customers),
     }));
-    return summarizeRevenue(groups);
+    return summarizeRevenue(groups, rates);
   }
 
   async purchases(siteId: string, range: DateRange, limit: number, offset: number): Promise<PurchaseRow[]> {

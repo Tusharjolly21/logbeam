@@ -29,7 +29,7 @@ function stats(): Stats {
     engagement: vi.fn(async () => ({ sessions: 4, bounces: 1, medianDurationSeconds: 30 })),
     series: vi.fn(async () => []),
     breakdown: vi.fn(async () => [{ key: "US", visitors: 7, pageviews: 9 }, { key: "DE", visitors: 3, pageviews: 4 }]),
-    revenueSummary: vi.fn(async () => ({ currency: "USD", grossCents: 50_000, refundedCents: 0, netCents: 50_000, purchases: 5, refunds: 0, payingCustomers: 4, otherCurrencyEvents: 0 })),
+    revenueSummary: vi.fn(async () => ({ currency: "USD", grossCents: 50_000, refundedCents: 0, netCents: 50_000, purchases: 5, refunds: 0, payingCustomers: 4, otherCurrencyEvents: 0, convertedEvents: 0, ratesDate: "" })),
     attribution: vi.fn(async () => [{ key: "google.com", revenueCents: 30_000, purchases: 3, customers: 3 }, { key: "", revenueCents: 20_000, purchases: 2, customers: 1 }]),
     goalConversions: vi.fn(async () => [{ visitors: 4, conversions: 5 }]),
     funnel: vi.fn(async () => ({ reached: [10, 4], avgCompletionMs: 60_000 })),

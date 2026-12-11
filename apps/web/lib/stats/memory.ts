@@ -21,6 +21,7 @@ import { parseProps } from "./props";
 import { SESSION_GAP_SECONDS, sessionize, summarizeSessions, type Engagement } from "./sessions";
 import { paymentProps, payerOf, type Money, type Payer } from "../revenue/props";
 import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
+import { noRates, type RatesSource } from "../revenue/rates";
 import { ATTRIBUTION_LOOKBACK_DAYS, BUYER_DIMENSIONS, type AttributionBy, type AttributionDetail, type AttributionRow, type BuyerDimension, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
 import type { AiReferralRow, AiReferralStats, ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalDetail, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
 import { DEFAULT_VISITOR_SORT, type VisitorSort } from "./visitor-sort";
@@ -113,7 +114,11 @@ const READ: Record<Dimension, (ev: StoredEvent) => string> = {
  * Used by tests and by demo mode (no ClickHouse configured).
  */
 export class MemoryStats implements StatsSource, AiReferralStats, EventStats, GoalStats, FunnelStats, EngagementStats, ActivityStats, VisitorStats, SessionStats, RevenueStats, PathStats, VitalsStats, ScrollStats, PageStats, ReturningStats, ProblemStats {
-  constructor(private readonly events: StoredEvent[]) {}
+  constructor(
+    private readonly events: StoredEvent[],
+    /** Exchange rates for revenue totals across currencies; none by default, so other currencies are only counted. */
+    private readonly rates: RatesSource = noRates,
+  ) {}
 
   private select(siteId: string, range: Pick<DateRange, "start" | "end">, type = "pageview"): StoredEvent[] {
     const s = range.start.getTime();
@@ -357,7 +362,7 @@ export class MemoryStats implements StatsSource, AiReferralStats, EventStats, Go
       if (p.type === "purchase" && p.amountCents > 0) entry.customers.add(p.customer);
       groups.set(key, entry);
     }
-    return summarizeRevenue([...groups.values()].map(({ group, customers }) => ({ ...group, payingCustomers: customers.size })));
+    return summarizeRevenue([...groups.values()].map(({ group, customers }) => ({ ...group, payingCustomers: customers.size })), await this.rates());
   }
 
   async purchases(siteId: string, range: DateRange, limit: number, offset: number): Promise<PurchaseRow[]> {

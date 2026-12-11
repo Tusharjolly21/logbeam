@@ -21,6 +21,24 @@ describe("loadRevenue", () => {
     expect(report.journeys[0]!.purchase.ts >= report.journeys[1]!.purchase.ts).toBe(true);
   });
 
+  it("shows about what a payment in another currency counts for, with the store converting totals at the same rates", async () => {
+    const rates = async () => ({ date: "2026-12-03", perUsd: { USD: 1, EUR: 0.5 } });
+    const converting = new MemoryStats(demoEvents("demo", now), rates);
+    const report = await loadRevenue(converting, "demo", resolveRange({ range: "30d" }, now), { by: "source", limit: 200, now, rates });
+    expect(report.summary.currency).toBe("USD");
+    expect(report.summary.convertedEvents).toBeGreaterThan(0);
+    expect(report.summary.otherCurrencyEvents).toBe(0);
+    const euro = report.journeys.filter((j) => j.purchase.currency === "EUR");
+    expect(euro.length).toBeGreaterThan(0);
+    for (const j of euro) expect(j.converted).toEqual({ amountCents: j.purchase.amountCents * 2, currency: "USD" });
+    expect(report.journeys.filter((j) => j.purchase.currency === "USD").every((j) => j.converted === undefined)).toBe(true);
+  });
+
+  it("leaves amounts as paid without rates", async () => {
+    const report = await loadRevenue(stats, "demo", resolveRange({ range: "30d" }, now), { by: "source", limit: 200, now });
+    expect(report.journeys.every((j) => j.converted === undefined)).toBe(true);
+  });
+
   it("attributes the net revenue it summarizes", async () => {
     const report = await loadRevenue(stats, "demo", resolveRange({ range: "30d" }, now), { by: "source", limit: 1, now });
     const total = report.attribution.reduce((sum, r) => sum + r.revenueCents, 0);

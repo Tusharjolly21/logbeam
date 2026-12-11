@@ -17,6 +17,7 @@ import { resolveRange } from "@/lib/range";
 import { rangeLabel } from "@/lib/range-label";
 import { decodeRow, encodeRow, ROW_PARAM } from "@/lib/revenue/drilldown";
 import { loadRevenue, type RevenueReport } from "@/lib/revenue/load";
+import { latestRates } from "@/lib/revenue/rates";
 import { isAttributionBy, type AttributionBy } from "@/lib/revenue/types";
 import { getSiteForPage } from "@/lib/sites";
 import { viewerClock } from "@/lib/viewer-clock-server";
@@ -57,7 +58,7 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
   try {
     const store = getStatsSource();
     [report, landed] = await Promise.all([
-      loadRevenue(store, site.id, range, { by, limit, row }),
+      loadRevenue(store, site.id, range, { by, limit, row, rates: latestRates }),
       // Landing pages also show how many of their visitors bought: out of the Entry pages count.
       by === "landing" ? store.breakdown(site.id, range, "entry_page", LANDING_MONEY_LIMIT) : null,
     ]);
