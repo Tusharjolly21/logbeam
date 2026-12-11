@@ -79,7 +79,7 @@ describe("mapStripeEvent", () => {
         anonymous_id: VISITOR,
         user_id: "cus_9",
         occurred_at: new Date((nowSec - 5) * 1000).toISOString(),
-        props: { provider: "stripe" },
+        props: { provider: "stripe", payer_name: "Buyer", payer_email: "buyer@example.com" },
       },
     });
   });
@@ -97,11 +97,17 @@ describe("mapStripeEvent", () => {
     expect(mapStripeEvent(event("checkout.session.completed", ownId))).toMatchObject({ ok: true, event: { anonymous_id: undefined } });
   });
 
-  it("reads expanded ids, and keeps the buyer's email and name out", () => {
+  it("reads expanded ids", () => {
     const expanded = { ...session, payment_intent: { id: "pi_2" }, customer: { id: "cus_8", email: "buyer@example.com" } };
-    const mapped = mapStripeEvent(event("checkout.session.completed", expanded));
-    expect(mapped).toMatchObject({ ok: true, event: { order_id: "pi_2", user_id: "cus_8" } });
-    expect(JSON.stringify(mapped)).not.toMatch(/buyer|Buyer/);
+    expect(mapStripeEvent(event("checkout.session.completed", expanded))).toMatchObject({ ok: true, event: { order_id: "pi_2", user_id: "cus_8" } });
+  });
+
+  it("keeps who paid: the session's customer details, else its customer email", () => {
+    const emailOnly = { ...session, customer_details: null, customer_email: "  only@example.com " };
+    expect(mapStripeEvent(event("checkout.session.completed", emailOnly))).toMatchObject({ ok: true, event: { props: { provider: "stripe", payer_email: "only@example.com" } } });
+    const nobody = { ...session, customer_details: { name: " ", email: "not-an-email" } };
+    expect(mapStripeEvent(event("checkout.session.completed", nobody))).toMatchObject({ ok: true, event: { props: { provider: "stripe" } } });
+    expect(JSON.stringify(mapStripeEvent(event("checkout.session.completed", nobody)))).not.toMatch(/payer|not-an-email/);
   });
 
   it("leaves subscriptions to their invoices, and skips setup-only sessions", () => {
@@ -121,7 +127,7 @@ describe("mapStripeEvent", () => {
         anonymous_id: VISITOR,
         user_id: "cus_9",
         occurred_at: new Date((nowSec - 30) * 1000).toISOString(),
-        props: { provider: "stripe", subscription_id: "sub_3", billing_reason: "subscription_cycle" },
+        props: { provider: "stripe", subscription_id: "sub_3", billing_reason: "subscription_cycle", payer_email: "buyer@example.com" },
       },
     });
   });

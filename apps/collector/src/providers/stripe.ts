@@ -1,4 +1,4 @@
-import { isObj, str, visitorFromMetadata, type Obj, type ProviderEvent } from "./common";
+import { isObj, payerProps, str, visitorFromMetadata, type Obj, type ProviderEvent } from "./common";
 
 /**
  * Turns a Stripe webhook (already signature-checked) into a LogBeam revenue event.
@@ -17,7 +17,9 @@ import { isObj, str, visitorFromMetadata, type Obj, type ProviderEvent } from ".
  *
  * Stripe sends payloads in the endpoint's API version, so this reads only fields that are stable
  * across versions, with a fallback where Stripe moved one (an invoice's subscription details).
- * Amounts are already in the currency's smallest unit, as LogBeam stores them.
+ * Amounts are already in the currency's smallest unit, as LogBeam stores them. The buyer's name and email
+ * (a session's customer_details, an invoice's customer_name and customer_email) are kept as payer_name and
+ * payer_email, so Revenue shows who paid.
  */
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,6 +39,7 @@ function checkoutPurchase(session: Obj, eventCreated: unknown): ProviderEvent {
   // An unpaid completed session is a bank debit still settling: async_payment_succeeded follows.
   if (session.payment_status !== "paid") return { ok: false, ignored: "not_paid_yet" };
   const reference = str(session.client_reference_id);
+  const details = isObj(session.customer_details) ? session.customer_details : {};
   return {
     ok: true,
     event: {
@@ -47,7 +50,7 @@ function checkoutPurchase(session: Obj, eventCreated: unknown): ProviderEvent {
       anonymous_id: visitorFromMetadata(session.metadata) ?? (reference && UUID_RE.test(reference) ? reference : undefined),
       user_id: idOf(session.customer),
       occurred_at: isoFromUnix(eventCreated) ?? isoFromUnix(session.created),
-      props: { provider: "stripe" },
+      props: { provider: "stripe", ...payerProps(details.name, details.email ?? session.customer_email) },
     },
   };
 }
@@ -72,7 +75,7 @@ function invoicePurchase(invoice: Obj, eventCreated: unknown): ProviderEvent {
       anonymous_id: visitorFromMetadata(details.metadata, invoice.metadata),
       user_id: idOf(invoice.customer),
       occurred_at: isoFromUnix(transitions.paid_at) ?? isoFromUnix(eventCreated),
-      props: { provider: "stripe", subscription_id: subscription, ...(reason ? { billing_reason: reason } : {}) },
+      props: { provider: "stripe", subscription_id: subscription, ...(reason ? { billing_reason: reason } : {}), ...payerProps(invoice.customer_name, invoice.customer_email) },
     },
   };
 }

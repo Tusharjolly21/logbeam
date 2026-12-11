@@ -44,6 +44,31 @@ function checkoutEvents(): StoredEvent[] {
   return rows.map(([ts, visitor_id, path, referrer], i) => ({ ...base, event_id: `c${String(i).padStart(6, "0")}`, ts, visitor_id, path, referrer }));
 }
 
+const PAYER_SITE = "payers";
+
+/**
+ * Purchases from payment provider webhooks with and without who paid. pay-2 arrived twice at the same time,
+ * first without a payer (sent before payers were kept) and again with one (the webhook resent): it has one.
+ */
+function payerEvents(): StoredEvent[] {
+  const base = { site_id: PAYER_SITE, host: "", path: "", referrer: "", utm: {}, country: "", device: "", browser: "", os: "", user_id: "cus_1" };
+  const pay = (event_id: string, ts: string, visitor_id: string, extra: Record<string, string>): StoredEvent => ({
+    ...base,
+    event_id,
+    ts,
+    visitor_id,
+    type: "purchase",
+    name: "purchase",
+    props: JSON.stringify({ provider: "dodo", amount_cents: 7999, currency: "USD", order_id: event_id, ...extra }),
+  });
+  return [
+    pay("pay-1", "2026-12-03T10:00:00Z", "b1", { payer_name: "Ada King", payer_email: "ada@example.com" }),
+    pay("pay-2", "2026-12-03T11:00:00Z", "b2", {}),
+    pay("pay-2", "2026-12-03T11:00:00Z", "b2", { payer_name: "Bo Li", payer_email: "bo@example.com" }),
+    pay("pay-3", "2026-12-03T12:00:00Z", "b3", {}),
+  ];
+}
+
 /**
  * Visitors who keep one id for days (Product mode), wander between a few pages, sometimes come back
  * days later and sometimes fire two events in the same millisecond, so windows and ties both matter.
@@ -70,7 +95,7 @@ function funnelEvents(): StoredEvent[] {
 }
 
 describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
-  const events = [...demoEvents(SITE, now), ...funnelEvents(), ...checkoutEvents()];
+  const events = [...demoEvents(SITE, now), ...funnelEvents(), ...checkoutEvents(), ...payerEvents()];
   const memory = new MemoryStats(events);
   let ch: ClickHouseStats;
 
@@ -104,6 +129,20 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     expect(await ch.sessions(CHECKOUT_SITE, range, 50, 0)).toEqual(await memory.sessions(CHECKOUT_SITE, range, 50, 0));
     const direct: Filter[] = [{ dimension: "source", value: "" }];
     expect(await ch.summary(CHECKOUT_SITE, range, direct)).toEqual(await memory.summary(CHECKOUT_SITE, range, direct));
+  });
+
+  it("keeps who paid on purchases, filled in by a resent webhook", async () => {
+    const range = resolveRange({ range: "7d" }, now);
+    const bought = await memory.purchases(PAYER_SITE, range, 10, 0);
+    expect(bought.map((p) => [p.eventId, p.payer])).toEqual([
+      ["pay-3", null],
+      ["pay-2", { name: "Bo Li", email: "bo@example.com" }],
+      ["pay-1", { name: "Ada King", email: "ada@example.com" }],
+    ]);
+    expect(await ch.purchases(PAYER_SITE, range, 10, 0)).toEqual(bought);
+    for (const v of ["b1", "b2", "b3"]) {
+      expect(await ch.visitorPurchases(PAYER_SITE, v, range.start, range.end, 5), v).toEqual(await memory.visitorPurchases(PAYER_SITE, v, range.start, range.end, 5));
+    }
   });
 
   it("AI referrals by assistant and landing page", async () => {

@@ -19,7 +19,7 @@ import type { GoalMatcher } from "../goals/types";
 import { averageCompletion, funnelProgress, reachedPerStep } from "./funnel";
 import { parseProps } from "./props";
 import { SESSION_GAP_SECONDS, sessionize, summarizeSessions, type Engagement } from "./sessions";
-import { paymentProps } from "../revenue/props";
+import { paymentProps, payerOf, type Payer } from "../revenue/props";
 import { summarizeRevenue, type RevenueGroup } from "../revenue/summary";
 import { ATTRIBUTION_LOOKBACK_DAYS, BUYER_DIMENSIONS, type AttributionBy, type AttributionDetail, type AttributionRow, type BuyerDimension, type PurchaseRow, type RevenueStats, type RevenueSummary, type VisitorEvent } from "../revenue/types";
 import type { AiReferralRow, AiReferralStats, ActivityStats, EngagementStats, EventDetail, EventRow, EventStats, FunnelCounts, FunnelStats, GoalDetail, GoalResult, GoalStats, Point, Row, SessionRow, SessionStats, StatsSource, Summary, VisitorListOptions, VisitorStats } from "./types";
@@ -54,6 +54,15 @@ export interface StoredEvent {
   props: string;
 }
 
+/** The larger of two texts, as ClickHouse's max() compares strings (byte order); "" when both are missing. */
+const utf8 = new TextEncoder();
+function maxText(a = "", b = ""): string {
+  const x = utf8.encode(a);
+  const y = utf8.encode(b);
+  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i]! > y[i]! ? a : b;
+  return x.length >= y.length ? a : b;
+}
+
 interface PaymentEvent {
   ev: StoredEvent;
   t: number;
@@ -62,6 +71,7 @@ interface PaymentEvent {
   amountCents: number;
   currency: string;
   orderId: string;
+  payer: Payer | null;
 }
 
 const purchaseRow = (p: PaymentEvent): PurchaseRow => ({
@@ -72,6 +82,7 @@ const purchaseRow = (p: PaymentEvent): PurchaseRow => ({
   amountCents: p.amountCents,
   currency: p.currency,
   orderId: p.orderId,
+  payer: p.payer,
 });
 
 /** How each dimension is read from an event. Mirrors COLUMN in clickhouse.ts. */
@@ -318,8 +329,14 @@ export class MemoryStats implements StatsSource, AiReferralStats, EventStats, Go
       for (const ev of this.select(siteId, range, type_)) {
         const prior = seen.get(ev.event_id);
         const ts = Date.parse(ev.ts);
-        if (prior && prior.t >= ts) continue;
-        seen.set(ev.event_id, { ev, t: ts, type: type_, customer: ev.user_id || ev.visitor_id, ...paymentProps(ev.props) });
+        const read = paymentProps(ev.props);
+        // Who paid is the largest name and email of any copy, like max() in paymentRows: a webhook sent again with them fills an older copy.
+        const payer = prior ? payerOf(maxText(prior.payer?.name, read.payer?.name), maxText(prior.payer?.email, read.payer?.email)) : read.payer;
+        if (prior && prior.t >= ts) {
+          prior.payer = payer;
+          continue;
+        }
+        seen.set(ev.event_id, { ev, t: ts, type: type_, customer: ev.user_id || ev.visitor_id, ...read, payer });
       }
     }
     return [...seen.values()];

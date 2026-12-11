@@ -30,3 +30,22 @@ export function visitorFromMetadata(...metadata: unknown[]): string | undefined 
   }
   return undefined;
 }
+
+/** Longest payer name or email kept; anything longer is cut, so one odd value never refuses the payment. */
+export const MAX_PAYER_TEXT = 200;
+
+const payerText = (v: unknown): string | undefined => {
+  const t = typeof v === "string" ? v.trim() : "";
+  return t ? t.slice(0, MAX_PAYER_TEXT) : undefined;
+};
+
+/**
+ * Who paid, as the payment provider knows them: the name and email typed at checkout. Stored with the
+ * payment (props payer_name, payer_email) so the site owner sees the real buyer on Revenue and on the
+ * visitor page, even for a guest who never signs in. An email without an "@" is left out.
+ */
+export function payerProps(name: unknown, email: unknown): { payer_name?: string; payer_email?: string } {
+  const n = payerText(name);
+  const e = payerText(email);
+  return { ...(n ? { payer_name: n } : {}), ...(e && e.includes("@") ? { payer_email: e } : {}) };
+}

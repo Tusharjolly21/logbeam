@@ -46,10 +46,9 @@ describe("mapPolarEvent", () => {
         anonymous_id: VISITOR,
         user_id: "cust_9",
         occurred_at: "2026-12-05T11:59:50Z",
-        props: { provider: "polar", subscription_id: "sub_3", billing_reason: "subscription_cycle" },
+        props: { provider: "polar", subscription_id: "sub_3", billing_reason: "subscription_cycle", payer_name: "Buyer", payer_email: "buyer@example.com" },
       },
     });
-    expect(JSON.stringify(mapPolarEvent(paid))).not.toMatch(/buyer|Buyer/);
   });
 
   it("prefers the order's own metadata, as on a one-off purchase", () => {

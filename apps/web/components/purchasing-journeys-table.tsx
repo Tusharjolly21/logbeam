@@ -6,7 +6,8 @@ import {
   formatMoney,
   formatSpan,
 } from "@/lib/format";
-import { visitorLabel } from "@/lib/journeys/label";
+import type { KnownPerson } from "@/lib/journeys/who";
+import { buyerWho } from "@/lib/revenue/buyer";
 import type { PurchasingJourney } from "@/lib/revenue/journeys";
 import { EmptyState } from "./card";
 import { CardIcon } from "./icons";
@@ -17,11 +18,14 @@ import { ZoneTag } from "./viewer-clock";
 /** Purchases, newest first, each with how the buyer got there. A row opens the journey that ended in it. */
 export function PurchasingJourneysTable({
   rows,
+  people = {},
   basePath,
   query,
   timeZone = "UTC",
 }: {
   rows: PurchasingJourney[];
+  /** The signed-in person behind each buyer's visitor id, when known. */
+  people?: Record<string, KnownPerson>;
   /** The viewer's clock (lib/viewer-clock). */
   timeZone?: string;
   basePath: string;
@@ -35,7 +39,7 @@ export function PurchasingJourneysTable({
     );
   return (
     <div className="tray mt-4 overflow-x-auto">
-      <table className="dtable min-w-[720px]">
+      <table className="dtable min-w-[880px]">
         <thead>
           <tr>
             <th className="text-left">Customer</th>
@@ -51,7 +55,7 @@ export function PurchasingJourneysTable({
         </thead>
         <tbody>
           {rows.map((r) => {
-            const label = visitorLabel(r.purchase.visitorId);
+            const buyer = buyerWho(r.purchase.visitorId, r.purchase.payer, people[r.purchase.visitorId]);
             const params = new URLSearchParams({
               ...(query.range ? { range: query.range } : {}),
               ...(query.from ? { from: query.from } : {}),
@@ -64,11 +68,17 @@ export function PurchasingJourneysTable({
                 <td>
                   <Link
                     href={`${basePath}/visitors/${encodeURIComponent(r.purchase.visitorId)}?${params}`}
-                    className="flex items-center gap-2.5 rounded-lg hover:underline"
+                    className="group flex min-w-0 max-w-72 items-center gap-2.5 rounded-lg"
+                    title={buyer.detail ? `${buyer.name} · ${buyer.detail}` : buyer.name}
                   >
-                    <VisitorAvatar label={label} />
-                    <span className="whitespace-nowrap font-medium">{label}</span>
-                    {flag && <span aria-hidden>{flag}</span>}
+                    <VisitorAvatar label={buyer.avatarSeed} />
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate font-medium group-hover:underline">{buyer.name}</span>
+                        {flag && <span aria-hidden>{flag}</span>}
+                      </span>
+                      {buyer.detail && <span className="block truncate text-xs text-muted">{buyer.detail}</span>}
+                    </span>
                   </Link>
                 </td>
                 <td
@@ -111,14 +121,14 @@ export function PurchasingJourneysTable({
                 <td className="tabular text-right text-muted">
                   {r.known ? formatCount(r.pagesBefore) : "–"}
                 </td>
-                <td className="text-right text-muted">
+                <td className="whitespace-nowrap text-right text-muted">
                   {r.timeToPaySeconds === null
                     ? "–"
                     : r.timeToPaySeconds < 1
                       ? "Same visit"
                       : formatSpan(r.timeToPaySeconds)}
                 </td>
-                <td className="text-right text-muted">
+                <td className="whitespace-nowrap text-right text-muted">
                   {formatDateTime(r.purchase.ts, timeZone)}
                 </td>
               </tr>
