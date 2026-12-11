@@ -12,7 +12,7 @@ import type { JourneyEvent } from "../journeys/types";
 export type RevenueEventType = "purchase" | "refund";
 
 export interface RevenueSummary {
-  /** The currency every number below is in: the one with the most purchase revenue in the range. "" when there is none. */
+  /** The currency every number below is in: the one with the most purchase revenue in the range (in dollars, when converting). "" when there is none. */
   currency: string;
   grossCents: number;
   refundedCents: number;
@@ -23,8 +23,12 @@ export interface RevenueSummary {
   refunds: number;
   /** Distinct customers with a purchase above zero. A customer is the user id when sent, else the visitor id. */
   payingCustomers: number;
-  /** Purchase and refund events in other currencies, left out of the numbers above. */
+  /** Purchase and refund events in other currencies, left out of the numbers above (no exchange rate for them). */
   otherCurrencyEvents: number;
+  /** Purchase and refund events in other currencies counted above at the day's exchange rate, so the totals are close, not exact. */
+  convertedEvents: number;
+  /** The day of the exchange rates used for `convertedEvents`, YYYY-MM-DD; "" when nothing was converted. */
+  ratesDate: string;
 }
 
 export const NO_REVENUE: RevenueSummary = {
@@ -36,6 +40,8 @@ export const NO_REVENUE: RevenueSummary = {
   refunds: 0,
   payingCustomers: 0,
   otherCurrencyEvents: 0,
+  convertedEvents: 0,
+  ratesDate: "",
 };
 
 export interface PurchaseRow {

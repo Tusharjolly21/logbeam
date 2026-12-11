@@ -94,6 +94,11 @@ export function PurchasingJourneysTable({
                       {formatMoney(r.purchase.charged.amountCents, r.purchase.charged.currency)}
                       <span className="block text-xs font-normal text-muted">{formatMoney(r.purchase.amountCents, r.purchase.currency)}</span>
                     </span>
+                  ) : r.converted ? (
+                    <span className="block whitespace-nowrap" title={`About ${formatMoney(r.converted.amountCents, r.converted.currency)} at the day's exchange rate`}>
+                      {formatMoney(r.purchase.amountCents, r.purchase.currency)}
+                      <span className="block text-xs font-normal text-muted">≈ {formatMoney(r.converted.amountCents, r.converted.currency)}</span>
+                    </span>
                   ) : (
                     formatMoney(r.purchase.amountCents, r.purchase.currency)
                   )}

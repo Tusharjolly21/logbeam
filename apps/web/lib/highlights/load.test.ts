@@ -22,7 +22,7 @@ function store(over: Partial<HighlightStats> = {}) {
       if (dimension === "entry_page") return rows(isNow(r) ? { "/pricing": 90, "/": 210 } : { "/pricing": 260, "/": 240 });
       return [];
     },
-    revenueSummary: async () => ({ currency: "", grossCents: 0, refundedCents: 0, netCents: 0, purchases: 0, refunds: 0, payingCustomers: 0, otherCurrencyEvents: 0 }),
+    revenueSummary: async () => ({ currency: "", grossCents: 0, refundedCents: 0, netCents: 0, purchases: 0, refunds: 0, payingCustomers: 0, otherCurrencyEvents: 0, convertedEvents: 0, ratesDate: "" }),
     attribution: async () => [],
     problemGroups: async () => [],
     ...over,
@@ -78,7 +78,7 @@ describe("loadHighlights", () => {
       r.start.getTime() === current.start.getTime() ? [{ key: "reddit.com", revenueCents: 24_000, purchases: 3, customers: 3 }] : [],
     );
     const { s } = store({
-      revenueSummary: async () => ({ currency: "USD", grossCents: 24_000, refundedCents: 0, netCents: 24_000, purchases: 3, refunds: 0, payingCustomers: 3, otherCurrencyEvents: 0 }),
+      revenueSummary: async () => ({ currency: "USD", grossCents: 24_000, refundedCents: 0, netCents: 24_000, purchases: 3, refunds: 0, payingCustomers: 3, otherCurrencyEvents: 0, convertedEvents: 0, ratesDate: "" }),
       attribution,
     });
     const result = await loadHighlights(s, "site", current, previous, day("2026-01-01"));

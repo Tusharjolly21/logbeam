@@ -5,6 +5,7 @@ import { demoProductHuntVisits } from "../launches/demo";
 import { demoEvents } from "./demo";
 import { demoAiVisits } from "../ai-search/demo";
 import { MemoryStats } from "./memory";
+import { latestRates } from "../revenue/rates";
 import { withImported } from "./imported";
 import { ClickHouseImported } from "./imported-sources";
 import type { Dimension } from "./dimensions";
@@ -57,7 +58,7 @@ export async function loadOverview(
 
 /** The generated sample data, for demo mode and the public demo. */
 function sampleStats(): AnalyticsStore {
-  return new MemoryStats([...demoEvents("demo"), ...demoAiVisits("demo"), ...demoProductHuntVisits("demo")]);
+  return new MemoryStats([...demoEvents("demo"), ...demoAiVisits("demo"), ...demoProductHuntVisits("demo")], latestRates);
 }
 
 /** Demo mode: every site shows the same generated data, whatever its id. */

@@ -1,5 +1,6 @@
 import { buildJourney } from "../journeys/build";
 import type { Journey } from "../journeys/types";
+import type { Money } from "./props";
 import type { PurchaseRow, VisitorEvent } from "./types";
 
 /** A purchase with what the buyer did before paying. */
@@ -16,6 +17,8 @@ export interface PurchasingJourney {
   timeToPaySeconds: number | null;
   /** True when the visitor was seen at all before paying. */
   known: boolean;
+  /** About what the payment counts for in the totals' currency, at the day's exchange rate, when it was paid in another one. */
+  converted?: Money;
 }
 
 /**

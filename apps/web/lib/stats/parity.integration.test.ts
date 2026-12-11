@@ -3,6 +3,7 @@ import { createClient } from "@clickhouse/client-web";
 import { beforeAll, describe, expect, it } from "vitest";
 import { resolveRange } from "../range";
 import { ClickHouseStats } from "./clickhouse";
+import { noRates } from "../revenue/rates";
 import { demoEvents } from "./demo";
 import { DIMENSIONS } from "./dimensions";
 import type { Filter } from "./filters";
@@ -103,6 +104,10 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
   const events = [...demoEvents(SITE, now), ...funnelEvents(), ...checkoutEvents(), ...payerEvents()];
   const memory = new MemoryStats(events);
   let ch: ClickHouseStats;
+  /** Both stores with the same fixed exchange rates. */
+  const RATES = async () => ({ date: "2026-12-10", perUsd: { USD: 1, INR: 92.78, EUR: 0.95 } });
+  const memoryConverting = new MemoryStats(events, RATES);
+  let converting: ClickHouseStats;
 
   beforeAll(async () => {
     const admin = createClient({ url, database: "default" });
@@ -120,7 +125,8 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
       clickhouse_settings: { date_time_input_format: "best_effort" },
     });
     await admin.close();
-    ch = ClickHouseStats.fromEnv({ ...process.env, CLICKHOUSE_URL: url, CLICKHOUSE_DATABASE: "logbeam" });
+    ch = ClickHouseStats.fromEnv({ ...process.env, CLICKHOUSE_URL: url, CLICKHOUSE_DATABASE: "logbeam" }, noRates);
+    converting = ClickHouseStats.fromEnv({ ...process.env, CLICKHOUSE_URL: url, CLICKHOUSE_DATABASE: "logbeam" }, RATES);
   }, 120_000);
 
   const ranges = ["24h", "today", "yesterday", "7d", "30d", "90d"].map((range) => resolveRange({ range }, now));
@@ -151,6 +157,10 @@ describe.skipIf(!url)("ClickHouseStats matches MemoryStats", () => {
     const summary = await memory.revenueSummary(PAYER_SITE, range);
     expect(summary).toMatchObject({ currency: "USD", grossCents: 3 * 7999 + 3788, purchases: 4, otherCurrencyEvents: 1 });
     expect(await ch.revenueSummary(PAYER_SITE, range)).toEqual(summary);
+    // With exchange rates the €9 sale is counted too, at about $9.47.
+    const converted = await memoryConverting.revenueSummary(PAYER_SITE, range);
+    expect(converted).toMatchObject({ currency: "USD", grossCents: 3 * 7999 + 3788 + 947, purchases: 5, otherCurrencyEvents: 0, convertedEvents: 1, ratesDate: "2026-12-10" });
+    expect(await converting.revenueSummary(PAYER_SITE, range)).toEqual(converted);
     for (const v of ["b1", "b2", "b3", "b4", "b5"]) {
       expect(await ch.visitorPurchases(PAYER_SITE, v, range.start, range.end, 5), v).toEqual(await memory.visitorPurchases(PAYER_SITE, v, range.start, range.end, 5));
     }

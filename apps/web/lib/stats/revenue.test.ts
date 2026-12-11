@@ -57,6 +57,8 @@ describe("MemoryStats revenue", () => {
       refunds: 1,
       payingCustomers: 4,
       otherCurrencyEvents: 1,
+      convertedEvents: 0,
+      ratesDate: "",
     });
   });
 
