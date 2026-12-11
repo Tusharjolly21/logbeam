@@ -2,6 +2,7 @@ import Link from "next/link";
 import { comparePath, COMPETITORS } from "@/lib/compare/competitors";
 import { FEATURES, featurePath } from "@/lib/features/pages";
 import { NAV, SOURCE_PUBLIC, SOURCE_URL, type IconName } from "@/lib/marketing/content";
+import { TOOLS_HUB } from "@/lib/tools/tool-page";
 import { UTM_PAGE } from "@/lib/tools/utm-guide";
 import { GLOSSARY_HUB } from "@/lib/glossary/terms";
 import { Logo, LogoMark } from "../logo";
@@ -37,7 +38,7 @@ export function ClosingCta({ trialDays }: { trialDays: number }) {
 
 export function SiteFooter() {
   const columns: { title: string; links: { href: string; label: string; icon: IconName }[] }[] = [
-    { title: "Product", links: [...NAV.map((n) => ({ href: n.href, label: n.label, icon: n.icon })), { href: UTM_PAGE.path, label: "UTM builder", icon: "link" }, { href: GLOSSARY_HUB.path, label: "Glossary", icon: "note" }] },
+    { title: "Product", links: [...NAV.map((n) => ({ href: n.href, label: n.label, icon: n.icon })), { href: UTM_PAGE.path, label: "UTM builder", icon: "link" }, { href: TOOLS_HUB.path, label: "Free tools", icon: "settings" }, { href: GLOSSARY_HUB.path, label: "Glossary", icon: "note" }] },
     { title: "Features", links: FEATURES.map((f) => ({ href: featurePath(f), label: f.short, icon: f.icon })) },
     {
       title: "Account",

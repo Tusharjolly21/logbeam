@@ -1,7 +1,5 @@
-import type { Metadata } from "next";
 import type { DocSection } from "@/lib/docs/guides";
-import { docsJsonLd } from "@/lib/docs/seo";
-import { siteUrl } from "@/lib/site-metadata";
+import { questionsSection, toolCrumbs, toolJsonLd, toolMetadata, type ToolFaq, type ToolPageInfo } from "./tool-page";
 import { UTM_FIELD_INFO, UTM_FIELDS } from "./utm";
 
 type Env = Record<string, string | undefined>;
@@ -9,18 +7,19 @@ type Env = Record<string, string | undefined>;
 export const UTM_PAGE = {
   path: "/tools/utm-builder",
   title: "Free UTM builder",
-  /** The search title: what people type, then the brand. */
+  label: "UTM builder",
   metaTitle: "Free UTM Builder: create campaign links with UTM tags · LogBeam",
   description: "Build links with UTM tags for Google Ads, Facebook, LinkedIn and newsletters. Free, no sign-up, runs in your browser. Copy the link and track every campaign.",
   lead: "Add UTM tags to any link in a few seconds. Pick where you'll post it, name the campaign and copy the link. It runs in your browser: nothing you type is sent anywhere.",
-} as const;
+  blurb: "Add UTM tags to any link and copy a clean campaign link in seconds.",
+  icon: "link",
+  appName: "LogBeam UTM builder",
+  image: { title: "UTM builder", subtitle: "Campaign links in seconds." },
+} as const satisfies ToolPageInfo;
 
-export const UTM_CRUMBS = [
-  { href: "/", label: "LogBeam" },
-  { href: UTM_PAGE.path, label: "UTM builder" },
-] as const;
+export const UTM_CRUMBS = toolCrumbs(UTM_PAGE);
 
-export const UTM_FAQ: readonly { q: string; a: string }[] = [
+export const UTM_FAQ: readonly ToolFaq[] = [
   {
     q: "Which UTM tags do I need?",
     a: "Source, medium and campaign. Every campaign report groups by those three. Term and content are optional: term is for paid search keywords, content tells two links in the same campaign apart.",
@@ -88,47 +87,14 @@ export const UTM_SECTIONS: readonly DocSection[] = [
       { kind: "p", text: "[Install LogBeam](/docs) in one line, or [compare it with Google Analytics](/compare/google-analytics)." },
     ],
   },
-  {
-    id: "questions",
-    icon: "help",
-    title: "Questions",
-    blocks: UTM_FAQ.map((f) => ({ kind: "p", text: `**${f.q}** ${f.a}` })),
-  },
+  questionsSection(UTM_FAQ),
 ];
 
-export function utmMetadata(): Metadata {
-  return {
-    title: { absolute: UTM_PAGE.metaTitle },
-    description: UTM_PAGE.description,
-    alternates: { canonical: UTM_PAGE.path },
-    robots: { index: true, follow: true },
-    openGraph: { type: "website", siteName: "LogBeam", title: UTM_PAGE.metaTitle, description: UTM_PAGE.description, url: UTM_PAGE.path },
-  };
+export function utmMetadata() {
+  return toolMetadata(UTM_PAGE);
 }
 
 /** Breadcrumbs, the tool as a free WebApplication, and its questions as an FAQPage. */
 export function utmJsonLd(env: Env): Record<string, unknown> {
-  const base = siteUrl(env).origin;
-  const doc = docsJsonLd(env, UTM_CRUMBS) as { "@context": string; "@graph": Record<string, unknown>[] };
-  return {
-    ...doc,
-    "@graph": [
-      ...doc["@graph"],
-      {
-        "@type": "WebApplication",
-        name: "LogBeam UTM builder",
-        url: `${base}${UTM_PAGE.path}`,
-        description: UTM_PAGE.description,
-        applicationCategory: "BusinessApplication",
-        operatingSystem: "Any",
-        isAccessibleForFree: true,
-        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-        publisher: { "@id": `${base}/#organization` },
-      },
-      {
-        "@type": "FAQPage",
-        mainEntity: UTM_FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
-      },
-    ],
-  };
+  return toolJsonLd(UTM_PAGE, UTM_FAQ, env);
 }
