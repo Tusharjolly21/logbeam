@@ -14,11 +14,21 @@ export type { ActivePage, LiveEvent, MinuteBucket, RealtimeSnapshot, RealtimeSou
 let source: RealtimeSource | null = null;
 
 /**
- * Read-only ClickHouse client for endpoints the browser polls every few seconds (realtime, install check):
+ * Read-only ClickHouse client for endpoints the browser polls every few seconds (install check):
  * fail fast rather than pile up requests.
  */
 export function fastClickHouseClient(env: NodeJS.ProcessEnv): ClickHouseClient {
   return clickHouseClient(env, { timeoutMs: 5_000, readonly: true });
+}
+
+/**
+ * Read-only ClickHouse client for the live view. It waits longer than the install check: the live
+ * view asks again only after an answer, so a slow answer never piles up, and a database that is
+ * waking up or busy for a few seconds should give a late answer rather than "Reconnecting".
+ */
+export const LIVE_TIMEOUT_MS = 12_000;
+function liveClickHouseClient(env: NodeJS.ProcessEnv): ClickHouseClient {
+  return clickHouseClient(env, { timeoutMs: LIVE_TIMEOUT_MS, readonly: true });
 }
 
 let samplePeople: Promise<{ id: string; name: string }[]> | null = null;
@@ -44,7 +54,7 @@ let visitorContext: VisitorContextSource | null = null;
  */
 export function getVisitorContext(env: NodeJS.ProcessEnv = process.env): VisitorContextSource {
   if (visitorContext) return visitorContext;
-  if (env.CLICKHOUSE_URL) visitorContext = withPublicDemo<VisitorContextSource>(new CachedVisitorContext(new ClickHouseVisitorContext(fastClickHouseClient(env))), () => new DemoVisitorContext(() => demoPeople(env)), env);
+  if (env.CLICKHOUSE_URL) visitorContext = withPublicDemo<VisitorContextSource>(new CachedVisitorContext(new ClickHouseVisitorContext(liveClickHouseClient(env))), () => new DemoVisitorContext(() => demoPeople(env)), env);
   else if (env.LOGBEAM_DEMO_DATA === "1") visitorContext = new DemoVisitorContext(() => demoPeople(env));
   else throw new Error("No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data");
   return visitorContext;
@@ -71,7 +81,7 @@ export function getRealtimeSource(env: NodeJS.ProcessEnv = process.env): Realtim
   if (env.CLICKHOUSE_URL) {
     // The public demo's live view: sample events, and sample people from the routed visitor context.
     const sample = () => withVisitorContext(new MemoryRealtime(demoLiveEvents), getVisitorContext(env));
-    source = withPublicDemo<RealtimeSource>(withVisitorContext(new ClickHouseRealtime(fastClickHouseClient(env)), getVisitorContext(env)), sample, env);
+    source = withPublicDemo<RealtimeSource>(withVisitorContext(new ClickHouseRealtime(liveClickHouseClient(env)), getVisitorContext(env)), sample, env);
   } else if (env.LOGBEAM_DEMO_DATA === "1") {
     source = withVisitorContext(new MemoryRealtime(demoLiveEvents), getVisitorContext(env));
   } else throw new Error("No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data");

@@ -17,7 +17,7 @@ import { describeEvent, groupFeed, groupReferrer, timeAgo, visitLabel } from "@/
 import { VisitorAvatar } from "../visitor-avatar";
 import { visitorWho } from "@/lib/journeys/who";
 import { FEED_KINDS, filterFeed, isFeedKind, type FeedKind } from "@/lib/realtime/filter";
-import { isReconnecting, newIds, nextPollDelay } from "@/lib/realtime/poll";
+import { isReconnecting, isStale, newIds, nextPollDelay } from "@/lib/realtime/poll";
 import type {
   LiveEvent,
   MinuteBucket,
@@ -31,12 +31,12 @@ import { Select } from "../select";
 
 const SPRING = { type: "spring", stiffness: 420, damping: 36 } as const;
 
-type Status = "live" | "paused" | "held" | "error";
+type Status = "connecting" | "live" | "paused" | "held" | "error";
 
 /** Polls the realtime endpoint while the tab is visible, backing off on errors. */
 function useRealtime(siteId: string, initial: RealtimeSnapshot | null, held: boolean) {
   const [snap, setSnap] = useState(initial);
-  const [status, setStatus] = useState<Status>(initial ? "live" : "error");
+  const [status, setStatus] = useState<Status>(initial ? "live" : "connecting");
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const feedRef = useRef<LiveEvent[]>(initial?.feed ?? []);
   const snapRef = useRef(initial);
@@ -81,7 +81,7 @@ function useRealtime(siteId: string, initial: RealtimeSnapshot | null, held: boo
         if ((e as Error).name === "AbortError") return;
         failures += 1;
         // One dropped poll keeps the last data and the Live label; the next try comes 5s later.
-        if (isReconnecting(failures, snapRef.current != null)) setStatus("error");
+        if (isReconnecting(failures)) setStatus("error");
       }
       schedule();
     }
@@ -97,14 +97,24 @@ function useRealtime(siteId: string, initial: RealtimeSnapshot | null, held: boo
       }
     };
 
+    // A page the browser restores from its back/forward cache keeps its old data: refresh at once.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted && document.visibilityState === "visible") void tick();
+    };
+
     document.addEventListener("visibilitychange", onVisibility);
-    if (initial || snapRef.current) schedule();
+    window.addEventListener("pageshow", onPageShow);
+    // Going back to this page reuses the snapshot it was first rendered with, which can be minutes
+    // old: fetch a fresh one now rather than showing old people for a whole poll.
+    const shown = snapRef.current;
+    if (shown && !isStale(shown.now, Date.now())) schedule();
     else void tick();
     return () => {
       stopped = true;
       clearTimeout(timer);
       controller?.abort();
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pageshow", onPageShow);
     };
   }, [siteId, initial, held]);
 
@@ -118,6 +128,9 @@ function useRealtime(siteId: string, initial: RealtimeSnapshot | null, held: boo
 function useNow(start: string | undefined, intervalMs = 5_000) {
   const [now, setNow] = useState(() => (start ? new Date(start) : new Date()));
   useEffect(() => {
+    // Catch up at once: a snapshot shown again after going back would otherwise read "2m ago"
+    // for something that happened ten minutes ago, until the first interval.
+    setNow(new Date());
     const id = setInterval(() => setNow(new Date()), intervalMs);
     return () => clearInterval(id);
   }, [intervalMs]);
@@ -182,6 +195,7 @@ export function LiveView({
 
 function StatusLabel({ status }: { status: Status }) {
   const label = {
+    connecting: "Connecting…",
     live: "Live",
     paused: "Paused while this tab is hidden",
     held: "Updates paused",
