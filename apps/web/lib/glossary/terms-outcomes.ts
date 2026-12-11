@@ -58,6 +58,7 @@ export const OUTCOME_TERMS: readonly GlossaryTerm[] = [
         blocks: [
           p("A page gets 4,000 visitors in a month and 120 of them start a trial. The trial conversion rate is 120 ÷ 4,000 = **3%**. Count people, not actions: someone who signs up twice still counts once."),
           p("Make sure both numbers cover the same people and period. Dividing this month's sign-ups by last month's visitors, or by page views instead of visitors, gives a number that cannot be compared."),
+          p("Work out your own with the [conversion rate calculator](/tools/conversion-rate-calculator), which also shows the range the true rate probably sits in, or compare two versions of a page with the [A/B test calculator](/tools/ab-test-calculator)."),
         ],
       },
       {
