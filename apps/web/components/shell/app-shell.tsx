@@ -8,6 +8,7 @@ import { SiteIcon } from "../site-icon";
 import { SiteSwitcher } from "../site-switcher";
 import { ThemeToggle } from "../theme-toggle";
 import { UserMenu } from "../user-menu";
+import { BAR_CONTROL, BAR_GLYPH } from "@/lib/ui/top-bar";
 import { ShellFrame } from "./shell-frame";
 import { SidebarNav } from "./sidebar-nav";
 
@@ -62,12 +63,12 @@ export async function AppShell({
   const mobileBar = (
     <>
       <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-        {site ? <SiteIcon domain={site.domain} size={22} remote={remote} /> : null}
+        {site ? <SiteIcon domain={site.domain} size={BAR_CONTROL} glyph={BAR_GLYPH} remote={remote} /> : null}
         <span className="truncate">{site?.name ?? "LogBeam"}</span>
       </span>
-      <span className="flex items-center gap-1.5">
+      <span className="flex items-center gap-2">
         {palette("button")}
-        <ThemeToggle quiet />
+        <ThemeToggle />
       </span>
     </>
   );
