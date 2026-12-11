@@ -272,9 +272,9 @@ describe("ClickHouseStats", () => {
   });
 
   it("reads one visitor's purchases oldest first with the id bound as a parameter", async () => {
-    const { client, calls } = fakeClient([{ event_id: "p1", visitor_id: "v'1", customer: "u1", ts_ms: "1796374800000", amount: "4900", currency: "USD", order_id: "o1", payer_name: "Ada", payer_email: "" }]);
+    const { client, calls } = fakeClient([{ event_id: "p1", visitor_id: "v'1", customer: "u1", ts_ms: "1796374800000", amount: "4900", currency: "USD", order_id: "o1", payer_name: "Ada", payer_email: "", charged_amount: "0", charged_currency: "" }]);
     const rows = await new ClickHouseStats(client).visitorPurchases("s1", "v'1", new Date("2026-12-01T00:00:00Z"), new Date("2026-12-05T00:00:00Z"), 1);
-    expect(rows).toEqual([{ eventId: "p1", visitorId: "v'1", customer: "u1", ts: "2026-12-04T09:00:00.000Z", amountCents: 4900, currency: "USD", orderId: "o1", payer: { name: "Ada", email: "" } }]);
+    expect(rows).toEqual([{ eventId: "p1", visitorId: "v'1", customer: "u1", ts: "2026-12-04T09:00:00.000Z", amountCents: 4900, currency: "USD", orderId: "o1", payer: { name: "Ada", email: "" }, charged: null }]);
     expect(calls[0]!.query).not.toContain("v'1");
     expect(calls[0]!.query).toContain("type = 'purchase'");
     expect(calls[0]!.query).toContain("ORDER BY ts ASC, event_id ASC");

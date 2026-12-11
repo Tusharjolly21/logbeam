@@ -77,6 +77,17 @@ describe("mapDodoEvent", () => {
     });
   });
 
+  it("keeps what a payment in another currency is worth in the settlement currency", () => {
+    const rupees = { ...payment, data: { ...payment.data, total_amount: 349900, currency: "INR", settlement_amount: 3788, settlement_currency: "USD" } };
+    expect(mapDodoEvent(rupees)).toMatchObject({ ok: true, event: { amount_cents: 349900, currency: "INR", props: { base_amount_cents: 3788, base_currency: "USD" } } });
+    // Paid in the settlement currency already: the amount charged stays the one that counts.
+    const dollars = { ...payment, data: { ...payment.data, settlement_amount: 4700, settlement_currency: "USD" } };
+    expect(JSON.stringify(mapDodoEvent(dollars))).not.toMatch(/base_/);
+    for (const bad of [{ settlement_amount: 37.88, settlement_currency: "USD" }, { settlement_amount: 3788, settlement_currency: "" }, { settlement_amount: -1, settlement_currency: "USD" }]) {
+      expect(JSON.stringify(mapDodoEvent({ ...rupees, data: { ...rupees.data, ...bad } }))).not.toMatch(/base_/);
+    }
+  });
+
   it("keeps who paid, cutting a very long name", () => {
     const long = { ...payment, data: { ...payment.data, customer: { customer_id: "cus_9", name: "N".repeat(500), email: "buyer@example.com" } } };
     const mapped = mapDodoEvent(long);

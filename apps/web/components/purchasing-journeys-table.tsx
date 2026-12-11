@@ -89,7 +89,14 @@ export function PurchasingJourneysTable({
                       : undefined
                   }
                 >
-                  {formatMoney(r.purchase.amountCents, r.purchase.currency)}
+                  {r.purchase.charged ? (
+                    <span className="block whitespace-nowrap" title={`Charged ${formatMoney(r.purchase.charged.amountCents, r.purchase.charged.currency)}, worth ${formatMoney(r.purchase.amountCents, r.purchase.currency)} to you`}>
+                      {formatMoney(r.purchase.charged.amountCents, r.purchase.charged.currency)}
+                      <span className="block text-xs font-normal text-muted">{formatMoney(r.purchase.amountCents, r.purchase.currency)}</span>
+                    </span>
+                  ) : (
+                    formatMoney(r.purchase.amountCents, r.purchase.currency)
+                  )}
                 </td>
                 <td
                   className="max-w-64 truncate"

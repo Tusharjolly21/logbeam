@@ -285,7 +285,16 @@ function demoRevenue(events: readonly StoredEvent[], end: number): StoredEvent[]
       type,
       name: type,
       // Who paid, as a payment provider reports it: the buyer's own name and email.
-      props: JSON.stringify({ amount_cents: euro ? Math.round(cents * 0.92) : cents, currency: euro ? "EUR" : "USD", order_id: order, plan, ...demoPayer(base.user_id) }),
+      props: JSON.stringify({
+        amount_cents: euro ? Math.round(cents * 0.92) : cents,
+        currency: euro ? "EUR" : "USD",
+        order_id: order,
+        plan,
+        ...demoPayer(base.user_id),
+        // Half the euro buyers pay through a provider that settles in dollars and says what each sale is worth (as
+        // Dodo does); the other half's provider does not, so those stay out of the dollar totals.
+        ...(euro && type === "purchase" && n % 2 === 0 ? { base_amount_cents: cents, base_currency: "USD" } : {}),
+      }),
     });
     out.push(payment("purchase", at, "a"));
     const refundAt = at + (1 + Math.floor(rand() * 5)) * 3_600_000;

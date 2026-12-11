@@ -5,7 +5,7 @@ import type { PurchaseRow, VisitorEvent } from "./types";
 const view = (id: string, visitorId: string, ts: string, path: string, referrer = ""): VisitorEvent => ({
   id, visitorId, ts, type: "pageview", name: "page_view", host: "example.com", path, referrer, country: "DE", device: "", browser: "", os: "", props: {},
 });
-const buy = (visitorId: string, ts: string): PurchaseRow => ({ eventId: `p-${visitorId}`, visitorId, customer: visitorId, ts, amountCents: 1900, currency: "USD", orderId: "o1", payer: null });
+const buy = (visitorId: string, ts: string): PurchaseRow => ({ eventId: `p-${visitorId}`, visitorId, customer: visitorId, ts, amountCents: 1900, currency: "USD", orderId: "o1", payer: null, charged: null });
 
 describe("purchasingJourneys", () => {
   const events = [

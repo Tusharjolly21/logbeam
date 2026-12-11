@@ -31,7 +31,7 @@ export function RevenueSummaryCard({ summary, previous }: { summary: RevenueSumm
       </KpiStrip>
       {summary.otherCurrencyEvents > 0 && (
         <p className="mt-3 px-1 text-xs text-muted">
-          {summary.otherCurrencyEvents === 1 ? "1 sale or refund" : `${formatCount(summary.otherCurrencyEvents)} sales or refunds`} in another currency {summary.otherCurrencyEvents === 1 ? "is" : "are"} left out of these totals, because LogBeam does not convert currencies.
+          {summary.otherCurrencyEvents === 1 ? "1 sale or refund" : `${formatCount(summary.otherCurrencyEvents)} sales or refunds`} in another currency {summary.otherCurrencyEvents === 1 ? "is" : "are"} left out of these totals: the payment provider did not say what {summary.otherCurrencyEvents === 1 ? "it is" : "they are"} worth in {summary.currency}. Dodo payments say so, from the day they were sent.
         </p>
       )}
     </section>
