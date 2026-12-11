@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createClient } from "@clickhouse/client-web";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ClickHousePersons } from "./clickhouse";
-import { PERSON_EVENTS } from "./fixture";
+import { PAYMENT_EVENTS, PERSON_EVENTS } from "./fixture";
 import { MemoryPersons } from "./memory";
 
 /**
@@ -12,7 +12,8 @@ import { MemoryPersons } from "./memory";
  *   CLICKHOUSE_PARITY_URL=http://localhost:8123 pnpm --filter @logbeam/web test
  *
  * Half the events are stored before the migration (its backfill fills the people tables), half after
- * (the materialized views do). Then 006 runs, whose second backfill must change no answer. Skipped when the
+ * (the materialized views do). Then 006 runs, whose second backfill must change no answer, and 008 (payments
+ * never name a person) runs between two halves of the payment events. Skipped when the
  * variable is not set.
  */
 const url = process.env.CLICKHOUSE_PARITY_URL;
@@ -44,6 +45,12 @@ describe.skipIf(!url)("people on ClickHouse", () => {
     for (const stmt of statements("005_persons.sql")) await admin!.command({ query: stmt });
     await insert(PERSON_EVENTS.slice(half));
     for (const stmt of statements("006_persons_definer.sql")) await admin!.command({ query: stmt });
+    // Payments stored before 008 went through the old view, which made people of customer ids; 008 must undo
+    // that, and the view it leaves must ignore the payments stored after it.
+    await insert(PAYMENT_EVENTS.slice(0, 4));
+    expect(await ch.personOf("s3", "p1")).toBe("cus_guest");
+    for (const stmt of statements("008_persons_without_payments.sql")) await admin!.command({ query: stmt });
+    await insert(PAYMENT_EVENTS.slice(4));
   }, 60_000);
 
   afterAll(async () => {
@@ -78,6 +85,14 @@ describe.skipIf(!url)("people on ClickHouse", () => {
       }
     }
     for (const visitor of ["a1", "a2", "a3", "user:u3", "b1", "z1"]) expect(await ch.personOf("s1", visitor), visitor).toBe(await mem.personOf("s1", visitor));
+  });
+
+  it("never makes a person of a payment provider's customer id (008)", async () => {
+    const mem3 = new MemoryPersons(PAYMENT_EVENTS);
+    expect(await ch.list("s3", { limit: 10, offset: 0 })).toEqual(await mem3.list("s3", { limit: 10, offset: 0 }));
+    expect((await ch.list("s3", { limit: 10, offset: 0 })).map((p) => p.personId)).toEqual(["u6", "u5"]);
+    for (const person of ["u5", "u6", "cus_guest", "cus_never_signed_in"]) expect(await ch.get("s3", person), person).toEqual(await mem3.get("s3", person));
+    for (const visitor of ["p1", "p2", "p3"]) expect(await ch.personOf("s3", visitor), visitor).toBe(await mem3.personOf("s3", visitor));
   });
 
   it("reads a few traits of several people at once", async () => {

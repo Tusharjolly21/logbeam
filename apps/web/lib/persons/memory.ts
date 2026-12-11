@@ -32,6 +32,9 @@ function parseTrait(raw: string): unknown {
   }
 }
 
+/** Payment rows carry the provider's customer id as user_id, which is not the site's user (008_persons_without_payments.sql). */
+const PAYMENT_TYPES: ReadonlySet<string> = new Set(["purchase", "refund"]);
+
 /** Reads people from an in-memory event list with the same rules as the ClickHouse store. For tests and demo mode. */
 export class MemoryPersons implements PersonStore {
   constructor(private readonly events_: readonly StoredEvent[]) {}
@@ -39,7 +42,7 @@ export class MemoryPersons implements PersonStore {
   private aliases(siteId: string): Alias[] {
     const by = new Map<string, Alias>();
     for (const e of this.events_) {
-      if (e.site_id !== siteId || !e.user_id || !e.visitor_id) continue;
+      if (e.site_id !== siteId || !e.user_id || !e.visitor_id || PAYMENT_TYPES.has(e.type)) continue;
       const t = Date.parse(e.ts);
       const a = by.get(e.visitor_id);
       if (!a) by.set(e.visitor_id, { visitorId: e.visitor_id, personId: e.user_id, firstMs: t, lastMs: t });

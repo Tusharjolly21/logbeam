@@ -51,3 +51,23 @@ export const PERSON_EVENTS: StoredEvent[] = [
 ].map((e) => (e.visitor_id === "z1" ? { ...e, site_id: "s2" } : e));
 
 export const personAt = at;
+
+const purchase = (visitor_id: string, ts: string, customerId: string) =>
+  ev({ site_id: "s3", visitor_id, ts, user_id: customerId, type: "purchase", name: "purchase", props: JSON.stringify({ provider: "dodo", amount_cents: 4900, currency: "USD" }) });
+
+/**
+ * Payments from a provider's webhook on site s3. They store the provider's customer id ("cus_…") as user_id,
+ * which must never become a person:
+ * - p1 is a guest who pays first, then signs in as u5: the browser is u5's.
+ * - p2 pays and never signs in: no person.
+ * - p3 is signed in as u6 and then pays: still u6, last seen at the sign-in.
+ */
+export const PAYMENT_EVENTS: StoredEvent[] = [
+  ev({ site_id: "s3", visitor_id: "p1", ts: at(20), path: "/pricing" }),
+  purchase("p1", at(21), "cus_guest"),
+  { ...identify("p1", at(22), "u5", { name: "Guest Buyer", email: "guest@example.com" }), site_id: "s3" },
+  ev({ site_id: "s3", visitor_id: "p1", ts: at(23), user_id: "u5", path: "/dashboard" }),
+  purchase("p2", at(24), "cus_never_signed_in"),
+  { ...identify("p3", at(25), "u6", { name: "Signed In" }), site_id: "s3" },
+  purchase("p3", at(26), "cus_signed_in"),
+];
