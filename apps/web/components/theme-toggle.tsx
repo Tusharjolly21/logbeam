@@ -32,7 +32,7 @@ export function toggleTheme() {
 }
 
 /** Switches between light and dark. Without a saved choice the page follows the system setting. */
-export function ThemeToggle({ quiet = false }: { /** A borderless icon button, for the sidebar. */ quiet?: boolean }) {
+export function ThemeToggle({ quiet = false }: { /** A borderless icon button, for the sidebar. Otherwise a top-bar tile (`.bar-btn`). */ quiet?: boolean }) {
   const [theme, setTheme] = useState<Theme | null>(null);
 
   useEffect(() => {
@@ -57,7 +57,7 @@ export function ThemeToggle({ quiet = false }: { /** A borderless icon button, f
       onClick={toggle}
       aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
       title={theme === "dark" ? "Light theme" : "Dark theme"}
-      className={quiet ? "icon-btn" : "btn btn-sm size-9 !px-0"}
+      className={quiet ? "icon-btn" : "bar-btn"}
     >
       {theme === "dark" ? <SunIcon /> : theme === "light" ? <MoonIcon /> : <span className="size-4" />}
     </button>

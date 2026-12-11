@@ -56,7 +56,7 @@ export function SiteHeader() {
           </Link>
           <button
             type="button"
-            className="btn btn-sm size-9 !px-0 md:hidden"
+            className="bar-btn md:hidden"
             aria-expanded={open}
             aria-controls="site-menu"
             aria-label={open ? "Close menu" : "Open menu"}

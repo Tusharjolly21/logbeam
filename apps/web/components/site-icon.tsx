@@ -8,7 +8,17 @@ import { GlobeIcon } from "./icons";
  * A website's own icon (its favicon, fetched and cached by this server) on a rounded tile. When the
  * site has none, or icons are turned off, a globe on a quiet grey tile takes its place. Decorative.
  */
-export function SiteIcon({ domain, size = 32, remote = true }: { domain: string; size?: number; /** False skips the favicon request. */ remote?: boolean }) {
+export function SiteIcon({
+  domain,
+  size = 32,
+  remote = true,
+  glyph,
+}: {
+  domain: string;
+  size?: number;
+  /** False skips the favicon request. */ remote?: boolean;
+  /** The favicon or globe's own size; by default a little over half the tile. */ glyph?: number;
+}) {
   const [broken, setBroken] = useState(false);
   const img = useRef<HTMLImageElement>(null);
   // The server-rendered <img> can fail before React attaches onError, so look at it once more after hydration.
@@ -16,7 +26,7 @@ export function SiteIcon({ domain, size = 32, remote = true }: { domain: string;
     const el = img.current;
     if (el?.complete && el.naturalWidth === 0) setBroken(true);
   }, [domain]);
-  const inner = Math.round(size * 0.56);
+  const inner = glyph ?? Math.round(size * 0.56);
   const tile = "flex shrink-0 items-center justify-center rounded-[28%] border border-line";
   if (remote && !broken)
     return (

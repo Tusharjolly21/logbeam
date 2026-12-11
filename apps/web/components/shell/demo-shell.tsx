@@ -5,6 +5,7 @@ import { ArrowLeftIcon, EyeIcon } from "../icons";
 import { Logo } from "../logo";
 import { SiteIcon } from "../site-icon";
 import { ThemeToggle } from "../theme-toggle";
+import { BAR_CONTROL, BAR_GLYPH } from "@/lib/ui/top-bar";
 import { ShellFrame } from "./shell-frame";
 import { SidebarNav } from "./sidebar-nav";
 import { LAUNCH } from "@/lib/marketing/launch";
@@ -41,13 +42,13 @@ export function DemoShell({ site, signedIn, children }: { site: DemoSite; signed
   const mobileBar = (
     <>
       <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-        <SiteIcon domain={site.domain} size={22} remote={remote} />
+        <SiteIcon domain={site.domain} size={BAR_CONTROL} glyph={BAR_GLYPH} remote={remote} />
         <span className="truncate">{site.name}</span>
       </span>
-      <span className="flex items-center gap-1.5">
-        <ThemeToggle quiet />
+      <span className="flex items-center gap-2">
+        <ThemeToggle />
         {!signedIn && (
-          <Link href={LAUNCH.href} className="btn btn-primary btn-sm h-8 whitespace-nowrap">
+          <Link href={LAUNCH.href} className="btn btn-primary btn-sm h-9 whitespace-nowrap">
             {LAUNCH.compactLabel}
           </Link>
         )}

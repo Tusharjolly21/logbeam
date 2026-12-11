@@ -155,7 +155,7 @@ export function CommandPalette({
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-keyshortcuts="Meta+K Control+K"
-        className={triggerStyle === "row" ? "nav-item w-full !text-muted" : "btn btn-sm h-9 gap-2 !px-2.5 text-muted sm:!px-3"}
+        className={triggerStyle === "row" ? "nav-item w-full !text-muted" : "bar-btn md:w-auto md:px-3"}
         title="Search and jump (Cmd+K)"
       >
         <SearchIcon className="shrink-0" />

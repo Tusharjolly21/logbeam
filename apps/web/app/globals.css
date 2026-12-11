@@ -889,6 +889,39 @@ html[data-focus-source="pointer"] :focus-visible:not(.field) {
     color: var(--text-primary);
     background: var(--nav-hover);
   }
+  /* A square control in a top bar (menu, search, theme): every one the same 36px tile, so a row of them
+     lines up. The size is BAR_CONTROL in lib/ui/top-bar.ts; the site icon beside them uses it too. */
+  .bar-btn {
+    display: inline-flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.625rem;
+    border: 1px solid var(--border);
+    background: var(--surface-1);
+    color: var(--text-secondary);
+    transition:
+      color 150ms ease,
+      background-color 150ms ease,
+      border-color 150ms ease,
+      transform 150ms ease;
+  }
+  .bar-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+    background: var(--surface-2);
+  }
+  .bar-btn:active {
+    transform: translateY(0.5px);
+  }
+  .bar-btn > svg {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+  }
   /* A row in a dropdown menu */
   .menu-item {
     display: flex;
