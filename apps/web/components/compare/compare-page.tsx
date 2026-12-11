@@ -6,6 +6,7 @@ import type { IconName } from "@/lib/marketing/content";
 import { BrandMark } from "../brand-chip";
 import { FeatureLinks } from "../features/feature-links";
 import { Icon } from "../landing/icon";
+import { Rich } from "../rich-text";
 import { SiteFooter } from "../landing/site-footer";
 import { SiteHeader } from "../landing/site-header";
 import { LogoMark } from "../logo";
@@ -142,7 +143,9 @@ export function ComparePage({ c, ours, title }: { c: Competitor; ours: Record<Ro
               <Icon name="arrow" width={17} height={17} aria-hidden />
               Switching from {c.name}
             </h2>
-            <p className="mt-2 text-[0.95rem] leading-relaxed text-muted">{c.switching}</p>
+            <p className="mt-2 text-[0.95rem] leading-relaxed text-muted">
+              <Rich text={c.switching} />
+            </p>
           </div>
           <div className="flex shrink-0 gap-2">
             <Link href="/docs" className="btn h-10 rounded-full !px-5">

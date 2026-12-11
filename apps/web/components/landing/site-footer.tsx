@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { comparePath, COMPETITORS } from "@/lib/compare/competitors";
+import { COMPARE_HUB, HUB_NAMED } from "@/lib/compare/seo";
 import { FEATURES, featurePath } from "@/lib/features/pages";
 import { NAV, SOURCE_PUBLIC, SOURCE_URL, type IconName } from "@/lib/marketing/content";
 import { LAUNCH, launchCopy } from "@/lib/marketing/launch";
+import { TOOLS_HUB } from "@/lib/tools/tool-page";
 import { UTM_PAGE } from "@/lib/tools/utm-guide";
 import { GLOSSARY_HUB } from "@/lib/glossary/terms";
 import { Logo, LogoMark } from "../logo";
@@ -38,7 +40,7 @@ export function ClosingCta({ trialDays }: { trialDays: number }) {
 
 export function SiteFooter() {
   const columns: { title: string; links: { href: string; label: string; icon: IconName }[] }[] = [
-    { title: "Product", links: [...NAV.map((n) => ({ href: n.href, label: n.label, icon: n.icon })), { href: UTM_PAGE.path, label: "UTM builder", icon: "link" }, { href: GLOSSARY_HUB.path, label: "Glossary", icon: "note" }] },
+    { title: "Product", links: [...NAV.map((n) => ({ href: n.href, label: n.label, icon: n.icon })), { href: UTM_PAGE.path, label: "UTM builder", icon: "link" }, { href: TOOLS_HUB.path, label: "Free tools", icon: "settings" }, { href: GLOSSARY_HUB.path, label: "Glossary", icon: "note" }] },
     { title: "Features", links: FEATURES.map((f) => ({ href: featurePath(f), label: f.short, icon: f.icon })) },
     {
       title: "Account",
@@ -49,7 +51,10 @@ export function SiteFooter() {
     },
     {
       title: "Compare",
-      links: COMPETITORS.map((c) => ({ href: comparePath(c), label: `vs ${c.name}`, icon: "layers" as const })),
+      links: [
+        ...COMPETITORS.slice(0, HUB_NAMED).map((c) => ({ href: comparePath(c), label: `vs ${c.name}`, icon: "layers" as const })),
+        { href: COMPARE_HUB.path, label: "All comparisons", icon: "arrow" as const },
+      ],
     },
     ...(SOURCE_PUBLIC ? [{ title: "Open source", links: [{ href: SOURCE_URL, label: "Source code", icon: "branch" as const }] }] : []),
     {

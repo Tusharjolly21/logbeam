@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { comparePath, compareTitle, type Competitor } from "./competitors";
 
+/** How many products, from the start of COMPETITORS, the hub's description names (all of them would not fit a search result). */
+export const HUB_NAMED = 7;
+
 export const COMPARE_HUB = {
   path: "/compare",
   title: "Compare LogBeam",

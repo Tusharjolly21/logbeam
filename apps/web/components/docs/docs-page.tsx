@@ -43,8 +43,9 @@ function Block({ block }: { block: DocBlock }) {
           </tr>
         </thead>
         <tbody>
-          {block.rows.map((row) => (
-            <tr key={row[0]} className="border-b border-line last:border-0">
+          {/* A static table: rows never move, and two rows may start with the same cell. */}
+          {block.rows.map((row, r) => (
+            <tr key={r} className="border-b border-line last:border-0">
               {row.map((cell, i) => (
                 <td key={i} className={`px-4 py-3 align-top ${i === 0 ? "whitespace-nowrap font-mono text-[0.8rem] text-ink" : "text-muted"}`}>
                   {cell}

@@ -1,10 +1,11 @@
 import { DEFAULT_CATALOG } from "@logbeam/billing";
 import { describe, expect, it } from "vitest";
 import { BRAND_ICON_DATA } from "@/lib/icons/brand-icons.generated";
+import { parseInline } from "@/lib/inline-text";
 import { SOURCE_PUBLIC } from "@/lib/marketing/content";
 import { publicPages } from "@/lib/marketing/public-pages";
 import { comparePath, competitor, COMPETITORS, logbeamColumn, ROW_KEYS, ROW_LABELS } from "./competitors";
-import { compareMetadata, COMPARE_HUB } from "./seo";
+import { compareMetadata, COMPARE_HUB, HUB_NAMED } from "./seo";
 
 describe("comparisons", () => {
   it("have unique slugs and a page each in the sitemap", () => {
@@ -33,6 +34,11 @@ describe("comparisons", () => {
       for (const s of c.sources) expect(s.url.startsWith("https://")).toBe(true);
       expect(c.checked).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
+  });
+
+  it("link only to public pages from the switching notes", () => {
+    const pages = new Set(publicPages().map((p) => p.path));
+    for (const c of COMPETITORS) for (const r of parseInline(c.switching)) if (r.kind === "link") expect(pages.has(r.href.split("#")[0]!), `${c.slug}: ${r.href}`).toBe(true);
   });
 
   it("are fair: each names where the other product is the better pick", () => {
@@ -72,12 +78,12 @@ describe("comparisons", () => {
     }
   });
 
-  it("name every compared product in the hub's description", () => {
-    for (const c of COMPETITORS) expect(COMPARE_HUB.description).toContain(c.name);
+  it("name the most compared products in the hub's description", () => {
+    for (const c of COMPETITORS.slice(0, HUB_NAMED)) expect(COMPARE_HUB.description).toContain(c.name);
     expect(COMPARE_HUB.description.length).toBeLessThanOrEqual(160);
   });
 
   it("cover the products people most often weigh LogBeam against", () => {
-    expect(COMPETITORS.map((c) => c.slug)).toEqual(expect.arrayContaining(["google-analytics", "posthog", "plausible", "fathom", "umami", "matomo", "simple-analytics"]));
+    expect(COMPETITORS.map((c) => c.slug)).toEqual(expect.arrayContaining(["google-analytics", "posthog", "plausible", "fathom", "umami", "matomo", "simple-analytics", "mixpanel", "amplitude", "vercel-web-analytics", "cloudflare-web-analytics"]));
   });
 });

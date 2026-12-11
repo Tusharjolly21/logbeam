@@ -6,8 +6,9 @@ import { DOCS_HUB, guideTitle } from "../docs/seo";
 import { FEATURES, FEATURES_HUB, featurePath } from "../features/pages";
 import { GLOSSARY_HUB, GLOSSARY_TERMS, glossaryPath } from "../glossary/terms";
 import { LEGAL_UPDATED } from "../legal/content";
-import { UTM_PAGE } from "../tools/utm-guide";
 import { LAUNCH } from "./launch";
+import { TOOLS } from "../tools/catalog";
+import { TOOLS_HUB } from "../tools/tool-page";
 
 /**
  * Every page that search engines should find, in one list: the sitemap and llms.txt are built from it, and a
@@ -60,9 +61,10 @@ export const GLOSSARY_PAGES: readonly PublicPage[] = [
   ...GLOSSARY_TERMS.map((t): PublicPage => ({ path: glossaryPath(t), name: t.question, summary: t.description, changeFrequency: "monthly", priority: 0.5 })),
 ];
 
-/** Free tools: useful without an account, and the pages other sites link to. */
+/** Free tools: useful without an account, and the pages other sites link to. The hub, then each tool. */
 export const TOOL_PAGES: readonly PublicPage[] = [
-  { path: UTM_PAGE.path, name: UTM_PAGE.title, summary: UTM_PAGE.description, changeFrequency: "monthly", priority: 0.7 },
+  { path: TOOLS_HUB.path, name: TOOLS_HUB.title, summary: TOOLS_HUB.description, changeFrequency: "monthly", priority: 0.6 },
+  ...TOOLS.map((t): PublicPage => ({ path: t.path, name: t.title, summary: t.description, changeFrequency: "monthly", priority: 0.7 })),
 ];
 
 /** All public pages, in sitemap order. */
