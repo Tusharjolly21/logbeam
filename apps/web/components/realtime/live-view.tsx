@@ -17,7 +17,7 @@ import { describeEvent, groupFeed, groupReferrer, timeAgo, visitLabel } from "@/
 import { VisitorAvatar } from "../visitor-avatar";
 import { visitorWho } from "@/lib/journeys/who";
 import { FEED_KINDS, filterFeed, isFeedKind, type FeedKind } from "@/lib/realtime/filter";
-import { newIds, nextPollDelay } from "@/lib/realtime/poll";
+import { isReconnecting, newIds, nextPollDelay } from "@/lib/realtime/poll";
 import type {
   LiveEvent,
   MinuteBucket,
@@ -80,7 +80,8 @@ function useRealtime(siteId: string, initial: RealtimeSnapshot | null, held: boo
       } catch (e) {
         if ((e as Error).name === "AbortError") return;
         failures += 1;
-        setStatus("error");
+        // One dropped poll keeps the last data and the Live label; the next try comes 5s later.
+        if (isReconnecting(failures, snapRef.current != null)) setStatus("error");
       }
       schedule();
     }
