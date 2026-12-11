@@ -7,6 +7,7 @@ import { Icon } from "../landing/icon";
 import { SiteFooter } from "../landing/site-footer";
 import { SiteHeader } from "../landing/site-header";
 import { Rich } from "../rich-text";
+import { LAUNCH } from "@/lib/marketing/launch";
 
 function Block({ block }: { block: DocBlock }) {
   if (block.kind === "p")
@@ -77,7 +78,7 @@ export function DocSectionView({ section, step }: { section: DocSection; step?: 
   );
 }
 
-const DEFAULT_CTA = { title: "Get your project key", body: "Start a free trial, add your site, and copy the tag with the key filled in." };
+const DEFAULT_CTA = { title: "Get your project key", body: LAUNCH.docsLine };
 
 export interface Crumb {
   href: string;
@@ -178,8 +179,8 @@ export function DocsShell({
                 <h2 className="font-display text-lg font-semibold tracking-tight">{cta.title}</h2>
                 <p className="mt-1 text-sm text-muted">{cta.body}</p>
               </div>
-              <Link href="/signup" className="btn btn-primary h-10 shrink-0 rounded-full !px-5">
-                Start free trial
+              <Link href={LAUNCH.href} className="btn btn-primary h-10 shrink-0 rounded-full !px-5">
+                {LAUNCH.label}
               </Link>
             </section>
             <FeatureLinks />

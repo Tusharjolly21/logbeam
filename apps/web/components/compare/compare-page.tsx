@@ -9,6 +9,7 @@ import { Icon } from "../landing/icon";
 import { SiteFooter } from "../landing/site-footer";
 import { SiteHeader } from "../landing/site-header";
 import { LogoMark } from "../logo";
+import { LAUNCH } from "@/lib/marketing/launch";
 
 const ROW_ICON: Record<RowKey, IconName> = {
   price: "card",
@@ -147,8 +148,8 @@ export function ComparePage({ c, ours, title }: { c: Competitor; ours: Record<Ro
             <Link href="/docs" className="btn h-10 rounded-full !px-5">
               Install guides
             </Link>
-            <Link href="/signup" className="btn btn-primary h-10 rounded-full !px-5">
-              Start free trial
+            <Link href={LAUNCH.href} className="btn btn-primary h-10 rounded-full !px-5">
+              {LAUNCH.label}
             </Link>
           </div>
         </section>

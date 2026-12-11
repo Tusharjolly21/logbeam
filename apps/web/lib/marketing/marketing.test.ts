@@ -8,6 +8,7 @@ import { NOINDEX_SOURCES } from "./crawl-rules";
 import { llmsTxt } from "./llms";
 import { CORE_PAGES, publicPages } from "./public-pages";
 import { authMetadata, homeJsonLd, homeMetadata, jsonLdScript, PRIVATE_PATHS, robots, sitemap } from "./seo";
+import { LAUNCH } from "./launch";
 
 describe("pricingView", () => {
   const view = pricingView(DEFAULT_CATALOG);
@@ -161,8 +162,8 @@ describe("SEO", () => {
     expect(sitemap(env).find((e) => e.url.endsWith("/privacy"))?.lastModified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  it("indexes sign-up and log-in with their own canonical address", () => {
-    for (const path of ["/signup", "/login"] as const) {
+  it("indexes sign-up (or the waitlist while it runs) and log-in with their own canonical address", () => {
+    for (const path of [LAUNCH.startPage.path, "/login"] as const) {
       const m = authMetadata({ path, title: "T", description: "D" });
       expect(m).toMatchObject({ robots: { index: true, follow: true }, alternates: { canonical: path }, title: { absolute: "T · LogBeam" } });
       expect(CORE_PAGES.some((p) => p.path === path)).toBe(true);

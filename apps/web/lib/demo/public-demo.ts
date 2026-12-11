@@ -1,4 +1,5 @@
 import type { Site } from "@logbeam/sites";
+import { LAUNCH } from "../marketing/launch";
 
 /**
  * The public live demo: a made-up app at /dashboard/demo that anyone can click through without an
@@ -20,7 +21,7 @@ export const PUBLIC_DEMO_PATH = `/dashboard/${PUBLIC_DEMO_SITE_ID}`;
 export const DEMO_LINK = "/demo";
 
 /** What an action answers when someone tries to change the demo. */
-export const DEMO_READ_ONLY = "This is the live demo, so nothing here can be changed. Start a free trial to set up your own site.";
+export const DEMO_READ_ONLY = LAUNCH.demoReadOnly;
 
 /** On unless LOGBEAM_PUBLIC_DEMO=0, so a self-hosted copy can turn it off. */
 export function publicDemoEnabled(env: NodeJS.ProcessEnv = process.env): boolean {

@@ -7,6 +7,7 @@ import { SiteIcon } from "../site-icon";
 import { ThemeToggle } from "../theme-toggle";
 import { ShellFrame } from "./shell-frame";
 import { SidebarNav } from "./sidebar-nav";
+import { LAUNCH } from "@/lib/marketing/launch";
 
 type DemoSite = { id: string; name: string; domain: string };
 
@@ -46,8 +47,8 @@ export function DemoShell({ site, signedIn, children }: { site: DemoSite; signed
       <span className="flex items-center gap-1.5">
         <ThemeToggle quiet />
         {!signedIn && (
-          <Link href="/signup" className="btn btn-primary btn-sm h-8 whitespace-nowrap">
-            Start free
+          <Link href={LAUNCH.href} className="btn btn-primary btn-sm h-8 whitespace-nowrap">
+            {LAUNCH.compactLabel}
           </Link>
         )}
       </span>
@@ -73,9 +74,9 @@ function DemoInvite({ signedIn }: { signedIn: boolean }) {
   return (
     <div className="rounded-xl border border-line/80 bg-surface-1 p-3">
       <p className="text-[0.8125rem] font-semibold">See your own site here</p>
-      <p className="mt-1 text-xs leading-relaxed text-muted">Add one script tag and your numbers show up in a minute.</p>
-      <Link href="/signup" className="btn btn-primary btn-sm mt-3 h-8 w-full justify-center">
-        Start free trial
+      <p className="mt-1 text-xs leading-relaxed text-muted">{LAUNCH.demoLine}</p>
+      <Link href={LAUNCH.href} className="btn btn-primary btn-sm mt-3 h-8 w-full justify-center">
+        {LAUNCH.label}
       </Link>
       <Link href="/login" className="mt-2 block text-center text-xs text-muted transition-colors hover:text-ink">
         Sign in

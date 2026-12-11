@@ -42,7 +42,7 @@ export function legalMetadata(doc: Pick<LegalDoc, "path" | "title" | "lead">): M
 }
 
 /** Sign-up and log-in: indexed so a search for "LogBeam sign up" or "LogBeam login" lands on the right page. */
-export function authMetadata(page: { path: "/signup" | "/login"; title: string; description: string }): Metadata {
+export function authMetadata(page: { path: "/signup" | "/login" | "/waitlist"; title: string; description: string }): Metadata {
   const title = `${page.title} · LogBeam`;
   return {
     title: { absolute: title },
