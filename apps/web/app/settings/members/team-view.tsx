@@ -248,7 +248,7 @@ function Row({
 /** A role as a quiet chip, with a small crown for the owner. */
 function RoleChip({ role, label }: { role: string; label: string }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-line bg-[var(--surface-2)] px-2.5 py-1 text-xs text-muted">
+    <span data-small className="inline-flex items-center gap-1 rounded-full border border-line bg-[var(--surface-2)] px-2.5 py-1 text-xs text-muted">
       {role === "owner" && (
         <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
           <path d="M2 5.5 5 8l3-4.5L11 8l3-2.5-1.2 7H3.2Z" />

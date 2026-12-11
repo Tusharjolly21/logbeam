@@ -31,17 +31,35 @@ describe("settings kit", () => {
     expect(render(tile)).toContain('aria-hidden="true"');
     const html = render(createElement(SettingsRow, { icon: tile, title: "Server key", hint: "Keep it secret" }));
     expect(html).toContain("Keep it secret");
-    expect(html).not.toContain("ml-[3.125rem]");
+    expect(html).not.toContain("settings-control");
   });
 
-  it("a compact row keeps its small control at the end, without wrapping it under the text on a phone", () => {
+  it("a wide control fills the bottom of its phone card; a compact one stays at the end of the top line", () => {
     const wide = render(createElement(SettingsRow, { icon: tile, title: "Rule", control: "MENU" }));
-    expect(wide).toContain("flex-wrap");
-    expect(wide).toContain("ml-[3.125rem]");
+    expect(wide).toContain("sm:flex-wrap");
+    expect(wide).toMatch(/class="settings-control[^"]*" data-wide=""|data-wide=""[^>]*class="settings-control/);
     const compact = render(createElement(SettingsRow, { icon: tile, title: "Rule", control: "MENU", compact: true }));
     expect(compact).not.toContain("flex-wrap");
-    expect(compact).not.toContain("ml-[3.125rem]");
+    expect(compact).not.toContain("data-wide");
     expect(compact).toContain("MENU");
+  });
+
+  it("lays a row out as a phone card: tile and name on the top line, the hint across the card under them", () => {
+    const html = render(createElement(SettingsRow, { icon: tile, title: "Server key", hint: "Keep it secret", control: "BTN" }));
+    expect(html).toContain("grid-cols-[auto_minmax(0,1fr)_auto]");
+    expect(html).toContain("col-start-1 row-start-1");
+    expect(html).toMatch(/col-start-2 row-start-1[^"]*">Server key/);
+    expect(html).toMatch(/col-span-3 row-start-2[^"]*">Keep it secret/);
+  });
+
+  it("group trays turn into separate phone cards", () => {
+    const html = render(createElement(SettingsGroup, { title: "Payment providers", children: createElement(SettingsRow, { icon: tile, title: "Stripe" }) }));
+    expect(html).toContain("tray settings-tray");
+  });
+
+  it("the intro shows its tile from sm only, since the phone rail already shows the page's icon", () => {
+    const html = render(createElement(SettingsIntro, { icon: createElement(KeyIcon), title: "Revenue", children: "x" }));
+    expect(html).toContain("hidden sm:contents");
   });
 
   it("status pills carry their tone for each state", () => {

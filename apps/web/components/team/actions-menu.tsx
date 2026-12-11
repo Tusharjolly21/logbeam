@@ -37,7 +37,7 @@ export function ActionsMenu({ label, actions }: { label: string; actions: MenuAc
 
   if (actions.length === 0) return <span className="size-8" aria-hidden />;
   return (
-    <div ref={root} className="relative">
+    <div data-small ref={root} className="relative">
       <button
         ref={button}
         type="button"

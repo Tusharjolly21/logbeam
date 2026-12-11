@@ -8,6 +8,8 @@ export interface NavItem {
   path: string;
   label: string;
   icon: NavIcon;
+  /** One short word for tight spots, such as under an icon in the phone settings rail. Defaults to `label`. */
+  short?: string;
 }
 
 /** A labelled block of the sidebar. The first group has no label: it holds the pages people open most. */
