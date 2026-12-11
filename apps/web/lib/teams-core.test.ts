@@ -70,6 +70,22 @@ describe("teams-core helpers", () => {
     expect(safeNextPath(undefined)).toBe("/dashboard");
   });
 
+  it("refuses next paths a browser would read as another site", () => {
+    // Browsers drop tabs and line breaks and read "\\" as "/": each of these opens evil.example.
+    for (const trick of ["/\t/evil.example", "/\n/evil.example", "/\r\n/evil.example", "/\t\\evil.example", "/\\/evil.example", "/ /evil.example\u0000"]) {
+      expect(safeNextPath(trick)).toBe("/dashboard");
+    }
+    expect(safeNextPath("/x", "/settings")).toBe("/x");
+    expect(safeNextPath("/\t/evil.example", "/settings")).toBe("/settings");
+  });
+
+  it("keeps a next path on this site as it is", () => {
+    const authorize = "/oauth/authorize?client_id=lbc_1&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&state=a%2Bb&scope=analytics%3Aread";
+    expect(safeNextPath(authorize)).toBe(authorize);
+    expect(safeNextPath("/dashboard/site-1/pages?path=%2Fpricing#top")).toBe("/dashboard/site-1/pages?path=%2Fpricing#top");
+    expect(safeNextPath("/a/../settings")).toBe("/settings");
+  });
+
   it("has a message for every error", () => {
     expect(teamErrorMessage("no_seats")).toMatch(/seat/);
     expect(teamErrorMessage("wrong_account")).toMatch(/another email/);
