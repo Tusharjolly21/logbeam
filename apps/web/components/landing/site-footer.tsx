@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { comparePath, COMPETITORS } from "@/lib/compare/competitors";
+import { COMPARE_HUB, HUB_NAMED } from "@/lib/compare/seo";
 import { FEATURES, featurePath } from "@/lib/features/pages";
 import { NAV, SOURCE_PUBLIC, SOURCE_URL, type IconName } from "@/lib/marketing/content";
 import { UTM_PAGE } from "@/lib/tools/utm-guide";
@@ -47,7 +48,10 @@ export function SiteFooter() {
     },
     {
       title: "Compare",
-      links: COMPETITORS.map((c) => ({ href: comparePath(c), label: `vs ${c.name}`, icon: "layers" as const })),
+      links: [
+        ...COMPETITORS.slice(0, HUB_NAMED).map((c) => ({ href: comparePath(c), label: `vs ${c.name}`, icon: "layers" as const })),
+        { href: COMPARE_HUB.path, label: "All comparisons", icon: "arrow" as const },
+      ],
     },
     ...(SOURCE_PUBLIC ? [{ title: "Open source", links: [{ href: SOURCE_URL, label: "Source code", icon: "branch" as const }] }] : []),
     {
