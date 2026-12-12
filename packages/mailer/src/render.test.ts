@@ -116,7 +116,8 @@ describe("renderEmail with a white mark for dark mode", () => {
   const dark = { url: "https://app.logbeam.io/brand/email-mark-dark.png", width: 37, height: 18 };
   const logo = { url: "https://app.logbeam.io/brand/email-mark.png", width: 35, height: 16, dark };
   const { html, text } = renderEmail({ heading: "x", paragraphs: [], logo });
-  const style = html.match(/<style>(.*?)<\/style>/)?.[1] ?? "";
+  const blocks = [...html.matchAll(/<style>(.*?)<\/style>/g)].map((m) => m[1]!);
+  const style = blocks.join("");
 
   it("shows the ink mark by default and hides the white one", () => {
     expect(html).toContain(`<img class="${LOGO_CLASSES.ink}" src="https://app.logbeam.io/brand/email-mark.png" width="35" height="16" alt="" style="display:block;`);
@@ -136,6 +137,13 @@ describe("renderEmail with a white mark for dark mode", () => {
   it("swaps to the white mark in Gmail, blended so it is dark on a light page and light on a dark one", () => {
     expect(style).toContain(`u + .body .${LOGO_CLASSES.ink}{display:none !important}`);
     expect(style).toContain(`u + .body .${LOGO_CLASSES.dark}{display:block !important;mix-blend-mode:difference}`);
+  });
+
+  it("keeps Gmail's rules apart from attribute selectors, which make Gmail drop a whole <style>", () => {
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0]).toContain("u + .body");
+    expect(blocks[0]).not.toContain("[");
+    expect(blocks[1]).toContain("[data-ogsc]");
   });
 
   it("swaps to the white mark, unblended, where Outlook has recoloured the email for dark mode", () => {

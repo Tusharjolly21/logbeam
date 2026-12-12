@@ -146,11 +146,13 @@ export const LOGO_CLASSES = { ink: "lb-mark-ink", dark: "lb-mark-dark" } as cons
  * - Everywhere else (Apple Mail, Outlook for Windows, Yahoo) the email stays light, as the
  *   color-scheme meta asks, and keeps the ink mark. Apps that drop <style> also keep the ink mark.
  */
-const DARK_MODE_CSS =
+const DARK_MODE_CSS = [
   `u + .body .${LOGO_CLASSES.ink}{display:none !important}` +
-  `u + .body .${LOGO_CLASSES.dark}{display:block !important;mix-blend-mode:difference}` +
+    `u + .body .${LOGO_CLASSES.dark}{display:block !important;mix-blend-mode:difference}`,
+  // A block of its own: Gmail does not support attribute selectors and drops any <style> that has one.
   `[data-ogsc] .${LOGO_CLASSES.ink},[data-ogsb] .${LOGO_CLASSES.ink}{display:none !important}` +
-  `[data-ogsc] .${LOGO_CLASSES.dark},[data-ogsb] .${LOGO_CLASSES.dark}{display:block !important}`;
+    `[data-ogsc] .${LOGO_CLASSES.dark},[data-ogsb] .${LOGO_CLASSES.dark}{display:block !important}`,
+] as const;
 
 function imgHtml(image: EmailImage, className: string, hidden: boolean): string {
   const w = Math.round(image.width);
@@ -194,7 +196,7 @@ export function renderEmail(c: EmailContent): { html: string; text: string } {
   const html =
     // The doctype and the body's "body" class are what Gmail's `u + .body` hook needs (DARK_MODE_CSS).
     `<!doctype html><html><head><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">` +
-    (c.logo?.dark ? `<style>${DARK_MODE_CSS}</style>` : "") +
+    (c.logo?.dark ? DARK_MODE_CSS.map((css) => `<style>${css}</style>`).join("") : "") +
     `</head>` +
     `<body class="body" style="margin:0;padding:0;background:#f5f5f7">` +
     // Colour and background here too, so Outlook's data-ogsc / data-ogsb land on an ancestor of the mark.
