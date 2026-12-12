@@ -18,4 +18,5 @@ export * from "./exclusions";
 export * from "./postgres-exclusions";
 export * from "./memory-exclusions";
 export * from "./dev-origin";
+export * from "./origin-match";
 export * from "./health";
