@@ -5,7 +5,9 @@ import { THEME_KEY } from "@/components/theme-toggle";
 import { SESSION_COOKIE } from "../auth-core";
 import { SHARE_UNLOCK_COOKIE } from "../share-access";
 import { SOURCE_PUBLIC } from "../marketing/content";
-import { formatLegalDate, LEGAL_DOCS, LEGAL_EMAIL, LEGAL_UPDATED, parseInline, PRIVACY, SUBPROCESSORS, TERMS, type LegalDoc } from "./content";
+import { POLAR_SUPPORT_EMAIL, SUPPORT_EMAIL } from "../marketing/company";
+import { publicPages } from "../marketing/public-pages";
+import { formatLegalDate, LEGAL_DOCS, LEGAL_EMAIL, LEGAL_UPDATED, parseInline, PRIVACY, REFUND_WINDOW_DAYS, REFUNDS, SUBPROCESSORS, TERMS, type LegalDoc } from "./content";
 
 /** Every piece of text in a document, flattened. */
 const texts = (doc: LegalDoc): string[] => [
@@ -54,7 +56,7 @@ describe("legal documents", () => {
   });
 
   it("links only to pages and sections that exist", () => {
-    const targets = new Set(LEGAL_DOCS.flatMap((d) => [d.path, ...d.sections.map((s) => `${d.path}#${s.id}`)]));
+    const targets = new Set([...LEGAL_DOCS.flatMap((d) => [d.path, ...d.sections.map((s) => `${d.path}#${s.id}`)]), ...publicPages().map((p) => p.path)]);
     const links = LEGAL_DOCS.flatMap(texts).flatMap((t) => parseInline(t).filter((r) => r.kind === "link"));
     expect(links.length).toBeGreaterThan(0);
     for (const l of links) expect(targets).toContain((l as { href: string }).href);
@@ -91,6 +93,40 @@ describe("legal documents", () => {
       if (SOURCE_PUBLIC) expect(texts(TERMS).join(" ")).toContain("MIT License");
       else expect(all).not.toMatch(/open source|\bMIT\b/i);
     }
+  });
+});
+
+describe("refund and cancellation policy", () => {
+  const all = texts(REFUNDS).join(" ");
+
+  it("is one of the legal documents and is linked from the terms", () => {
+    expect(LEGAL_DOCS).toContain(REFUNDS);
+    expect(texts(TERMS).join(" ")).toContain("[Refund and cancellation policy](/refunds)");
+    expect(publicPages().map((p) => p.path)).toContain("/refunds");
+  });
+
+  it("states the trial length the billing catalog gives and the same refund window everywhere", () => {
+    expect(all).toContain(`${DEFAULT_CATALOG.trial.days}-day trial`);
+    expect(all).toContain(`**${DEFAULT_CATALOG.trial.days} days**`);
+    expect(all).toContain(`${REFUND_WINDOW_DAYS} days`);
+    expect(texts(TERMS).join(" ")).toContain(`within ${REFUND_WINDOW_DAYS} days`);
+  });
+
+  it("names Polar as merchant of record, never Dodo, and says where to write", () => {
+    expect(all).toContain("Polar");
+    expect(all).toContain("merchant of record");
+    expect(all).not.toMatch(/dodo/i);
+    expect(all).toContain(SUPPORT_EMAIL);
+    expect(all).toContain(POLAR_SUPPORT_EMAIL);
+    // The billing side of the terms and privacy policy moved to Polar too (customers' own Dodo webhooks stay).
+    expect(section(TERMS, "plans")!.blocks.flatMap((b) => (b.kind === "list" ? b.items : [])).join(" ")).not.toMatch(/dodo/i);
+    expect(SUBPROCESSORS.map((s) => s.name)).toContain("Polar");
+    expect(SUBPROCESSORS.map((s) => s.name)).not.toContain("Dodo Payments");
+  });
+
+  it("uses the real names of the Billing page's buttons", () => {
+    expect(all).toContain("Cancel plan");
+    expect(all).toContain("Cancel trial");
   });
 });
 

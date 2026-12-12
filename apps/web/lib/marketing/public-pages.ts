@@ -7,6 +7,9 @@ import { FEATURES, FEATURES_HUB, featurePath } from "../features/pages";
 import { GLOSSARY_HUB, GLOSSARY_TERMS, glossaryPath } from "../glossary/terms";
 import { LEGAL_UPDATED } from "../legal/content";
 import { LAUNCH } from "./launch";
+import { ABOUT_PAGE } from "./about";
+import { CONTACT_PAGE } from "./contact-page";
+import { PRICING_PAGE } from "./pricing-page";
 import { TOOLS } from "../tools/catalog";
 import { TOOLS_HUB } from "../tools/tool-page";
 
@@ -31,10 +34,14 @@ export interface PublicPage {
 
 export const CORE_PAGES: readonly PublicPage[] = [
   { path: "/", name: "Home", summary: "What LogBeam does, how to install it, pricing and FAQ.", changeFrequency: "weekly", priority: 1 },
+  { path: PRICING_PAGE.path, name: "Pricing", summary: PRICING_PAGE.description, changeFrequency: "monthly", priority: 0.9 },
   { ...LAUNCH.startPage, changeFrequency: "monthly", priority: 0.6 },
   { path: "/login", name: "Log in", summary: "Log in to an existing LogBeam account.", changeFrequency: "yearly", priority: 0.2 },
   { path: "/privacy", name: "Privacy Policy", summary: "What LogBeam collects, about its customers and their visitors, and why.", changeFrequency: "yearly", priority: 0.3, lastModified: LEGAL_UPDATED },
   { path: "/terms", name: "Terms of Service", summary: "The terms for using LogBeam.", changeFrequency: "yearly", priority: 0.3, lastModified: LEGAL_UPDATED },
+  { path: "/refunds", name: "Refund and cancellation policy", summary: "How the free trial, cancelling, plan changes and refunds work.", changeFrequency: "yearly", priority: 0.4, lastModified: LEGAL_UPDATED },
+  { path: ABOUT_PAGE.path, name: ABOUT_PAGE.title, summary: ABOUT_PAGE.description, changeFrequency: "yearly", priority: 0.4 },
+  { path: CONTACT_PAGE.path, name: "Contact", summary: CONTACT_PAGE.description, changeFrequency: "yearly", priority: 0.5 },
 ];
 
 /** The install docs: the hub, then one guide per framework. */

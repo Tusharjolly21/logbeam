@@ -5,7 +5,7 @@ import { Icon } from "../landing/icon";
 import { SiteFooter } from "../landing/site-footer";
 import { SiteHeader } from "../landing/site-header";
 
-const DOC_ICON = { "/privacy": "shield", "/terms": "file" } as const;
+const DOC_ICON = { "/privacy": "shield", "/terms": "file", "/refunds": "coin" } as const;
 
 function Block({ block }: { block: LegalBlock }) {
   if (block.kind === "p")

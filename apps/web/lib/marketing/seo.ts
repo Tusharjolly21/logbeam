@@ -1,6 +1,7 @@
 import type { Metadata, MetadataRoute } from "next";
 import type { PlanCatalog } from "@logbeam/billing";
 import { LEGAL_EMAIL, type LegalDoc } from "../legal/content";
+import { SUPPORT_EMAIL } from "./company";
 import { MANIFEST_ICONS } from "../brand/files";
 import { siteUrl } from "../site-metadata";
 import { PRIVATE_PATHS, PUBLIC_UNDER_PRIVATE } from "./crawl-rules";
@@ -42,6 +43,17 @@ export function legalMetadata(doc: Pick<LegalDoc, "path" | "title" | "lead">): M
 }
 
 /** Sign-up and log-in: indexed so a search for "LogBeam sign up" or "LogBeam login" lands on the right page. */
+/** A company page (contact, about, pricing): indexed, with its own canonical address. The title is used as it is. */
+export function companyMetadata(page: { path: string; title: string; description: string }): Metadata {
+  return {
+    title: { absolute: page.title },
+    description: page.description,
+    alternates: { canonical: page.path },
+    robots: { index: true, follow: true },
+    openGraph: { type: "website", siteName: "LogBeam", title: page.title, description: page.description, url: page.path },
+  };
+}
+
 export function authMetadata(page: { path: "/signup" | "/login" | "/waitlist"; title: string; description: string }): Metadata {
   const title = `${page.title} · LogBeam`;
   return {
@@ -62,7 +74,7 @@ export function homeJsonLd(env: Env, catalog: PlanCatalog, faq: readonly { q: st
   const org = `${url}/#organization`;
   const logo = MANIFEST_ICONS.find((i) => i.sizes === "512x512" && i.purpose === "any")!;
   const graph: Record<string, unknown>[] = [
-    { "@type": "Organization", "@id": org, name: "LogBeam", url, email: LEGAL_EMAIL, logo: { "@type": "ImageObject", url: `${url}${logo.src}`, width: 512, height: 512 } },
+    { "@type": "Organization", "@id": org, name: "LogBeam", url, email: LEGAL_EMAIL, contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: SUPPORT_EMAIL, url: `${url}/contact` }, logo: { "@type": "ImageObject", url: `${url}${logo.src}`, width: 512, height: 512 } },
     { "@type": "WebSite", "@id": `${url}/#website`, name: "LogBeam", url, inLanguage: "en", publisher: { "@id": org } },
     {
       "@type": "SoftwareApplication",
@@ -79,7 +91,7 @@ export function homeJsonLd(env: Env, catalog: PlanCatalog, faq: readonly { q: st
         name: `${p.name} events a month`,
         price: (p.priceCents.month / 100).toFixed(2),
         priceCurrency: "USD",
-        url: `${url}/#pricing`,
+        url: `${url}/pricing`,
       })),
     },
   ];
