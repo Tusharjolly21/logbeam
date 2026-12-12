@@ -56,6 +56,15 @@ export function initialSelection(features: readonly SetupFeature[], live: boolea
   return selectionOf(live ? features : ["script", ...features]);
 }
 
+/**
+ * What a selection can really set up on this site. Without visitor ids (Private mode) signed-in users and payments have
+ * nothing to join visits with, so they stay out of the prompt until the owner turns ids on, even when a feature
+ * page's link asked for them.
+ */
+export function usableSelection(selection: SetupSelection, productMode: boolean): SetupSelection {
+  return productMode ? selection : selectionOf(chosen(selection).filter((f) => !NEEDS_VISITOR_IDS.includes(f)));
+}
+
 /** Reads `?with=revenue,identify` (a feature page's "set up more" link): unknown names are dropped. */
 export function parseFeatures(value: string | string[] | undefined): SetupFeature[] {
   const raw = (Array.isArray(value) ? value.join(",") : (value ?? "")).split(",").map((v) => v.trim());

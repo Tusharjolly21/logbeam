@@ -11,7 +11,6 @@ import type { FeatureMark, FeatureMarks } from "@/lib/install/feature-marks";
 import { MENU_ITEM, RowMenu } from "@/components/settings/row-menu";
 import { StatusPill } from "@/components/settings/settings-ui";
 import { CopyPrompt } from "./copy-prompt";
-import { Reveal } from "./parts";
 
 const SPRING = { type: "spring", stiffness: 700, damping: 40 } as const;
 
@@ -119,33 +118,43 @@ function Row({ feature, on, onToggle }: { feature: SetupFeature; on: boolean; on
   );
 }
 
-/** Shown while People or Revenue is picked on a site that keeps no visitor id: one button switches it on first. */
-function VisitorIdsNotice({ siteId, picked }: { siteId: string; picked: readonly SetupFeature[] }) {
+/** Why a row can't be ticked yet, in the row itself: the one line a first-time user needs. */
+export const NEEDS_IDS_HINT = "Needs visitor ids, which Private mode keeps off. Turn on to add it.";
+
+/**
+ * Signed-in users or Payments on a Private mode site. Ticking it alone would do nothing (visits only join up with a
+ * person or a sale through an id kept in the browser), so the row says why it's off and turns ids on in one tap. Ids
+ * are site-wide, so the tap ticks every row that needed them.
+ */
+function NeedsIdsRow({ siteId, feature, onTurnedOn }: { siteId: string; feature: SetupFeature; onTurnedOn: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const info = FEATURE_INFO[feature];
   return (
-    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 border-t border-line bg-[var(--surface-2)] px-4 py-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-line bg-[var(--surface-1)] text-ink" aria-hidden>
-        <PersonIcon width={16} height={16} />
+    <div className="flex w-full items-center gap-3.5 px-4 py-3" data-needs-ids={feature}>
+      <FeatureTile feature={feature} on={false} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm">{info.title}</span>
+        <span className="block text-xs text-muted" role={error ? "alert" : undefined}>
+          {error ?? NEEDS_IDS_HINT}
+        </span>
       </span>
-      <div className="min-w-[12rem] flex-1">
-        <p className="text-sm">Turn on visitor ids first</p>
-        <p className="text-xs text-muted">
-          {error ?? `${listPhrase(picked.map((f) => FEATURE_INFO[f].title))} need${picked.length === 1 ? "s" : ""} an anonymous id in each browser, so visits join up with a person or a payment.`}
-        </p>
-      </div>
       <button
         type="button"
         disabled={pending}
+        aria-label={`Turn on visitor ids and add ${info.title}`}
+        title="Turns on visitor ids for this site, then adds it to the prompt"
         onClick={() =>
           start(async () => {
+            setError(null);
             const r = await turnOnVisitorIds(siteId);
-            if (r.ok) router.refresh();
-            else setError(r.error);
+            if (!r.ok) return setError(r.error);
+            onTurnedOn();
+            router.refresh();
           })
         }
-        className="btn btn-sm ml-[3.125rem] whitespace-nowrap sm:ml-0"
+        className="btn btn-sm shrink-0 whitespace-nowrap"
       >
         {pending ? "Turning on…" : "Turn on"}
       </button>
@@ -172,10 +181,12 @@ export interface SetupPickerProps {
 export function SetupPicker({ siteId, selection, onChange, productMode, prompt, marks = {} }: SetupPickerProps) {
   const picked = SETUP_FEATURES.filter((f) => selection[f]);
   // "Select all" means everything still to set up; what already works stays as it is unless picked again by hand.
-  const open = SETUP_FEATURES.filter((f) => !marks[f]);
+  // Without visitor ids these rows can't be ticked: they explain why and turn ids on instead.
+  const locked = (f: SetupFeature) => !productMode && NEEDS_VISITOR_IDS.includes(f) && !marks[f];
+  const open = SETUP_FEATURES.filter((f) => !marks[f] && !locked(f));
   const all = open.length > 0 && open.every((f) => selection[f]);
-  const needIds = productMode ? [] : NEEDS_VISITOR_IDS.filter((f) => selection[f]);
-  const setAll = (on: boolean) => onChange(Object.fromEntries(SETUP_FEATURES.map((f) => [f, on && !marks[f]])) as Record<SetupFeature, boolean>);
+  const turnedOn = () => onChange({ ...selection, ...Object.fromEntries(NEEDS_VISITOR_IDS.filter((f) => !marks[f]).map((f) => [f, true])) });
+  const setAll = (on: boolean) => onChange(Object.fromEntries(SETUP_FEATURES.map((f) => [f, on && open.includes(f)])) as Record<SetupFeature, boolean>);
   return (
     <div id="setup-everything" className="scroll-mt-24">
       <div className="flex items-baseline justify-between gap-3">
@@ -197,13 +208,9 @@ export function SetupPicker({ siteId, selection, onChange, productMode, prompt, 
               {g.features.map((f) => {
                 const mark = marks[f];
                 const toggle = () => onChange({ ...selection, [f]: !selection[f] });
+                if (locked(f)) return <NeedsIdsRow key={f} siteId={siteId} feature={f} onTurnedOn={turnedOn} />;
                 return mark && !selection[f] ? <DoneRow key={f} feature={f} mark={mark} onPick={toggle} /> : <Row key={f} feature={f} on={selection[f]} onToggle={toggle} />;
               })}
-              {g.features.some((f) => NEEDS_VISITOR_IDS.includes(f)) && (
-                <Reveal open={needIds.length > 0}>
-                  <VisitorIdsNotice siteId={siteId} picked={needIds} />
-                </Reveal>
-              )}
             </div>
           </div>
         ))}

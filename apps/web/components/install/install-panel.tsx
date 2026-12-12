@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { ArrowRightIcon, ChevronDownIcon, CodeIcon, CopyIcon, EyeIcon, PulseIcon, TerminalIcon } from "@/components/icons";
 import { addonTag, INSTALL_ADDONS, type InstallAddon } from "@/lib/install/agent-prompt";
-import { chosen, initialSelection, type SetupFeature, type SetupPromptContext, type SetupSelection, setupPrompt } from "@/lib/install/setup-prompt";
+import { chosen, initialSelection, type SetupFeature, type SetupPromptContext, type SetupSelection, setupPrompt, usableSelection } from "@/lib/install/setup-prompt";
 import { installView, type InstallView } from "@/lib/install-status/status";
 import { ON_MARK, type FeatureMarks } from "@/lib/install/feature-marks";
 import type { InstallStatus } from "@/lib/install-status/types";
@@ -164,7 +164,8 @@ export interface InstallPanelProps {
 /** The Install section with its state: what the prompt sets up, the prompt it makes, and the live first-event check. */
 export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, addonSrc, initialStatus, productMode, setup, initialFeatures = [], compact, moreHref, doneHref, marks }: InstallPanelProps) {
   const [selection, setSelection] = useState<SetupSelection>(() => initialSelection(initialFeatures, installView(initialStatus, domain).tone === "good"));
-  const prompt = useMemo(() => setupPrompt(selection, setup), [selection, setup]);
+  const usable = useMemo(() => usableSelection(selection, productMode), [selection, productMode]);
+  const prompt = useMemo(() => setupPrompt(usable, setup), [usable, setup]);
   const tags = [snippet, ...INSTALL_ADDONS.filter((a) => selection[a]).map((a) => addonTag(addonSrc[a]))].join("\n");
   const status = useInstallStatus(siteId, initialStatus);
   const view = installView(status, domain);
@@ -173,12 +174,12 @@ export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, ad
     <InstallSteps
       domain={domain}
       prompt={prompt}
-      promptHint={selectionSummary(chosen(selection))}
+      promptHint={selectionSummary(chosen(usable))}
       tags={tags}
       publicKey={publicKey}
       modeLabel={modeLabel}
       view={view}
-      picker={<SetupPicker siteId={siteId} selection={selection} onChange={setSelection} productMode={productMode} prompt={prompt} marks={shown} />}
+      picker={<SetupPicker siteId={siteId} selection={usable} onChange={setSelection} productMode={productMode} prompt={prompt} marks={shown} />}
       compact={compact}
       moreHref={moreHref}
       doneHref={doneHref}

@@ -5,7 +5,7 @@ import { selectionOf, SETUP_FEATURES } from "@/lib/install/setup-prompt";
 
 vi.mock("@/app/dashboard/[siteId]/setup-actions", () => ({ turnOnVisitorIds: async () => ({ ok: true }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
-const { FEATURE_INFO, SetupPicker, selectionSummary } = await import("./setup-picker");
+const { FEATURE_INFO, NEEDS_IDS_HINT, SetupPicker, selectionSummary } = await import("./setup-picker");
 
 type Props = Parameters<typeof SetupPicker>[0];
 
@@ -57,12 +57,34 @@ describe("SetupPicker", () => {
     expect(render({ selection: selectionOf(SETUP_FEATURES) })).toContain(">Clear<");
   });
 
-  it("asks to turn on visitor ids only when People or Payments is picked on a site without them", () => {
-    expect(render({ productMode: false })).not.toContain("Turn on visitor ids first");
-    const html = render({ productMode: false, selection: selectionOf(["identify", "revenue"]) });
-    expect(html).toContain("Turn on visitor ids first");
-    expect(html).toContain("Signed-in users and Payments need an anonymous id");
-    expect(render({ productMode: true, selection: selectionOf(["identify"]) })).not.toContain("Turn on visitor ids first");
+  it("on a Private mode site, says in the row why Signed-in users and Payments are off and offers Turn on, never an empty checkbox", () => {
+    const html = render({ productMode: false });
+    for (const f of ["identify", "revenue"] as const) {
+      const row = html.slice(html.indexOf(`data-needs-ids="${f}"`));
+      expect(row.slice(0, row.indexOf("</div>") + 200)).toContain(NEEDS_IDS_HINT);
+      expect(html).toContain(`aria-label="Turn on visitor ids and add ${FEATURE_INFO[f].title}"`);
+    }
+    expect(html.match(/role="checkbox"/g)).toHaveLength(SETUP_FEATURES.length - 2);
+    expect(html.match(/>Turn on</g)).toHaveLength(2);
+  });
+
+  it("shows ordinary checkboxes for them once the site keeps visitor ids", () => {
+    const html = render({ productMode: true });
+    expect(html).not.toContain("data-needs-ids");
+    expect(html).not.toContain(NEEDS_IDS_HINT);
+    expect(html.match(/role="checkbox"/g)).toHaveLength(SETUP_FEATURES.length);
+  });
+
+  it("shows a feature that already works as done even on a Private mode site", () => {
+    const html = render({ productMode: false, marks: { revenue: { tone: "good", label: "Connected", detail: "" } } });
+    expect(html).toContain('data-done="revenue"');
+    expect(html).not.toContain('data-needs-ids="revenue"');
+    expect(html).toContain('data-needs-ids="identify"');
+  });
+
+  it("select all on a Private mode site counts only the rows that can be ticked", () => {
+    const tickable = SETUP_FEATURES.filter((f) => f !== "identify" && f !== "revenue");
+    expect(render({ productMode: false, selection: selectionOf(tickable) })).toContain(">Clear<");
   });
 });
 
