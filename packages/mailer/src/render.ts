@@ -46,10 +46,19 @@ export interface EmailContent {
   logo?: EmailLogo;
 }
 
-export interface EmailLogo {
+export interface EmailImage {
   url: string;
+  /** Size in CSS pixels. */
   width: number;
   height: number;
+}
+
+/**
+ * The ink mark, plus an optional white one for mail apps that turn emails dark. The white one should
+ * have a thin pure black outline: see DARK_MODE_CSS for where it shows and why.
+ */
+export interface EmailLogo extends EmailImage {
+  dark?: EmailImage;
 }
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -119,14 +128,44 @@ function statText(s: EmailStat): string {
 
 const NAME_STYLE = `font-size:15px;font-weight:600;letter-spacing:-0.01em;color:${INK}`;
 
+/** Class names the dark mode rules in DARK_MODE_CSS look for. */
+export const LOGO_CLASSES = { ink: "lb-mark-ink", dark: "lb-mark-dark" } as const;
+
+/**
+ * Mail apps darken emails in different ways, and the ink mark (an image, which no app recolours) would
+ * vanish on a page they turned dark. So the white mark replaces it where we can tell:
+ *
+ * - Gmail (web, iOS, Android) turns the page dark itself and offers no dark mode media query. Its
+ *   one hook is the <u></u> it puts before the body (`u + .body`), true in light and dark mode alike.
+ *   There the white mark is drawn with `mix-blend-mode: difference`, which paints it as the opposite
+ *   of whatever is behind it: near black on a light page, near white on a page Gmail turned dark.
+ *   Its black outline blends to exactly the colour behind it, so it disappears; if blending were
+ *   ever missing, the outline keeps the white mark visible on a light page.
+ * - Outlook.com and the Outlook apps mark every element they recolour with data-ogsc / data-ogsb.
+ *   That only happens in dark mode, so there the white mark is shown as it is.
+ * - Everywhere else (Apple Mail, Outlook for Windows, Yahoo) the email stays light, as the
+ *   color-scheme meta asks, and keeps the ink mark. Apps that drop <style> also keep the ink mark.
+ */
+const DARK_MODE_CSS =
+  `u + .body .${LOGO_CLASSES.ink}{display:none !important}` +
+  `u + .body .${LOGO_CLASSES.dark}{display:block !important;mix-blend-mode:difference}` +
+  `[data-ogsc] .${LOGO_CLASSES.ink},[data-ogsb] .${LOGO_CLASSES.ink}{display:none !important}` +
+  `[data-ogsc] .${LOGO_CLASSES.dark},[data-ogsb] .${LOGO_CLASSES.dark}{display:block !important}`;
+
+function imgHtml(image: EmailImage, className: string, hidden: boolean): string {
+  const w = Math.round(image.width);
+  const h = Math.round(image.height);
+  return `<img class="${className}" src="${escapeHtml(image.url)}" width="${w}" height="${h}" alt="" style="display:${hidden ? "none" : "block"};border:0;width:${w}px;height:${h}px">`;
+}
+
 /** The name at the top of every email, after the mark when there is one. The alt text is empty: the name is right there. */
 function brandHtml(logo: EmailLogo | undefined): string {
   if (!logo) return `<p style="margin:0 0 24px;${NAME_STYLE}">LogBeam</p>`;
-  const w = Math.round(logo.width);
-  const h = Math.round(logo.height);
+  // Outlook for Windows can show images that are display:none, so it never sees the white mark.
+  const dark = logo.dark ? `<!--[if !mso]><!-->${imgHtml(logo.dark, LOGO_CLASSES.dark, true)}<!--<![endif]-->` : "";
   return (
     `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px"><tr>` +
-    `<td style="vertical-align:middle;padding:0 9px 0 0"><img src="${escapeHtml(logo.url)}" width="${w}" height="${h}" alt="" style="display:block;border:0;width:${w}px;height:${h}px"></td>` +
+    `<td style="vertical-align:middle;padding:0 9px 0 0">${imgHtml(logo, LOGO_CLASSES.ink, false)}${dark}</td>` +
     `<td style="vertical-align:middle;${NAME_STYLE}">LogBeam</td>` +
     `</tr></table>`
   );
@@ -136,7 +175,7 @@ function brandHtml(logo: EmailLogo | undefined): string {
 export function renderEmail(c: EmailContent): { html: string; text: string } {
   if (c.action && !isHttp(c.action.url)) throw new Error("Email links must be http(s) URLs");
   if (c.links?.some((l) => !isHttp(l.url))) throw new Error("Email links must be http(s) URLs");
-  if (c.logo && !isHttp(c.logo.url)) throw new Error("Email images must be http(s) URLs");
+  if (c.logo && [c.logo, c.logo.dark].some((i) => i && !isHttp(i.url))) throw new Error("Email images must be http(s) URLs");
 
   const p = (s: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:${INK}">${escapeHtml(s)}</p>`;
   const eyebrow = c.eyebrow ? `<p style="margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:0.01em;color:${MUTED}">${escapeHtml(c.eyebrow)}</p>` : "";
@@ -153,8 +192,13 @@ export function renderEmail(c: EmailContent): { html: string; text: string } {
       `</p>`
     : "";
   const html =
-    `<!doctype html><html><head><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>` +
-    `<body style="margin:0;padding:0;background:#f5f5f7">` +
+    // The doctype and the body's "body" class are what Gmail's `u + .body` hook needs (DARK_MODE_CSS).
+    `<!doctype html><html><head><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">` +
+    (c.logo?.dark ? `<style>${DARK_MODE_CSS}</style>` : "") +
+    `</head>` +
+    `<body class="body" style="margin:0;padding:0;background:#f5f5f7">` +
+    // Colour and background here too, so Outlook's data-ogsc / data-ogsb land on an ancestor of the mark.
+    `<div style="background:#f5f5f7;color:${INK}">` +
     `<div style="max-width:520px;margin:0 auto;padding:32px 20px;font-family:${FONT}">` +
     brandHtml(c.logo) +
     `<div style="background:#ffffff;border:1px solid ${LINE};border-radius:16px;padding:28px 24px">` +
@@ -167,7 +211,7 @@ export function renderEmail(c: EmailContent): { html: string; text: string } {
     foot +
     `</div>` +
     links +
-    `</div></body></html>`;
+    `</div></div></body></html>`;
 
   const text = [
     ...(c.eyebrow ? [c.eyebrow] : []),

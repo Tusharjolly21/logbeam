@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderEmail } from "./render";
+import { LOGO_CLASSES, renderEmail } from "./render";
 
 describe("renderEmail", () => {
   const email = renderEmail({
@@ -86,7 +86,7 @@ describe("renderEmail with the LogBeam mark", () => {
 
   it("shows the mark before the name, sized, with empty alt text so blocked images leave just the name", () => {
     const { html } = renderEmail({ heading: "x", paragraphs: [], logo });
-    expect(html).toContain('<img src="https://app.logbeam.io/brand/email-mark.png" width="32" height="17" alt=""');
+    expect(html).toContain('src="https://app.logbeam.io/brand/email-mark.png" width="32" height="17" alt=""');
     expect(html.indexOf("email-mark.png")).toBeLessThan(html.indexOf(">LogBeam<"));
   });
 
@@ -103,5 +103,59 @@ describe("renderEmail with the LogBeam mark", () => {
 
   it("keeps the mark out of the text body", () => {
     expect(renderEmail({ heading: "x", paragraphs: [], logo }).text).not.toContain("email-mark");
+  });
+
+  it("adds no dark mode rules or second image without a white mark", () => {
+    const { html } = renderEmail({ heading: "x", paragraphs: [], logo });
+    expect(html).not.toContain("<style>");
+    expect(html.match(/<img/g)).toHaveLength(1);
+  });
+});
+
+describe("renderEmail with a white mark for dark mode", () => {
+  const dark = { url: "https://app.logbeam.io/brand/email-mark-dark.png", width: 37, height: 18 };
+  const logo = { url: "https://app.logbeam.io/brand/email-mark.png", width: 35, height: 16, dark };
+  const { html, text } = renderEmail({ heading: "x", paragraphs: [], logo });
+  const style = html.match(/<style>(.*?)<\/style>/)?.[1] ?? "";
+
+  it("shows the ink mark by default and hides the white one", () => {
+    expect(html).toContain(`<img class="${LOGO_CLASSES.ink}" src="https://app.logbeam.io/brand/email-mark.png" width="35" height="16" alt="" style="display:block;`);
+    expect(html).toContain(`<img class="${LOGO_CLASSES.dark}" src="https://app.logbeam.io/brand/email-mark-dark.png" width="37" height="18" alt="" style="display:none;`);
+    expect(html.indexOf(LOGO_CLASSES.dark + '" src')).toBeLessThan(html.indexOf(">LogBeam<"));
+  });
+
+  it("keeps the white mark away from Outlook for Windows, which can show hidden images", () => {
+    expect(html).toMatch(new RegExp(`<!--\\[if !mso\\]><!--><img class="${LOGO_CLASSES.dark}"[^>]*><!--<!\\[endif\\]-->`));
+  });
+
+  it("gives Gmail what its u + .body hook needs: a doctype and a body with the class body", () => {
+    expect(html.startsWith("<!doctype html>")).toBe(true);
+    expect(html).toContain('<body class="body"');
+  });
+
+  it("swaps to the white mark in Gmail, blended so it is dark on a light page and light on a dark one", () => {
+    expect(style).toContain(`u + .body .${LOGO_CLASSES.ink}{display:none !important}`);
+    expect(style).toContain(`u + .body .${LOGO_CLASSES.dark}{display:block !important;mix-blend-mode:difference}`);
+  });
+
+  it("swaps to the white mark, unblended, where Outlook has recoloured the email for dark mode", () => {
+    expect(style).toContain(`[data-ogsc] .${LOGO_CLASSES.ink},[data-ogsb] .${LOGO_CLASSES.ink}{display:none !important}`);
+    expect(style).toContain(`[data-ogsc] .${LOGO_CLASSES.dark},[data-ogsb] .${LOGO_CLASSES.dark}{display:block !important}`);
+    // Outlook marks the elements it recolours, so an ancestor of the mark needs a colour and a background.
+    expect(html).toMatch(/<body class="body"[^>]*><div style="background:#f5f5f7;color:#1d1d1f">/);
+  });
+
+  it("never asks for a dark mode media query, so apps that honour color-scheme keep the light email", () => {
+    expect(html).not.toContain("prefers-color-scheme");
+    expect(html).toContain('<meta name="color-scheme" content="light">');
+  });
+
+  it("only loads an http(s) white mark, escaped", () => {
+    expect(() => renderEmail({ heading: "x", paragraphs: [], logo: { ...logo, dark: { ...dark, url: "data:image/png;base64,AA" } } })).toThrow();
+    expect(renderEmail({ heading: "x", paragraphs: [], logo: { ...logo, dark: { ...dark, url: 'https://a.test/d.png?"><x' } } }).html).toContain("d.png?&quot;&gt;&lt;x");
+  });
+
+  it("keeps both marks out of the text body", () => {
+    expect(text).not.toContain("email-mark");
   });
 });

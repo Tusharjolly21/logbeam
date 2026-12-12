@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BRAND_COLORS, LOCKUP, MARK, WORDMARK, faviconSvg, lockupSize, lockupSvg, markSvg, shareImageSvg, tileSvg } from "./brand";
+import { BRAND_COLORS, LOCKUP, MARK, WORDMARK, faviconSvg, lockupSize, lockupSvg, markBox, markSvg, shareImageSvg, tileSvg } from "./brand";
 import { BRAND_FILES, MANIFEST_ICONS, emailLogo, icoFile } from "./files";
 
 const web = (p: string) => fileURLToPath(new URL(`../../${p}`, import.meta.url));
@@ -97,6 +97,24 @@ describe("the lockup", () => {
   });
 });
 
+describe("markSvg with an outline", () => {
+  const svg = markSvg({ fill: "#fff", outline: { color: "#000", width: 3 } });
+
+  it("grows the box by the outline on every side, so the line is never cut off", () => {
+    expect(svg).toContain(`viewBox="-3 -3 ${MARK.width + 6} ${MARK.height + 6}"`);
+    expect(markBox({ width: 3 })).toEqual({ width: MARK.width + 6, height: MARK.height + 6 });
+  });
+
+  it("paints a stroke twice the outline under the fill, so only its outer half shows", () => {
+    expect(svg).toContain('fill="#fff" stroke="#000" stroke-width="6" stroke-linejoin="round" paint-order="stroke"');
+  });
+
+  it("leaves the plain mark exactly as it was", () => {
+    expect(markSvg()).toBe(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MARK.width} ${MARK.height}"><path fill="${BRAND_COLORS.ink}" d="${MARK.path}"/></svg>\n`);
+    expect(markBox()).toEqual({ width: MARK.width, height: MARK.height });
+  });
+});
+
 describe("the favicon", () => {
   it("is ink on light tab bars and white on dark ones", () => {
     expect(faviconSvg()).toContain(`path{fill:${BRAND_COLORS.ink}}`);
@@ -122,6 +140,7 @@ describe("committed logo files", () => {
     ["public/icons/icon-512.png", 512, 512],
     ["public/icons/icon-maskable-512.png", 512, 512],
     [BRAND_FILES.emailMark.file, BRAND_FILES.emailMark.width * 3, BRAND_FILES.emailMark.height * 3],
+    [BRAND_FILES.emailMarkDark.file, BRAND_FILES.emailMarkDark.width * 3, BRAND_FILES.emailMarkDark.height * 3],
   ])("%s is %i x %i", (path, width, height) => {
     expect(pngSize(readFileSync(web(path)))).toEqual({ width, height });
   });
@@ -173,6 +192,22 @@ describe("icoFile", () => {
 
 describe("emailLogo", () => {
   it("points at the email mark on the app, with its display size", () => {
-    expect(emailLogo("https://app.logbeam.io/")).toEqual({ url: "https://app.logbeam.io/brand/email-mark.png", width: 35, height: 16 });
+    expect(emailLogo("https://app.logbeam.io/")).toEqual({
+      url: "https://app.logbeam.io/brand/email-mark.png",
+      width: 35,
+      height: 16,
+      dark: { url: "https://app.logbeam.io/brand/email-mark-dark.png", width: 37, height: 18 },
+    });
+  });
+
+  it("draws the white mark at the ink mark's scale, so swapping them keeps the mark's size", () => {
+    const { emailMark: ink, emailMarkDark: dark } = BRAND_FILES;
+    const box = markBox(dark.outline);
+    expect(dark.width / box.width).toBeCloseTo(ink.width / MARK.width, 2);
+    expect(Math.abs(dark.height - box.height * (ink.height / MARK.height))).toBeLessThan(0.5);
+  });
+
+  it("outlines the white mark in pure black, which mix-blend-mode: difference turns invisible", () => {
+    expect(BRAND_FILES.emailMarkDark.outline.color).toBe("#000000");
   });
 });
