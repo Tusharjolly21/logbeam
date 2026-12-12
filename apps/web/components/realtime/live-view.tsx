@@ -141,10 +141,13 @@ export function LiveView({
   siteId,
   domain,
   initial,
+  ownVisitsExcluded = false,
 }: {
   siteId: string;
   domain: string;
   initial: RealtimeSnapshot | null;
+  /** The site's Excluded traffic rules leave out the person viewing this page. */
+  ownVisitsExcluded?: boolean;
 }) {
   const [held, setHeld] = useState(false);
   const { snap, status, fresh } = useRealtime(siteId, initial, held);
@@ -177,6 +180,7 @@ export function LiveView({
               Active in the last {snap?.windowMinutes ?? 5} minutes ·{" "}
               {snap ? formatCount(snap.pageviews) : "–"} pageviews
             </p>
+            <CountingNote siteId={siteId} ownVisitsExcluded={ownVisitsExcluded} />
           </div>
           {snap && <MinuteBars minutes={snap.minutes} now={now} />}
         </div>
@@ -190,6 +194,28 @@ export function LiveView({
         <Feed siteId={siteId} domain={domain} feed={snap?.feed ?? []} fresh={fresh} now={now} />
       </div>
     </div>
+  );
+}
+
+/**
+ * What Realtime leaves out, so a lower number than another analytics tool's live count does not read as missing data:
+ * bots and data-center networks always, and the viewer's own visits when an Excluded traffic rule covers them.
+ */
+function CountingNote({ siteId, ownVisitsExcluded }: { siteId: string; ownVisitsExcluded: boolean }) {
+  return (
+    <p className="mt-1 max-w-md text-xs text-muted">
+      {ownVisitsExcluded ? (
+        <>
+          Your own visits are left out (
+          <Link href={`/dashboard/${siteId}/settings/exclusions`} className="underline decoration-line underline-offset-2 hover:text-ink">
+            Excluded traffic
+          </Link>
+          ), and so are bots and data-center networks, so other tools can show more people.
+        </>
+      ) : (
+        "Bots and data-center networks are left out, so other tools can show more people."
+      )}
+    </p>
   );
 }
 
