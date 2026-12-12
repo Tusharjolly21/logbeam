@@ -1,6 +1,6 @@
 /**
- * Gives the workspaces someone owns a complimentary plan (see complimentary.ts). Used by the "Free plan" and
- * "Dodo setup" workflows; bundled with esbuild first (it imports the package's extensionless modules):
+ * Gives the workspaces someone owns a complimentary plan (see complimentary.ts). Used by the "Free plan",
+ * "Polar setup" and "Dodo setup" workflows; bundled with esbuild first (it imports the package's extensionless modules):
  *
  *   pnpm --filter @logbeam/script exec esbuild ../billing/src/complimentary-cli.ts --bundle --platform=node \
  *     --format=esm --packages=external --outfile=../billing/.complimentary.mjs

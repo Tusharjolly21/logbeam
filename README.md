@@ -25,7 +25,7 @@ Status: early scaffold. Nothing is deployed yet.
 | `apps/cron` | Cloudflare Cron Worker that runs the website's scheduled jobs (retention daily, usage alerts hourly) |
 | `packages/migrate` | Database migration runner for `db/postgres` and `db/clickhouse` |
 
-Planned: multiple sites and accounts, more reports, billing (Dodo Payments).
+Planned: multiple sites and accounts, more reports, billing (Polar).
 
 ## Develop
 

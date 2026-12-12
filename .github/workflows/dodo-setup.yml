@@ -31,7 +31,7 @@ on:
         type: string
         default: ""
 concurrency:
-  group: dodo-setup
+  group: billing-setup
   cancel-in-progress: false
 permissions:
   contents: read
@@ -109,6 +109,8 @@ jobs:
               DODO_WEBHOOK_SECRET: process.env.DODO_WEBHOOK_SECRET.trim(),
               DODO_MODE: process.env.DODO_MODE,
               DODO_PRODUCTS: products,
+              // Dodo wins even if Polar settings are still on the Worker from an earlier Polar setup run.
+              BILLING_PROVIDER: "dodo",
             }), { mode: 0o600 });
           ' "$file"
           # Refused when the newest version of the Worker is not the one live (settings edited in the dashboard

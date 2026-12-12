@@ -9,7 +9,7 @@ import { SOURCE_PUBLIC, type IconName } from "../marketing/content";
 /** The address in both documents. Cloudflare Email Routing forwards it to the owner's inbox. */
 export const LEGAL_EMAIL = "hello@logbeam.io";
 /** When either document last changed in substance. Shown at the top of both. */
-export const LEGAL_UPDATED = "2026-12-11";
+export const LEGAL_UPDATED = "2026-12-12";
 
 export type LegalBlock =
   | { kind: "p"; text: string }
@@ -43,7 +43,7 @@ export const SUBPROCESSORS: readonly { name: string; purpose: string; location: 
   { name: "Neon", purpose: "Account database: users, workspaces, sites, settings", location: "Frankfurt, Germany (AWS), USA company" },
   { name: "ClickHouse Cloud", purpose: "Analytics database: page views and events", location: "Frankfurt, Germany (AWS), USA company" },
   { name: "Resend", purpose: "Sending account and report emails", location: "Ireland (AWS), USA company" },
-  { name: "Dodo Payments", purpose: "Checkout, invoices and taxes for LogBeam plans (merchant of record)", location: "USA and India" },
+  { name: "Polar", purpose: "Checkout, invoices and taxes for LogBeam plans (merchant of record)", location: "USA (Polar Software, Inc.; card payments through Stripe)" },
 ];
 
 export const PRIVACY: LegalDoc = {
@@ -98,7 +98,7 @@ export const PRIVACY: LegalDoc = {
         list(
           "**Account**: your name, email address and password. Passwords are stored only as a salted scrypt hash; we cannot read them.",
           "**Workspace**: your sites and their settings, team members and invitations, goals, funnels, notes, shared links, alerts and email report preferences.",
-          "**Billing**: your plan, its dates and usage. Payments are handled by Dodo Payments; we never see your full card number.",
+          "**Billing**: your plan, its dates and usage. Payments are handled by Polar; we never see your full card number.",
           "**Connections you set up**: access tokens for the API and for AI assistants (only a hash is stored), and payment provider or storage secrets (stored encrypted).",
           "**Security records**: to stop password guessing we count recent attempts per sign-in; these records hold no email or IP address and are deleted after a day. Our hosting network keeps short-lived request logs to run and protect the service.",
           "**Support**: emails you send us.",
@@ -269,7 +269,7 @@ export const TERMS: LegalDoc = {
         list(
           "**Trial.** A workspace gets one free trial, on the plan you choose at checkout. You enter a card to start it and nothing is charged during the trial. When it ends, the card is charged for that plan, which then renews monthly or yearly until you cancel. Cancel before the trial ends and you pay nothing. If you cancel, LogBeam stops recording new events when the trial ends, and your data is kept for the plan's retention period, so you can pick up where you left off.",
           "**Plans** are priced by the events your sites send each month, shown in US dollars on the pricing page. We email you at 80% and 100% of your plan; well past the limit, new events stop being recorded until you upgrade or the next month starts.",
-          "**Payment.** Dodo Payments sells LogBeam plans to you as our merchant of record: it takes the payment, issues the invoice and handles sales tax or VAT. Its own terms apply to the payment.",
+          "**Payment.** Polar (Polar Software, Inc.) sells LogBeam plans to you as our merchant of record: it takes the payment, issues the invoice and handles sales tax or VAT. Its own terms apply to the payment.",
           "**Renewal.** Plans renew automatically each month or year until you cancel. You can cancel or change plans any time from the Billing page; a cancellation takes effect at the end of the period you paid for.",
           "**Refunds.** Payments are not refunded for partly used periods, except where the law of your country gives you a right to one.",
           "**Price changes** apply from your next renewal, and we will email you at least 30 days before.",

@@ -5,7 +5,7 @@ import { DEFAULT_CATALOG } from "@logbeam/billing";
  * button would lead to a checkout that cannot take a card, so every public call to action says
  * "Join the waitlist" and opens /waitlist, which keeps the visitor's email (lib/waitlist).
  *
- * Flip to false once a real Dodo checkout works and LOGBEAM_ALLOW_SIGNUP=1 is set: every button goes back
+ * Flip to false once a real Polar checkout works and LOGBEAM_ALLOW_SIGNUP=1 is set: every button goes back
  * to /signup and its trial wording, and /waitlist sends visitors to /signup.
  */
 export const WAITLIST_MODE = true;

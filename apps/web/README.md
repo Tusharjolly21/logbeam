@@ -112,7 +112,7 @@ Not yet: Google sign-in, magic links, invitations.
 
 ## Changing or cancelling a plan
 
-On `/billing`, owners and admins of a paying workspace switch plans in place (`changePlan` in `app/billing/actions.ts`): an upgrade starts at once and Dodo charges the prorated difference; a downgrade waits for the renewal and costs nothing now. Picking the current plan again, or "Keep current plan", drops a waiting downgrade. "Cancel plan" asks once more, then cancels at the end of the paid period; "Resume plan" takes that back. "Payment method and invoices" opens Dodo's customer portal. The page never shows a change as done before Dodo's webhook confirms it, so a declined card cannot leave a plan nobody paid for. Workspaces without a running subscription still buy through checkout.
+On `/billing`, owners and admins of a paying workspace switch plans in place (`changePlan` in `app/billing/actions.ts`): an upgrade starts at once and the payment provider (Polar, or Dodo) charges the prorated difference; a downgrade waits for the renewal and costs nothing now. Picking the current plan again, or "Keep current plan", drops a waiting downgrade. "Cancel plan" asks once more, then cancels at the end of the paid period; "Resume plan" takes that back. "Payment method and invoices" opens the provider's customer portal. The page never shows a change as done before the provider's webhook confirms it, so a declined card cannot leave a plan nobody paid for. Workspaces without a running subscription still buy through checkout.
 
 ## Overview metrics
 

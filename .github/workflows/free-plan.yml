@@ -1,5 +1,5 @@
 # Gives every workspace someone owns a free plan that never ends (LogBeam's own sites, a partner, a friend).
-# Started by hand from the Actions tab. Safe to run again. A workspace that already pays through Dodo is left
+# Started by hand from the Actions tab. Safe to run again. A workspace that already pays through Polar or Dodo is left
 # alone. The plan shows on their Billing page as "free from LogBeam"; buying a plan there replaces it.
 #
 # Secrets: MIGRATE_DATABASE_URL (the Postgres direct address, already there for Deploy).
