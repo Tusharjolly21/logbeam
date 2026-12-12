@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { addonTag, agentInstallPrompt } from "./agent-prompt";
 import { crawlersPrompt, eventsPrompt, IDENTIFY_CALL, identifyPrompt, QUEUE_STUB, revenuePrompt, TRACK_CALL } from "./feature-prompts";
 import { suggestedFeatures } from "./feature-marks";
-import { chosen, initialSelection, MAY_NOT_APPLY, parseFeatures, selectionOf, SETUP_FEATURES, setupPrompt, type SetupPromptContext } from "./setup-prompt";
+import { chosen, initialSelection, MAY_NOT_APPLY, parseFeatures, selectionOf, SETUP_FEATURES, setupPrompt, type SetupPromptContext, usableSelection } from "./setup-prompt";
 
 const ctx: SetupPromptContext = {
   domain: "nexus-ui.com",
@@ -93,6 +93,20 @@ describe("setupPrompt", () => {
     expect(p).toContain(addonTag(ctx.addonSrc.vitals));
     expect(p).not.toContain(ctx.snippet);
     expect(p).not.toContain('data-mode="product"');
+  });
+});
+
+describe("usableSelection", () => {
+  it("keeps everything on a site with visitor ids", () => {
+    expect(chosen(usableSelection(selectionOf(SETUP_FEATURES), true))).toEqual([...SETUP_FEATURES]);
+  });
+
+  it("leaves signed-in users and payments out of a Private mode site's prompt, even when a link asked for them", () => {
+    const usable = usableSelection(selectionOf(["script", "identify", "events", "revenue"]), false);
+    expect(chosen(usable)).toEqual(["script", "events"]);
+    const p = setupPrompt(usable, ctx)!;
+    expect(p).not.toContain(IDENTIFY_CALL);
+    expect(p).not.toContain("/v1/revenue");
   });
 });
 
