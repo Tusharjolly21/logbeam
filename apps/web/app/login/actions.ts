@@ -3,6 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { withSignedUpMarker } from "@/lib/analytics/track";
 import { auth, requireUser } from "@/lib/auth";
 import { CONFIRM_EMAIL_PATH } from "@/lib/email-confirmation";
 import { mail } from "@/lib/mail";
@@ -56,7 +57,9 @@ export async function signup(_prev: AuthFormState, form: FormData): Promise<Auth
     if (!sent.ok) console.warn(`[auth] verification email after sign-up not sent: ${sent.error}`);
   });
   // Where email really goes out, the app waits for the confirmed address (see lib/email-confirmation.ts).
-  redirect(mail().delivers ? CONFIRM_EMAIL_PATH : "/dashboard");
+  // The marker lets the "check your inbox" page record signup_completed for logbeam.io's own analytics
+  // (logbeam.io always sends email, so new accounts land there).
+  redirect(mail().delivers ? withSignedUpMarker(CONFIRM_EMAIL_PATH) : "/dashboard");
 }
 
 export interface ForgotPasswordState {

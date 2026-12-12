@@ -3,6 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth, currentUser } from "@/lib/auth";
 import { AuthCard } from "../auth-card";
+import { TrackOnLoad } from "@/components/analytics/track-on-load";
+import { SIGNED_UP_PARAM } from "@/lib/analytics/track";
 import { logout } from "../login/actions";
 import { CheckIcon, InboxIcon, MailIcon } from "@/components/icons";
 import { ResendVerification } from "@/components/resend-verification";
@@ -23,8 +25,8 @@ const AFTER_CONFIRMING = "/dashboard";
  * (WaitForConfirmation) so it moves on by itself when the link is opened on a phone. A device that is not signed
  * in only gets the confirmation: the link never signs anyone in.
  */
-export default async function VerifyEmailPage({ searchParams }: { searchParams: Promise<{ token?: string | string[] }> }) {
-  const { token } = await searchParams;
+export default async function VerifyEmailPage({ searchParams }: { searchParams: Promise<{ token?: string | string[]; [SIGNED_UP_PARAM]?: string | string[] }> }) {
+  const { token, [SIGNED_UP_PARAM]: signedUp } = await searchParams;
   const hasToken = typeof token === "string" && token !== "";
   const result = hasToken ? await auth().service.verifyEmail(token) : null;
   const user = await currentUser();
@@ -57,6 +59,7 @@ export default async function VerifyEmailPage({ searchParams }: { searchParams: 
             : `We sent a link to ${user.email}. Open it to confirm your address and start using LogBeam.`
         }
       >
+        {!hasToken && signedUp === "1" && <TrackOnLoad event="signup_completed" />}
         <div className="mb-4">
           <WaitForConfirmation next={AFTER_CONFIRMING} />
         </div>
