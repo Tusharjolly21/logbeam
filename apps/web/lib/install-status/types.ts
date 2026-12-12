@@ -15,9 +15,10 @@ export interface InstallStatus {
 /**
  * Data that only arrives once something beyond the tracking script is set up: custom events sent from the site's
  * code (not the link clicks the script records by itself), the web vitals, scroll depth and site problems add-ons, and identify
- * calls for signed-in users.
+ * calls for signed-in users. "payments" is a sale or refund from a payment provider or the site's server: the same
+ * rows the Revenue report counts.
  */
-export type FeatureSignal = "custom_events" | "vitals" | "scroll" | "problem" | "identify";
+export type FeatureSignal = "custom_events" | "vitals" | "scroll" | "problem" | "identify" | "payments";
 
 /** Read side: when did this site last send anything? ClickHouse in production, memory in tests and demo mode. */
 export interface EventPresenceSource {
