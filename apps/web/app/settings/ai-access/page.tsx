@@ -99,7 +99,7 @@ export default async function AiAccessPage() {
         <SettingsGroup
           title="Connect by signing in"
           hint={<span className="flex items-center gap-2">No token needed <LogoStack label="Works with" marks={APP_MARKS} /></span>}
-          footer="In Claude.ai or Claude Desktop, open Settings, Connectors, Add custom connector, and paste the address. Claude asks you to sign in to LogBeam and pick the websites."
+          footer="In Claude.ai or Claude Desktop, open Customize, Connectors, + Add, Add custom connector, and paste the address. Claude asks you to sign in to LogBeam and pick the websites."
         >
           {apps}
         </SettingsGroup>
