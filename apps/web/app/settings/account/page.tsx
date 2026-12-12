@@ -9,6 +9,7 @@ import { auth, currentSession } from "@/lib/auth";
 import { siteStore } from "@/lib/sites";
 import { ROLE_LABEL } from "@/lib/teams-core";
 import { DeleteAccountRow, DisplayNameRow, PasswordRow, type DeletionBlockerView } from "./account-forms";
+import { LogOutRow } from "./log-out-row";
 import { ResendVerification } from "./resend-verification";
 
 export const dynamic = "force-dynamic";
@@ -68,6 +69,7 @@ export default async function AccountPage() {
 
         <SettingsGroup title="Sign-in">
           <PasswordRow email={user.email} />
+          <LogOutRow email={user.email} />
         </SettingsGroup>
 
         {workspaces.length > 0 && (
