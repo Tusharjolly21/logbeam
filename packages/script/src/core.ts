@@ -280,7 +280,8 @@ export function trackLinks(lb: LogBeam, doc: DocumentLike = document as unknown 
   for (const type of ["click", "auxclick"]) doc.addEventListener(type, onClick, true);
 }
 
-function browserEnv(): BrowserLike {
+/** The real browser behind the tracker. Exported so an app can wrap it, for example to clean ids out of page addresses. */
+export function browserEnv(): BrowserLike {
   let storage: KeyValueStore | null = null;
   try {
     const ls = window.localStorage;
