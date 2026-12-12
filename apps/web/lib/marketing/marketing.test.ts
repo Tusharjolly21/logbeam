@@ -185,7 +185,7 @@ describe("llms.txt", () => {
   });
 
   it("makes no open-source claim while the source is private", () => {
-    expect(txt.toLowerCase()).not.toMatch(/open source|self-host|mit license|github|@logbeam\/script/);
+    expect(txt.toLowerCase()).not.toMatch(/open source|self-host|mit license|github(?![ -]copilot)|@logbeam\/script/);
   });
 });
 

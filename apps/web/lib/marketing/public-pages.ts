@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { comparePath, compareTitle, COMPETITORS } from "../compare/competitors";
 import { COMPARE_HUB } from "../compare/seo";
+import { AGENTS, AGENTS_HUB, agentPath } from "../docs/agents";
 import { GUIDES, guidePath } from "../docs/guides";
 import { DOCS_HUB, guideTitle } from "../docs/seo";
 import { FEATURES, FEATURES_HUB, featurePath } from "../features/pages";
@@ -50,6 +51,12 @@ export const DOC_PAGES: readonly PublicPage[] = [
   ...GUIDES.map((g): PublicPage => ({ path: guidePath(g), name: guideTitle(g), summary: g.description, changeFrequency: "monthly", priority: 0.6 })),
 ];
 
+/** LogBeam from inside AI agents: the hub, then one page per agent. */
+export const AGENT_PAGES: readonly PublicPage[] = [
+  { path: AGENTS_HUB.path, name: AGENTS_HUB.title, summary: AGENTS_HUB.description, changeFrequency: "monthly", priority: 0.6, lastModified: AGENTS[0]!.checked },
+  ...AGENTS.map((a): PublicPage => ({ path: agentPath(a), name: a.title, summary: a.description, changeFrequency: "monthly", priority: 0.6, lastModified: a.checked })),
+];
+
 /** "LogBeam vs X": the hub, then one page per product. */
 export const COMPARE_PAGES: readonly PublicPage[] = [
   { path: COMPARE_HUB.path, name: "Compare LogBeam", summary: COMPARE_HUB.description, changeFrequency: "monthly", priority: 0.6 },
@@ -76,5 +83,5 @@ export const TOOL_PAGES: readonly PublicPage[] = [
 
 /** All public pages, in sitemap order. */
 export function publicPages(): readonly PublicPage[] {
-  return [...CORE_PAGES, ...FEATURE_PAGES, ...DOC_PAGES, ...COMPARE_PAGES, ...TOOL_PAGES, ...GLOSSARY_PAGES];
+  return [...CORE_PAGES, ...FEATURE_PAGES, ...DOC_PAGES, ...AGENT_PAGES, ...COMPARE_PAGES, ...TOOL_PAGES, ...GLOSSARY_PAGES];
 }
