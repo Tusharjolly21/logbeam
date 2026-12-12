@@ -1,15 +1,12 @@
 import type { BillingInterval } from "../plans";
+import { parseProductMap, type ProviderProduct } from "../product-map";
 import { ProviderConflictError, type ChangePlanRequest, type ChangeTiming, type CheckoutRequest, type ParseResult, type PaymentProvider, type ProviderEvent } from "../ports";
 import type { ScheduledChange, SubscriptionStatus } from "../subscription";
 import { checkoutBody, dodoErrorReason } from "./api-shapes";
 import { DEFAULT_TOLERANCE_SEC, verifyWebhookSignature } from "./signature";
 
-/** One Dodo product per plan and interval, created in the Dodo dashboard. */
-export interface DodoProduct {
-  productId: string;
-  planId: string;
-  interval: BillingInterval;
-}
+/** One Dodo product per plan and interval, created by the Dodo setup workflow. */
+export type DodoProduct = ProviderProduct;
 
 export interface DodoConfig {
   /** Secret API key. Server only; never sent to the browser. */
@@ -32,21 +29,7 @@ export class DodoApiError extends Error {
 }
 
 /** Parses the DODO_PRODUCTS env value: a JSON array of { productId, planId, interval }. Throws on bad config. */
-export function parseDodoProducts(json: string): DodoProduct[] {
-  const raw: unknown = JSON.parse(json);
-  if (!Array.isArray(raw)) throw new Error("DODO_PRODUCTS must be a JSON array");
-  const seen = new Set<string>();
-  return raw.map((p, i) => {
-    const r = p as Partial<DodoProduct>;
-    if (typeof r.productId !== "string" || !r.productId || typeof r.planId !== "string" || (r.interval !== "month" && r.interval !== "year")) {
-      throw new Error(`DODO_PRODUCTS[${i}] needs productId, planId and interval ("month" or "year")`);
-    }
-    const key = `${r.planId}:${r.interval}`;
-    if (seen.has(key)) throw new Error(`DODO_PRODUCTS has two products for ${key}`);
-    seen.add(key);
-    return { productId: r.productId, planId: r.planId, interval: r.interval };
-  });
-}
+export const parseDodoProducts = (json: string): DodoProduct[] => parseProductMap(json, "DODO_PRODUCTS");
 
 /**
  * Dodo subscription status to LogBeam status. "pending" (checkout not finished) carries no state change.

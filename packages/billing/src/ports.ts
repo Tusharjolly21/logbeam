@@ -83,7 +83,7 @@ export interface ChangePlanRequest {
  */
 export class ProviderConflictError extends Error {}
 
-/** Payment provider adapter (Dodo today). The billing service depends on this, never on a vendor SDK. */
+/** Payment provider adapter (Polar or Dodo). The billing service depends on this, never on a vendor SDK. */
 export interface PaymentProvider {
   readonly name: string;
   createCheckout(req: CheckoutRequest): Promise<{ url: string }>;
