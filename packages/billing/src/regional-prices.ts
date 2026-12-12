@@ -171,6 +171,36 @@ export function currencyForCountry(country: string | null | undefined): PriceCur
   return (country && COUNTRY_CURRENCY[country.toUpperCase()]) || "usd";
 }
 
+/**
+ * Countries whose own currency LogBeam does not price in (too big for Polar's largest price), with the level their
+ * currency would have had. Their buyers pay in dollars by default but may still pick any currency at their level.
+ */
+const LEVEL_OF_COUNTRY: Record<string, PriceLevel> = {
+  AR: "mid", CO: "mid", CD: "low", KH: "low", LA: "low", MN: "low", MW: "low", TZ: "low", UG: "low", UZ: "low",
+};
+
+/** What a dollar buys in `country`, as a price level. Unknown or missing countries are "full". */
+export function countryPriceLevel(country: string | null | undefined): PriceLevel {
+  const code = country?.toUpperCase() ?? "";
+  return LEVEL_OF_COUNTRY[code] ?? priceLevel(currencyForCountry(code));
+}
+
+/**
+ * Whether a buyer in `country` may pay in `currency`: any currency whose prices are not cheaper than their own
+ * country's. Someone in India may pay in rupees, dollars, euros or yen; someone in the US may pay in euros or yen,
+ * but not in rupees, which would give them India's prices.
+ */
+export function canPayIn(country: string | null | undefined, currency: PriceCurrency): boolean {
+  return PRICE_LEVELS[priceLevel(currency)] >= PRICE_LEVELS[countryPriceLevel(country)];
+}
+
+/** The currencies a buyer in `country` may pick: their own first, then US dollars, then the rest by code. */
+export function currencyChoices(country: string | null | undefined): PriceCurrency[] {
+  const own = currencyForCountry(country);
+  const rest = PRICE_CURRENCIES.filter((c) => c !== own && c !== "usd" && canPayIn(country, c)).sort();
+  return own === "usd" ? ["usd", ...rest] : [own, "usd", ...rest];
+}
+
 /** "₹369", "€8", "¥1,500", "CA$13": a price in minor units, written the way `locale` writes that currency. */
 export function formatLocalPrice(amount: number, currency: PriceCurrency, locale = "en-US"): string {
   const whole = amount / minorUnits(currency);

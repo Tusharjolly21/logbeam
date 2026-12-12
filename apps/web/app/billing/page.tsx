@@ -5,6 +5,9 @@ import { getCurrentWorkspace, requireUser } from "@/lib/auth";
 import { workspaceBilling } from "@/lib/billing";
 import { canManageBilling, changeOutcomeMessage, checkoutErrorMessage } from "@/lib/billing-actions-core";
 import { parseInterval } from "@/lib/billing-view";
+import { billing } from "@/lib/billing";
+import { CURRENCY_COOKIE, pricingCurrency } from "@/lib/marketing/price-currency";
+import { cookies, headers } from "next/headers";
 import { CurrentPlan, Plans } from "./sections";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +24,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
   const changed = changeOutcomeMessage(one(sp.changed));
   const now = new Date();
   const status = await workspaceBilling(workspace.id);
+  const [h, jar] = await Promise.all([headers(), cookies()]);
+  const currency = pricingCurrency(h.get("cf-ipcountry"), billing().provider, jar.get(CURRENCY_COOKIE)?.value);
 
   return (
     <>
@@ -46,7 +51,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
               </Notice>
             )}
             <CurrentPlan status={status} now={now} canManage={canManageBilling(workspace.role)} />
-            <Plans status={status} now={now} interval={interval} canBuy={canManageBilling(workspace.role)} />
+            <Plans status={status} now={now} interval={interval} canBuy={canManageBilling(workspace.role)} currency={currency} />
           </div>
         )}
       </WorkspaceShell>
