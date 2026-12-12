@@ -1,7 +1,7 @@
 /**
- * Custom events logbeam.io sends about itself. Each call goes through window.logbeam, queueing it when the script
- * has not loaded yet (the script replays the queue), so callers never wait for it. Where the script is not loaded
- * at all (self-hosted copies, local development), calls just stay in the queue and nothing is sent.
+ * Custom events logbeam.io sends about itself, through the tracker OwnTracker starts. A call made before it has
+ * started is queued (up to MAX_PENDING) and sent once it does. Where it never starts (self-hosted copies, local
+ * development), calls stay in that small queue and nothing is sent.
  */
 
 /** Every event and the facts it carries. A goal on a name in logbeam.io's own dashboard shows it as a goal. */
@@ -16,29 +16,45 @@ export interface OwnEvents {
 
 export type OwnEventName = keyof OwnEvents;
 
-type Queue = ((...args: unknown[]) => void) & { q?: unknown[][] };
-export interface TrackTarget {
-  logbeam?: Queue;
+/** The part of the tracker events go through. */
+export interface EventSink {
+  track(name: string, props?: Record<string, unknown>): unknown;
 }
 
-/** Sends one event, or queues it until the script loads. Never throws: analytics must not break a page. */
+type Pending = [OwnEventName, Record<string, unknown> | undefined];
+const MAX_PENDING = 100;
+let sink: EventSink | null = null;
+let pending: Pending[] = [];
+
+/** Called once by OwnTracker when the tracker has started: sends what was queued, then everything goes straight through. */
+export function attachOwnTracker(target: EventSink): void {
+  sink = target;
+  const queued = pending;
+  pending = [];
+  for (const [name, props] of queued) sendWith(target, name, props);
+}
+
+/** Sends one event, or queues it until the tracker starts. */
 export function trackOwnEvent<N extends OwnEventName>(name: N, ...[props]: OwnEvents[N] extends Record<string, never> ? [] : [OwnEvents[N]]): void;
 export function trackOwnEvent(name: OwnEventName, props?: Record<string, unknown>): void {
-  if (typeof window === "undefined") return;
-  sendTo(window as unknown as TrackTarget, name, props);
+  if (sink) sendWith(sink, name, props);
+  else if (typeof window !== "undefined" && pending.length < MAX_PENDING) pending.push([name, props]);
 }
 
-/** The part that touches the queue, separate so it can be tested without a browser. */
-export function sendTo(target: TrackTarget, name: OwnEventName, props?: Record<string, unknown>): void {
+/** Never throws: analytics must not break a page. */
+function sendWith(target: EventSink, name: OwnEventName, props?: Record<string, unknown>): void {
   try {
-    const lb: Queue = (target.logbeam ??= function (...args: unknown[]) {
-      (lb.q ??= []).push(args);
-    } as Queue);
-    if (props) lb("track", name, props);
-    else lb("track", name);
+    if (props) target.track(name, props);
+    else target.track(name);
   } catch {
-    // A broken or blocked script must never take the page down with it.
+    // A broken tracker must never take the page down with it.
   }
+}
+
+/** Test hook: forgets the tracker and the queue. */
+export function resetOwnTrackerForTests(): void {
+  sink = null;
+  pending = [];
 }
 
 /** The search parameter sign-up adds to the page it sends a new account to, so that page sends signup_completed. */

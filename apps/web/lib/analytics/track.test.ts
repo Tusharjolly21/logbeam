@@ -1,34 +1,41 @@
-import { describe, expect, it, vi } from "vitest";
-import { sendTo, SIGNED_UP_PARAM, trackOnce, trackOwnEvent, withSignedUpMarker, type OnceStore, type TrackTarget } from "./track";
-
-describe("sendTo", () => {
-  it("queues calls made before the script loads, in the shape the script replays", () => {
-    const target: TrackTarget = {};
-    sendTo(target, "signup_completed");
-    sendTo(target, "checkout_opened", { plan: "10k", interval: "month" });
-    expect(target.logbeam?.q).toEqual([
-      ["track", "signup_completed"],
-      ["track", "checkout_opened", { plan: "10k", interval: "month" }],
-    ]);
-  });
-
-  it("hands calls to the loaded script", () => {
-    const logbeam = vi.fn();
-    sendTo({ logbeam }, "checkout_completed");
-    expect(logbeam).toHaveBeenCalledWith("track", "checkout_completed");
-  });
-
-  it("never throws when the script fails", () => {
-    const logbeam = vi.fn(() => {
-      throw new Error("blocked");
-    });
-    expect(() => sendTo({ logbeam }, "signup_completed")).not.toThrow();
-  });
-});
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { attachOwnTracker, resetOwnTrackerForTests, SIGNED_UP_PARAM, trackOnce, trackOwnEvent, withSignedUpMarker, type OnceStore } from "./track";
 
 describe("trackOwnEvent", () => {
-  it("does nothing on the server", () => {
-    expect(typeof window).toBe("undefined");
+  afterEach(() => {
+    resetOwnTrackerForTests();
+    vi.unstubAllGlobals();
+  });
+
+  it("sends straight to the tracker once it has started, with facts when the event has any", () => {
+    const track = vi.fn();
+    attachOwnTracker({ track });
+    trackOwnEvent("signup_completed");
+    trackOwnEvent("checkout_opened", { plan: "300K", interval: "month" });
+    expect(track.mock.calls).toEqual([["signup_completed"], ["checkout_opened", { plan: "300K", interval: "month" }]]);
+  });
+
+  it("queues calls made in the browser before the tracker starts, and sends them when it does", () => {
+    vi.stubGlobal("window", {});
+    trackOwnEvent("checkout_completed");
+    const track = vi.fn();
+    attachOwnTracker({ track });
+    expect(track).toHaveBeenCalledWith("checkout_completed");
+  });
+
+  it("keeps nothing on the server, so requests never share state", () => {
+    trackOwnEvent("signup_completed");
+    const track = vi.fn();
+    attachOwnTracker({ track });
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("never throws when the tracker fails", () => {
+    attachOwnTracker({
+      track: () => {
+        throw new Error("blocked");
+      },
+    });
     expect(() => trackOwnEvent("signup_completed")).not.toThrow();
   });
 });

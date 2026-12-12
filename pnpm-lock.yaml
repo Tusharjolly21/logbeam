@@ -118,6 +118,9 @@ importers:
       '@logbeam/oauth':
         specifier: workspace:*
         version: link:../../packages/oauth
+      '@logbeam/script':
+        specifier: workspace:*
+        version: link:../../packages/script
       '@logbeam/shared':
         specifier: workspace:*
         version: link:../../packages/shared
