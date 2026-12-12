@@ -154,12 +154,15 @@ export interface InstallPanelProps {
   compact?: boolean;
   moreHref?: string;
   doneHref?: string;
-  /** What already works besides the script, read on the server. The script's mark follows the live check. */
-  marks?: FeatureMarks;
+  /**
+   * What already works besides the script, read on the server with readFeatureMarks. Required: a page that left it
+   * out showed every working feature as not set up. The script's mark follows the live check.
+   */
+  marks: FeatureMarks;
 }
 
 /** The Install section with its state: what the prompt sets up, the prompt it makes, and the live first-event check. */
-export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, addonSrc, initialStatus, productMode, setup, initialFeatures = [], compact, moreHref, doneHref, marks = {} }: InstallPanelProps) {
+export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, addonSrc, initialStatus, productMode, setup, initialFeatures = [], compact, moreHref, doneHref, marks }: InstallPanelProps) {
   const [selection, setSelection] = useState<SetupSelection>(() => initialSelection(compact ? [] : initialFeatures, installView(initialStatus, domain).tone === "good"));
   const prompt = useMemo(() => setupPrompt(selection, setup), [selection, setup]);
   const tags = [snippet, ...INSTALL_ADDONS.filter((a) => selection[a]).map((a) => addonTag(addonSrc[a]))].join("\n");

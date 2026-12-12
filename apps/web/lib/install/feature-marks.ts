@@ -1,4 +1,5 @@
 import type { CrawlerSetup } from "../crawlers/setup-state";
+import { lastSeenDay } from "../dashboard/last-seen";
 import type { RevenueEmptyState } from "../revenue/readiness";
 import { SETUP_FEATURES, type SetupFeature } from "./setup-prompt";
 
@@ -21,6 +22,8 @@ export interface FeatureEvidence {
   problems: Date | null | undefined;
   identify: Date | null | undefined;
   events: Date | null | undefined;
+  /** Newest sale or refund, the rows the Revenue report counts. A sale means payments work, however it got here. */
+  payments: Date | null | undefined;
   /** Revenue's empty state: "waiting" once a provider or a server key can send a sale. Null when it could not be read. */
   revenue: RevenueEmptyState | null;
   /** AI crawler reports: receiving, a key with no report yet, or off. */
@@ -31,7 +34,15 @@ export const ON_MARK: FeatureMark = { tone: "good", label: "On", detail: "Data i
 
 const seen = (at: Date | null | undefined): FeatureMark | undefined => (at instanceof Date ? ON_MARK : undefined);
 
-export function featureMarks(e: FeatureEvidence): FeatureMarks {
+/** Payments: On once a sale has come in, "Connected" while something can send one but none has yet. */
+function paymentsMark(lastSale: Date | null | undefined, revenue: RevenueEmptyState | null, timeZone: string, now: Date): FeatureMark | undefined {
+  if (lastSale instanceof Date) return { tone: "good", label: "On", detail: `Last sale came in ${lastSeenDay(lastSale, timeZone, now)}` };
+  if (revenue?.kind === "waiting") return { tone: "good", label: "Connected", detail: "Sales show up as they happen" };
+  return undefined;
+}
+
+/** `timeZone` is the site's, for the day a payment last came in. */
+export function featureMarks(e: FeatureEvidence, timeZone = "UTC", now: Date = new Date()): FeatureMarks {
   const marks: FeatureMarks = {
     vitals: seen(e.vitals),
     scroll: seen(e.scroll),
@@ -44,7 +55,7 @@ export function featureMarks(e: FeatureEvidence): FeatureMarks {
         : e.crawlers.kind === "waiting"
           ? { tone: "waiting", label: "No report yet", detail: `Key made ${e.crawlers.keyDay}. Reports start once your server sends one.` }
           : undefined,
-    revenue: e.revenue?.kind === "waiting" ? { tone: "good", label: "Connected", detail: "Sales show up as they happen" } : undefined,
+    revenue: paymentsMark(e.payments, e.revenue, timeZone, now),
   };
   return Object.fromEntries(Object.entries(marks).filter(([, m]) => m !== undefined)) as FeatureMarks;
 }

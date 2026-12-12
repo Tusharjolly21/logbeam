@@ -14,6 +14,8 @@ export function matchesSignal(signal: FeatureSignal, type: string, name: string)
     case "problem":
     case "identify":
       return type === signal;
+    case "payments":
+      return type === "purchase" || type === "refund";
   }
 }
 
@@ -27,5 +29,7 @@ export function signalCondition(signal: FeatureSignal): string {
     case "problem":
     case "identify":
       return `type = '${signal}'`;
+    case "payments":
+      return "type IN ('purchase', 'refund')";
   }
 }

@@ -67,6 +67,16 @@ describe("MemoryEventPresence.lastSeen", () => {
     expect(await presence.lastSeen("s1", "problem")).toEqual(new Date("2026-12-03T08:00:00.000Z"));
     expect(await presence.lastSeen("s2", "problem")).toBeNull();
   });
+
+  it("finds the newest sale or refund, the rows the Revenue report counts", async () => {
+    const presence = MemoryEventPresence.of([
+      ...events,
+      { site_id: "s1", ts: "2026-12-02T08:00:00.000Z", type: "purchase", name: "" },
+      { site_id: "s1", ts: "2026-12-02T09:00:00.000Z", type: "refund", name: "" },
+    ]);
+    expect(await presence.lastSeen("s1", "payments")).toEqual(new Date("2026-12-02T09:00:00.000Z"));
+    expect(await presence.lastSeen("s2", "payments")).toBeNull();
+  });
 });
 
 describe("ClickHouseEventPresence", () => {
@@ -108,6 +118,8 @@ describe("ClickHouseEventPresence", () => {
     expect(calls[3]!.query).toContain("type = 'identify'");
     await presence.lastSeen("s1", "problem");
     expect(calls[4]!.query).toContain("type = 'problem'");
+    await presence.lastSeen("s1", "payments");
+    expect(calls[5]!.query).toContain("type IN ('purchase', 'refund')");
   });
 
   it("reads the oldest event in key order for when counting began", async () => {

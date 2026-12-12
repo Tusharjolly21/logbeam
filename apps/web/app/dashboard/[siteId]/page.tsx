@@ -54,6 +54,7 @@ import { readFirstEventAt, readInstallStatus, readLastSeen } from "@/lib/install
 import { emptyReport } from "@/lib/dashboard/last-seen";
 import { installSiteProps } from "@/lib/install/panel-props";
 import { installPath } from "@/lib/install/paths";
+import { readFeatureMarks } from "@/lib/install/read-feature-marks";
 import type { EventDetail, Row } from "@/lib/stats/types";
 import type { ReturningSplit } from "@/lib/stats/returning";
 import { ReturningCard } from "@/components/returning/returning-card";
@@ -209,6 +210,8 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
   const [installStatus, firstEvent] = await Promise.all([readInstallStatus(site.id), firstEventLoad]);
   const countingSince = firstEvent ?? site.createdAt;
   const onHold = installStatus?.state === "on_hold";
+  // Only the on-hold panel shows the picker; a payment provider or crawler key can already be connected then.
+  const installMarks = onHold ? await readFeatureMarks(site) : {};
 
   // The breakdown, events and scroll cards, with rough heights in table rows so the two columns come out even.
   const listWeight = (rows: number) => 3 + Math.max(Math.min(rows, CARD_LIMIT), 4) + (rows > CARD_LIMIT ? 1 : 0);
@@ -308,7 +311,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             Finish setting up {site.domain}
           </SectionTitle>
           <p className="mt-1 text-sm text-muted">No visits yet. Your numbers show up here as soon as the first one arrives.</p>
-          <InstallPanel {...installSiteProps(site, installStatus)} compact moreHref={installPath(site.id)} />
+          <InstallPanel {...installSiteProps(site, installStatus)} compact moreHref={installPath(site.id)} marks={installMarks} />
         </section>
       )}
 
