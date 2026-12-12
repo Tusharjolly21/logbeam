@@ -12,6 +12,25 @@ export interface CheckoutBodyInput {
   successUrl: string;
   trialDays: number;
   metadata: Record<string, string>;
+  /** The buyer's IP address: Polar picks their currency from it (and their country, for tax). */
+  customerIpAddress?: string | null;
+  /** Forces one currency instead of the buyer's own. Only the setup check uses it. */
+  currency?: string;
+}
+
+const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+const IPV6 = /^[0-9a-f:]+(:(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3})?$/i;
+
+/**
+ * Whether `v` is an IPv4 or IPv6 address. Polar refuses the whole checkout over an address it cannot read, so
+ * anything else ("unknown", a proxy chain, a host name) is left out rather than sent.
+ */
+export function isIpAddress(v: string | null | undefined): v is string {
+  if (!v) return false;
+  if (IPV4.test(v)) return true;
+  if (!v.includes(":") || v.length > 45 || !IPV6.test(v)) return false;
+  const doubles = v.split("::").length - 1;
+  return doubles <= 1;
 }
 
 /**
@@ -29,6 +48,9 @@ export function checkoutBody(input: CheckoutBodyInput) {
     customer_email: input.customerEmail,
     success_url: input.successUrl,
     ...trialFields(input.trialDays),
+    // Polar charges in the currency of the country this address is in (when the product has a price in it).
+    ...(isIpAddress(input.customerIpAddress) ? { customer_ip_address: input.customerIpAddress } : {}),
+    ...(input.currency ? { currency: input.currency } : {}),
     // Polar copies checkout metadata onto the subscription, so its webhooks can be tied to the workspace.
     metadata: input.metadata,
   };

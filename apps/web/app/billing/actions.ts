@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { getCurrentWorkspace, requireUser } from "@/lib/auth";
 import { billing } from "@/lib/billing";
 import { canManageBilling, changeOutcome, parseCheckoutForm, type ChangeOutcome, type CheckoutFormError } from "@/lib/billing-actions-core";
+import { clientIp } from "@/lib/auth-core";
 import { appUrl } from "@/lib/billing-core";
 
 // redirect() works by throwing, so every redirect below stays outside the try blocks.
@@ -34,9 +35,12 @@ export async function checkout(form: FormData): Promise<void> {
   const { user, workspace } = await managedWorkspace();
   const input = parseCheckoutForm(form);
   if (!input) return fail("invalid_request");
-  const returnUrl = `${appUrl(process.env, await headers())}/billing?checkout=done`;
+  const h = await headers();
+  const returnUrl = `${appUrl(process.env, h)}/billing?checkout=done`;
+  // The buyer's address lets Polar charge in their own currency; the provider leaves it out unless it is a real IP.
+  const customerIpAddress = clientIp(h);
   const result: Result<{ url: string }, CheckoutError> | null = await reach("checkout", () =>
-    billing().service.startCheckout({ workspaceId: workspace.id, customerEmail: user.email, returnUrl, ...input }),
+    billing().service.startCheckout({ workspaceId: workspace.id, customerEmail: user.email, returnUrl, customerIpAddress, ...input }),
   );
   if (!result) return fail("checkout_failed");
   if (!result.ok) return fail(result.error);

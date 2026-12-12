@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CATALOG } from "../plans";
+import { localPrices, PRICE_CURRENCIES } from "../regional-prices";
 import { checkCheckout, createProductBody, PolarSetupError, productSpecs, syncPolarProducts } from "./products";
 
 type Call = { url: string; method: string; body: unknown; auth: string | undefined };
@@ -13,18 +14,21 @@ function fakePolar(opts: { existing?: unknown[]; failOn?: { method: string; stat
     calls.push({ url, method, body: init.body ? JSON.parse(init.body as string) : undefined, auth: (init.headers as Record<string, string>).authorization });
     if (opts.failOn?.method === method) return new Response(JSON.stringify(opts.failOn.body ?? {}), { status: opts.failOn.status });
     if (method === "GET") return new Response(JSON.stringify({ items: opts.existing ?? [], pagination: { total_count: (opts.existing ?? []).length, max_page: 1 } }));
-    return new Response(JSON.stringify({ id: `prod-new-${++n}` }), { status: 201 });
+    return new Response(JSON.stringify({ id: `prod-new-${++n}` }), { status: method === "PATCH" ? 200 : 201 });
   }) as unknown as typeof fetch;
   return { calls, fake };
 }
 
+/** A LogBeam product as Polar lists it, priced in every currency already (override `prices` for fewer). */
 const listed = (planId: string, interval: "month" | "year", over: Record<string, unknown> = {}) => ({
   id: `prod-${planId}-${interval}`,
   metadata: { logbeam_plan: planId, logbeam_interval: interval },
   recurring_interval: interval,
   trial_interval: "day",
   trial_interval_count: 14,
-  prices: [{ amount_type: "fixed", price_amount: DEFAULT_CATALOG.plans.find((p) => p.id === planId)!.priceCents[interval], price_currency: "usd", is_archived: false }],
+  prices: localPrices(DEFAULT_CATALOG.plans.find((p) => p.id === planId)!.priceCents, interval).map((p) => ({
+    id: `price-${p.currency}`, amount_type: "fixed", price_amount: p.amount, price_currency: p.currency, is_archived: false,
+  })),
   ...over,
 });
 
@@ -35,8 +39,9 @@ describe("Polar product specs", () => {
     expect(specs[0]).toMatchObject({ planId: "300k", interval: "month", name: "LogBeam 300K (monthly)", priceCents: 900, trialDays: 14 });
   });
 
-  it("builds a recurring USD product with a 14-day default trial and LogBeam metadata", () => {
-    expect(createProductBody(productSpecs(DEFAULT_CATALOG)[1]!)).toEqual({
+  it("builds a recurring product priced in every currency, US dollars first, with a 14-day default trial and LogBeam metadata", () => {
+    const body = createProductBody(productSpecs(DEFAULT_CATALOG)[1]!);
+    expect({ ...body, prices: body.prices.slice(0, 1) }).toEqual({
       name: "LogBeam 300K (yearly)",
       description: "300K events a month, 5 sites, 1 seat, 1 year of data. Every feature included.",
       recurring_interval: "year",
@@ -45,6 +50,9 @@ describe("Polar product specs", () => {
       trial_interval_count: 14,
       metadata: { logbeam_plan: "300k", logbeam_interval: "year" },
     });
+    expect(body.prices).toHaveLength(PRICE_CURRENCIES.length);
+    expect(body.prices).toContainEqual({ amount_type: "fixed", price_amount: 369000, price_currency: "inr" });
+    expect(body.prices).toContainEqual({ amount_type: "fixed", price_amount: 15000, price_currency: "jpy" });
     expect(createProductBody({ ...productSpecs(DEFAULT_CATALOG)[0]!, trialDays: 0 })).not.toHaveProperty("trial_interval");
   });
 
@@ -75,7 +83,8 @@ describe("syncPolarProducts", () => {
   });
 
   it("warns about a product whose price or trial differs from the catalog, without changing it", async () => {
-    const off = listed("300k", "month", { trial_interval_count: 7, prices: [{ amount_type: "fixed", price_amount: 1000, price_currency: "usd" }] });
+    const prices = listed("300k", "month").prices.map((p) => (p.price_currency === "usd" ? { ...p, price_amount: 1000 } : p));
+    const off = listed("300k", "month", { trial_interval_count: 7, prices });
     const { calls, fake } = fakePolar({ existing: [off, listed("1m", "month", { trial_interval: null, trial_interval_count: null })] });
     const r = await syncPolarProducts({ accessToken: "t", mode: "sandbox", catalog: DEFAULT_CATALOG, fetch: fake });
     expect(r.warnings).toEqual([
@@ -84,6 +93,38 @@ describe("syncPolarProducts", () => {
       "1m:month (prod-1m-month) has a 0-day trial in Polar, the catalog says 14",
     ]);
     expect(calls.some((c) => c.method !== "GET" && c.method !== "POST")).toBe(false);
+  });
+
+  it("adds prices in the currencies a product lacks, keeping every price it has by id and dropping none", async () => {
+    const usdOnly = listed("300k", "month", {
+      prices: [
+        { id: "price-usd", amount_type: "fixed", price_amount: 900, price_currency: "usd", is_archived: false },
+        { id: "price-eur-old", amount_type: "fixed", price_amount: 700, price_currency: "eur", is_archived: false },
+        { id: "price-gone", amount_type: "fixed", price_amount: 800, price_currency: "usd", is_archived: true },
+      ],
+    });
+    const { calls, fake } = fakePolar({ existing: [usdOnly] });
+    const r = await syncPolarProducts({ accessToken: "t", mode: "production", catalog: DEFAULT_CATALOG, fetch: fake });
+    const patches = calls.filter((c) => c.method === "PATCH");
+    expect(patches).toHaveLength(1);
+    expect(patches[0]!.url).toBe("https://api.polar.sh/v1/products/prod-300k-month");
+    const sent = (patches[0]!.body as { prices: Record<string, unknown>[] }).prices;
+    // Kept as they are (euro already priced at 7, not changed to the catalog's 8), the archived one left out.
+    expect(sent.slice(0, 2)).toEqual([{ id: "price-usd" }, { id: "price-eur-old" }]);
+    expect(sent).toHaveLength(2 + PRICE_CURRENCIES.length - 2);
+    expect(sent).toContainEqual({ amount_type: "fixed", price_amount: 36900, price_currency: "inr" });
+    expect(sent.some((p) => p.price_currency === "usd" || p.price_currency === "eur")).toBe(false);
+    expect(r.pricesAdded).toEqual([`300k:month (+${PRICE_CURRENCIES.length - 2})`]);
+    expect(r.warnings).toEqual([]);
+  });
+
+  it("changes nothing on a second run once every currency is there", async () => {
+    const all = productSpecs(DEFAULT_CATALOG).map((s) => listed(s.planId, s.interval));
+    const { calls, fake } = fakePolar({ existing: all });
+    const r = await syncPolarProducts({ accessToken: "t", mode: "production", catalog: DEFAULT_CATALOG, fetch: fake });
+    expect(calls.every((c) => c.method === "GET")).toBe(true);
+    expect(r.kept).toHaveLength(12);
+    expect(r.pricesAdded).toEqual([]);
   });
 
   it("reads every page Polar reports", async () => {
@@ -118,7 +159,7 @@ describe("checkCheckout", () => {
       calls.push({ url, body: JSON.parse(init.body as string) });
       return new Response(JSON.stringify({ url: "https://buy.polar.sh/x" }), { status: 201 });
     }) as unknown as typeof fetch;
-    expect(await checkCheckout({ ...opts, fetch: fake })).toEqual({ ok: true });
+    expect(await checkCheckout({ ...opts, fetch: fake })).toEqual({ ok: true, url: "https://buy.polar.sh/x" });
     expect(calls).toEqual([{
       url: "https://api.polar.sh/v1/checkouts/",
       body: {
@@ -126,6 +167,16 @@ describe("checkCheckout", () => {
         allow_trial: true, trial_interval: "day", trial_interval_count: 14, metadata: { workspace_id: "setup-check", plan_id: "300k", interval: "month" },
       },
     }]);
+  });
+
+  it("can open it in one currency, to look at a local price", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const fake = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(init.body as string));
+      return new Response(JSON.stringify({ url: "https://buy.polar.sh/y" }), { status: 201 });
+    }) as unknown as typeof fetch;
+    expect(await checkCheckout({ ...opts, currency: "jpy", fetch: fake })).toEqual({ ok: true, url: "https://buy.polar.sh/y" });
+    expect(bodies[0]).toMatchObject({ currency: "jpy" });
   });
 
   it("reports Polar's status and reason when it refuses", async () => {

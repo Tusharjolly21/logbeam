@@ -10,6 +10,7 @@ export * from "./clickhouse-usage";
 export * from "./dodo/signature";
 export * from "./dodo/provider";
 export * from "./product-map";
+export * from "./regional-prices";
 export { createPolarProvider, parsePolarProducts, PolarApiError, type PolarConfig, type PolarProduct } from "./polar/provider";
 export { POLAR_API_URL, type PolarMode } from "./polar/api-shapes";
 export * from "./usage-alerts";

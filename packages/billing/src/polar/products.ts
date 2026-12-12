@@ -1,13 +1,16 @@
 /**
  * Creates the Polar products LogBeam sells: one subscription product per plan and interval, priced from the
- * catalog and carrying the catalog's free trial. Safe to run again: products are found by their metadata
- * (logbeam_plan, logbeam_interval), so a second run creates only what is missing and changes nothing else.
+ * catalog in US dollars and in every other currency Polar charges in (regional-prices.ts), and carrying the
+ * catalog's free trial. Safe to run again: products are found by their metadata (logbeam_plan, logbeam_interval),
+ * so a second run creates only what is missing. The one change it makes to a product already there is adding a
+ * price in a currency it lacks; a price already set is never changed.
  *
  * Run by products-cli.ts (and the "Polar setup" GitHub workflow). Not exported from the package index: it is
  * an operator tool, not part of the app. Plain node runs it, so it imports only types and files without imports.
  */
 import type { BillingInterval, Plan, PlanCatalog } from "../plans.ts";
 import type { PolarProduct } from "./provider.ts";
+import { localPrices, type PriceCurrency } from "../regional-prices.ts";
 import { checkoutBody, POLAR_API_URL, polarErrorReason, type PolarMode } from "./api-shapes.ts";
 
 export interface ProductSpec {
@@ -15,7 +18,10 @@ export interface ProductSpec {
   interval: BillingInterval;
   name: string;
   description: string;
+  /** The US dollar price, in cents. */
   priceCents: number;
+  /** Every currency's price, US dollars first, in each currency's minor units. */
+  prices: { currency: PriceCurrency; amount: number }[];
   trialDays: number;
 }
 
@@ -35,10 +41,13 @@ export function productSpecs(catalog: PlanCatalog): ProductSpec[] {
       name: `LogBeam ${p.name} (${label(interval)})`,
       description: describe(p),
       priceCents: p.priceCents[interval],
+      prices: localPrices(p.priceCents, interval),
       trialDays: catalog.trial.days,
     })),
   );
 }
+
+const priceBody = (p: { currency: string; amount: number }) => ({ amount_type: "fixed", price_amount: p.amount, price_currency: p.currency });
 
 /** POST /v1/products/ body for one spec. Polar names must be 3 to 64 characters; ours are about 25. */
 export function createProductBody(spec: ProductSpec) {
@@ -46,7 +55,8 @@ export function createProductBody(spec: ProductSpec) {
     name: spec.name,
     description: spec.description,
     recurring_interval: spec.interval,
-    prices: [{ amount_type: "fixed", price_amount: spec.priceCents, price_currency: "usd" }],
+    // US dollars first: the organization's default currency, which every product must have a price in.
+    prices: spec.prices.map(priceBody),
     // The default trial, for checkouts made in Polar's dashboard. LogBeam's own checkouts always say how long.
     ...(spec.trialDays > 0 ? { trial_interval: "day", trial_interval_count: spec.trialDays } : {}),
     metadata: { logbeam_plan: spec.planId, logbeam_interval: spec.interval },
@@ -61,8 +71,13 @@ interface Existing {
   productId: string;
   planId: string;
   interval: string;
+  /** Its US dollar price, in cents. */
   priceCents: number | null;
   trialDays: number | null;
+  /** The ids of its prices still in use (any kind, any currency): kept as they are when prices are added. */
+  priceIds: string[];
+  /** The currencies it already has a price in, lower case. */
+  currencies: Set<string>;
 }
 
 function readExisting(item: unknown): Existing | null {
@@ -70,10 +85,20 @@ function readExisting(item: unknown): Existing | null {
   const meta = isObj(item.metadata) ? item.metadata : {};
   if (typeof meta.logbeam_plan !== "string" || typeof meta.logbeam_interval !== "string") return null;
   const prices = Array.isArray(item.prices) ? item.prices.filter(isObj) : [];
-  const fixed = prices.find((p) => p.amount_type === "fixed" && p.is_archived !== true);
+  const live = prices.filter((p) => p.is_archived !== true && typeof p.id === "string");
+  const currencyOf = (p: Obj) => (typeof p.price_currency === "string" ? p.price_currency.toLowerCase() : "usd");
+  const fixed = live.find((p) => p.amount_type === "fixed" && currencyOf(p) === "usd");
   const priceCents = fixed && typeof fixed.price_amount === "number" ? fixed.price_amount : null;
   const trialDays = item.trial_interval === "day" && typeof item.trial_interval_count === "number" ? item.trial_interval_count : item.trial_interval == null ? 0 : null;
-  return { productId: item.id, planId: meta.logbeam_plan, interval: meta.logbeam_interval, priceCents, trialDays };
+  return {
+    productId: item.id,
+    planId: meta.logbeam_plan,
+    interval: meta.logbeam_interval,
+    priceCents,
+    trialDays,
+    priceIds: live.map((p) => p.id as string),
+    currencies: new Set(live.map(currencyOf)),
+  };
 }
 
 export interface SyncResult {
@@ -81,6 +106,8 @@ export interface SyncResult {
   products: PolarProduct[];
   created: string[];
   kept: string[];
+  /** Products that were already there and got prices in the currencies they lacked: "300k:month (+125)". */
+  pricesAdded: string[];
   /** Products found whose price or trial differs from the catalog. Left alone: fix them in the Polar dashboard. */
   warnings: string[];
 }
@@ -118,7 +145,7 @@ export async function syncPolarProducts(opts: {
     if (page >= maxPage || items.length === 0) break;
   }
 
-  const result: SyncResult = { products: [], created: [], kept: [], warnings: [] };
+  const result: SyncResult = { products: [], created: [], kept: [], pricesAdded: [], warnings: [] };
   for (const spec of productSpecs(opts.catalog)) {
     const key = `${spec.planId}:${spec.interval}`;
     const found = existing.find((e) => e.planId === spec.planId && e.interval === spec.interval);
@@ -130,6 +157,14 @@ export async function syncPolarProducts(opts: {
       }
       if (found.trialDays !== null && found.trialDays !== spec.trialDays) {
         result.warnings.push(`${key} (${found.productId}) has a ${found.trialDays}-day trial in Polar, the catalog says ${spec.trialDays}`);
+      }
+      const missing = spec.prices.filter((p) => !found.currencies.has(p.currency));
+      if (missing.length > 0) {
+        // Polar replaces the whole price list: every price in use goes back by id (unchanged), then the new ones.
+        const body = { prices: [...found.priceIds.map((id) => ({ id })), ...missing.map(priceBody)] };
+        const res = await doFetch(`${base}/v1/products/${encodeURIComponent(found.productId)}`, { method: "PATCH", headers, body: JSON.stringify(body) });
+        if (!res.ok) throw new PolarSetupError(`adding prices to ${key} failed with ${res.status}: ${await polarErrorReason(res)}`);
+        result.pricesAdded.push(`${key} (+${missing.length})`);
       }
       continue;
     }
@@ -144,7 +179,7 @@ export async function syncPolarProducts(opts: {
   return result;
 }
 
-export type CheckoutCheck = { ok: true } | { ok: false; status: number; reason: string };
+export type CheckoutCheck = { ok: true; url: string | null } | { ok: false; status: number; reason: string };
 
 /**
  * Opens one checkout exactly as the app does (first plan, monthly, with the trial) and reports whether Polar
@@ -158,6 +193,8 @@ export async function checkCheckout(opts: {
   trialDays: number;
   customerEmail: string;
   successUrl: string;
+  /** Opens it in this currency instead of the default one, to look at a local price. */
+  currency?: PriceCurrency;
   fetch?: typeof fetch;
 }): Promise<CheckoutCheck> {
   const doFetch = opts.fetch ?? fetch;
@@ -170,11 +207,15 @@ export async function checkCheckout(opts: {
         customerEmail: opts.customerEmail,
         successUrl: opts.successUrl,
         trialDays: opts.trialDays,
+        currency: opts.currency,
         // Not a workspace: if this session were ever completed, the webhook would find no workspace and skip it.
         metadata: { workspace_id: "setup-check", plan_id: opts.product.planId, interval: opts.product.interval },
       }),
     ),
   });
-  if (res.ok) return { ok: true };
+  if (res.ok) {
+    const body: unknown = await res.json().catch(() => null);
+    return { ok: true, url: isObj(body) && typeof body.url === "string" ? body.url : null };
+  }
   return { ok: false, status: res.status, reason: await polarErrorReason(res) };
 }

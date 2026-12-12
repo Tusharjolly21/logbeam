@@ -147,6 +147,7 @@ export function createPolarProvider(cfg: PolarConfig): PaymentProvider {
           customerEmail: req.customerEmail,
           successUrl: req.returnUrl,
           trialDays: req.trialDays,
+          customerIpAddress: req.customerIpAddress,
           metadata: { workspace_id: req.workspaceId, plan_id: req.planId, interval: req.interval },
         }),
       );

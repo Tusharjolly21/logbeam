@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ProviderConflictError } from "../ports";
-import { checkoutBody, polarErrorReason, trialFields } from "./api-shapes";
+import { checkoutBody, isIpAddress, polarErrorReason, trialFields } from "./api-shapes";
 import { createPolarProvider, parsePolarProducts, PolarApiError } from "./provider";
 import { NOW, PRODUCTS, SECRET, signedHeaders, subscriptionEvent } from "./test-fixtures";
 
@@ -145,6 +145,19 @@ describe("Polar provider: checkout", () => {
     expect(sent).not.toHaveProperty("trial_interval");
   });
 
+  it("sends the buyer's IP address so Polar charges in their currency, and leaves out anything that is not an address", async () => {
+    let sent: Record<string, unknown> = {};
+    const fake = (async (_url: string, init: RequestInit) => {
+      sent = JSON.parse(init.body as string);
+      return new Response(JSON.stringify({ url: "https://buy.polar.sh/c" }), { status: 201 });
+    }) as unknown as typeof fetch;
+    await provider(fake).createCheckout({ ...req, customerIpAddress: "103.21.244.7" });
+    expect(sent).toMatchObject({ customer_ip_address: "103.21.244.7" });
+    await provider(fake).createCheckout({ ...req, customerIpAddress: "unknown" });
+    expect(sent).not.toHaveProperty("customer_ip_address");
+    expect(sent).not.toHaveProperty("currency");
+  });
+
   it("puts Polar's reason for a refused checkout in the error, and fails on a missing url or unsold plan", async () => {
     await expect(recorder(422, { detail: [{ loc: ["body", "products"], msg: "Product is archived", type: "value_error" }] }).p.createCheckout(req))
       .rejects.toThrow("Polar checkout failed with 422: body.products: Product is archived");
@@ -206,6 +219,11 @@ describe("Polar request shapes", () => {
     expect(trialFields(0)).toEqual({ allow_trial: false });
     expect(checkoutBody({ productId: "p", customerEmail: "a@b.co", successUrl: "https://x", trialDays: 0, metadata: { k: "v" } }))
       .toEqual({ products: ["p"], customer_email: "a@b.co", success_url: "https://x", allow_trial: false, metadata: { k: "v" } });
+  });
+
+  it("tells IP addresses from anything else", () => {
+    for (const ok of ["1.2.3.4", "255.255.255.255", "2001:db8::1", "::1", "2001:0db8:85a3:0000:0000:8a2e:0370:7334", "::ffff:192.168.0.1"]) expect(isIpAddress(ok)).toBe(true);
+    for (const bad of [null, undefined, "", "unknown", "256.1.1.1", "1.2.3", "1.2.3.4, 5.6.7.8", "example.com", "2001:db8::1::2", "1:2:3:g::"]) expect(isIpAddress(bad)).toBe(false);
   });
 
   it("reads Polar's error name and detail, never echoing a body that is not JSON", async () => {
