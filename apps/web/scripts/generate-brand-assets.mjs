@@ -37,6 +37,8 @@ write(web, "public/icons/icon-192.png", png(tileSvg(), 192));
 write(web, "public/icons/icon-512.png", png(tileSvg(), 512));
 write(web, "public/icons/icon-maskable-512.png", png(tileSvg(BRAND_FILES.maskableTile), 512));
 write(web, BRAND_FILES.emailMark.file, png(markSvg(), BRAND_FILES.emailMark.width * 3));
+const { emailMarkDark } = BRAND_FILES;
+write(web, emailMarkDark.file, png(markSvg({ fill: BRAND_COLORS.white, outline: emailMarkDark.outline }), emailMarkDark.width * 3));
 
 // Source files for the README and anyone who needs the logo.
 write(repo, "docs/brand/logbeam-mark.svg", markSvg({ title: "LogBeam" }));

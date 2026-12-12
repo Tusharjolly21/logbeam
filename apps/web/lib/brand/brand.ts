@@ -72,11 +72,27 @@ export interface MarkOptions {
   fill?: string;
   /** Accessible name; leave out where the mark is decoration. */
   title?: string;
+  /**
+   * A line of this colour drawn all round the outside of the mark, `width` mark units wide. The box
+   * grows by `width` on every side so the line is never cut off; the mark itself keeps its size.
+   */
+  outline?: { color: string; width: number };
 }
 
-/** Just the mark, tight to its box, on a transparent background. */
-export function markSvg({ fill = BRAND_COLORS.ink, title }: MarkOptions = {}): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MARK.width} ${MARK.height}"${title ? ' role="img"' : ""}>${titleTag(title)}<path fill="${fill}" d="${MARK.path}"/></svg>\n`;
+/** Size of the mark's box in mark units: tight to the mark, plus the outline when there is one. */
+export function markBox(outline?: { width: number }): { width: number; height: number } {
+  const w = outline?.width ?? 0;
+  return { width: MARK.width + 2 * w, height: MARK.height + 2 * w };
+}
+
+/** Just the mark, tight to its box (or to its outline), on a transparent background. */
+export function markSvg({ fill = BRAND_COLORS.ink, title, outline }: MarkOptions = {}): string {
+  const w = outline?.width ?? 0;
+  const box = markBox(outline);
+  // The stroke is centred on the edge, so it is twice the outline's width; painting it under the
+  // fill leaves only its outer half showing.
+  const stroke = outline ? ` stroke="${outline.color}" stroke-width="${fmt(2 * w)}" stroke-linejoin="round" paint-order="stroke"` : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${fmt(-w)} ${fmt(-w)} ${fmt(box.width)} ${fmt(box.height)}"${title ? ' role="img"' : ""}>${titleTag(title)}<path fill="${fill}"${stroke} d="${MARK.path}"/></svg>\n`;
 }
 
 /** Size of the lockup in mark units: the mark's height plus the g's drop below the baseline. */

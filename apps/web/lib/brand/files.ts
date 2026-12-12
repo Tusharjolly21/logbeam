@@ -11,6 +11,14 @@ export const BRAND_FILES = {
   maskableTile: { radius: 0, markWidth: 0.5 },
   /** The mark at the top of every email: a PNG (email clients do not show SVG), drawn at 3x. */
   emailMark: { file: "public/brand/email-mark.png", url: "/brand/email-mark.png", width: 35, height: 16 },
+  /**
+   * The same mark for mail apps that turn emails dark: white, with a 1 pixel black outline (3 mark
+   * units at this size). Pure black, because Gmail draws this image with mix-blend-mode: difference,
+   * which leaves black pixels exactly the colour behind them, so the outline disappears there; an app
+   * that shows the image without blending still gets a visible mark on a light page.
+   * The box grows by the outline, so it is 2 pixels wider and taller; the mark inside keeps its size.
+   */
+  emailMarkDark: { file: "public/brand/email-mark-dark.png", url: "/brand/email-mark-dark.png", width: 37, height: 18, outline: { color: "#000000", width: 3 } },
 } as const;
 
 /** The web app manifest's icons, in public/icons. */
@@ -20,10 +28,17 @@ export const MANIFEST_ICONS = [
   { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
 ] as const;
 
+interface EmailImage {
+  url: string;
+  width: number;
+  height: number;
+}
+
 /** The mark at the top of an email (the mailer's `logo`), served by the app at `baseUrl`. */
-export function emailLogo(baseUrl: string): { url: string; width: number; height: number } {
-  const { url, width, height } = BRAND_FILES.emailMark;
-  return { url: `${baseUrl.replace(/\/+$/, "")}${url}`, width, height };
+export function emailLogo(baseUrl: string): EmailImage & { dark: EmailImage } {
+  const base = baseUrl.replace(/\/+$/, "");
+  const image = ({ url, width, height }: EmailImage): EmailImage => ({ url: `${base}${url}`, width, height });
+  return { ...image(BRAND_FILES.emailMark), dark: image(BRAND_FILES.emailMarkDark) };
 }
 
 /**
