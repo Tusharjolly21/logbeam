@@ -8,7 +8,7 @@ import { DEFAULT_CATALOG } from "@logbeam/billing";
  * Flip to false once a real Polar checkout works and LOGBEAM_ALLOW_SIGNUP=1 is set: every button goes back
  * to /signup and its trial wording, and /waitlist sends visitors to /signup.
  */
-export const WAITLIST_MODE = true;
+export const WAITLIST_MODE = false;
 
 export const WAITLIST_PATH = "/waitlist";
 export const SIGNUP_PATH = "/signup";
