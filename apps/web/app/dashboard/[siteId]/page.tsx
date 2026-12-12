@@ -55,6 +55,7 @@ import { emptyReport } from "@/lib/dashboard/last-seen";
 import { installSiteProps } from "@/lib/install/panel-props";
 import { installPath } from "@/lib/install/paths";
 import { readFeatureMarks } from "@/lib/install/read-feature-marks";
+import { suggestedFeatures } from "@/lib/install/feature-marks";
 import type { EventDetail, Row } from "@/lib/stats/types";
 import type { ReturningSplit } from "@/lib/stats/returning";
 import { ReturningCard } from "@/components/returning/returning-card";
@@ -311,7 +312,7 @@ export default async function SiteOverviewPage({ params, searchParams }: { param
             Finish setting up {site.domain}
           </SectionTitle>
           <p className="mt-1 text-sm text-muted">No visits yet. Your numbers show up here as soon as the first one arrives.</p>
-          <InstallPanel {...installSiteProps(site, installStatus)} compact moreHref={installPath(site.id)} marks={installMarks} />
+          <InstallPanel {...installSiteProps(site, installStatus)} compact moreHref={installPath(site.id)} marks={installMarks} initialFeatures={suggestedFeatures(installMarks, site.mode === "product")} />
         </section>
       )}
 

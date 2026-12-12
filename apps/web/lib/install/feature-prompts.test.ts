@@ -1,6 +1,6 @@
 import { EVENT_NAME_RE } from "@logbeam/shared";
 import { describe, expect, it } from "vitest";
-import { crawlersPrompt, eventsPrompt, identifyPrompt, QUEUE_STUB, revenuePrompt } from "./feature-prompts";
+import { crawlersPrompt, eventsPrompt, FUNNEL_EXAMPLE, identifyPrompt, KEY_ACTIONS, QUEUE_STUB, revenuePrompt } from "./feature-prompts";
 
 const scriptSrc = "https://cdn.logbeam.io/script.js";
 const all = [
@@ -40,10 +40,41 @@ describe("feature prompts", () => {
 
   it("custom events: example names the collector accepts, and no personal details", () => {
     const p = all[1];
-    for (const name of ["signup_completed", "checkout_started"]) expect(EVENT_NAME_RE.test(name)).toBe(true);
     expect(p).toContain('logbeam("track", "signup_completed"');
     expect(p).toContain("Never send names, emails");
     expect(p).toContain("so I can add them as goals");
+  });
+
+  it("custom events: looks for every common key action by a fixed name the collector accepts", () => {
+    const p = all[1];
+    const names = KEY_ACTIONS.map((a) => a.name);
+    expect(names).toEqual(expect.arrayContaining(["signup_completed", "trial_started", "checkout_started", "purchase_completed"]));
+    for (const name of names) {
+      expect(EVENT_NAME_RE.test(name)).toBe(true);
+      expect(name).toMatch(/^[a-z][a-z_]{0,39}$/);
+      expect(p).toContain(`- ${name}: when `);
+    }
+    expect(p).toContain("not on a button click that may still fail");
+  });
+
+  it("custom events: makes goals and a buying-path funnel with LogBeam's tools when it has them, and reports the funnel", () => {
+    const p = all[1];
+    expect(p).toContain("create_goal and create_funnel");
+    expect(p).toContain("Check get_goals and get_funnels first");
+    expect(p).toContain(FUNNEL_EXAMPLE);
+    for (const step of FUNNEL_EXAMPLE.split(" > ")) expect(KEY_ACTIONS.map((a) => a.name)).toContain(step);
+    expect(p).toContain("whether you created the goals and funnel or I should");
+  });
+
+  it("parts that may not fit the site say how to bow out: no sign-in, no payments", () => {
+    expect(all[0]).toContain("If the site has no sign-in or user accounts, change nothing and tell me so.");
+    expect(all[2]).toContain("If the site takes no payments, change nothing and tell me so.");
+    expect(all[1]).not.toContain("change nothing and tell me so");
+  });
+
+  it("server keys: nothing is sent while the key isn't set", () => {
+    expect(all[2]).toContain("send nothing while LOGBEAM_REVENUE_KEY isn't set");
+    expect(all[3]).toContain("send nothing while LOGBEAM_CRAWLER_KEY isn't set");
   });
 
   it("revenue: provider metadata for Stripe, Dodo and Polar, the revenue API for anything else", () => {
@@ -59,12 +90,12 @@ describe("feature prompts", () => {
     expect(p).toContain("https://logbeam.io/dashboard/s1/settings/revenue");
   });
 
-  it("crawlers: server side, in the background, and a stop when there is no server", () => {
+  it("crawlers: server side, in the background, and nothing to do when there is no server", () => {
     const p = all[3];
     expect(p).toContain("https://crawl.logbeam.io/v1/crawlers");
     expect(p).toContain('"user_agent"');
     expect(p).toContain("waitUntil");
-    expect(p).toContain("stop and tell me");
+    expect(p).toContain("If the site has no server or middleware at all (a purely static export), change nothing and tell me so.");
     expect(p).toContain("https://logbeam.io/dashboard/s1/settings/crawlers");
   });
 

@@ -21,7 +21,29 @@ const caller: PromptSection = {
 };
 const queueOnly: PromptSection = { ...caller, label: "Queue only", needs: { queue: true }, report: [], footer: undefined };
 
+const optional: PromptSection = { ...plain, label: "Maybe do it", skipIf: "the site has no checkout" };
+
 const count = (text: string, part: string) => text.split(part).length - 1;
+
+describe("skipIf", () => {
+  it("alone, says to change nothing and tell me, before any step", () => {
+    const p = soloPrompt(optional, site);
+    expect(p).toContain("If the site has no checkout, change nothing and tell me so.");
+    expect(p.indexOf("change nothing")).toBeLessThan(p.indexOf("1. First step."));
+    expect(p).not.toContain("skipped");
+  });
+
+  it("in a combined prompt, skips just that part and asks once which parts were skipped", () => {
+    const p = combinedPrompt([plain, optional], site);
+    expect(p).toContain("If the site has no checkout, skip this part and say so in your report.");
+    expect(count(p, "skip this part")).toBe(1);
+    expect(p.trimEnd().split("\n").at(-1)).toBe("- which parts you skipped, and why");
+  });
+
+  it("asks about skipped parts only when a part can be skipped", () => {
+    expect(combinedPrompt([plain, caller], site)).not.toContain("skipped");
+  });
+});
 
 describe("soloPrompt", () => {
   it("names the site in its lead, numbers the steps and reports the files changed first", () => {
