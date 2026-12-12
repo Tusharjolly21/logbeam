@@ -5,7 +5,10 @@
 #      logbeam-web Worker, which turns billing on through Polar (new workspaces start their trial at Polar checkout);
 #   3. only when "enforce_limits" is ticked: first gives every workspace that "owner_email" owns a free plan that
 #      never ends (so the founder's own sites can never stop counting), then LOGBEAM_BILLING=1 on logbeam-collector,
-#      so workspaces without a plan or trial stop being counted. Leave it off while testing, so live sites keep counting.
+#      so workspaces without a plan or trial stop being counted. Leave it off while testing, so live sites keep counting;
+#   4. only when "open_signup" is ticked: LOGBEAM_ALLOW_SIGNUP=1 on logbeam-web, so anyone can make an account at
+#      /signup. Turn the waitlist off (WAITLIST_MODE in apps/web/lib/marketing/launch.ts) after this, never before:
+#      with the waitlist off and sign-up closed, every "Start free trial" button would lead to a page that is not there.
 #
 # Secrets (repository or "production" environment), per mode:
 #   POLAR_SANDBOX_ACCESS_TOKEN, POLAR_SANDBOX_WEBHOOK_SECRET         sandbox (sandbox.polar.sh, test cards only)
@@ -30,6 +33,10 @@ on:
         description: "With enforce_limits: your LogBeam sign-in email. Your workspaces get a free plan first, so your own sites never stop counting"
         type: string
         default: ""
+      open_signup:
+        description: "Also let anyone make an account at logbeam.io/signup (LOGBEAM_ALLOW_SIGNUP=1 on the website)"
+        type: boolean
+        default: false
 concurrency:
   group: billing-setup
   cancel-in-progress: false
@@ -88,6 +95,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPEN_SIGNUP: ${{ inputs.open_signup }}
         run: |
           set -euo pipefail
           if [ "$MODE" = production ]; then export POLAR_ACCESS_TOKEN=$PRODUCTION_TOKEN POLAR_WEBHOOK_SECRET=$PRODUCTION_WEBHOOK_SECRET; else export POLAR_ACCESS_TOKEN=$SANDBOX_TOKEN POLAR_WEBHOOK_SECRET=$SANDBOX_WEBHOOK_SECRET; fi
@@ -103,6 +111,8 @@ jobs:
               POLAR_PRODUCTS: products,
               // Polar wins even if Dodo settings are still on the Worker from an earlier Dodo setup run.
               BILLING_PROVIDER: "polar",
+              // Only added when ticked: leaving it out keeps whatever the website has now (bulk never removes).
+              ...(process.env.OPEN_SIGNUP === "true" ? { LOGBEAM_ALLOW_SIGNUP: "1" } : {}),
             }), { mode: 0o600 });
           ' "$file"
           # Refused when the newest version of the Worker is not the one live (settings edited in the dashboard
@@ -147,9 +157,11 @@ jobs:
       - name: Summary
         env:
           LIMITS: ${{ inputs.enforce_limits }}
+          SIGNUP: ${{ inputs.open_signup }}
         run: |
           {
             echo "### Polar $MODE connected"
             echo "- 12 products ready, billing on at https://logbeam.io/billing"
             if [ "$LIMITS" = true ]; then echo "- Plan limits enforced on the collector"; else echo "- Plan limits NOT enforced yet: every site keeps counting"; fi
+            if [ "$SIGNUP" = true ]; then echo "- Sign-up open at https://logbeam.io/signup (turn the waitlist off next)"; fi
           } >> "$GITHUB_STEP_SUMMARY"

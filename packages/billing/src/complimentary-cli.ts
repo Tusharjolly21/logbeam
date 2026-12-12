@@ -24,7 +24,7 @@ const client = new pg.Client({ connectionString: url });
 await client.connect();
 try {
   const results = await grantComplimentaryPlan(client, { email, planId, catalog: DEFAULT_CATALOG });
-  const words = { granted: "now has the free plan", unchanged: "already had the free plan", kept_paid: "pays through Dodo, left as it is" } as const;
+  const words = { granted: "now has the free plan", unchanged: "already had the free plan", kept_paid: "pays for a plan, left as it is" } as const;
   for (const r of results) console.log(`${r.workspaceName}: ${words[r.outcome]} (${planId})`);
 } catch (e) {
   console.error(e instanceof GrantError ? e.message : e);
