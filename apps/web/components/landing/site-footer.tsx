@@ -43,8 +43,10 @@ export function SiteFooter() {
     { title: "Product", links: [...NAV.map((n) => ({ href: n.href, label: n.label, icon: n.icon })), { href: UTM_PAGE.path, label: "UTM builder", icon: "link" }, { href: TOOLS_HUB.path, label: "Free tools", icon: "settings" }, { href: GLOSSARY_HUB.path, label: "Glossary", icon: "note" }] },
     { title: "Features", links: FEATURES.map((f) => ({ href: featurePath(f), label: f.short, icon: f.icon })) },
     {
-      title: "Account",
+      title: "Company",
       links: [
+        { href: "/about", label: "About", icon: "bulb" },
+        { href: "/contact", label: "Contact", icon: "mail" },
         { href: LAUNCH.href, label: LAUNCH.label, icon: "arrow" },
         { href: "/login", label: "Sign in", icon: "enter" },
       ],
@@ -62,6 +64,7 @@ export function SiteFooter() {
       links: [
         { href: "/privacy", label: "Privacy", icon: "shield" },
         { href: "/terms", label: "Terms", icon: "file" },
+        { href: "/refunds", label: "Refunds", icon: "coin" },
         { href: "/privacy#cookies", label: "No cookies", icon: "ban" },
       ],
     },

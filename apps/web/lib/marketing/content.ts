@@ -27,7 +27,7 @@ export const NAV: readonly { href: string; label: string; icon: IconName }[] = [
   { href: DEMO_LINK, label: "Live demo", icon: "eye" },
   { href: "/#install", label: "Install", icon: "code" },
   { href: "/docs", label: "Docs", icon: "file" },
-  { href: "/#pricing", label: "Pricing", icon: "card" },
+  { href: "/pricing", label: "Pricing", icon: "card" },
   { href: "/#faq", label: "FAQ", icon: "help" },
 ];
 

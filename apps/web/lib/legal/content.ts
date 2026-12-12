@@ -1,15 +1,19 @@
+import { DEFAULT_CATALOG } from "@logbeam/billing";
+import { HELLO_EMAIL, POLAR_SUPPORT_EMAIL, SUPPORT_EMAIL } from "../marketing/company";
 import { SOURCE_PUBLIC, type IconName } from "../marketing/content";
 
 /**
- * LogBeam's Privacy Policy and Terms of Service, as data: components/legal renders them, and tests check
+ * LogBeam's Privacy Policy, Terms of Service and Refund policy, as data: components/legal renders them, and tests check
  * them against the code (cookie names, plan retention, trial length), so a change in one shows up in the
  * other. Text supports two inline marks only: **bold** and [label](href).
  */
 
 /** The address in both documents. Cloudflare Email Routing forwards it to the owner's inbox. */
-export const LEGAL_EMAIL = "hello@logbeam.io";
+export const LEGAL_EMAIL = HELLO_EMAIL;
 /** When either document last changed in substance. Shown at the top of both. */
 export const LEGAL_UPDATED = "2026-12-12";
+/** Days after a first charge, or a yearly renewal, in which a full refund is given on request. */
+export const REFUND_WINDOW_DAYS = 14;
 
 export type LegalBlock =
   | { kind: "p"; text: string }
@@ -25,7 +29,7 @@ export interface LegalSection {
 }
 
 export interface LegalDoc {
-  path: "/privacy" | "/terms";
+  path: "/privacy" | "/terms" | "/refunds";
   title: string;
   /** One line under the title, and the page's meta description. */
   lead: string;
@@ -271,7 +275,7 @@ export const TERMS: LegalDoc = {
           "**Plans** are priced by the events your sites send each month, shown in US dollars on the pricing page. We email you at 80% and 100% of your plan; well past the limit, new events stop being recorded until you upgrade or the next month starts.",
           "**Payment.** Polar (Polar Software, Inc.) sells LogBeam plans to you as our merchant of record: it takes the payment, issues the invoice and handles sales tax or VAT. Its own terms apply to the payment.",
           "**Renewal.** Plans renew automatically each month or year until you cancel. You can cancel or change plans any time from the Billing page; a cancellation takes effect at the end of the period you paid for.",
-          "**Refunds.** Payments are not refunded for partly used periods, except where the law of your country gives you a right to one.",
+          "**Refunds.** Our [Refund and cancellation policy](/refunds) says when you get your money back, including a full refund of a plan's first charge if you ask within " + REFUND_WINDOW_DAYS + " days. Partly used renewal periods are otherwise not refunded, except where the law of your country gives you a right to one.",
           "**Price changes** apply from your next renewal, and we will email you at least 30 days before.",
         ),
       ],
@@ -371,7 +375,95 @@ export const TERMS: LegalDoc = {
   ],
 };
 
-export const LEGAL_DOCS: readonly LegalDoc[] = [PRIVACY, TERMS];
+const TRIAL_DAYS = DEFAULT_CATALOG.trial.days;
+
+export const REFUNDS: LegalDoc = {
+  path: "/refunds",
+  title: "Refund and cancellation policy",
+  lead: "How the free trial, cancelling, plan changes and refunds work for LogBeam plans, which Polar sells as our merchant of record.",
+  summary: [
+    { icon: "card", text: `The ${TRIAL_DAYS}-day trial is free. Cancel before it ends and **nothing is charged**.` },
+    { icon: "coin", text: `Not right for you? Ask within **${REFUND_WINDOW_DAYS} days** of a plan's first charge, or of a yearly renewal, and we refund it in full.` },
+    { icon: "ban", text: "Cancel any time from the Billing page, no email needed. You keep your plan until the end of the period you paid for." },
+    { icon: "mail", text: `Questions or a refund: write to ${SUPPORT_EMAIL} or use the [contact page](/contact). A person answers.` },
+  ],
+  sections: [
+    {
+      id: "who-sells",
+      icon: "card",
+      title: "Who sells LogBeam plans",
+      blocks: [
+        p("LogBeam plans are sold by **Polar** (Polar Software, Inc.), our merchant of record. Polar takes the payment, issues your invoice and handles sales tax or VAT, so your card statement and invoice name Polar. LogBeam decides refunds under this policy, and Polar sends the money back to you."),
+        p("Polar's buyer terms also apply to the payment. Nothing in this policy takes away a right your country's consumer law gives you."),
+      ],
+    },
+    {
+      id: "trial",
+      icon: "clock",
+      title: "The free trial",
+      blocks: [
+        list(
+          `Every workspace gets one free trial of **${TRIAL_DAYS} days**, on the plan you choose, with every feature.`,
+          "You add a card at checkout to start it. Nothing is charged during the trial.",
+          "When the trial ends, the card is charged for the plan you chose, and the plan renews monthly or yearly from then on.",
+          "Cancel on the Billing page before the trial ends and you are never charged. LogBeam stops recording new events when the trial ends, and your data is kept for the plan's retention period in case you come back.",
+        ),
+      ],
+    },
+    {
+      id: "cancel",
+      icon: "ban",
+      title: "Cancelling",
+      blocks: [
+        list(
+          "Open **Billing** in your workspace and press Cancel plan (Cancel trial during the trial). No email or call is needed.",
+          "The plan stays active until the end of the month or year you already paid for, then ends. You are not charged again.",
+          "Changed your mind? Resume the plan from the same page before that date and nothing changes.",
+          "After the plan ends your data is kept for the plan's retention period (12, 24 or 48 months), then deleted. Delete it sooner from **Settings → Account**.",
+        ),
+      ],
+    },
+    {
+      id: "refunds",
+      icon: "coin",
+      title: "Refunds",
+      blocks: [
+        p("You get a **full refund** when you ask within " + REFUND_WINDOW_DAYS + " days of:"),
+        list(
+          "**A plan's first charge**, including the charge at the end of your free trial. Once per workspace.",
+          "**A yearly renewal**, if you forgot it was coming. The plan is cancelled with the refund.",
+          "**A charge that was a mistake**: a double charge, a charge after you cancelled, or a billing error on our side. These are refunded whenever you tell us.",
+        ),
+        p("Monthly renewals and the unused part of a period are not refunded otherwise, because you can cancel any time before the next one. If LogBeam was down or broken for a long stretch of a period you paid for, tell us and we will make it right."),
+        p("The refund is the full amount you paid, tax included. We do not keep a fee. Refunding a charge also ends the plan it paid for, unless we agree otherwise."),
+      ],
+    },
+    {
+      id: "changes",
+      icon: "layers",
+      title: "Changing plans",
+      blocks: [
+        list(
+          "**Moving up** starts at once. You pay only the prorated difference for the rest of the current period.",
+          "**Moving down** starts at your next renewal, so you keep what you paid for until then and nothing is refunded for it.",
+          "During the free trial, changing plans costs nothing and keeps the same trial end date.",
+        ),
+      ],
+    },
+    {
+      id: "how",
+      icon: "mail",
+      title: "How to ask for a refund",
+      blocks: [
+        p("Email " + SUPPORT_EMAIL + " from the address you sign in with, or send the form on the [contact page](/contact) with the topic Billing. Say which charge it is (the date or the invoice number from Polar's email). We answer within one business day."),
+        p("Once approved, Polar returns the money to the card or account you paid with. How long it takes to show up depends on your bank."),
+        p("You can also write to Polar at " + POLAR_SUPPORT_EMAIL + " about any payment. Please talk to us or Polar before disputing a charge with your bank: it is quicker for you, and you keep your right to a chargeback either way."),
+      ],
+    },
+  ],
+};
+
+export const LEGAL_DOCS: readonly LegalDoc[] = [PRIVACY, TERMS, REFUNDS];
 
 export { parseInline, type Inline } from "../inline-text";
 
