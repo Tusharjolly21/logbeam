@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { siteUrl } from "../site-metadata";
+import { AGENTS_HUB, agentPath, type AgentPage } from "./agents";
 import { guidePath, type InstallGuide } from "./guides";
 import { topicPath, type TopicPage } from "./topics";
 
@@ -32,6 +33,16 @@ function pageMetadata(path: string, title: string, description: string): Metadat
 
 export const docsHubMetadata = (): Metadata => pageMetadata(DOCS_HUB.path, DOCS_HUB.title, DOCS_HUB.description);
 export const guideMetadata = (g: InstallGuide): Metadata => pageMetadata(guidePath(g), guideTitle(g), g.description);
+export const agentsHubMetadata = (): Metadata => pageMetadata(AGENTS_HUB.path, AGENTS_HUB.metaTitle, AGENTS_HUB.description);
+export const agentMetadata = (a: AgentPage): Metadata => pageMetadata(agentPath(a), a.title, a.description);
+
+/** Breadcrumbs for the agent pages. */
+export const agentCrumbs = (a?: AgentPage) => [
+  { href: "/", label: "LogBeam" },
+  { href: DOCS_HUB.path, label: "Docs" },
+  { href: AGENTS_HUB.path, label: "AI agents" },
+  ...(a ? [{ href: agentPath(a), label: a.name }] : []),
+];
 export const topicMetadata = (t: TopicPage): Metadata => pageMetadata(topicPath(t), t.title, t.description);
 
 /** BreadcrumbList for a docs page, plus a TechArticle for a guide. Absolute URLs from LOGBEAM_APP_URL. */

@@ -498,7 +498,7 @@ const MCP: FeaturePage = {
     { icon: "lock", q: "Can the assistant change my data?", a: "Only with a write token, and then only to add goals, funnels and chart notes. It can never delete anything. Read-only tokens can only look." },
   ],
   related: ["ai-search-analytics", "funnel-analysis", "revenue-attribution"],
-  links: [],
+  links: [["Set up your AI agent", "/docs/agents"]],
 };
 
 export const FEATURES: readonly FeaturePage[] = [REVENUE, AI_SEARCH, CRAWLERS, MCP, FUNNELS, REALTIME, COOKIELESS];

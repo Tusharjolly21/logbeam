@@ -3,6 +3,7 @@ import { BrandMark } from "@/components/brand-chip";
 import { CodeBlock } from "@/components/code-block";
 import { DocsShell } from "@/components/docs/docs-page";
 import { Icon } from "@/components/landing/icon";
+import { AGENTS, AGENTS_HUB, agentPath } from "@/lib/docs/agents";
 import { COMMON_SECTIONS, GUIDE_GROUPS, guidePath, guidesOfKind, SCRIPT_TAG } from "@/lib/docs/guides";
 import { DOCS_HUB, docsHubMetadata, docsJsonLd } from "@/lib/docs/seo";
 import { topicPath, TOPICS } from "@/lib/docs/topics";
@@ -51,6 +52,23 @@ export default function DocsPage() {
                   </ul>
                 </div>
               ))}
+              <div>
+                <h2 className="text-sm font-semibold text-ink">
+                  <Link href={AGENTS_HUB.path} className="hover:underline">
+                    Install it with your AI agent
+                  </Link>
+                </h2>
+                <ul className="mt-4 grid grid-cols-2 gap-2.5">
+                  {AGENTS.filter((a) => a.codes).map((a) => (
+                    <li key={a.slug} className="min-w-0">
+                      <Link href={agentPath(a)} className="flex min-w-0 items-center gap-3 rounded-[14px] border border-line bg-surface-1 px-3.5 py-3 text-sm font-medium transition-colors hover:border-line-strong">
+                        <BrandMark id={a.mark} size={18} />
+                        <span className="truncate">{a.name}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
               <div>
                 <h2 className="text-sm font-semibold text-ink">Beyond the tag</h2>
                 <ul className="mt-4 grid grid-cols-2 gap-2.5">
