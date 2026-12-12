@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { siteUrl } from "../site-metadata";
 import { AGENTS_HUB, agentPath, type AgentPage } from "./agents";
 import { guidePath, type InstallGuide } from "./guides";
+import { topicPath, type TopicPage } from "./topics";
 
 type Env = Record<string, string | undefined>;
 
@@ -42,6 +43,7 @@ export const agentCrumbs = (a?: AgentPage) => [
   { href: AGENTS_HUB.path, label: "AI agents" },
   ...(a ? [{ href: agentPath(a), label: a.name }] : []),
 ];
+export const topicMetadata = (t: TopicPage): Metadata => pageMetadata(topicPath(t), t.title, t.description);
 
 /** BreadcrumbList for a docs page, plus a TechArticle for a guide. Absolute URLs from LOGBEAM_APP_URL. */
 export function docsJsonLd(env: Env, crumbs: readonly { href: string; label: string }[], article?: { title: string; description: string; path: string }): Record<string, unknown> {

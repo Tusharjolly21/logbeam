@@ -6,6 +6,7 @@ import { Icon } from "@/components/landing/icon";
 import { AGENTS, AGENTS_HUB, agentPath } from "@/lib/docs/agents";
 import { COMMON_SECTIONS, GUIDE_GROUPS, guidePath, guidesOfKind, SCRIPT_TAG } from "@/lib/docs/guides";
 import { DOCS_HUB, docsHubMetadata, docsJsonLd } from "@/lib/docs/seo";
+import { topicPath, TOPICS } from "@/lib/docs/topics";
 import { jsonLdScript } from "@/lib/marketing/seo";
 
 export const metadata = docsHubMetadata();
@@ -63,6 +64,19 @@ export default function DocsPage() {
                       <Link href={agentPath(a)} className="flex min-w-0 items-center gap-3 rounded-[14px] border border-line bg-surface-1 px-3.5 py-3 text-sm font-medium transition-colors hover:border-line-strong">
                         <BrandMark id={a.mark} size={18} />
                         <span className="truncate">{a.name}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-ink">Beyond the tag</h2>
+                <ul className="mt-4 grid grid-cols-2 gap-2.5">
+                  {TOPICS.map((t) => (
+                    <li key={t.slug} className="min-w-0">
+                      <Link href={topicPath(t)} className="flex min-w-0 items-center gap-3 rounded-[14px] border border-line bg-surface-1 px-3.5 py-3 text-sm font-medium transition-colors hover:border-line-strong">
+                        <Icon name={t.icon} width={18} height={18} aria-hidden />
+                        <span className="truncate">{t.name}</span>
                       </Link>
                     </li>
                   ))}

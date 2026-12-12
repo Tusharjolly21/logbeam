@@ -4,6 +4,7 @@ import { COMPARE_HUB } from "../compare/seo";
 import { AGENTS, AGENTS_HUB, agentPath } from "../docs/agents";
 import { GUIDES, guidePath } from "../docs/guides";
 import { DOCS_HUB, guideTitle } from "../docs/seo";
+import { TOPICS, topicPath } from "../docs/topics";
 import { FEATURES, FEATURES_HUB, featurePath } from "../features/pages";
 import { GLOSSARY_HUB, GLOSSARY_TERMS, glossaryPath } from "../glossary/terms";
 import { LEGAL_UPDATED } from "../legal/content";
@@ -49,6 +50,7 @@ export const CORE_PAGES: readonly PublicPage[] = [
 export const DOC_PAGES: readonly PublicPage[] = [
   { path: DOCS_HUB.path, name: "Install docs", summary: DOCS_HUB.description, changeFrequency: "monthly", priority: 0.7 },
   ...GUIDES.map((g): PublicPage => ({ path: guidePath(g), name: guideTitle(g), summary: g.description, changeFrequency: "monthly", priority: 0.6 })),
+  ...TOPICS.map((t): PublicPage => ({ path: topicPath(t), name: t.title, summary: t.description, changeFrequency: "monthly", priority: 0.6 })),
 ];
 
 /** LogBeam from inside AI agents: the hub, then one page per agent. */
