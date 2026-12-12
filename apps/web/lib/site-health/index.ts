@@ -1,5 +1,6 @@
 import "server-only";
 import { createMemorySiteSignalStore, createPostgresSiteSignalStore, type SiteSignalStore } from "@logbeam/sites";
+import { extraAlertRecipients } from "../alert-emails";
 import { auth } from "../auth";
 import { emailBaseUrl } from "../auth-emails";
 import { emailLogo } from "../brand/files";
@@ -58,6 +59,7 @@ export function siteHealthMonitor() {
       mailer,
       ...(replyTo ? { replyTo } : {}),
       recipients: async (workspaceId) => (await auth().store.listWorkspaceAdmins(workspaceId)).map((u) => u.email),
+      extras: extraAlertRecipients,
       baseUrl: () => emailBaseUrl(process.env),
       logo: emailLogo,
     }),

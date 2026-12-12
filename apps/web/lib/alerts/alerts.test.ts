@@ -209,6 +209,19 @@ describe("alert delivery", () => {
     expect(mailer.outbox[0]!.text).toContain("https://app.logbeam.io/dashboard/s1/realtime");
   });
 
+  it("also emails the site's confirmed extra addresses, each with a link that stops them", async () => {
+    const { mailer, deliver } = setup({ extras: async (siteId) => (siteId === "s1" ? [{ email: "dev@agency.com", stopToken: "stop_1" }, { email: "owner@example.com", stopToken: "stop_2" }] : []) });
+    await deliver(event({}));
+    expect(mailer.outbox.map((m) => m.to)).toEqual(["owner@example.com", "admin@example.com", "dev@agency.com"]);
+    const [owner, , extra] = mailer.outbox;
+    expect(owner!.unsubscribeUrl).toBeUndefined();
+    expect(owner!.text).not.toContain("Stop alerts");
+    expect(extra!.unsubscribeUrl).toBe("https://app.logbeam.io/api/alert-emails/stop?token=stop_1");
+    expect(extra!.text).toContain("Stop alerts about example.com: https://app.logbeam.io/alert-emails/stop?token=stop_1");
+    expect(extra!.text).toContain("You get this because you confirmed alert emails for example.com.");
+    expect(extra!.idempotencyKey).toContain("dev@agency.com");
+  });
+
   it("says why in every channel when it knows", async () => {
     expect(why(event({}, hn))).toBe("Why: most of the rise came from news.ycombinator.com, a new source.");
     expect(why(event({}))).toBeNull();
@@ -388,6 +401,9 @@ describe("alert settings view", () => {
     const row = toAlertRow({ id: "a", siteId: "s1", kind: "spike", threshold: 5, channel: "slack", targetSealed: "sealed", targetHint: "hooks.slack.com", secretSealed: null, createdAt: now, lastFiredAt: now });
     expect(row).toEqual({ id: "a", kind: "spike", channel: "slack", rule: "5 or more visitors within 30 minutes", destination: "Slack · hooks.slack.com", lastFiredAt: now.toISOString() });
     expect(JSON.stringify(row)).not.toContain("sealed");
+    const mail = { id: "b", siteId: "s1", kind: "spike" as const, threshold: 5, channel: "email" as const, targetSealed: null, targetHint: "", secretSealed: null, createdAt: now, lastFiredAt: null };
+    expect(toAlertRow(mail).destination).toBe("Email to the workspace's owners and admins");
+    expect(toAlertRow(mail, 2).destination).toBe("Email to owners, admins and 2 more");
   });
   it("turns API messages into form messages", () => {
     const err = (body: Record<string, unknown>) => {

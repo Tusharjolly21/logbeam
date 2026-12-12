@@ -20,7 +20,7 @@ const KINDS: Record<AlertKind, { label: string; icon: ReactNode }> = {
 };
 
 const CHANNELS: Record<AlertChannel, { label: string; icon: ReactNode; placeholder: string; hint: string }> = {
-  email: { label: "Email", icon: <MailIcon />, placeholder: "", hint: "Sent to every owner and admin of this workspace." },
+  email: { label: "Email", icon: <MailIcon />, placeholder: "", hint: "Sent to every owner and admin, and to the confirmed addresses under Who gets alert emails." },
   slack: {
     label: "Slack",
     icon: <BrandMark id="slack" size={13} />,

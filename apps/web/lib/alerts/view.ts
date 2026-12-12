@@ -19,13 +19,14 @@ export function alertRule(kind: AlertKind, threshold: number): string {
     : `Fewer than ${formatCount(threshold)} visitors in ${DROP_WINDOW_MINUTES / 60} hours, after a day at or above it`;
 }
 
-export function alertDestination(channel: AlertChannel, targetHint: string): string {
-  if (channel === "email") return "Email to the workspace's owners and admins";
+/** `extras`: confirmed extra addresses of the site, which get email alerts too. */
+export function alertDestination(channel: AlertChannel, targetHint: string, extras = 0): string {
+  if (channel === "email") return extras > 0 ? `Email to owners, admins and ${extras} more` : "Email to the workspace's owners and admins";
   return channel === "slack" ? `Slack · ${targetHint}` : `Webhook · ${targetHint}`;
 }
 
-export function toAlertRow(a: TrafficAlert): AlertRow {
-  return { id: a.id, kind: a.kind, channel: a.channel, rule: alertRule(a.kind, a.threshold), destination: alertDestination(a.channel, a.targetHint), lastFiredAt: a.lastFiredAt?.toISOString() ?? null };
+export function toAlertRow(a: TrafficAlert, extras = 0): AlertRow {
+  return { id: a.id, kind: a.kind, channel: a.channel, rule: alertRule(a.kind, a.threshold), destination: alertDestination(a.channel, a.targetHint, extras), lastFiredAt: a.lastFiredAt?.toISOString() ?? null };
 }
 
 /** parseAlertInput's messages name API fields; the form speaks about what the person typed. */
