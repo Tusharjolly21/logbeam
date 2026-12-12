@@ -29,7 +29,7 @@ async function reach<T>(what: string, fn: () => Promise<T>): Promise<T | null> {
   }
 }
 
-/** Starts a Dodo checkout for the chosen plan and sends the browser there. */
+/** Starts the payment provider's checkout for the chosen plan and sends the browser there. */
 export async function checkout(form: FormData): Promise<void> {
   const { user, workspace } = await managedWorkspace();
   const input = parseCheckoutForm(form);

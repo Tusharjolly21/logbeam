@@ -1,0 +1,155 @@
+# Connects LogBeam Cloud to Polar in one run, started by hand from the Actions tab:
+#   1. creates LogBeam's 12 subscription products in Polar (6 plans x monthly/yearly, 14-day card trial),
+#      or finds them if an earlier run made them (safe to run again; it never changes or deletes a product);
+#   2. puts POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET, POLAR_MODE, POLAR_PRODUCTS and BILLING_PROVIDER=polar on the
+#      logbeam-web Worker, which turns billing on through Polar (new workspaces start their trial at Polar checkout);
+#   3. only when "enforce_limits" is ticked: first gives every workspace that "owner_email" owns a free plan that
+#      never ends (so the founder's own sites can never stop counting), then LOGBEAM_BILLING=1 on logbeam-collector,
+#      so workspaces without a plan or trial stop being counted. Leave it off while testing, so live sites keep counting.
+#
+# Secrets (repository or "production" environment), per mode:
+#   POLAR_SANDBOX_ACCESS_TOKEN, POLAR_SANDBOX_WEBHOOK_SECRET         sandbox (sandbox.polar.sh, test cards only)
+#   POLAR_PRODUCTION_ACCESS_TOKEN, POLAR_PRODUCTION_WEBHOOK_SECRET   production (polar.sh, real payments)
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID                      already there for Deploy
+#   MIGRATE_DATABASE_URL                                             already there for Deploy (only used with enforce_limits)
+# How it fits together: packages/billing/README.md ("Polar").
+name: Polar setup
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Polar mode: sandbox to test with test cards, production to take real payments"
+        type: choice
+        options: [sandbox, production]
+        default: sandbox
+      enforce_limits:
+        description: "Also stop counting events for workspaces without a plan or trial (LOGBEAM_BILLING=1 on the collector)"
+        type: boolean
+        default: false
+      owner_email:
+        description: "With enforce_limits: your LogBeam sign-in email. Your workspaces get a free plan first, so your own sites never stop counting"
+        type: string
+        default: ""
+concurrency:
+  group: billing-setup
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    env:
+      MODE: ${{ inputs.mode }}
+      # Both modes' secrets, picked in each step: an a && b || c expression would fall back to the sandbox token when
+      # the production one is missing.
+      SANDBOX_TOKEN: ${{ secrets.POLAR_SANDBOX_ACCESS_TOKEN }}
+      PRODUCTION_TOKEN: ${{ secrets.POLAR_PRODUCTION_ACCESS_TOKEN }}
+      SANDBOX_WEBHOOK_SECRET: ${{ secrets.POLAR_SANDBOX_WEBHOOK_SECRET }}
+      PRODUCTION_WEBHOOK_SECRET: ${{ secrets.POLAR_PRODUCTION_WEBHOOK_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check the secrets are there
+        run: |
+          up=$(echo "$MODE" | tr a-z A-Z)
+          if [ "$MODE" = production ]; then TOKEN=$PRODUCTION_TOKEN; WEBHOOK_SECRET=$PRODUCTION_WEBHOOK_SECRET; else TOKEN=$SANDBOX_TOKEN; WEBHOOK_SECRET=$SANDBOX_WEBHOOK_SECRET; fi
+          [ -n "$TOKEN" ] || { echo "::error::Add the secret POLAR_${up}_ACCESS_TOKEN (Polar $MODE dashboard: Settings > Access Tokens)."; exit 1; }
+          [ -n "$WEBHOOK_SECRET" ] || { echo "::error::Add the secret POLAR_${up}_WEBHOOK_SECRET (Polar $MODE dashboard: Settings > Webhooks, the endpoint's secret)."; exit 1; }
+          case "$TOKEN" in polar_*) ;; *) echo "::error::POLAR_${up}_ACCESS_TOKEN should start with polar_. Copy the organization access token, not the webhook secret."; exit 1;; esac
+
+      - name: Create or find the Polar products
+        id: products
+        run: |
+          set -euo pipefail
+          if [ "$MODE" = production ]; then export POLAR_ACCESS_TOKEN=$PRODUCTION_TOKEN; else export POLAR_ACCESS_TOKEN=$SANDBOX_TOKEN; fi
+          export POLAR_MODE=$MODE
+          # Exits 1 when Polar refuses a test checkout (the products are made and printed first). Keeps going so the
+          # website still gets its settings; the run is marked failed at the end with Polar's reason.
+          status=0
+          node packages/billing/src/polar/products-cli.ts > "$RUNNER_TEMP/polar-products.json" 2> "$RUNNER_TEMP/polar-cli.log" || status=$?
+          cat "$RUNNER_TEMP/polar-cli.log" >&2
+          if [ ! -s "$RUNNER_TEMP/polar-products.json" ]; then echo "::error::$(tail -1 "$RUNNER_TEMP/polar-cli.log")"; exit 1; fi
+          echo "POLAR_PRODUCTS=$(cat "$RUNNER_TEMP/polar-products.json")"
+          if [ "$status" -ne 0 ]; then
+            echo "checkout_error=$(grep 'Checkout check FAILED' "$RUNNER_TEMP/polar-cli.log" | head -1)" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Written to a file only the runner sees, handed to wrangler, then deleted. Nothing secret is echoed.
+      - name: Turn billing on for the website
+        working-directory: apps/web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ "$MODE" = production ]; then export POLAR_ACCESS_TOKEN=$PRODUCTION_TOKEN POLAR_WEBHOOK_SECRET=$PRODUCTION_WEBHOOK_SECRET; else export POLAR_ACCESS_TOKEN=$SANDBOX_TOKEN POLAR_WEBHOOK_SECRET=$SANDBOX_WEBHOOK_SECRET; fi
+          file="$RUNNER_TEMP/polar-web-secrets.json"
+          trap 'rm -f "$file"' EXIT
+          node -e '
+            const fs = require("node:fs");
+            const products = fs.readFileSync(process.env.RUNNER_TEMP + "/polar-products.json", "utf8").trim();
+            fs.writeFileSync(process.argv[1], JSON.stringify({
+              POLAR_ACCESS_TOKEN: process.env.POLAR_ACCESS_TOKEN.trim(),
+              POLAR_WEBHOOK_SECRET: process.env.POLAR_WEBHOOK_SECRET.trim(),
+              POLAR_MODE: process.env.MODE,
+              POLAR_PRODUCTS: products,
+              // Polar wins even if Dodo settings are still on the Worker from an earlier Dodo setup run.
+              BILLING_PROVIDER: "polar",
+            }), { mode: 0o600 });
+          ' "$file"
+          # Refused when the newest version of the Worker is not the one live (settings edited in the dashboard
+          # since the last deploy). Running Deploy once makes them the same again.
+          pnpm exec wrangler secret bulk "$file" --name logbeam-web || {
+            echo "::error::Cloudflare refused the settings. Run the Deploy workflow once (Actions > Deploy > Run workflow), then run Polar setup again."
+            exit 1
+          }
+
+      # Limits are never switched on before the owner's workspaces have a plan: without one they would stop counting.
+      - name: Give the owner's workspaces a free plan
+        if: inputs.enforce_limits
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATE_DATABASE_URL }}
+          GRANT_EMAIL: ${{ inputs.owner_email }}
+        run: |
+          set -euo pipefail
+          [ -n "$GRANT_EMAIL" ] || { echo "::error::Fill in owner_email (your LogBeam sign-in email) to enforce limits, so your own sites keep counting."; exit 1; }
+          [ -n "$DATABASE_URL" ] || { echo "::error::Add the secret MIGRATE_DATABASE_URL (the Postgres direct address, the same one Deploy uses)."; exit 1; }
+          pnpm --filter @logbeam/script exec esbuild ../billing/src/complimentary-cli.ts --bundle --platform=node --format=esm --packages=external --outfile=../billing/.complimentary.mjs --log-level=warning
+          node packages/billing/.complimentary.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Enforce plan limits on the collector
+        if: inputs.enforce_limits
+        working-directory: apps/collector
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: printf '1' | pnpm exec wrangler secret put LOGBEAM_BILLING --name logbeam-collector
+
+      - name: Checkout check
+        env:
+          CHECKOUT_ERROR: ${{ steps.products.outputs.checkout_error }}
+        run: |
+          if [ -n "$CHECKOUT_ERROR" ]; then
+            echo "::error::$CHECKOUT_ERROR"
+            echo "### $CHECKOUT_ERROR" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Polar opened a test checkout with the trial."
+
+      - name: Summary
+        env:
+          LIMITS: ${{ inputs.enforce_limits }}
+        run: |
+          {
+            echo "### Polar $MODE connected"
+            echo "- 12 products ready, billing on at https://logbeam.io/billing"
+            if [ "$LIMITS" = true ]; then echo "- Plan limits enforced on the collector"; else echo "- Plan limits NOT enforced yet: every site keeps counting"; fi
+          } >> "$GITHUB_STEP_SUMMARY"

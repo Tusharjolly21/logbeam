@@ -3,10 +3,15 @@ import {
   createBillingService,
   createDodoProvider,
   createMemoryBillingStore,
+  createPolarProvider,
   createPostgresBillingStore,
+  missingProducts,
   parseDodoProducts,
+  parsePolarProducts,
   type BillingService,
   type DodoConfig,
+  type PaymentProvider,
+  type PolarConfig,
   type PlanCatalog,
   type Queryable,
   type Result,
@@ -22,43 +27,92 @@ type Env = Record<string, string | undefined>;
 export interface BillingRuntime {
   service: BillingService;
   catalog: PlanCatalog;
-  /** True on LogBeam Cloud (Dodo configured). False on self-hosted builds, which have no plans or limits. */
+  /** True on LogBeam Cloud (a payment provider configured). False on self-hosted builds, which have no plans or limits. */
   enabled: boolean;
+  /** Which payment provider sells the plans, or null when billing is off. */
+  provider: BillingProviderName | null;
+}
+
+export type BillingProviderName = "polar" | "dodo";
+
+/**
+ * The provider's required variables, all or none: a partial config throws at boot rather than failing at the
+ * first checkout. Returns false when none are set.
+ */
+function complete(env: Env, label: string, vars: readonly string[]): boolean {
+  const set = vars.filter((k) => env[k]);
+  if (set.length === 0) return false;
+  if (set.length < vars.length) throw new Error(`Incomplete ${label} config: set all of ${vars.join(", ")} (missing ${vars.filter((k) => !env[k]).join(", ")})`);
+  return true;
 }
 
 const DODO_VARS = ["DODO_API_KEY", "DODO_WEBHOOK_SECRET", "DODO_PRODUCTS"] as const;
+const POLAR_VARS = ["POLAR_ACCESS_TOKEN", "POLAR_WEBHOOK_SECRET", "POLAR_PRODUCTS"] as const;
 
-/**
- * Dodo config from env, or null when none of the Dodo variables are set (self-hosted).
- * A partial config throws at boot rather than failing at the first checkout.
- */
+/** Dodo config from env, or null when none of the Dodo variables are set. */
 export function dodoConfigFromEnv(env: Env): DodoConfig | null {
-  const set = DODO_VARS.filter((k) => env[k]);
-  if (set.length === 0) return null;
-  if (set.length < DODO_VARS.length) {
-    throw new Error(`Incomplete Dodo config: set all of ${DODO_VARS.join(", ")} (missing ${DODO_VARS.filter((k) => !env[k]).join(", ")})`);
-  }
+  if (!complete(env, "Dodo", DODO_VARS)) return null;
   const mode = env.DODO_MODE ?? "test";
   if (mode !== "test" && mode !== "live") throw new Error('DODO_MODE must be "test" or "live"');
   return { apiKey: env.DODO_API_KEY!, webhookSecret: env.DODO_WEBHOOK_SECRET!, mode, products: parseDodoProducts(env.DODO_PRODUCTS!) };
 }
 
+/** Polar config from env, or null when none of the Polar variables are set. */
+export function polarConfigFromEnv(env: Env): PolarConfig | null {
+  if (!complete(env, "Polar", POLAR_VARS)) return null;
+  const mode = env.POLAR_MODE ?? "sandbox";
+  if (mode !== "sandbox" && mode !== "production") throw new Error('POLAR_MODE must be "sandbox" or "production"');
+  return { accessToken: env.POLAR_ACCESS_TOKEN!, webhookSecret: env.POLAR_WEBHOOK_SECRET!, mode, products: parsePolarProducts(env.POLAR_PRODUCTS!) };
+}
+
+export type ProviderSetup = { name: "polar"; config: PolarConfig } | { name: "dodo"; config: DodoConfig };
+
+/**
+ * The payment provider that sells LogBeam's plans: Polar or Dodo, whichever is configured, or null when neither is
+ * (self-hosted). With both configured, BILLING_PROVIDER ("polar" or "dodo") must say which one; one webhook route
+ * serves the chosen provider only.
+ */
+export function providerFromEnv(env: Env): ProviderSetup | null {
+  const choice = env.BILLING_PROVIDER?.trim() || null;
+  if (choice !== null && choice !== "polar" && choice !== "dodo") throw new Error('BILLING_PROVIDER must be "polar" or "dodo"');
+  const polar = polarConfigFromEnv(env);
+  const dodo = dodoConfigFromEnv(env);
+  if (choice === "polar") {
+    if (!polar) throw new Error(`BILLING_PROVIDER is "polar" but ${POLAR_VARS.join(", ")} are not set`);
+    return { name: "polar", config: polar };
+  }
+  if (choice === "dodo") {
+    if (!dodo) throw new Error(`BILLING_PROVIDER is "dodo" but ${DODO_VARS.join(", ")} are not set`);
+    return { name: "dodo", config: dodo };
+  }
+  if (polar && dodo) throw new Error('Both Polar and Dodo are configured: set BILLING_PROVIDER to "polar" or "dodo"');
+  if (polar) return { name: "polar", config: polar };
+  if (dodo) return { name: "dodo", config: dodo };
+  return null;
+}
+
+const PRODUCTS_VAR: Record<BillingProviderName, string> = { polar: "POLAR_PRODUCTS", dodo: "DODO_PRODUCTS" };
+
+function createProvider(setup: ProviderSetup): PaymentProvider {
+  return setup.name === "polar" ? createPolarProvider(setup.config) : createDodoProvider(setup.config);
+}
+
 export function createBillingFromEnv(env: Env, deps: { db?: Queryable; usage: UsageSource; catalog?: PlanCatalog }): BillingRuntime {
   const catalog = deps.catalog ?? DEFAULT_CATALOG;
-  const dodo = dodoConfigFromEnv(env);
-  if (dodo) {
-    const missing = catalog.plans.flatMap((p) => (["month", "year"] as const).filter((i) => !dodo.products.some((x) => x.planId === p.id && x.interval === i)).map((i) => `${p.id}:${i}`));
-    if (missing.length) throw new Error(`DODO_PRODUCTS has no product for ${missing.join(", ")}`);
+  const setup = providerFromEnv(env);
+  if (setup) {
+    const missing = missingProducts(catalog, setup.config.products);
+    if (missing.length) throw new Error(`${PRODUCTS_VAR[setup.name]} has no product for ${missing.join(", ")}`);
   }
   const store = deps.db ? createPostgresBillingStore(deps.db) : createMemoryBillingStore();
   const service = createBillingService({
     store,
     catalog,
     usage: deps.usage,
-    provider: dodo ? createDodoProvider(dodo) : undefined,
+    provider: setup ? createProvider(setup) : undefined,
     onWarning: (message, detail) => console.warn(`[billing] ${message}`, detail),
   });
-  return { service, catalog, enabled: !!dodo };
+  return { service, catalog, enabled: !!setup, provider: setup?.name ?? null };
 }
 
 /**
@@ -75,7 +129,7 @@ export function statsUsage(stats: StatsSource, sitesOf: (workspaceId: string) =>
   };
 }
 
-/** HTTP answer for a webhook delivery. Non-2xx makes Dodo retry, so only answer it when a retry could help. */
+/** HTTP answer for a webhook delivery. Non-2xx makes the provider retry, so only answer it when a retry could help. */
 export function webhookResponse(result: Result<WebhookOutcome, WebhookError | "billing_disabled">): { status: number; body: Record<string, string> } {
   if (result.ok) return { status: 200, body: { outcome: result.value } };
   switch (result.error) {
@@ -90,7 +144,7 @@ export function webhookResponse(result: Result<WebhookOutcome, WebhookError | "b
 }
 
 /**
- * Absolute base URL for links that leave the app (Dodo's return URL). Production must set LOGBEAM_APP_URL,
+ * Absolute base URL for links that leave the app (the provider's return URL). Production must set LOGBEAM_APP_URL,
  * because the Host header is client-controlled; development falls back to the request's host.
  */
 export function appUrl(env: Env, h: { get(name: string): string | null }): string {

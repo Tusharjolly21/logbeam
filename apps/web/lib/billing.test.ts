@@ -1,7 +1,7 @@
 import { DEFAULT_CATALOG, createFixedUsage, sign, type BillingStatus, type Subscription } from "@logbeam/billing";
 import { describe, expect, it } from "vitest";
 import { canManageBilling, changeOutcome, changeOutcomeMessage, checkoutErrorMessage, parseCheckoutForm } from "./billing-actions-core";
-import { appUrl, createBillingFromEnv, dodoConfigFromEnv, statsUsage, webhookResponse } from "./billing-core";
+import { appUrl, createBillingFromEnv, dodoConfigFromEnv, polarConfigFromEnv, providerFromEnv, statsUsage, webhookResponse } from "./billing-core";
 import { billingNotice, billingPageNotice, canChangeInPlace, choosingFirstPlan, daysLeft, formatPrice, parseInterval, planCards, planHeadline, suggestedPlanId, trialTerms, upcomingChange, usagePercent } from "./billing-view";
 import { MemoryStats } from "./stats/memory";
 
@@ -12,6 +12,8 @@ const PRODUCTS = JSON.stringify(
   DEFAULT_CATALOG.plans.flatMap((p) => (["month", "year"] as const).map((interval) => ({ productId: `pdt_${p.id}_${interval}`, planId: p.id, interval }))),
 );
 const DODO_ENV = { DODO_API_KEY: "test_key", DODO_WEBHOOK_SECRET: SECRET, DODO_PRODUCTS: PRODUCTS };
+const POLAR_PRODUCTS = PRODUCTS.replaceAll("pdt_", "prod-");
+const POLAR_ENV = { POLAR_ACCESS_TOKEN: "polar_oat_test", POLAR_WEBHOOK_SECRET: SECRET, POLAR_PRODUCTS };
 const headers = (h: Record<string, string>) => ({ get: (k: string) => h[k] ?? null });
 
 function status(over: { sub?: Partial<Subscription> | null; used?: number; source?: BillingStatus["entitlement"]["source"]; trialOfferDays?: number } = {}): BillingStatus {
@@ -53,7 +55,53 @@ describe("dodoConfigFromEnv", () => {
   });
 });
 
+describe("polarConfigFromEnv", () => {
+  it("is null without Polar variables, sandbox by default, production when asked", () => {
+    expect(polarConfigFromEnv({})).toBeNull();
+    expect(polarConfigFromEnv(POLAR_ENV)).toMatchObject({ mode: "sandbox", accessToken: "polar_oat_test" });
+    expect(polarConfigFromEnv({ ...POLAR_ENV, POLAR_MODE: "production" })?.mode).toBe("production");
+  });
+  it("fails fast on partial or bad config", () => {
+    expect(() => polarConfigFromEnv({ POLAR_ACCESS_TOKEN: "t" })).toThrow(/missing POLAR_WEBHOOK_SECRET, POLAR_PRODUCTS/);
+    expect(() => polarConfigFromEnv({ ...POLAR_ENV, POLAR_MODE: "live" })).toThrow(/POLAR_MODE/);
+  });
+});
+
+describe("providerFromEnv", () => {
+  it("picks whichever provider is configured, or none", () => {
+    expect(providerFromEnv({})).toBeNull();
+    expect(providerFromEnv(POLAR_ENV)?.name).toBe("polar");
+    expect(providerFromEnv(DODO_ENV)?.name).toBe("dodo");
+  });
+  it("needs BILLING_PROVIDER to choose when both are configured, and checks the choice is complete", () => {
+    expect(() => providerFromEnv({ ...POLAR_ENV, ...DODO_ENV })).toThrow(/set BILLING_PROVIDER/);
+    expect(providerFromEnv({ ...POLAR_ENV, ...DODO_ENV, BILLING_PROVIDER: "dodo" })?.name).toBe("dodo");
+    expect(providerFromEnv({ ...POLAR_ENV, ...DODO_ENV, BILLING_PROVIDER: "polar" })?.name).toBe("polar");
+    expect(() => providerFromEnv({ ...DODO_ENV, BILLING_PROVIDER: "polar" })).toThrow(/POLAR_ACCESS_TOKEN/);
+    expect(() => providerFromEnv({ BILLING_PROVIDER: "stripe" })).toThrow(/BILLING_PROVIDER must be/);
+  });
+});
+
 describe("createBillingFromEnv", () => {
+  it("sells through Polar when Polar is configured, and refuses to boot when a plan has no Polar product", () => {
+    expect(createBillingFromEnv(POLAR_ENV, { usage: createFixedUsage() })).toMatchObject({ enabled: true, provider: "polar" });
+    const partial = JSON.stringify([{ productId: "p", planId: "300k", interval: "month" }]);
+    expect(() => createBillingFromEnv({ ...POLAR_ENV, POLAR_PRODUCTS: partial }, { usage: createFixedUsage() })).toThrow(/POLAR_PRODUCTS has no product for 300k:year/);
+  });
+  it("applies a signed Polar webhook end to end", async () => {
+    const { service } = createBillingFromEnv(POLAR_ENV, { usage: createFixedUsage() });
+    const now = new Date().toISOString();
+    const body = JSON.stringify({
+      type: "subscription.created",
+      timestamp: now,
+      data: { id: "sub-1", status: "trialing", product_id: "prod-2m_year", customer_id: "cus-1", metadata: { workspace_id: "w1" }, created_at: now, modified_at: now, trial_end: "2099-01-01T00:00:00Z", current_period_end: "2099-01-01T00:00:00Z", cancel_at_period_end: false },
+    });
+    const ts = String(Math.floor(Date.now() / 1000));
+    const h = new Headers({ "webhook-id": "msg_1", "webhook-timestamp": ts, "webhook-signature": `v1,${await sign(SECRET, "msg_1", ts, body)}` });
+    expect(webhookResponse(await service.handleWebhook(h, body))).toEqual({ status: 200, body: { outcome: "applied" } });
+    expect((await service.getStatus("w1")).entitlement).toMatchObject({ source: "trial", monthlyEvents: 2_000_000 });
+  });
+
   it("is disabled without Dodo and enabled with it", () => {
     expect(createBillingFromEnv({}, { usage: createFixedUsage() }).enabled).toBe(false);
     expect(createBillingFromEnv(DODO_ENV, { usage: createFixedUsage() }).enabled).toBe(true);
