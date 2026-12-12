@@ -108,7 +108,7 @@ function OriginsRow({ defaultValue }: { defaultValue: string }) {
             <textarea name="allowedOrigins" rows={3} required value={text} onChange={(e) => setText(e.target.value)} className="field font-mono text-xs" />
           </label>
           <p className="text-xs leading-relaxed text-muted">
-            One per line, like https://example.com. Visits from other websites are refused. Your own machine (localhost, 127.0.0.1, 192.168.x.x) is quietly skipped; add it here to count it.
+            One per line, like https://example.com. Its http:// and www. versions count too, so there is no need to list them. Visits from other websites are refused. Your own machine (localhost, 127.0.0.1, 192.168.x.x) is quietly skipped; add it here to count it.
           </p>
         </RowBody>
       </Reveal>

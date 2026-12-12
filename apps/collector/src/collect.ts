@@ -10,7 +10,7 @@ import {
   type RejectedEvent,
   type RevenueEventType,
 } from "@logbeam/shared";
-import { cleanOrigin, isDevOrigin, type ExclusionMatcher, type SiteSignal } from "@logbeam/sites";
+import { cleanOrigin, isAllowedOrigin, isDevOrigin, type ExclusionMatcher, type SiteSignal } from "@logbeam/sites";
 import { handleRevenue } from "./revenue";
 import { handleServerEvents } from "./server-events";
 import { handleWebhook, isWebhookPath } from "./webhooks";
@@ -21,7 +21,7 @@ export type CollectionMode = "private" | "product";
 export interface Site {
   id: string;
   mode: CollectionMode;
-  /** Exact origins allowed to send events, e.g. "https://example.com". */
+  /** Origins allowed to send events, e.g. "https://example.com". Their http and www variants count too (isAllowedOrigin). */
   allowedOrigins: string[];
   /** The site's time zone (IANA). Private mode visitor ids rotate at its midnight. UTC when left out. */
   timezone?: string;
@@ -152,7 +152,9 @@ export async function handleCollect(request: Request, deps: CollectorDeps): Prom
     // Site lookup is down and nothing is cached: ask the client to retry rather than drop events.
     return json(503, { error: "site_lookup_unavailable" }, { "retry-after": "5" });
   }
-  const originAllowed = !!site && !!origin && site.allowedOrigins.includes(origin);
+  // An allowed origin's own variants (http for https, www for no www) count too: they are the same site, and an
+  // owner must never be told to allow http for a site that is already allowed on https.
+  const originAllowed = !!site && isAllowedOrigin(origin, site.allowedOrigins);
   // The owner running the site on their own machine (localhost, a private IP) unless they allowed it: never counted,
   // never warned about, and answered quietly so the local console stays clean.
   const devOrigin = !!site && !originAllowed && isDevOrigin(origin);

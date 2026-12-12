@@ -190,11 +190,26 @@ describe("handleCollect", () => {
 
     it("notes a refused origin with the origin, but not a request that names none", async () => {
       const { deps, notes } = noting(priv);
-      expect((await handleCollect(post({ schema_version: 1, events: [pv()] }, { origin: "https://www.example.com" }), deps)).status).toBe(403);
+      expect((await handleCollect(post({ schema_version: 1, events: [pv()] }, { origin: "https://shop.example.com" }), deps)).status).toBe(403);
       const noOrigin = new Request("https://collect.logbeam.io/v1/events", { method: "POST", headers: { "x-logbeam-key": "lb_live_x" }, body: "{}" });
       expect((await handleCollect(noOrigin, deps)).status).toBe(403);
       expect((await handleCollect(post({}, { origin: "null" }), deps)).status).toBe(403);
-      expect(notes).toEqual(["s1 origin_not_allowed https://www.example.com"]);
+      expect(notes).toEqual(["s1 origin_not_allowed https://shop.example.com"]);
+    });
+
+    it("counts the http and www pages of an allowed https site, with no warning", async () => {
+      const { deps, notes, queued } = noting(priv);
+      for (const origin of ["http://example.com", "https://www.example.com", "http://www.example.com"]) {
+        const res = await handleCollect(post({ schema_version: 1, events: [{ ...pv(), url: `${origin}/pricing` }] }, { origin }), deps);
+        expect(res.status, origin).toBe(202);
+        expect(await res.json()).toEqual({ accepted: 1, receipt_version: 1 });
+        expect(res.headers.get("access-control-allow-origin")).toBe(origin);
+        const preflight = new Request("https://collect.logbeam.io/v1/events", { method: "OPTIONS", headers: { origin, "x-logbeam-key": "lb_live_x" } });
+        expect((await handleCollect(preflight, deps)).status, origin).toBe(204);
+      }
+      expect(queued).toHaveLength(3);
+      expect(queued.map((r) => r.path)).toEqual(["/pricing", "/pricing", "/pricing"]);
+      expect(notes).toEqual([]);
     });
 
     it("quietly drops visits from the owner's own machine, without a warning or a count", async () => {
