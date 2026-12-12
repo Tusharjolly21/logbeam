@@ -4,8 +4,10 @@ import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useId, useState } from "react";
 import type { BillingInterval } from "@logbeam/billing";
-import { formatPrice, type PricingView } from "@/lib/marketing/pricing";
+import type { PricingView } from "@/lib/marketing/pricing";
+import { formatLocalPrice, planPriceIn, useLocalCurrency } from "@/lib/marketing/local-currency";
 import { CountUp } from "../count-up";
+import { CurrencyPicker } from "../currency-picker";
 import { ClockIcon, CoinIcon, GlobeIcon, LayersIcon, PeopleIcon, ShieldIcon } from "../icons";
 import { Segmented } from "../segmented";
 import { LAUNCH, launchCopy } from "@/lib/marketing/launch";
@@ -26,7 +28,9 @@ export function Pricing({ view }: { view: PricingView }) {
   const tier = tiers[index]!;
   const last = tiers.length - 1;
   const pct = last === 0 ? 0 : (index / last) * 100;
-  const price = tier.price[interval];
+  const { currency, choices, pick } = useLocalCurrency();
+  const price = planPriceIn({ month: tier.price.month.totalCents, year: tier.price.year.totalCents }, interval, currency);
+  const money = (n: number) => formatLocalPrice(n, currency);
 
   return (
     <div className="tray mx-auto mt-14 max-w-3xl">
@@ -56,10 +60,11 @@ export function Pricing({ view }: { view: PricingView }) {
           </div>
           <div className="sm:text-right">
             <div className="tabular font-display text-[clamp(2.75rem,7vw,4rem)] font-semibold leading-none tracking-[-0.035em]">
-              <CountUp value={price.perMonthCents} format={formatPrice} />
+              {/* Keyed by currency: a new currency starts from its own number instead of counting across units. */}
+              <CountUp key={currency} value={price.perMonth} format={money} />
               <span className="ml-1 text-base font-medium tracking-normal text-muted">/month</span>
             </div>
-            <div className="mt-2 h-5 text-sm text-muted">{interval === "year" ? `${formatPrice(price.totalCents)} billed yearly` : "billed monthly"}</div>
+            <div className="mt-2 h-5 text-sm text-muted">{interval === "year" ? `${money(price.total)} billed yearly` : "billed monthly"}</div>
           </div>
         </div>
 
@@ -80,7 +85,7 @@ export function Pricing({ view }: { view: PricingView }) {
             step={1}
             value={index}
             onChange={(e) => setIndex(Number(e.target.value))}
-            aria-valuetext={`${tier.events} events a month, ${formatPrice(price.perMonthCents)} a month`}
+            aria-valuetext={`${tier.events} events a month, ${money(price.perMonth)} a month`}
             className="peer absolute inset-0 z-10 h-full w-full cursor-grab opacity-0 active:cursor-grabbing"
           />
           <motion.span
@@ -123,6 +128,14 @@ export function Pricing({ view }: { view: PricingView }) {
             </li>
           ))}
         </ul>
+
+        {choices.length > 1 && (
+          <p className="mt-6 flex items-center justify-center gap-1 text-xs text-muted sm:justify-start">
+            Prices in <CurrencyPicker value={currency} choices={choices} onChange={pick} />
+            <span aria-hidden="true">·</span>
+            <span>You pay in this currency at checkout.</span>
+          </p>
+        )}
 
         <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
           <p className="text-sm text-muted">

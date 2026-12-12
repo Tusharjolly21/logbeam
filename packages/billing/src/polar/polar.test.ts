@@ -156,6 +156,8 @@ describe("Polar provider: checkout", () => {
     await provider(fake).createCheckout({ ...req, customerIpAddress: "unknown" });
     expect(sent).not.toHaveProperty("customer_ip_address");
     expect(sent).not.toHaveProperty("currency");
+    await provider(fake).createCheckout({ ...req, customerIpAddress: "103.21.244.7", currency: "eur" });
+    expect(sent).toMatchObject({ customer_ip_address: "103.21.244.7", currency: "eur" });
   });
 
   it("puts Polar's reason for a refused checkout in the error, and fails on a missing url or unsold plan", async () => {

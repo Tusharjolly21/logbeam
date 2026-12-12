@@ -14,8 +14,8 @@ export interface CheckoutBodyInput {
   metadata: Record<string, string>;
   /** The buyer's IP address: Polar picks their currency from it (and their country, for tax). */
   customerIpAddress?: string | null;
-  /** Forces one currency instead of the buyer's own. Only the setup check uses it. */
-  currency?: string;
+  /** Charges in this currency instead of the one the buyer's address gives: the one they chose. */
+  currency?: string | null;
 }
 
 const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;

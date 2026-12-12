@@ -50,7 +50,7 @@ export const COMPANY_FACTS: readonly { icon: IconName; label: string; value: str
   { icon: "globe", label: "Website", value: "logbeam.io", href: "/" },
   { icon: "chart", label: "What we sell", value: "Analytics plans for websites and apps, billed monthly or yearly" },
   { icon: "clock", label: "Free trial", value: `${DEFAULT_CATALOG.trial.days} days on any plan` },
-  { icon: "card", label: "Payments", value: "Sold through Polar, our merchant of record, in US dollars" },
+  { icon: "card", label: "Payments", value: "Sold through Polar, our merchant of record, in 116 local currencies" },
   { icon: "server", label: "Where data lives", value: "Frankfurt, Germany" },
   { icon: "help", label: "Support", value: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` },
   { icon: "mail", label: "General", value: HELLO_EMAIL, href: `mailto:${HELLO_EMAIL}` },

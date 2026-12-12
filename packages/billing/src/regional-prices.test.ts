@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CATALOG } from "./plans";
 import {
+  canPayIn,
   cleanAmount,
+  countryPriceLevel,
+  currencyChoices,
   currencyForCountry,
   formatLocalPrice,
   isPriceCurrency,
@@ -118,5 +121,34 @@ describe("regional prices", () => {
     expect(formatLocalPrice(900, "usd")).toBe("$9");
     expect(formatLocalPrice(1_300, "cad")).toBe("CA$13");
     expect(formatLocalPrice(950, "usd")).toBe("$9.50");
+  });
+
+  it("lets a buyer pick any currency that is not cheaper than their own country's", () => {
+    expect(canPayIn("IN", "inr")).toBe(true);
+    expect(canPayIn("IN", "usd")).toBe(true);
+    expect(canPayIn("IN", "brl")).toBe(true);
+    expect(canPayIn("US", "eur")).toBe(true);
+    expect(canPayIn("US", "jpy")).toBe(true);
+    expect(canPayIn("US", "inr")).toBe(false);
+    expect(canPayIn("US", "pln")).toBe(false);
+    expect(canPayIn("PL", "pln")).toBe(true);
+    expect(canPayIn("PL", "brl")).toBe(false);
+    expect(canPayIn(null, "inr")).toBe(false);
+    // Colombia's own peso is left out, but Colombians keep Colombia's level.
+    expect(countryPriceLevel("CO")).toBe("mid");
+    expect(canPayIn("CO", "brl")).toBe(true);
+    expect(canPayIn("CO", "inr")).toBe(false);
+  });
+
+  it("lists the choices with the buyer's own currency first, then US dollars", () => {
+    const india = currencyChoices("IN");
+    expect(india.slice(0, 3)).toEqual(["inr", "usd", "aed"]);
+    expect(india).toHaveLength(116);
+    const us = currencyChoices("US");
+    expect(us[0]).toBe("usd");
+    expect(us).toContain("eur");
+    expect(us).not.toContain("inr");
+    expect(us.every((c) => canPayIn("US", c))).toBe(true);
+    expect(currencyChoices("CO")[0]).toBe("usd");
   });
 });

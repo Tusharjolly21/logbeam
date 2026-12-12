@@ -8,6 +8,7 @@ import { billing } from "@/lib/billing";
 import { canManageBilling, changeOutcome, parseCheckoutForm, type ChangeOutcome, type CheckoutFormError } from "@/lib/billing-actions-core";
 import { clientIp } from "@/lib/auth-core";
 import { appUrl } from "@/lib/billing-core";
+import { checkoutCurrency } from "@/lib/marketing/price-currency";
 
 // redirect() works by throwing, so every redirect below stays outside the try blocks.
 const fail = (error: CheckoutFormError): never => redirect(`/billing?error=${error}`);
@@ -39,8 +40,10 @@ export async function checkout(form: FormData): Promise<void> {
   const returnUrl = `${appUrl(process.env, h)}/billing?checkout=done`;
   // The buyer's address lets Polar charge in their own currency; the provider leaves it out unless it is a real IP.
   const customerIpAddress = clientIp(h);
+  // The currency picked on the Billing page, if this buyer may pay in it (never one cheaper than their country's).
+  const currency = checkoutCurrency(h.get("cf-ipcountry"), billing().provider, String(form.get("currency") ?? ""));
   const result: Result<{ url: string }, CheckoutError> | null = await reach("checkout", () =>
-    billing().service.startCheckout({ workspaceId: workspace.id, customerEmail: user.email, returnUrl, customerIpAddress, ...input }),
+    billing().service.startCheckout({ workspaceId: workspace.id, customerEmail: user.email, returnUrl, customerIpAddress, currency, ...input }),
   );
   if (!result) return fail("checkout_failed");
   if (!result.ok) return fail(result.error);

@@ -6,6 +6,8 @@ import type { BillingStatus, Plan } from "@logbeam/billing";
 import { billing } from "@/lib/billing";
 import { billingPageNotice, canChangeInPlace, formatDate, inCardTrialView, planCards, planHeadline, trialTerms, upcomingChange, usagePercent } from "@/lib/billing-view";
 import { formatCount } from "@/lib/format";
+import type { PricingCurrency } from "@/lib/marketing/price-currency";
+import { CurrencySwitch } from "./currency-switch";
 import { cancelPlan, changePlan, checkout, keepCurrentPlan, openPortal, resumePlan } from "./actions";
 
 // The Billing page's two sections. Server components: plan changes go through the server actions in ./actions.
@@ -121,9 +123,9 @@ function ManagePlan({ status }: { status: BillingStatus }) {
   );
 }
 
-export function Plans({ status, now, interval, canBuy }: { status: BillingStatus; now: Date; interval: "month" | "year"; canBuy: boolean }) {
+export function Plans({ status, now, interval, canBuy, currency }: { status: BillingStatus; now: Date; interval: "month" | "year"; canBuy: boolean; currency: PricingCurrency }) {
   const { plans } = billing().catalog;
-  const cards = planCards(billing().catalog, interval, status, now);
+  const cards = planCards(billing().catalog, interval, status, now, currency.currency);
   const trial = cards.some((c) => c.action === "checkout") ? trialTerms(status, now) : null;
   const largest = plans[plans.length - 1];
   return (
@@ -141,7 +143,10 @@ export function Plans({ status, now, interval, canBuy }: { status: BillingStatus
           value={interval}
         />
       </div>
-      <p className="text-sm text-muted">Every feature on every plan. Plans differ only in events, sites, seats and data retention.</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <p className="text-sm text-muted">Every feature on every plan. Plans differ only in events, sites, seats and data retention.</p>
+        {currency.choices.length > 1 && cards.some((c) => c.action === "checkout") && <CurrencySwitch value={currency.currency} choices={currency.choices} />}
+      </div>
       {trial && (
         <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 rounded-2xl border border-line bg-surface-1 px-4 py-3 text-sm" aria-label="Free trial">
           <li className="inline-flex items-center gap-2">
@@ -192,6 +197,7 @@ export function Plans({ status, now, interval, canBuy }: { status: BillingStatus
               <form action={c.action === "checkout" ? checkout : changePlan} className="mt-6">
                 <input type="hidden" name="planId" value={c.plan.id} />
                 <input type="hidden" name="interval" value={interval} />
+                {c.action === "checkout" && <input type="hidden" name="currency" value={currency.currency} />}
                 <button
                   type="submit"
                   disabled={!canBuy || c.scheduled}

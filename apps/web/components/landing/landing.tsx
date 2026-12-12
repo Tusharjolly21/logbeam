@@ -4,6 +4,7 @@ import { Features } from "./features";
 import { Hero } from "./hero";
 import { Install } from "./install";
 import { Pricing } from "./pricing";
+import { FromPrice } from "./from-price";
 import { SectionHeading } from "./section-heading";
 import { ClosingCta, SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
@@ -27,7 +28,7 @@ export function Landing({ pricing }: { pricing: PricingView }) {
         <section id="pricing" className="scroll-mt-20 py-20 sm:py-28">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <SectionHeading kicker="Pricing" title="Simple, honest pricing.">
-              From {pricing.fromPrice} a month. Pay for the events you send, and get every feature on every plan.
+              From <FromPrice priceCents={{ month: pricing.tiers[0]!.price.month.totalCents, year: pricing.tiers[0]!.price.year.totalCents }} /> a month. Pay for the events you send, and get every feature on every plan.
             </SectionHeading>
             <Pricing view={pricing} />
           </div>

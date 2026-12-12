@@ -1,4 +1,15 @@
-import { classifyPlanChange, findPlan, isComplimentary, type BillingInterval, type BillingStatus, type Plan, type PlanCatalog } from "@logbeam/billing";
+import {
+  classifyPlanChange,
+  findPlan,
+  formatLocalPrice,
+  isComplimentary,
+  localPrice,
+  type BillingInterval,
+  type BillingStatus,
+  type Plan,
+  type PlanCatalog,
+  type PriceCurrency,
+} from "@logbeam/billing";
 import { formatCount } from "./format";
 
 export type Tone = "info" | "warning" | "critical";
@@ -154,7 +165,12 @@ export interface PlanCard {
 /** Whether the workspace is in a card trial: a provider subscription whose card is charged when the trial ends. */
 export const inCardTrialView = (status: BillingStatus) => status.entitlement.source === "trial" && !!status.subscription?.provider;
 
-export function planCards(catalog: PlanCatalog, interval: BillingInterval, status: BillingStatus, now: Date = new Date()): PlanCard[] {
+/**
+ * The plans as the Billing page shows them. `currency` is the one a checkout from here charges in (the buyer's pick,
+ * or their country's): plans bought through checkout show their price in it. Plans changed in place keep US
+ * dollars, because the running subscription's currency is not stored here.
+ */
+export function planCards(catalog: PlanCatalog, interval: BillingInterval, status: BillingStatus, now: Date = new Date(), currency: PriceCurrency = "usd"): PlanCard[] {
   const sub = status.subscription;
   const cardTrial = inCardTrialView(status);
   const holder = status.entitlement.source === "paid" || cardTrial ? sub : null;
@@ -166,7 +182,9 @@ export function planCards(catalog: PlanCatalog, interval: BillingInterval, statu
     const scheduled = !!sub?.scheduledChange && sub.scheduledChange.planId === plan.id && sub.scheduledChange.interval === interval;
     const kind = inPlace ? classifyPlanChange(catalog, inPlace, { planId: plan.id, interval }) : null;
     const action: PlanCard["action"] = current ? null : !inPlace ? "checkout" : cardTrial ? "switch" : kind === "downgrade" ? "downgrade" : "upgrade";
-    const price = formatPrice(plan.priceCents[interval]);
+    const local = action === "checkout" ? currency : "usd";
+    const money = (n: number) => formatLocalPrice(n, local);
+    const price = money(localPrice(plan.priceCents, interval, local));
     const per = interval === "month" ? "/mo" : "/yr";
     const cta =
       action === "checkout" ? (trialDays > 0 ? "Start free trial" : `Choose ${plan.name}`)
@@ -184,7 +202,7 @@ export function planCards(catalog: PlanCatalog, interval: BillingInterval, statu
       plan,
       price,
       per,
-      note: interval === "year" ? `${formatPrice(Math.round(plan.priceCents.year / 12))}/mo billed yearly` : null,
+      note: interval === "year" ? `${money(Math.round(localPrice(plan.priceCents, "year", local) / 12))}/mo billed yearly` : null,
       current,
       scheduled,
       suggested: plan.id === suggestion,

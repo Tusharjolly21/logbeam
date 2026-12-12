@@ -6,6 +6,7 @@ import { CompanyMain, PageIntro } from "@/components/company/page-intro";
 import { Faq } from "@/components/landing/faq";
 import { Icon } from "@/components/landing/icon";
 import { Pricing } from "@/components/landing/pricing";
+import { FromPrice } from "@/components/landing/from-price";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteHeader } from "@/components/landing/site-header";
 import { pricingView } from "@/lib/marketing/pricing";
@@ -29,11 +30,11 @@ export default function PricingPage() {
       <SiteHeader />
       <CompanyMain>
         <PageIntro center icon="card" kicker="Pricing" title="Simple, honest pricing.">
-          From {view.fromPrice} a month. Pay for the events you send, and get every feature on every plan, with a {view.trialDays}-day free trial.
+          From <FromPrice priceCents={{ month: view.tiers[0]!.price.month.totalCents, year: view.tiers[0]!.price.year.totalCents }} /> a month. Pay for the events you send, and get every feature on every plan, with a {view.trialDays}-day free trial.
         </PageIntro>
         <Pricing view={view} />
         <p className="mx-auto mt-6 flex max-w-3xl flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-sm text-muted">
-          Prices in US dollars.
+          Prices show in your own currency (116 currencies) and you can pick another. Pay by card, Apple Pay, Google Pay, UPI in India or Kakao Pay and Naver Pay in Korea.
           <span className="inline-flex items-center gap-1.5 font-medium text-ink">
             <BrandMark id="polar" size={14} />
             Polar
