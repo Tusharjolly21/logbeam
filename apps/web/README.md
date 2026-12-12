@@ -198,6 +198,15 @@ Each alert goes to one channel: **email** (the workspace's owners and admins), *
 
 Scripts manage them with an access token: `GET /api/v1/alerts?site_id=...` lists them (URLs shown only by host), and `POST /api/v1/alerts` with `{"kind": "spike", "threshold": 500, "channel": "webhook", "target": "https://..."}` adds one ("Read and add" tokens), answering a webhook alert's `signing_secret` once. Like every token API it cannot delete. 60 requests a minute per token.
 
+### Extra alert emails
+
+Owners and admins always get email alerts and site health emails. Under Traffic alerts > Who gets alert emails, anyone but a viewer can add up to 10 more addresses per site (`lib/alert-emails`, table `db/postgres/037_alert_recipients.sql`), for people outside the workspace such as a developer or an agency:
+
+- **Confirm first.** A new address gets one email saying who added it, with a link to `/alert-emails/confirm`. Opening the link changes nothing (mail scanners open links); the person presses Confirm, or "No, don't send me these", which turns the address off so the site cannot ask again by resending. Links work for 7 days and only their SHA-256 hash is stored. Nothing else is sent before confirming.
+- **Anti-spam limits.** 20 confirmation emails per site a day, 3 per address a day across all sites (the shared `auth_rate_limits` table), at most one resend every 10 minutes, and addresses that are already owners or admins are refused.
+- **Stop any time.** Every alert to an extra address carries a "Stop alerts about <domain>" link (`/alert-emails/stop`, asks first) and, on https installs, `List-Unsubscribe` one-click headers that POST to `/api/alert-emails/stop`. A stopped address stays listed as "Turned off" until removed.
+- Someone who is both an extra address and an owner or admin gets one email. Deleting the site deletes its addresses.
+
 ## Stats API
 
 Read-only JSON reports for scripts, internal dashboards and spreadsheets, with any access token that can read (Settings > AI access), as `Authorization: Bearer lb_at_...`. Same numbers as the dashboard and the MCP tools: all three go through one reader (`createAnalyticsReader` in `lib/mcp-core.ts`) on the dashboard's own queries. Logic in `lib/stats-api.ts`.

@@ -1,6 +1,8 @@
 import { createHmac } from "node:crypto";
 import { renderEmail, type Mailer } from "@logbeam/mailer";
 import type { SecretBox } from "@logbeam/sites";
+import { forRecipient } from "../alert-emails/emails";
+import { alertAudience, type ExtraRecipient } from "../alert-emails/service";
 import { emailLogo } from "../brand/files";
 import { reason } from "../insights/text";
 import type { AlertEvent } from "./engine";
@@ -10,6 +12,8 @@ export interface DeliveryDeps {
   replyTo?: string;
   /** Owners and admins of the workspace. */
   recipients(workspaceId: string): Promise<string[]>;
+  /** Extra addresses that confirmed this site's alert emails. Each gets a link that stops them. */
+  extras?(siteId: string): Promise<ExtraRecipient[]>;
   /** Opens sealed Slack and webhook URLs and secrets. Null when LOGBEAM_SECRETS_KEY is not set. */
   box: SecretBox | null;
   baseUrl: () => string;
@@ -89,10 +93,11 @@ export function createAlertDelivery(deps: DeliveryDeps): (e: AlertEvent) => Prom
     const dashboard = `${base}/dashboard/${encodeURIComponent(e.site.id)}`;
     switch (e.alert.channel) {
       case "email": {
-        const to = await deps.recipients(e.site.workspaceId);
+        const [admins, extras] = await Promise.all([deps.recipients(e.site.workspaceId), deps.extras?.(e.site.id) ?? []]);
+        const to = alertAudience(admins, extras);
         if (to.length === 0) throw new Error(`alert ${e.alert.id}: the workspace has no owner or admin to email`);
         const spike = e.alert.kind === "spike";
-        const body = renderEmail({
+        const content = {
           heading: spike ? `Traffic spike on ${e.site.domain}` : `Traffic drop on ${e.site.domain}`,
           paragraphs: [
             headline(e),
@@ -104,14 +109,18 @@ export function createAlertDelivery(deps: DeliveryDeps): (e: AlertEvent) => Prom
           action: { label: spike ? "Open the live view" : "Open the dashboard", url: spike ? `${dashboard}/realtime` : dashboard },
           footnote: spike ? "You get this at most once every 12 hours per alert." : "You get this at most once a day per alert.",
           logo: emailLogo(base),
-        });
-        for (const email of to) {
+        };
+        for (const who of to) {
+          const { content: personal, unsubscribeUrl } = forRecipient(content, who, e.site, base);
+          const body = renderEmail(personal);
+          const email = who.email;
           const r = await deps.mailer.send({
             to: email,
             subject: `${spike ? "Traffic spike" : "Traffic drop"} on ${e.site.domain}`,
             category: "traffic_alert",
             idempotencyKey: `traffic-alert/${e.alert.id}/${e.at.toISOString()}/${email}`,
             ...(deps.replyTo ? { replyTo: deps.replyTo } : {}),
+            ...(unsubscribeUrl ? { unsubscribeUrl } : {}),
             ...body,
           });
           if (!r.ok) throw new Error(`traffic alert email not sent (${r.error}): ${r.message}`);

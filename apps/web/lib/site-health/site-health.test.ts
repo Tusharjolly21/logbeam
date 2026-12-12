@@ -386,6 +386,20 @@ describe("health emails", () => {
     expect(mailer.outbox[0]!.html).toContain("https://logbeam.io/dashboard/s1/install");
     await expect(createHealthDelivery({ mailer, recipients: async () => [], baseUrl: () => "https://logbeam.io" })(n)).rejects.toThrow(/no owner or admin/);
   });
+
+  it("also emails the site's confirmed extra addresses, with a stop link and the one-click header", async () => {
+    const mailer = createMemoryMailer();
+    const n: HealthNotice = { type: "problem", site, problem: { kind: "stopped", lastEventAt: ago(2 * HOUR), usualPerHour: 25 }, at: NOW };
+    await createHealthDelivery({ mailer, recipients: async () => ["a@x.com"], extras: async () => [{ email: "dev@agency.com", stopToken: "stop_1" }], baseUrl: () => "https://logbeam.io" })(n);
+    expect(mailer.outbox.map((m) => m.to)).toEqual(["a@x.com", "dev@agency.com"]);
+    expect(mailer.outbox[0]!.unsubscribeUrl).toBeUndefined();
+    expect(mailer.outbox[1]!.unsubscribeUrl).toBe("https://logbeam.io/api/alert-emails/stop?token=stop_1");
+    expect(mailer.outbox[1]!.html).toContain("https://logbeam.io/alert-emails/stop?token=stop_1");
+    // Nobody in the workspace to email, but someone confirmed: they still hear about it.
+    const only = createMemoryMailer();
+    await createHealthDelivery({ mailer: only, recipients: async () => [], extras: async () => [{ email: "dev@agency.com", stopToken: "stop_1" }], baseUrl: () => "https://logbeam.io" })(n);
+    expect(only.outbox.map((m) => m.to)).toEqual(["dev@agency.com"]);
+  });
 });
 
 // Runs against a real Postgres when TEST_DATABASE_URL is set (CI does); skipped otherwise.

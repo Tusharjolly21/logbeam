@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { createMemoryRateLimiter } from "@logbeam/mcp";
 import { createSecretBox, parseSecretKey, type SecretBox } from "@logbeam/sites";
+import { extraAlertRecipients } from "../alert-emails";
 import { auth } from "../auth";
 import { emailBaseUrl } from "../auth-emails";
 import { poolFor } from "../db";
@@ -61,6 +62,7 @@ export function trafficAlerts() {
       mailer,
       ...(replyTo ? { replyTo } : {}),
       recipients: async (workspaceId) => (await auth().store.listWorkspaceAdmins(workspaceId)).map((u) => u.email),
+      extras: extraAlertRecipients,
       box,
       baseUrl: () => emailBaseUrl(process.env),
     }),
