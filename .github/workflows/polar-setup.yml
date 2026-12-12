@@ -1,6 +1,7 @@
 # Connects LogBeam Cloud to Polar in one run, started by hand from the Actions tab:
-#   1. creates LogBeam's 12 subscription products in Polar (6 plans x monthly/yearly, 14-day card trial),
-#      or finds them if an earlier run made them (safe to run again; it never changes or deletes a product);
+#   1. creates LogBeam's 12 subscription products in Polar (6 plans x monthly/yearly, 14-day card trial, priced in
+#      126 currencies), or finds them if an earlier run made them (safe to run again; it never deletes a product or
+#      changes a price, and only adds prices in currencies a product lacks);
 #   2. puts POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET, POLAR_MODE, POLAR_PRODUCTS and BILLING_PROVIDER=polar on the
 #      logbeam-web Worker, which turns billing on through Polar (new workspaces start their trial at Polar checkout);
 #   3. only when "enforce_limits" is ticked: first gives every workspace that "owner_email" owns a free plan that
@@ -83,6 +84,7 @@ jobs:
           status=0
           node packages/billing/src/polar/products-cli.ts > "$RUNNER_TEMP/polar-products.json" 2> "$RUNNER_TEMP/polar-cli.log" || status=$?
           cat "$RUNNER_TEMP/polar-cli.log" >&2
+          grep -E '^(Prices in|Local price check)' "$RUNNER_TEMP/polar-cli.log" | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
           if [ ! -s "$RUNNER_TEMP/polar-products.json" ]; then echo "::error::$(tail -1 "$RUNNER_TEMP/polar-cli.log")"; exit 1; fi
           echo "POLAR_PRODUCTS=$(cat "$RUNNER_TEMP/polar-products.json")"
           if [ "$status" -ne 0 ]; then

@@ -33,6 +33,11 @@ export interface CheckoutRequest {
    * charges it when the trial ends. Always sent, so the trial never depends on how the product was set up.
    */
   trialDays: number;
+  /**
+   * The buyer's IP address, so the provider charges them in their own currency and fills in their country for tax.
+   * Left out when unknown: the provider then falls back to US dollars.
+   */
+  customerIpAddress?: string | null;
 }
 
 /** A provider webhook, verified and translated into LogBeam's terms. */

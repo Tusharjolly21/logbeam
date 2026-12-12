@@ -124,6 +124,7 @@ export function createBillingService(deps: BillingDeps) {
       interval: BillingInterval;
       customerEmail: string;
       returnUrl: string;
+      customerIpAddress?: string | null;
     }): Promise<Result<{ url: string; trialDays: number }, CheckoutError>> {
       if (!deps.provider) return { ok: false, error: "billing_disabled" };
       if (!catalog.plans.some((p) => p.id === input.planId)) return { ok: false, error: "unknown_plan" };
