@@ -1,5 +1,5 @@
 import type { ComponentType, SVGProps } from "react";
-import { AlertIcon, AssistantIcon, BagIcon, BoltIcon, BotIcon, ChartIcon, CoinIcon, FunnelIcon, PeopleIcon, PersonIcon, PulseIcon, ReturnIcon, RocketIcon, RouteIcon, SearchIcon, SettingsIcon, TargetIcon } from "../icons";
+import { AlertIcon, AssistantIcon, BagIcon, BoltIcon, BotIcon, ChartIcon, CoinIcon, FunnelIcon, PeopleIcon, PersonIcon, PulseIcon, ReturnIcon, RocketIcon, RouteIcon, SearchIcon, SettingsIcon, TargetIcon, WrenchIcon } from "../icons";
 
 export type NavIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -24,6 +24,7 @@ export const SITE_NAV: NavGroup[] = [
     label: null,
     items: [
       { path: "", label: "Overview", icon: ChartIcon },
+      { path: "improve", label: "Improve", icon: WrenchIcon },
       { path: "realtime", label: "Realtime", icon: PulseIcon },
       { path: "launch", label: "Launch", icon: RocketIcon },
     ],
