@@ -32,7 +32,7 @@ export function UserMenu({
   name?: string | null;
   workspaces?: MenuWorkspace[];
   currentWorkspaceId?: string;
-  /** avatar: a round avatar that opens down (top bars). row: avatar, name and email across the sidebar's foot, opening up. */
+  /** avatar: a round avatar that opens down (top bars). row: avatar, name and email across the sidebar's foot, opening up (as wide as the sidebar sheet below lg, so it never spills past it). */
   variant?: "avatar" | "row";
 }) {
   const who = name || email;
@@ -59,7 +59,7 @@ export function UserMenu({
           <PersonAvatar label={who} seed={userId ?? email} size={36} ring="ring-2 ring-surface-1" />
         )
       }
-      panelClassName={`${variant === "row" ? "bottom-full left-0 mb-2" : "right-0 mt-2"} w-72 card p-1.5 !shadow-[var(--shadow-pop)]`}
+      panelClassName={`${variant === "row" ? "bottom-full inset-x-0 mb-2 lg:right-auto lg:w-72" : "right-0 mt-2 w-72"} card p-1.5 !shadow-[var(--shadow-pop)]`}
     >
       <div className="flex items-center gap-3 px-3 pb-3 pt-2.5">
         <PersonAvatar label={who} seed={userId ?? email} size={40} />
@@ -116,12 +116,12 @@ export function UserMenu({
         <Link href="/settings/notifications" className={item}>
           <BellIcon className="text-muted" /> Notifications
         </Link>
-        <form action={logout}>
-          <button type="submit" className={item}>
-            <LogoutIcon className="text-muted" /> Log out
-          </button>
-        </form>
       </div>
+      <form action={logout} className="mt-1.5 border-t border-line pt-1.5">
+        <button type="submit" className={item}>
+          <LogoutIcon className="text-muted" /> Log out
+        </button>
+      </form>
     </Menu>
   );
 }
