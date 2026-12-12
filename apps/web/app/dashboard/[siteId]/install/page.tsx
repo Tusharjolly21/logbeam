@@ -32,7 +32,7 @@ export default async function InstallPage({ params }: { params: Promise<{ siteId
           {...installSiteProps(site, status)}
           doneHref={`/dashboard/${site.id}`}
           marks={marks}
-          initialFeatures={suggestedFeatures(marks, status?.state === "live")}
+          initialFeatures={suggestedFeatures(marks, site.mode === "product")}
         />
       </div>
     </div>

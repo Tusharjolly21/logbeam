@@ -2,7 +2,8 @@ import { installSnippet } from "@logbeam/sites";
 import { describe, expect, it } from "vitest";
 import { addonTag, agentInstallPrompt } from "./agent-prompt";
 import { crawlersPrompt, eventsPrompt, IDENTIFY_CALL, identifyPrompt, QUEUE_STUB, revenuePrompt, TRACK_CALL } from "./feature-prompts";
-import { chosen, initialSelection, parseFeatures, selectionOf, SETUP_FEATURES, setupPrompt, type SetupPromptContext } from "./setup-prompt";
+import { suggestedFeatures } from "./feature-marks";
+import { chosen, initialSelection, MAY_NOT_APPLY, parseFeatures, selectionOf, SETUP_FEATURES, setupPrompt, type SetupPromptContext } from "./setup-prompt";
 
 const ctx: SetupPromptContext = {
   domain: "nexus-ui.com",
@@ -64,6 +65,25 @@ describe("setupPrompt", () => {
     expect(all).toContain(ctx.settingsUrls.revenue);
     expect(all).toContain(ctx.settingsUrls.crawlers);
     expect(all).not.toMatch(/lb_(srv|rev|crawl)_/);
+  });
+
+  it("lets the agent skip parts that don't fit the site, and asks which it skipped", () => {
+    expect(all).toContain("If the site has no sign-in or user accounts, skip this part and say so in your report.");
+    expect(all).toContain("If the site takes no payments, skip this part and say so in your report.");
+    expect(all).toContain("If the site has no server or middleware at all (a purely static export), skip this part and say so in your report.");
+    expect(all).not.toContain("change nothing and tell me so");
+    expect(all).toContain("- which parts you skipped, and why");
+  });
+
+  it("names only the features that really may not fit as skippable", () => {
+    const skippable = SETUP_FEATURES.filter((f) => setupPrompt(selectionOf(f === "script" ? ["script"] : ["script", f]), ctx)!.includes("skip this part"));
+    expect(skippable).toEqual([...MAY_NOT_APPLY]);
+  });
+
+  it("the default for a new site (script plus every suggestion) covers tracking, add-ons, events, goals, payments and crawlers", () => {
+    const p = setupPrompt(initialSelection(suggestedFeatures({}, true), false), ctx)!;
+    expect(p).toBe(all);
+    for (const part of [ctx.snippet, ctx.addonSrc.problems, TRACK_CALL, "purchase_completed", "create_funnel", "logbeam_visitor_id", "/v1/crawlers"]) expect(p).toContain(part);
   });
 
   it("without the script, adds the chosen add-ons next to the one already installed", () => {

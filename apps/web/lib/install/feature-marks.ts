@@ -1,7 +1,7 @@
 import type { CrawlerSetup } from "../crawlers/setup-state";
 import { lastSeenDay } from "../dashboard/last-seen";
 import type { RevenueEmptyState } from "../revenue/readiness";
-import { SETUP_FEATURES, type SetupFeature } from "./setup-prompt";
+import { NEEDS_VISITOR_IDS, SETUP_FEATURES, type SetupFeature } from "./setup-prompt";
 
 /*
  * What the install picker says next to each thing it can set up, so a site where most of it already works does not
@@ -61,9 +61,14 @@ export function featureMarks(e: FeatureEvidence, timeZone = "UTC", now: Date = n
 }
 
 /**
- * What Settings > Install ticks when it opens on a live site: everything not set up yet, so one copy adds it all.
- * A feature page's link (`?with=`) wins over this. Before the site is live the script comes first, so nothing is added.
+ * What the setup prompt holds when the install steps open: every main thing not set up yet, so one copy adds it all.
+ * The prompt tells the agent to skip a part that doesn't fit the site (no sign-in, no payments, no server), so it is
+ * safe to start with everything. The script is added by initialSelection while the site isn't live.
+ *
+ * On a Private mode site, signed-in users and payments stay unticked: they need an id kept in the browser, which a
+ * site that promised no storage has not agreed to. The owner can still tick them (the picker then offers to turn ids on).
+ * A feature page's link (`?with=`) wins over this.
  */
-export function suggestedFeatures(marks: FeatureMarks, live: boolean): SetupFeature[] {
-  return live ? SETUP_FEATURES.filter((f) => f !== "script" && !marks[f]) : [];
+export function suggestedFeatures(marks: FeatureMarks, productMode: boolean): SetupFeature[] {
+  return SETUP_FEATURES.filter((f) => f !== "script" && !marks[f] && (productMode || !NEEDS_VISITOR_IDS.includes(f)));
 }

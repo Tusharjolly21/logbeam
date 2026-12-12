@@ -33,6 +33,11 @@ export interface PromptSection {
   steps?: readonly string[];
   /** Lines after the numbered steps. */
   after?: readonly string[];
+  /**
+   * When this feature may not apply to a site, as a clause: "the site takes no payments". The default setup prompt
+   * holds every feature, so a part that doesn't fit is skipped and named in the report instead of forced in.
+   */
+  skipIf?: string;
   /** Calls into window.logbeam: the tag must be in Product mode (`productMode`) or calls may run before it loads. */
   needs?: { productMode?: boolean; queue?: boolean };
   rules: readonly RuleId[];
@@ -74,10 +79,16 @@ function blank(lines: readonly string[] | undefined): string[] {
   return lines?.length ? [...lines, ""] : [];
 }
 
+/** What to do when a section doesn't fit the site: alone there is nothing else to do, in a part the rest goes on. */
+export function skipLine(skipIf: string, inPart: boolean): string {
+  return inPart ? `If ${skipIf}, skip this part and say so in your report.` : `If ${skipIf}, change nothing and tell me so.`;
+}
+
 /** The body of a section: its lines, steps and closing lines, with `extra` steps around its own. */
-function body(section: PromptSection, pre: readonly string[] = [], post: readonly string[] = []): string[] {
+function body(section: PromptSection, pre: readonly string[] = [], post: readonly string[] = [], inPart = false): string[] {
   const steps = [...pre, ...(section.steps ?? []), ...post];
-  return [...blank(section.before), ...blank(steps.length ? numbered(steps) : undefined), ...blank(section.after)];
+  const skip = section.skipIf ? [skipLine(section.skipIf, inPart)] : undefined;
+  return [...blank(skip), ...blank(section.before), ...blank(steps.length ? numbered(steps) : undefined), ...blank(section.after)];
 }
 
 /** One feature's prompt, as a feature page copies it. */
@@ -113,14 +124,15 @@ export function combinedPrompt(sections: readonly PromptSection[], { domain, scr
         }
       : null;
   const parts = prep ? [...sections.slice(0, firstCaller), prep, ...sections.slice(firstCaller)] : [...sections];
-  const reports = ["which files you changed", ...sections.flatMap((s) => s.report ?? [])];
+  const skippable = sections.some((s) => s.skipIf);
+  const reports = ["which files you changed", ...sections.flatMap((s) => s.report ?? []), ...(skippable ? ["which parts you skipped, and why"] : [])];
   const footers = sections.flatMap((s) => (s.footer ? [s.footer] : []));
   const lines = [
     `Set up LogBeam on this project (the website ${domain}) in one go. There are ${parts.length} parts. Do them in order, then report back once at the end:`,
     "",
     ...numbered(parts.map((p) => p.label)),
     "",
-    ...parts.flatMap((p, i) => [`## Part ${i + 1}: ${p.label}`, "", p.lead("this project"), "", ...body(p)]),
+    ...parts.flatMap((p, i) => [`## Part ${i + 1}: ${p.label}`, "", p.lead("this project"), "", ...body(p, [], [], true)]),
     ...rulesOf(sections),
     "",
     "When you're done, tell me:",

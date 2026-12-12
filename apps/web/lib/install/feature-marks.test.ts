@@ -73,11 +73,16 @@ describe("featureMarks", () => {
 describe("suggestedFeatures", () => {
   const on = { tone: "good" as const, label: "On", detail: "" };
 
-  it("ticks everything not set up yet on a live site, never the script", () => {
-    expect(suggestedFeatures({ vitals: on, events: on, revenue: on, crawlers: on }, true)).toEqual(["scroll", "problems", "identify"]);
+  it("ticks every main thing on a new Product mode site, so the first prompt sets it all up", () => {
+    expect(suggestedFeatures({}, true)).toEqual(["vitals", "scroll", "problems", "identify", "events", "revenue", "crawlers"]);
   });
 
-  it("ticks nothing extra before the site is live", () => {
-    expect(suggestedFeatures({}, false)).toEqual([]);
+  it("leaves out what already works, and never the script itself (the live check adds it)", () => {
+    expect(suggestedFeatures({ vitals: on, events: on, revenue: on, crawlers: on }, true)).toEqual(["scroll", "problems", "identify"]);
+    expect(suggestedFeatures({ vitals: on, scroll: on, problems: on, identify: on, events: on, revenue: on, crawlers: on }, true)).toEqual([]);
+  });
+
+  it("on a Private mode site, keeps signed-in users and payments unticked: they need an id kept in the browser", () => {
+    expect(suggestedFeatures({}, false)).toEqual(["vitals", "scroll", "problems", "events", "crawlers"]);
   });
 });

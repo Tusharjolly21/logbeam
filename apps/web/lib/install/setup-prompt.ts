@@ -16,6 +16,9 @@ export const SETUP_FEATURES: readonly SetupFeature[] = ["script", "vitals", "scr
 /** Features that link visits to a person or a payment, so the site must keep a visitor id (Product mode). */
 export const NEEDS_VISITOR_IDS: readonly SetupFeature[] = ["identify", "revenue"];
 
+/** Features whose part may not fit a site (no sign-in, no payments, no server): the prompt has the agent skip those. */
+export const MAY_NOT_APPLY: readonly SetupFeature[] = ["identify", "revenue", "crawlers"];
+
 export type SetupSelection = Readonly<Record<SetupFeature, boolean>>;
 
 /** What everything in a setup prompt needs to know about the site and this deployment. */

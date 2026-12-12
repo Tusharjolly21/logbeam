@@ -13,7 +13,7 @@ export const metadata = { title: "Install · LogBeam" };
 
 /**
  * The install steps, kept in settings for setting up more later. `?with=revenue` (from a feature page) opens the
- * picker with that feature already ticked; otherwise a live site opens with everything not set up yet ticked.
+ * picker with that feature already ticked; otherwise it opens with everything not set up yet ticked.
  */
 export default async function InstallSettingsPage({ params, searchParams }: { params: Promise<{ siteId: string }>; searchParams: Promise<{ with?: string | string[] }> }) {
   const { siteId } = await params;
@@ -25,7 +25,7 @@ export default async function InstallSettingsPage({ params, searchParams }: { pa
       <SettingsIntro icon={<CodeIcon width={18} height={18} />} title="Install">
         Let your coding agent set up LogBeam on {site.domain}, everything you pick in one prompt.
       </SettingsIntro>
-      <InstallPanel {...installSiteProps(site, installStatus)} initialFeatures={features.length ? features : suggestedFeatures(marks, installStatus?.state === "live")} marks={marks} />
+      <InstallPanel {...installSiteProps(site, installStatus)} initialFeatures={features.length ? features : suggestedFeatures(marks, site.mode === "product")} marks={marks} />
     </div>
   );
 }

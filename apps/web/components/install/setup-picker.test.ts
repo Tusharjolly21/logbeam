@@ -81,6 +81,7 @@ describe("selectionSummary", () => {
   it("says what the one prompt covers", () => {
     expect(selectionSummary([])).toBe("Pick at least one thing below.");
     expect(selectionSummary(["script"])).toContain("where the script goes");
-    expect(selectionSummary(["script", "identify", "revenue"])).toBe("One prompt for tracking script, signed-in users and payments.");
+    expect(selectionSummary(["script", "vitals", "events"])).toBe("One prompt for tracking script, web vitals and key actions.");
+    expect(selectionSummary(["script", "identify", "revenue"])).toBe("One prompt for tracking script, signed-in users and payments. Parts that don't fit your site are skipped.");
   });
 });

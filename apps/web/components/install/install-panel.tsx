@@ -149,7 +149,7 @@ export interface InstallPanelProps {
   productMode: boolean;
   /** Everything the prompt names: hosts, origins, endpoints and settings links. */
   setup: SetupPromptContext;
-  /** Picked when the page opens, from a feature page's "set up more" link. The script is added while it isn't live. */
+  /** Picked when the page opens: everything not set up yet, or a feature page's "set up more" link. The script is added while it isn't live. */
   initialFeatures?: readonly SetupFeature[];
   compact?: boolean;
   moreHref?: string;
@@ -163,7 +163,7 @@ export interface InstallPanelProps {
 
 /** The Install section with its state: what the prompt sets up, the prompt it makes, and the live first-event check. */
 export function InstallPanel({ siteId, domain, snippet, publicKey, modeLabel, addonSrc, initialStatus, productMode, setup, initialFeatures = [], compact, moreHref, doneHref, marks }: InstallPanelProps) {
-  const [selection, setSelection] = useState<SetupSelection>(() => initialSelection(compact ? [] : initialFeatures, installView(initialStatus, domain).tone === "good"));
+  const [selection, setSelection] = useState<SetupSelection>(() => initialSelection(initialFeatures, installView(initialStatus, domain).tone === "good"));
   const prompt = useMemo(() => setupPrompt(selection, setup), [selection, setup]);
   const tags = [snippet, ...INSTALL_ADDONS.filter((a) => selection[a]).map((a) => addonTag(addonSrc[a]))].join("\n");
   const status = useInstallStatus(siteId, initialStatus);

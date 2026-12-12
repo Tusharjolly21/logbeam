@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { turnOnVisitorIds } from "@/app/dashboard/[siteId]/setup-actions";
 import { AlertIcon, ArrowDownIcon, BoltIcon, BotIcon, CheckIcon, CodeIcon, CoinIcon, PersonIcon, RefreshIcon, TargetIcon } from "@/components/icons";
-import { NEEDS_VISITOR_IDS, SETUP_FEATURES, type SetupFeature, type SetupSelection } from "@/lib/install/setup-prompt";
+import { MAY_NOT_APPLY, NEEDS_VISITOR_IDS, SETUP_FEATURES, type SetupFeature, type SetupSelection } from "@/lib/install/setup-prompt";
 import { listPhrase } from "@/lib/install/prompt-builder";
 import type { FeatureMark, FeatureMarks } from "@/lib/install/feature-marks";
 import { MENU_ITEM, RowMenu } from "@/components/settings/row-menu";
@@ -43,7 +43,8 @@ const GROUPS: readonly { name: string; features: readonly SetupFeature[] }[] = [
 export function selectionSummary(features: readonly SetupFeature[]): string {
   if (features.length === 0) return "Pick at least one thing below.";
   if (features.length === 1 && features[0] === "script") return "It has your key and says where the script goes for your framework.";
-  return `One prompt for ${listPhrase(features.map((f) => FEATURE_INFO[f].short))}.`;
+  const skips = features.some((f) => MAY_NOT_APPLY.includes(f)) ? " Parts that don't fit your site are skipped." : "";
+  return `One prompt for ${listPhrase(features.map((f) => FEATURE_INFO[f].short))}.${skips}`;
 }
 
 /** A round check that fills with the accent, springing in. */
