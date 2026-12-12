@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { siteUrl } from "../site-metadata";
 import { guidePath, type InstallGuide } from "./guides";
+import { topicPath, type TopicPage } from "./topics";
 
 type Env = Record<string, string | undefined>;
 
@@ -31,6 +32,7 @@ function pageMetadata(path: string, title: string, description: string): Metadat
 
 export const docsHubMetadata = (): Metadata => pageMetadata(DOCS_HUB.path, DOCS_HUB.title, DOCS_HUB.description);
 export const guideMetadata = (g: InstallGuide): Metadata => pageMetadata(guidePath(g), guideTitle(g), g.description);
+export const topicMetadata = (t: TopicPage): Metadata => pageMetadata(topicPath(t), t.title, t.description);
 
 /** BreadcrumbList for a docs page, plus a TechArticle for a guide. Absolute URLs from LOGBEAM_APP_URL. */
 export function docsJsonLd(env: Env, crumbs: readonly { href: string; label: string }[], article?: { title: string; description: string; path: string }): Record<string, unknown> {

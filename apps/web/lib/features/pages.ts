@@ -184,8 +184,8 @@ const REVENUE: FeaturePage = {
   ],
   related: ["funnel-analysis", "ai-search-analytics", "realtime-analytics"],
   links: [
+    ["Connect your payment provider", "/docs/revenue"],
     ["Free UTM builder", "/tools/utm-builder"],
-    ["Install the script", "/docs"],
   ],
 };
 
