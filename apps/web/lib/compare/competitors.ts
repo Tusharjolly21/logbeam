@@ -71,6 +71,8 @@ export function logbeamColumn(catalog: PlanCatalog): Record<RowKey, string> {
 const CHECKED = "2026-12-09";
 /** When the pages added on Dec 11 were read. */
 const CHECKED_DEC11 = "2026-12-11";
+/** When the pages added on Dec 12 were read. */
+const CHECKED_DEC12 = "2026-12-12";
 
 export const COMPETITORS: readonly Competitor[] = [
   {
@@ -482,6 +484,112 @@ export const COMPETITORS: readonly Competitor[] = [
       "AI crawler visits and AI referral traffic in their own reports.",
     ],
     switching: "Add the LogBeam tag next to Cloudflare's beacon and compare a week, then turn Web Analytics off in the Cloudflare dashboard. Cloudflare history cannot be imported.",
+  },
+  {
+    slug: "pirsch",
+    name: "Pirsch",
+    mark: "pirsch",
+    checked: CHECKED_DEC12,
+    sources: [
+      { label: "Pirsch pricing", url: "https://pirsch.io/pricing" },
+      { label: "pirsch.io", url: "https://pirsch.io/" },
+    ],
+    description: "Looking for a Pirsch alternative? Compare LogBeam and Pirsch Analytics on price, funnels, revenue attribution, MCP and AI crawler tracking.",
+    lead: "Pirsch and LogBeam both count visits without cookies. Pirsch is made and hosted in Germany and starts cheaper; LogBeam puts funnels and payment-provider revenue on every plan.",
+    them: {
+      price: "$6 a month for 10,000 monthly page views and 50 websites (Standard)",
+      trial: "30 days, no credit card",
+      cookies: "No cookies, no cookie banner",
+      script: "Not stated",
+      funnels: "Plus plan ($12 a month and up)",
+      revenue: "Not stated; events and conversion goals on every plan",
+      ai: "Not stated; a REST API and SDKs",
+      crawlers: "Not stated",
+      hosting: "Made and hosted in Germany",
+    },
+    theirStrengths: [
+      "A lower starting price, with 50 websites and unlimited members on the first plan.",
+      "Unlimited data retention and a Google Analytics import.",
+      "Made and hosted in Germany, with a built-in URL shortener.",
+    ],
+    ourStrengths: [
+      "Funnels on every plan, with time-to-finish windows.",
+      "300K events a month on the first plan; Pirsch's first tier is 10,000 page views.",
+      "Revenue from Stripe, Dodo Payments and Polar tied to the visit that earned it, refunds included.",
+      "An MCP server, so Claude and Cursor can answer questions from your stats.",
+      "AI crawler visits reported from your own server.",
+    ],
+    switching: "Add the LogBeam tag next to Pirsch's and compare a week side by side, then remove the old one. Importing Pirsch history is not available yet.",
+  },
+  {
+    slug: "rybbit",
+    name: "Rybbit",
+    mark: "rybbit",
+    checked: CHECKED_DEC12,
+    sources: [
+      { label: "Rybbit pricing", url: "https://rybbit.com/pricing" },
+      { label: "rybbit.com", url: "https://rybbit.com/" },
+    ],
+    description: "Looking for a Rybbit alternative? Compare LogBeam and Rybbit on price, cookies, funnels, revenue attribution, MCP and AI crawler tracking.",
+    lead: "Rybbit and LogBeam both skip cookies and include funnels. Rybbit adds session replay and error tracking; LogBeam starts cheaper and ties visits to revenue from your payment provider.",
+    them: {
+      price: "$19 a month for 100,000 monthly pageviews and up to 5 websites (Standard, billed monthly)",
+      trial: "7 days, nothing charged until it ends",
+      cookies: "No cookies required, no consent banner needed",
+      script: "Not stated",
+      funnels: "On every plan, with goals and journeys",
+      revenue: "Not stated",
+      ai: "A hosted MCP server on top of its REST API",
+      crawlers: "Not stated; bot filtering on every plan",
+      hosting: "EU-hosted cloud",
+    },
+    theirStrengths: [
+      "It is open source, and you can host it yourself.",
+      "Session replays on Pro, and error tracking and web vitals on every plan.",
+      "Hosted in the EU.",
+    ],
+    ourStrengths: [
+      "A lower starting price: 300K events a month on the first plan.",
+      "A 14-day trial, twice as long.",
+      "Revenue from Stripe, Dodo Payments and Polar tied to the visit that earned it, refunds included.",
+      "AI crawler visits reported from your own server, next to AI referral traffic.",
+    ],
+    switching: "Add the LogBeam tag next to Rybbit's and compare a week side by side, then remove the old one. Importing Rybbit history is not available yet.",
+  },
+  {
+    slug: "openpanel",
+    name: "OpenPanel",
+    mark: "openpanel",
+    checked: CHECKED_DEC12,
+    sources: [
+      { label: "OpenPanel pricing", url: "https://openpanel.dev/pricing" },
+      { label: "openpanel.dev", url: "https://openpanel.dev/" },
+    ],
+    description: "Looking for an OpenPanel alternative? Compare LogBeam and OpenPanel on price, cookies, funnels, revenue attribution, MCP and AI crawler tracking.",
+    lead: "OpenPanel mixes web and product analytics and charges only by events. LogBeam is a smaller tool for websites that ties visits to revenue from your payment provider and reports AI crawlers.",
+    them: {
+      price: "$2.50 a month for 5,000 events, $30 for 250,000; unlimited websites",
+      trial: "30 days, no credit card",
+      cookies: "Cookie-less by default, no consent banner needed",
+      script: "Not stated (described as light)",
+      funnels: "On every plan, with retention and session replay",
+      revenue: "Revenue tracking",
+      ai: "Works with any MCP client",
+      crawlers: "Not stated",
+      hosting: "Hosted in the EU",
+    },
+    theirStrengths: [
+      "A lower entry price, and unlimited websites and team members on every plan.",
+      "Session replay, retention and SDKs for mobile apps.",
+      "It is open source, and you can host it yourself for free.",
+    ],
+    ourStrengths: [
+      "More events for the price: 300K a month for $9, where OpenPanel's 250K tier is $30.",
+      "Revenue from Stripe, Dodo Payments and Polar webhooks tied to the first visit, refunds included.",
+      "AI crawler visits reported from your own server.",
+      "Built for websites: sources, channels, landing pages and search in one calm dashboard.",
+    ],
+    switching: "Add the LogBeam tag next to OpenPanel's and compare a week side by side, then remove the old one. Importing OpenPanel history is not available yet.",
   },
 ];
 
