@@ -7,6 +7,7 @@ import {
   isPriceCurrency,
   localPrice,
   localPrices,
+  maxAmount,
   minorUnits,
   PRICE_CURRENCIES,
   priceLevel,
@@ -15,10 +16,12 @@ import {
 } from "./regional-prices";
 
 describe("regional prices", () => {
-  it("prices in all 126 currencies Polar charges in, US dollars first", () => {
-    expect(PRICE_CURRENCIES).toHaveLength(126);
+  it("prices in 116 of the 126 currencies Polar charges in, US dollars first", () => {
+    expect(PRICE_CURRENCIES).toHaveLength(116);
     expect(PRICE_CURRENCIES[0]).toBe("usd");
-    expect(new Set(PRICE_CURRENCIES).size).toBe(126);
+    expect(new Set(PRICE_CURRENCIES).size).toBe(116);
+    // Left out: the biggest plan would pass the largest price Polar accepts.
+    for (const c of ["ars", "cop", "lak", "ugx", "uzs"]) expect(isPriceCurrency(c)).toBe(false);
     expect(isPriceCurrency("inr")).toBe(true);
     expect(isPriceCurrency("rub")).toBe(false);
   });
@@ -45,6 +48,9 @@ describe("regional prices", () => {
   it("uses whole units for currencies with no minor unit, as Polar and Stripe do", () => {
     expect(minorUnits("jpy")).toBe(1);
     expect(minorUnits("inr")).toBe(100);
+    // No minor unit, but Stripe and Polar take it in hundredths, as they do the Ugandan shilling (Polar refused
+    // 18000 for USh 18,000; in hundredths its biggest plan is too big, so it is left out).
+    expect(minorUnits("isk")).toBe(100);
     expect(localPrice(DEFAULT_CATALOG.plans[0]!.priceCents, "month", "jpy")).toBe(1_500);
     expect(localPrice(DEFAULT_CATALOG.plans[0]!.priceCents, "month", "krw")).toBe(9_500);
   });
@@ -75,6 +81,7 @@ describe("regional prices", () => {
           const dollars = prices[i]! / minorUnits(c) / usdRate(c);
           expect(Number.isInteger(prices[i]! / minorUnits(c))).toBe(true);
           expect(dollars).toBeGreaterThan(0.5);
+          expect(prices[i]!).toBeLessThanOrEqual(maxAmount(c));
           expect(dollars * 100).toBeLessThanOrEqual(p.priceCents[interval] * 1.06);
         });
       }
@@ -83,7 +90,7 @@ describe("regional prices", () => {
 
   it("lists one price per currency for a plan", () => {
     const prices = localPrices(DEFAULT_CATALOG.plans[0]!.priceCents, "month");
-    expect(prices).toHaveLength(126);
+    expect(prices).toHaveLength(116);
     expect(prices[0]).toEqual({ currency: "usd", amount: 900 });
     expect(planLocalPrice(DEFAULT_CATALOG, "1m", "year", "inr")).toBe(localPrice(DEFAULT_CATALOG.plans[1]!.priceCents, "year", "inr"));
     expect(planLocalPrice(DEFAULT_CATALOG, "nope", "year", "inr")).toBeNull();
@@ -99,6 +106,7 @@ describe("regional prices", () => {
     expect(currencyForCountry("US")).toBe("usd");
     expect(currencyForCountry("EC")).toBe("usd");
     expect(currencyForCountry("RU")).toBe("usd");
+    expect(currencyForCountry("CO")).toBe("usd");
     expect(currencyForCountry("XX")).toBe("usd");
     expect(currencyForCountry(null)).toBe("usd");
   });

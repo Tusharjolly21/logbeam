@@ -146,6 +146,9 @@ describe("syncPolarProducts", () => {
       .rejects.toThrow(new PolarSetupError("listing products failed with 401 (check the token, and that it was made in Polar sandbox (sandbox.polar.sh)): no reason given"));
     await expect(syncPolarProducts({ accessToken: "t", mode: "sandbox", catalog: DEFAULT_CATALOG, fetch: fakePolar({ failOn: { method: "POST", status: 403, body: { error: "InsufficientScope", detail: "products:write" } } }).fake }))
       .rejects.toThrow("creating 300k:month failed with 403: InsufficientScope: products:write");
+    const refused = { method: "POST", status: 422, body: { detail: [{ loc: ["body", "prices", 2, "price_amount"], msg: "Input should be greater than 50" }] } };
+    await expect(syncPolarProducts({ accessToken: "t", mode: "sandbox", catalog: DEFAULT_CATALOG, fetch: fakePolar({ failOn: refused }).fake }))
+      .rejects.toThrow(`creating 300k:month failed with 422: body.prices.2 (${PRICE_CURRENCIES[2]!.toUpperCase()}).price_amount: Input should be greater than 50`);
   });
 });
 
