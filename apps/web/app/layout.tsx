@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
+import { OwnAnalytics } from "@/components/analytics/own-analytics";
 import { FocusSource } from "@/components/focus-source";
 import { THEME_INIT_SCRIPT } from "@/components/theme-toggle";
 import { inter } from "@/lib/font";
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen">
         <FocusSource />
         {children}
+        <OwnAnalytics />
       </body>
     </html>
   );

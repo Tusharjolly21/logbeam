@@ -1,4 +1,5 @@
 import { WorkspaceShell } from "@/components/app-header";
+import { TrackOnLoad } from "@/components/analytics/track-on-load";
 import { PageHeader } from "@/components/shell/page-header";
 import { Notice } from "@/components/card";
 import { getCurrentWorkspace, requireUser } from "@/lib/auth";
@@ -38,6 +39,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
             {one(sp.checkout) === "done" && (
               <Notice tone="good" title="Thanks!">
                 Your checkout is being confirmed. Your plan updates here within a minute.
+                <TrackOnLoad event="checkout_completed" />
               </Notice>
             )}
             {changed && (

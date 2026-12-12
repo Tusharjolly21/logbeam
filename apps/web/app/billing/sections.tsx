@@ -7,6 +7,7 @@ import { billing } from "@/lib/billing";
 import { billingPageNotice, canChangeInPlace, formatDate, inCardTrialView, planCards, planHeadline, trialTerms, upcomingChange, usagePercent } from "@/lib/billing-view";
 import { formatCount } from "@/lib/format";
 import type { PricingCurrency } from "@/lib/marketing/price-currency";
+import { PlanSubmitButton } from "@/components/analytics/checkout-button";
 import { CurrencySwitch } from "./currency-switch";
 import { cancelPlan, changePlan, checkout, keepCurrentPlan, openPortal, resumePlan } from "./actions";
 
@@ -198,14 +199,14 @@ export function Plans({ status, now, interval, canBuy, currency }: { status: Bil
                 <input type="hidden" name="planId" value={c.plan.id} />
                 <input type="hidden" name="interval" value={interval} />
                 {c.action === "checkout" && <input type="hidden" name="currency" value={currency.currency} />}
-                <button
-                  type="submit"
+                <PlanSubmitButton
+                  checkout={c.action === "checkout" ? { plan: c.plan.name, interval } : undefined}
                   disabled={!canBuy || c.scheduled}
                   title={!canBuy ? "Only owners and admins can change the plan" : undefined}
                   className={`btn w-full ${c.suggested ? "btn-primary" : ""}`}
                 >
                   {c.cta}
-                </button>
+                </PlanSubmitButton>
                 {c.hint && <p className="mt-2 text-center text-xs text-muted">{c.hint}</p>}
               </form>
             )}
