@@ -142,6 +142,46 @@ function pathPattern(pattern: string): RegExp {
   return new RegExp(`^${re}$`);
 }
 
+/**
+ * Phones and laptops on IPv6 pick a new random address in their network every day or so (privacy addresses), keeping
+ * only the first half, the /64 network, which a home or office router hands out. So one IPv6 address stops matching
+ * the next day; its /64 keeps matching every device on that network. Returns that network as a rule value
+ * ("2401:db8:1:2::/64"), or null for an IPv4 address or anything that is not an address.
+ */
+export function ipv6Network(ip: string): string | null {
+  const addr = parseIp(ip);
+  if (!addr || addr.v !== 6) return null;
+  return formatCidr({ v: 6, n: addr.n & mask(6, IPV6_NETWORK_BITS), bits: IPV6_NETWORK_BITS });
+}
+
+/** The length of the network part of an IPv6 address that stays the same while its device changes address. */
+export const IPV6_NETWORK_BITS = 64;
+
+/** Whether an ip rule leaves out this address. Any other kind of rule, or a malformed one, never does. */
+export function ruleCoversIp(rule: Exclusion, ip: string): boolean {
+  if (rule.kind !== "ip") return false;
+  const range = parseCidr(rule.value);
+  const addr = parseIp(ip);
+  return !!range && !!addr && inRange(addr, range);
+}
+
+/**
+ * How many bits of the address an ip rule fixes: 32 or 128 for one address, fewer for a range. Null for other kinds.
+ * An IPv6 rule fixing more than 64 bits only matches one device's address of the day.
+ */
+export function ruleIpBits(rule: Exclusion): { v: 4 | 6; bits: number } | null {
+  const range = rule.kind === "ip" ? parseCidr(rule.value) : null;
+  return range && { v: range.v, bits: range.bits };
+}
+
+/** Whether every address the ip rule `inner` matches is also matched by the ip rule `outer` (and they differ). */
+export function ruleWithin(inner: Exclusion, outer: Exclusion): boolean {
+  if (inner.kind !== "ip" || outer.kind !== "ip") return false;
+  const a = parseCidr(inner.value);
+  const b = parseCidr(outer.value);
+  return !!a && !!b && a.v === b.v && a.bits > b.bits && inRange(a, b);
+}
+
 // ---- IP addresses -----------------------------------------------------------------------------
 
 interface Addr {

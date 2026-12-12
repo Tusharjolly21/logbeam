@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { compileExclusions, NO_EXCLUSIONS, parseExclusion, parseIp, type Exclusion, type ExclusionStore } from "./exclusions";
+import { compileExclusions, ipv6Network, NO_EXCLUSIONS, parseExclusion, parseIp, ruleCoversIp, ruleIpBits, ruleWithin, type Exclusion, type ExclusionStore } from "./exclusions";
 import { createMemoryExclusionStore } from "./memory-exclusions";
 import { createPostgresExclusionStore } from "./postgres-exclusions";
 
@@ -56,6 +56,50 @@ describe("parseIp", () => {
     expect(parseIp("fe80::1%eth0")?.v).toBe(6);
     expect(parseIp("::ffff:10.0.0.1")).toEqual({ v: 4, n: 0x0a000001n });
     expect(parseIp("not an ip")).toBeNull();
+  });
+});
+
+describe("own network helpers", () => {
+  // Three privacy addresses one home handed out on three days: same /64, different second half.
+  const days = ["2401:4900:8947:282a:f866:83e3:330b:3714", "2401:4900:8947:282a:69f5:25fe:6f0a:d906", "2401:4900:8947:282a:6014:25c9:7488:ada5"];
+  const net = { kind: "ip", value: "2401:4900:8947:282a::/64" } as const;
+
+  it("ipv6Network gives the /64 an address sits in, and nothing for IPv4 or junk", () => {
+    for (const ip of days) expect(ipv6Network(ip)).toBe(net.value);
+    expect(ipv6Network("2001:db8::1")).toBe("2001:db8::/64");
+    expect(ipv6Network("203.0.113.7")).toBeNull();
+    expect(ipv6Network("::ffff:203.0.113.7")).toBeNull();
+    expect(ipv6Network("unknown")).toBeNull();
+  });
+
+  it("the /64 rule is valid input and matches tomorrow's address, where yesterday's exact rule does not", () => {
+    expect(parseExclusion("ip", net.value)).toEqual({ ok: true, value: net });
+    const yesterday = { kind: "ip", value: days[0]! } as const;
+    expect(ruleCoversIp(yesterday, days[2]!)).toBe(false);
+    expect(ruleCoversIp(net, days[2]!)).toBe(true);
+    expect(ruleCoversIp(net, "2401:4900:8947:282b::1")).toBe(false);
+    expect(compileExclusions([net]).excludesSender({ ip: days[1]!, country: "" })).toBe(true);
+  });
+
+  it("ruleCoversIp only answers for ip rules that parse", () => {
+    expect(ruleCoversIp({ kind: "ip", value: "203.0.113.0/24" }, "203.0.113.9")).toBe(true);
+    expect(ruleCoversIp({ kind: "country", value: "IN" }, "203.0.113.9")).toBe(false);
+    expect(ruleCoversIp({ kind: "ip", value: "nope" }, "203.0.113.9")).toBe(false);
+  });
+
+  it("ruleIpBits tells one address from a range", () => {
+    expect(ruleIpBits({ kind: "ip", value: days[0]! })).toEqual({ v: 6, bits: 128 });
+    expect(ruleIpBits(net)).toEqual({ v: 6, bits: 64 });
+    expect(ruleIpBits({ kind: "ip", value: "203.0.113.7" })).toEqual({ v: 4, bits: 32 });
+    expect(ruleIpBits({ kind: "path", value: "/a" })).toBeNull();
+  });
+
+  it("ruleWithin finds the single addresses a network rule makes redundant", () => {
+    for (const ip of days) expect(ruleWithin({ kind: "ip", value: ip }, net)).toBe(true);
+    expect(ruleWithin(net, net)).toBe(false);
+    expect(ruleWithin({ kind: "ip", value: "2001:db8::1" }, net)).toBe(false);
+    expect(ruleWithin({ kind: "ip", value: "203.0.113.7" }, { kind: "ip", value: "203.0.113.0/24" })).toBe(true);
+    expect(ruleWithin({ kind: "ip", value: "203.0.113.7" }, { kind: "country", value: "IN" })).toBe(false);
   });
 });
 

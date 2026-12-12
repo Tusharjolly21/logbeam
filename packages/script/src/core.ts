@@ -58,6 +58,12 @@ export const SESSION_IDLE_MS = 30 * 60 * 1000;
 const K_ANON = "lb_aid";
 const K_SESSION = "lb_sid";
 const K_USER = "lb_uid";
+/**
+ * Set in a browser whose visits its site owner does not want counted, on any network: opening any page of the site
+ * with #logbeam=ignore in its address sets it, #logbeam=count clears it. LogBeam's Excluded traffic settings hand
+ * out the link. It lives in the site's own localStorage, so a private window or cleared site data counts again.
+ */
+export const K_IGNORE = "lb_ignore";
 
 /** Drops the #fragment so hash changes never count as page views. */
 function withoutHash(href: string): string {
@@ -72,12 +78,20 @@ export function createLogBeam(opts: LogBeamOptions) {
   const flushDelay = opts.flushDelay ?? 1000;
   let consent: Consent = opts.consent ?? "granted";
   const dnt = (opts.respectDoNotTrack ?? true) && env.doNotTrack;
+  let ignored = false;
+  try {
+    const flag = /logbeam=(ignore|count)/.exec(env.location.href);
+    if (flag) env.storage?.set(K_IGNORE, flag[1]!);
+    ignored = env.storage?.get(K_IGNORE) === "ignore";
+  } catch {
+    // Storage that throws (full, or blocked after load) never stops the tracker: the browser just counts.
+  }
   let queue: QueuedEvent[] = [];
   let timer: unknown = null;
   let lastPageUrl: string | null = null;
   let firstPage = true;
 
-  const allowed = () => consent === "granted" && !dnt;
+  const allowed = () => consent === "granted" && !dnt && !ignored;
   // In-memory fallback when localStorage is blocked: ids then last for this page load only.
   const mem = new Map<string, string>();
   const fallback: KeyValueStore = { get: (k) => mem.get(k) ?? null, set: (k, v) => void mem.set(k, v), remove: (k) => void mem.delete(k) };

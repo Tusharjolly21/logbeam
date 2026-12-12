@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { K_IGNORE } from "./core";
 import { autoTrack, createLogBeam, linkEvent, SESSION_IDLE_MS, trackLinks } from "./index";
 import { fakeEnv, fakeWindow } from "./testing";
 
@@ -55,6 +56,62 @@ describe("tracker", () => {
     lb.flush();
     expect(events()[0]).not.toHaveProperty("anonymous_id");
     expect(data.size).toBe(0);
+  });
+});
+
+describe("not counting this browser (#logbeam=ignore)", () => {
+  it("opening the site with #logbeam=ignore stops this browser counting, now and on later visits", () => {
+    const first = fakeEnv();
+    first.env.location.href = "https://example.com/#logbeam=ignore";
+    const lb = createLogBeam({ projectKey: "k", env: first.env });
+    expect(lb.page()).toBeUndefined();
+    expect(lb.track("signup")).toBeUndefined();
+    lb.flush();
+    expect(first.sent).toHaveLength(0);
+    expect(first.data.get(K_IGNORE)).toBe("ignore");
+
+    // A later page load in the same browser, any page, any network: still not counted.
+    const later = fakeEnv();
+    later.data.set(K_IGNORE, "ignore");
+    const again = createLogBeam({ projectKey: "k", env: later.env, collectionMode: "product" });
+    expect(again.page()).toBeUndefined();
+    expect(again.visitorId()).toBeUndefined();
+  });
+
+  it("#logbeam=count undoes it, and reset() leaves the choice alone", () => {
+    const { env, data, events } = fakeEnv();
+    data.set(K_IGNORE, "ignore");
+    env.location.href = "https://example.com/pricing#logbeam=count";
+    const lb = createLogBeam({ projectKey: "k", env });
+    lb.reset();
+    expect(lb.page()).toBeDefined();
+    lb.flush();
+    expect(events()[0].url).toBe("https://example.com/pricing");
+    expect(data.get(K_IGNORE)).toBe("count");
+  });
+
+  it("works from the query string too, and does nothing when storage is blocked", () => {
+    const query = fakeEnv();
+    query.env.location.href = "https://example.com/?logbeam=ignore";
+    expect(createLogBeam({ projectKey: "k", env: query.env }).page()).toBeUndefined();
+
+    const blocked = fakeEnv();
+    blocked.env.location.href = "https://example.com/#logbeam=ignore";
+    blocked.env.storage = null;
+    expect(createLogBeam({ projectKey: "k", env: blocked.env }).page()).toBeDefined();
+  });
+
+  it("storage that throws never breaks the tracker", () => {
+    const { env } = fakeEnv();
+    env.location.href = "https://example.com/#logbeam=ignore";
+    env.storage = { get: () => { throw new Error("SecurityError"); }, set: () => { throw new Error("QuotaExceeded"); }, remove: () => {} };
+    expect(createLogBeam({ projectKey: "k", env }).page()).toBeDefined();
+  });
+
+  it("other addresses are unaffected", () => {
+    const { env } = fakeEnv();
+    env.location.href = "https://example.com/docs#logbeam-setup";
+    expect(createLogBeam({ projectKey: "k", env }).page()).toBeDefined();
   });
 });
 

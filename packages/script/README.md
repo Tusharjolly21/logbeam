@@ -105,6 +105,10 @@ trackProblems();
 
 A page counts as not found when the server answered 404, or its title or main heading says so ("404", "Page not found"). If your not found page says neither, add `<meta name="logbeam-404">` to it.
 
+## Not counting your own visits
+
+Open any page of your site once with `#logbeam=ignore` at the end of its address, for example `https://example.com/#logbeam=ignore`, on each phone and browser you use. That browser is then never counted, on any network, until its site data is cleared; a private window counts again. Open `#logbeam=count` to be counted again. LogBeam's Excluded traffic settings give you the link.
+
 ## Serving the script yourself
 
 The package ships the script-tag build at `@logbeam/script/script.js`, so you can serve it from your own domain instead of the CDN. Copy `node_modules/@logbeam/script/dist/script.js` into your public folder as part of your build, and point the tag at it:

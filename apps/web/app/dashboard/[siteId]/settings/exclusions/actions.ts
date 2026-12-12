@@ -2,8 +2,11 @@
 
 import { MAX_EXCLUSIONS_PER_SITE, parseExclusion } from "@logbeam/sites";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { clientIp } from "@/lib/auth-core";
 import { getExclusionStore } from "@/lib/exclusions";
 import { exclusionErrorSentence } from "@/lib/exclusions-view";
+import { leaveOutOwnVisits } from "@/lib/own-visits";
 import { editableSite } from "@/lib/site-access";
 
 export interface ExclusionState {
@@ -32,4 +35,17 @@ export async function removeExclusion(_prev: ExclusionState, form: FormData): Pr
   if (typeof id !== "string" || !(await getExclusionStore().remove(access.siteId, id))) return { error: "That rule is already gone." };
   revalidatePath(`/dashboard/${access.siteId}/settings/exclusions`);
   return {};
+}
+
+/**
+ * "Your own visits": leaves out where the person clicking is now, read from the request rather than the form. On IPv6
+ * that is their whole network, replacing single addresses inside it that stopped matching as the address changed.
+ */
+export async function leaveOutOwn(_prev: ExclusionState, form: FormData): Promise<ExclusionState> {
+  const access = await editableSite(form.get("siteId"));
+  if (!access.ok) return { error: access.error };
+  const r = await leaveOutOwnVisits(getExclusionStore(), access.siteId, clientIp(await headers()));
+  if (!r.ok) return { error: r.error };
+  revalidatePath(`/dashboard/${access.siteId}/settings/exclusions`);
+  return { added: Date.now() };
 }

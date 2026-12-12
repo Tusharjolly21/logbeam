@@ -1,12 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import type { OwnVisits } from "@/lib/exclusions-view";
 
-vi.mock("./exclusions/actions", () => ({ addExclusion: vi.fn(), removeExclusion: vi.fn() }));
+vi.mock("./exclusions/actions", () => ({ addExclusion: vi.fn(), removeExclusion: vi.fn(), leaveOutOwn: vi.fn() }));
 vi.mock("./alerts/actions", () => ({ addAlert: vi.fn(), removeAlert: vi.fn() }));
 vi.mock("./privacy/actions", () => ({ deleteSubjectData: vi.fn() }));
 
-const { ExclusionRules, listsAddress } = await import("./exclusions/exclusions-form");
+const { ExclusionRules, ownVisitsHint } = await import("./exclusions/exclusions-form");
 const { AlertRows } = await import("./alerts/alerts-form");
 const { PrivacyRequestForm, deletedSummary } = await import("./privacy/privacy-form");
 
@@ -14,32 +15,47 @@ const render = <P extends object>(c: (p: P) => React.ReactNode, p: P) => renderT
 
 describe("Excluded traffic rows", () => {
   const ip = "203.0.113.7";
+  const v4 = (coverage: OwnVisits["coverage"] = "none"): OwnVisits => ({ ip, network: null, coverage, replaces: 0 });
+  const base = { siteId: "s1", domain: "example.com", canEdit: true };
 
-  it("no rules: says every visit counts, offers your own address and the add row", () => {
-    const html = render(ExclusionRules, { siteId: "s1", rules: [], yourIp: ip, canEdit: true });
+  it("no rules: says every visit counts, offers your own address, the device link and the add row", () => {
+    const html = render(ExclusionRules, { ...base, rules: [], own: v4() });
     expect(html).toContain("No rules yet");
     expect(html).toContain("Your own visits");
     expect(html).toContain(`You are on ${ip} right now`);
     expect(html).toContain(">Leave out<");
+    expect(html).toContain("Your phone and other browsers");
+    expect(html).toContain("Get link");
     expect(html).toContain("Add a rule");
   });
 
-  it("your address already listed: a green Left out pill instead of the button", () => {
-    const html = render(ExclusionRules, { siteId: "s1", rules: [{ id: "r1", kind: "ip", value: `${ip}/32` }], yourIp: ip, canEdit: true });
+  it("your address already left out: a green Left out pill instead of the button", () => {
+    const html = render(ExclusionRules, { ...base, rules: [{ id: "r1", kind: "ip", value: ip, coversYou: true }], own: v4("lasting") });
     expect(html).toContain('data-tone="good"');
     expect(html).not.toContain(">Leave out<");
     expect(html).toContain("your current address");
   });
 
+  it("a range that covers you says so on its row", () => {
+    const html = render(ExclusionRules, { ...base, rules: [{ id: "r1", kind: "ip", value: "2001:db8::/64", coversYou: true }], own: null });
+    expect(html).toContain("covers where you are now");
+  });
+
+  it("IPv6 left out only for today: offers the network instead", () => {
+    const own: OwnVisits = { ip: "2001:db8::1", network: "2001:db8::/64", coverage: "today", replaces: 3 };
+    const html = render(ExclusionRules, { ...base, rules: [{ id: "r1", kind: "ip", value: "2001:db8::1", coversYou: true }], own });
+    expect(html).toContain(">Leave out network<");
+    expect(html).not.toContain('data-tone="good"');
+  });
+
   it("each rule is a row with its kind, a country by name, and a menu to remove it", () => {
     const html = render(ExclusionRules, {
-      siteId: "s1",
+      ...base,
       rules: [
         { id: "r1", kind: "path", value: "/admin/**" },
         { id: "r2", kind: "country", value: "IN" },
       ],
-      yourIp: null,
-      canEdit: true,
+      own: null,
     });
     expect(html).toContain("/admin/**");
     expect(html).toContain("India");
@@ -47,19 +63,30 @@ describe("Excluded traffic rows", () => {
     expect(html).not.toContain("No rules yet");
   });
 
-  it("viewers see the rules without any controls", () => {
-    const html = render(ExclusionRules, { siteId: "s1", rules: [{ id: "r1", kind: "path", value: "/admin/**" }], yourIp: ip, canEdit: false });
+  it("viewers see the rules and the device link, without any controls", () => {
+    const html = render(ExclusionRules, { ...base, rules: [{ id: "r1", kind: "path", value: "/admin/**" }], own: v4(), canEdit: false });
     expect(html).toContain("/admin/**");
     expect(html).not.toContain("Remove rule");
     expect(html).not.toContain("Your own visits");
     expect(html).not.toContain("Add a rule");
+    expect(html).toContain("Your phone and other browsers");
   });
+});
 
-  it("listsAddress matches a bare address and its single-host ranges only", () => {
-    expect(listsAddress([{ id: "a", kind: "ip", value: ip }], ip)).toBe(true);
-    expect(listsAddress([{ id: "a", kind: "ip", value: `${ip}/32` }], ip)).toBe(true);
-    expect(listsAddress([{ id: "a", kind: "ip", value: "203.0.113.0/24" }], ip)).toBe(false);
-    expect(listsAddress([{ id: "a", kind: "hostname", value: ip }], ip)).toBe(false);
+describe("ownVisitsHint", () => {
+  const net = "2401:4900:8947:282a::/64";
+  it("names the network for IPv6 and the address for IPv4", () => {
+    expect(ownVisitsHint({ ip: "203.0.113.7", network: null, coverage: "lasting", replaces: 0 })).toBe("Left out: visits from 203.0.113.7, where you are now, are not counted.");
+    expect(ownVisitsHint({ ip: "2401:4900:8947:282a::1", network: net, coverage: "lasting", replaces: 0 })).toContain(`your network ${net}`);
+    expect(ownVisitsHint({ ip: "2401:4900:8947:282a::1", network: net, coverage: "none", replaces: 0 })).toBe(
+      `You are on ${net} right now. Your devices pick a new address in it every day, so leave out the whole network.`,
+    );
+  });
+  it("explains why today's address is not enough, and what the button tidies", () => {
+    const hint = ownVisitsHint({ ip: "2401:4900:8947:282a::1", network: net, coverage: "today", replaces: 3 });
+    expect(hint).toContain("Only today's address is left out");
+    expect(hint).toContain("It replaces the 3 single addresses below.");
+    expect(ownVisitsHint({ ip: "x", network: net, coverage: "today", replaces: 1 })).toContain("It replaces the single address below.");
   });
 });
 
