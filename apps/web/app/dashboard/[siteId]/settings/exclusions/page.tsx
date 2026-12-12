@@ -1,10 +1,11 @@
-import { parseExclusion } from "@logbeam/sites";
+import { parseExclusion, ruleCoversIp } from "@logbeam/sites";
 import { headers } from "next/headers";
 import { CodeIcon, ShieldIcon } from "@/components/icons";
 import { RowTile, SettingsGroup, SettingsIntro, SettingsRow } from "@/components/settings/settings-ui";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { clientIp } from "@/lib/auth-core";
 import { getExclusionStore } from "@/lib/exclusions";
+import { ownVisits } from "@/lib/exclusions-view";
 import { getSiteForPage } from "@/lib/sites";
 import { ExclusionRules, type ExclusionRow } from "./exclusions-form";
 
@@ -17,8 +18,10 @@ export default async function ExclusionsPage({ params }: { params: Promise<{ sit
   const { site } = await getSiteForPage(siteId);
   const workspace = await getCurrentWorkspace();
   const canEdit = workspace.role !== "viewer";
-  const rules: ExclusionRow[] = (await getExclusionStore().list(site.id)).map(({ id, kind, value }) => ({ id, kind, value }));
+  const stored = await getExclusionStore().list(site.id);
   const yourIp = viewerIp(await headers());
+  const rules: ExclusionRow[] = stored.map(({ id, kind, value }) => ({ id, kind, value, coversYou: !!yourIp && ruleCoversIp({ kind, value }, yourIp) }));
+  const own = yourIp ? ownVisits(stored, yourIp) : null;
 
   return (
     <div className="space-y-7 pb-4">
@@ -31,7 +34,7 @@ export default async function ExclusionsPage({ params }: { params: Promise<{ sit
         hint="Matching visits are never stored. A new rule applies within a minute."
         footer={canEdit ? "Rules don't change visits already counted." : "Viewers can see the rules but cannot change them."}
       >
-        <ExclusionRules siteId={site.id} rules={rules} yourIp={yourIp} canEdit={canEdit} />
+        <ExclusionRules siteId={site.id} domain={site.domain} rules={rules} own={own} canEdit={canEdit} />
       </SettingsGroup>
 
       <SettingsGroup title="For developers">

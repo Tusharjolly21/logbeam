@@ -2,19 +2,24 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
-import { FileIcon, GlobeIcon, MapIcon, PersonIcon, PlusIcon, ServerIcon, ShieldIcon } from "@/components/icons";
+import { CopyButton } from "@/components/copy-button";
+import { FileIcon, GlobeIcon, MapIcon, PersonIcon, PhoneIcon, PlusIcon, ServerIcon, ShieldIcon } from "@/components/icons";
 import { Segmented } from "@/components/segmented";
 import { DisclosureRow } from "@/components/settings/disclosure-row";
 import { RemoveMenu } from "@/components/settings/remove-menu";
 import { RowTile, SettingsRow, StatusPill } from "@/components/settings/settings-ui";
 import { countryFlag, countryName } from "@/lib/dashboard/labels";
-import { addExclusion, removeExclusion, type ExclusionState } from "./actions";
+import type { OwnVisits } from "@/lib/exclusions-view";
+import { ignoreLink } from "@/lib/ignore-link";
+import { addExclusion, leaveOutOwn, removeExclusion, type ExclusionState } from "./actions";
 
 export type ExclusionKind = "ip" | "path" | "country" | "hostname";
 export interface ExclusionRow {
   id: string;
   kind: ExclusionKind;
   value: string;
+  /** This rule leaves out the address the viewer is on now. */
+  coversYou?: boolean;
 }
 
 const KINDS: { key: ExclusionKind; label: string; icon: ReactNode; placeholder: string; hint: string }[] = [
@@ -27,20 +32,29 @@ const KIND = Object.fromEntries(KINDS.map((k) => [k.key, k])) as Record<Exclusio
 
 const SPRING = { type: "spring", stiffness: 420, damping: 34, mass: 0.7 } as const;
 
-/** Whether one of the rules is exactly this address (a bare IP, /32 or /128). */
-export function listsAddress(rules: readonly ExclusionRow[], ip: string): boolean {
-  return rules.some((r) => r.kind === "ip" && (r.value === ip || r.value === `${ip}/32` || r.value === `${ip}/128`));
-}
-
 /**
- * The rows of the Rules tray: your own visits in one click, each rule with a "⋯" menu to remove it, and a row that
- * opens the add form. Viewers see the rules without controls.
+ * The rows of the Rules tray: your own visits in one click, the link that stops a phone or browser counting anywhere,
+ * each rule with a "⋯" menu to remove it, and a row that opens the add form. Viewers see the rules without controls.
  */
-export function ExclusionRules({ siteId, rules, yourIp, canEdit }: { siteId: string; rules: ExclusionRow[]; yourIp: string | null; canEdit: boolean }) {
+export function ExclusionRules({
+  siteId,
+  domain,
+  rules,
+  own,
+  canEdit,
+}: {
+  siteId: string;
+  domain: string;
+  rules: ExclusionRow[];
+  /** Where the viewer is now; null when their address is unknown. */
+  own: OwnVisits | null;
+  canEdit: boolean;
+}) {
   const reduce = useReducedMotion();
   return (
     <>
-      {canEdit && yourIp && <YourVisitsRow siteId={siteId} ip={yourIp} listed={listsAddress(rules, yourIp)} />}
+      {canEdit && own && <YourVisitsRow siteId={siteId} own={own} />}
+      <DeviceRow domain={domain} />
       {rules.length === 0 && (
         <SettingsRow icon={<RowTile><ShieldIcon width={16} height={16} /></RowTile>} title="No rules yet" hint="Every visit to this site is counted." />
       )}
@@ -54,7 +68,7 @@ export function ExclusionRules({ siteId, rules, yourIp, canEdit }: { siteId: str
             exit={reduce ? { opacity: 0 } : { opacity: 0, x: 24 }}
             transition={SPRING}
           >
-            <RuleRow siteId={siteId} rule={r} yourIp={yourIp} canEdit={canEdit} />
+            <RuleRow siteId={siteId} rule={r} canEdit={canEdit} />
           </motion.div>
         ))}
       </AnimatePresence>
@@ -64,14 +78,15 @@ export function ExclusionRules({ siteId, rules, yourIp, canEdit }: { siteId: str
 }
 
 /** One rule: what it matches and its kind, with Remove in the "⋯" menu. */
-function RuleRow({ siteId, rule, yourIp, canEdit }: { siteId: string; rule: ExclusionRow; yourIp: string | null; canEdit: boolean }) {
+function RuleRow({ siteId, rule, canEdit }: { siteId: string; rule: ExclusionRow; canEdit: boolean }) {
   const [state, remove] = useActionState<ExclusionState, FormData>(removeExclusion, {});
-  const yours = rule.kind === "ip" && yourIp !== null && rule.value.split("/")[0] === yourIp;
+  const yours = rule.kind === "ip" && rule.coversYou;
+  const where = rule.value.includes("/") ? "covers where you are now" : "your current address";
   return (
     <SettingsRow
       icon={<RowTile>{KIND[rule.kind].icon}</RowTile>}
       title={rule.kind === "country" ? `${countryFlag(rule.value)} ${countryName(rule.value)}` : <code className="font-mono text-[0.82rem]">{rule.value}</code>}
-      hint={state.error ? <span className="text-critical">{state.error}</span> : `${KIND[rule.kind].label}${yours ? " · your current address" : ""}`}
+      hint={state.error ? <span className="text-critical">{state.error}</span> : `${KIND[rule.kind].label}${yours ? ` · ${where}` : ""}`}
       compact
       control={
         canEdit && (
@@ -92,30 +107,71 @@ function RuleRow({ siteId, rule, yourIp, canEdit }: { siteId: string; rule: Excl
   );
 }
 
-/** "Your own visits": leave out the address you are on now, in one click. */
-function YourVisitsRow({ siteId, ip, listed }: { siteId: string; ip: string; listed: boolean }) {
-  const [state, add, adding] = useActionState<ExclusionState, FormData>(addExclusion, {});
+/** What the "Your own visits" row says: what is left out now, and what the button would leave out. */
+export function ownVisitsHint(own: OwnVisits): string {
+  const { ip, network, coverage, replaces } = own;
+  if (coverage === "lasting") {
+    return network
+      ? `Left out: your network ${network}, so your phone and laptop stay left out here even as their address changes every day.`
+      : `Left out: visits from ${ip}, where you are now, are not counted.`;
+  }
+  if (!network) return `You are on ${ip} right now. Leave it out so your own browsing does not count.`;
+  const tidy = replaces > 1 ? ` It replaces the ${replaces} single addresses below.` : replaces === 1 ? " It replaces the single address below." : "";
+  return coverage === "today"
+    ? `Only today's address is left out. Your devices pick a new IPv6 address every day, so leave out your network ${network} instead.${tidy}`
+    : `You are on ${network} right now. Your devices pick a new address in it every day, so leave out the whole network.${tidy}`;
+}
+
+/** "Your own visits": leave out where you are now in one click (your whole network on IPv6). */
+function YourVisitsRow({ siteId, own }: { siteId: string; own: OwnVisits }) {
+  const [state, add, adding] = useActionState<ExclusionState, FormData>(leaveOutOwn, {});
+  const done = own.coverage === "lasting";
   return (
     <SettingsRow
       icon={<RowTile><PersonIcon width={16} height={16} /></RowTile>}
       title="Your own visits"
-      compact={listed}
-      hint={state.error ?? (listed ? `Left out: visits from ${ip}, where you are now, are not counted.` : `You are on ${ip} right now. Leave it out so your own browsing does not count.`)}
+      compact={done}
+      hint={state.error ?? ownVisitsHint(own)}
       control={
-        listed ? (
+        done ? (
           <StatusPill tone="good">Left out</StatusPill>
         ) : (
           <form action={add}>
             <input type="hidden" name="siteId" value={siteId} />
-            <input type="hidden" name="kind" value="ip" />
-            <input type="hidden" name="value" value={ip} />
             <button type="submit" disabled={adding} className="btn btn-sm">
-              {adding ? "Leaving out…" : "Leave out"}
+              {adding ? "Leaving out…" : own.network ? "Leave out network" : "Leave out"}
             </button>
           </form>
         )
       }
     />
+  );
+}
+
+/**
+ * A link that stops one browser counting, on any network: a phone on mobile data, a laptop in a café. The tracker on
+ * the site keeps the choice in that browser's storage, so it lasts until the site's data is cleared.
+ */
+function DeviceRow({ domain }: { domain: string }) {
+  const link = ignoreLink(domain);
+  return (
+    <DisclosureRow
+      icon={<RowTile><PhoneIcon width={16} height={16} /></RowTile>}
+      title="Your phone and other browsers"
+      hint="Left out on any network, mobile data too. Open a link once in each browser you use."
+      label="Get link"
+    >
+      <div className="flex items-center gap-2">
+        <code className="field flex min-w-0 flex-1 items-center break-all font-mono text-[0.8rem]">{link}</code>
+        <CopyButton text={link} label="Copy link" />
+      </div>
+      <p className="text-xs leading-relaxed text-muted">
+        Open it once on each phone, tablet and browser you use. That browser is then never counted on {domain}, wherever it is. A private window, or clearing the site&apos;s data, counts it again.
+      </p>
+      <p className="text-xs leading-relaxed text-muted">
+        To be counted again, open <code className="font-mono text-ink">{ignoreLink(domain, "count")}</code>.
+      </p>
+    </DisclosureRow>
   );
 }
 
