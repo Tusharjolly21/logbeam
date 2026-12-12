@@ -114,6 +114,15 @@ export interface SyncResult {
 
 export class PolarSetupError extends Error {}
 
+/** Polar names a refused price by its place in the list ("prices.112"); this adds which currency that is. */
+function nameThePrices(reason: string, prices: Record<string, unknown>[]): string {
+  return reason.replace(/prices\.(\d+)/g, (m, n: string) => {
+    const p = prices[Number(n)];
+    const what = !p ? null : typeof p.price_currency === "string" ? p.price_currency.toUpperCase() : typeof p.id === "string" ? `existing ${p.id}` : null;
+    return what ? `${m} (${what})` : m;
+  });
+}
+
 const authHeaders = (token: string) => ({ authorization: `Bearer ${token}`, accept: "application/json", "content-type": "application/json" });
 
 /** Finds or creates every product. Throws PolarSetupError on any API failure, with Polar's reason (never the token). */
@@ -163,13 +172,14 @@ export async function syncPolarProducts(opts: {
         // Polar replaces the whole price list: every price in use goes back by id (unchanged), then the new ones.
         const body = { prices: [...found.priceIds.map((id) => ({ id })), ...missing.map(priceBody)] };
         const res = await doFetch(`${base}/v1/products/${encodeURIComponent(found.productId)}`, { method: "PATCH", headers, body: JSON.stringify(body) });
-        if (!res.ok) throw new PolarSetupError(`adding prices to ${key} failed with ${res.status}: ${await polarErrorReason(res)}`);
+        if (!res.ok) throw new PolarSetupError(`adding prices to ${key} failed with ${res.status}: ${nameThePrices(await polarErrorReason(res), body.prices)}`);
         result.pricesAdded.push(`${key} (+${missing.length})`);
       }
       continue;
     }
-    const res = await doFetch(`${base}/v1/products/`, { method: "POST", headers, body: JSON.stringify(createProductBody(spec)) });
-    if (!res.ok) throw new PolarSetupError(`creating ${key} failed with ${res.status}: ${await polarErrorReason(res)}`);
+    const create = createProductBody(spec);
+    const res = await doFetch(`${base}/v1/products/`, { method: "POST", headers, body: JSON.stringify(create) });
+    if (!res.ok) throw new PolarSetupError(`creating ${key} failed with ${res.status}: ${nameThePrices(await polarErrorReason(res), create.prices)}`);
     const body: unknown = await res.json();
     const productId = isObj(body) && typeof body.id === "string" ? body.id : null;
     if (!productId) throw new PolarSetupError(`creating ${key}: Polar's answer had no id`);

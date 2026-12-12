@@ -1,6 +1,6 @@
 # Connects LogBeam Cloud to Polar in one run, started by hand from the Actions tab:
 #   1. creates LogBeam's 12 subscription products in Polar (6 plans x monthly/yearly, 14-day card trial, priced in
-#      126 currencies), or finds them if an earlier run made them (safe to run again; it never deletes a product or
+#      116 currencies), or finds them if an earlier run made them (safe to run again; it never deletes a product or
 #      changes a price, and only adds prices in currencies a product lacks);
 #   2. puts POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET, POLAR_MODE, POLAR_PRODUCTS and BILLING_PROVIDER=polar on the
 #      logbeam-web Worker, which turns billing on through Polar (new workspaces start their trial at Polar checkout);
