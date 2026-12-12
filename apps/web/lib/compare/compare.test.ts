@@ -84,6 +84,6 @@ describe("comparisons", () => {
   });
 
   it("cover the products people most often weigh LogBeam against", () => {
-    expect(COMPETITORS.map((c) => c.slug)).toEqual(expect.arrayContaining(["google-analytics", "posthog", "plausible", "fathom", "umami", "matomo", "simple-analytics", "mixpanel", "amplitude", "vercel-web-analytics", "cloudflare-web-analytics"]));
+    expect(COMPETITORS.map((c) => c.slug)).toEqual(expect.arrayContaining(["google-analytics", "posthog", "plausible", "fathom", "umami", "matomo", "simple-analytics", "mixpanel", "amplitude", "vercel-web-analytics", "cloudflare-web-analytics", "pirsch", "rybbit", "openpanel"]));
   });
 });

@@ -11,8 +11,9 @@
  * Each argument is an unpacked `npm pack` directory: simple-icons@latest and simple-icons@11 (CC0-1.0),
  * @iconify-json/logos (Gil Barbara's SVG Logos, CC0-1.0) and @lobehub/icons-static-svg (MIT). Simple Icons dropped a
  * few brands (LinkedIn, OpenAI, Slack, Windows, Microsoft Edge, Bing, Outlook, Amazon, Amazon S3) after v11, so those
- * come from the v11 package. Marks no package has (Dodo Payments' favicon, Polar's mark, Instagram's gradient glyph, and Amplitude's one-colour
- * mark, which is SVG Logos' amplitude-icon scaled to 24x24)
+ * come from the v11 package. Marks no package has (Dodo Payments' favicon, Polar's mark, Instagram's gradient glyph, Amplitude's one-colour
+ * mark, which is SVG Logos' amplitude-icon scaled to 24x24, and the Pirsch, Rybbit and OpenPanel marks, each the
+ * one-colour logo from its own site's header scaled to 24x24)
  * are in scripts/brand-art/, copied from the companies' own sites and packages. The art is minified with svgo (npx).
  */
 import { createHash } from "node:crypto";
@@ -176,6 +177,9 @@ const BRANDS = {
   // Other analytics tools the compare pages name.
   mixpanel: { mono: ["latest", "mixpanel"] },
   amplitude: { mono: ["file", "amplitude"], art: "logos:amplitude-icon" },
+  pirsch: { mono: ["file", "pirsch"] },
+  rybbit: { mono: ["file", "rybbit"] },
+  openpanel: { mono: ["file", "openpanel"] },
   // Storage LogBeam exports to.
   cloudflare: { mono: ["latest", "cloudflare"], art: "logos:cloudflare-icon" },
   amazons3: { mono: ["legacy", "amazons3"], art: "logos:aws-s3" },
