@@ -30,6 +30,7 @@ describe("signed-in code waits for a confirmed address", () => {
     "app/signup/page.tsx",
     "app/forgot-password/page.tsx",
     "app/verify-email/page.tsx",
+    "app/api/auth/email-status/route.ts", // only says whether this session's address is confirmed yet
     "app/invite/page.tsx",
     "app/invite/actions.ts",
     "app/settings/account/page.tsx",
