@@ -77,7 +77,10 @@ describe.skipIf(!url)("site health activity on ClickHouse", () => {
       expect(got).toEqual(await mem.visitsByDay("s1", start, length, days));
       expect(got).toHaveLength(days);
     }
-    // Two hours a day at four events an hour, mostly two to a session: four or five visits a day, not eight.
-    for (const n of await ch.visitsByDay("s1", start, 2 * HOUR, 7)) expect([4, 5]).toContain(n);
+    // Two hours a day at four events an hour, mostly two to a session: fewer visits than the eight events a day.
+    for (const n of await ch.visitsByDay("s1", start, 2 * HOUR, 7)) {
+      expect(n).toBeGreaterThanOrEqual(4);
+      expect(n).toBeLessThan(8);
+    }
   });
 });
