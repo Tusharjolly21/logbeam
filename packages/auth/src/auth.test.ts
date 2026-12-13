@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createAuthService, createGuards, createLimiter, createMemoryStore, hashPassword, verifyPassword } from "./index";
+import { createAuthService, createGuards, createLimiter, createMemoryStore, hashPassword, limitAddress, verifyPassword } from "./index";
 
 const PW = "correct horse battery";
 function setup(start = new Date("2026-12-04T10:00:00Z")) {
@@ -75,18 +75,42 @@ describe("auth service", () => {
     expect((await service.signUp("u6@b.co", PW, "ip1")).ok).toBe(true);
   });
   it("waits for a limiter that answers asynchronously", async () => {
-    const fails: string[] = [];
+    const taken: string[] = [];
     const limiter = {
-      allow: async (k: string) => fails.filter((f) => f === k).length < 2,
-      fail: async (k: string) => void fails.push(k),
+      take: async (k: string) => taken.filter((f) => f === k).length < 2 && taken.push(k) > 0,
+      allow: async () => true,
+      fail: async () => {},
       reset: async () => {},
     };
     const service = createAuthService({ store: createMemoryStore(), limiter });
     await service.signUp("a@b.co", PW);
     await service.signIn("a@b.co", "wrongpassword!", "ip");
     await service.signIn("a@b.co", "wrongpassword!", "ip");
-    expect(fails).toEqual(["ip|a@b.co", "ip|a@b.co"]);
+    expect(taken).toEqual(["ip|a@b.co", "ip|a@b.co"]);
     expect(await service.signIn("a@b.co", PW, "ip")).toEqual({ ok: false, error: "rate_limited" });
+  });
+  it("counts every guess before checking it, so a burst of simultaneous guesses gets only 5", async () => {
+    const { service } = setup();
+    await service.signUp("a@b.co", PW);
+    const results = await Promise.all(Array.from({ length: 20 }, () => service.signIn("a@b.co", "wrongpassword!", "ip1")));
+    expect(results.filter((r) => !r.ok && r.error === "invalid_credentials")).toHaveLength(5);
+    expect(results.filter((r) => !r.ok && r.error === "rate_limited")).toHaveLength(15);
+  });
+  it("caps guesses per account however many addresses they come from", async () => {
+    const { service, advance } = setup();
+    await service.signUp("a@b.co", PW);
+    for (let i = 0; i < 30; i++) expect(await service.signIn("a@b.co", "wrongpassword!", `ip${i}`)).toEqual({ ok: false, error: "invalid_credentials" });
+    expect(await service.signIn("a@b.co", "wrongpassword!", "ip-new")).toEqual({ ok: false, error: "rate_limited" });
+    expect(await service.signIn("a@b.co", PW, null)).toEqual({ ok: false, error: "rate_limited" });
+    advance(61 * 60_000);
+    expect((await service.signIn("a@b.co", PW, null)).ok).toBe(true);
+  });
+  it("counts look-alike spellings of an address as the same account", async () => {
+    const { service } = setup();
+    await service.signUp("info@b.co", PW);
+    for (const spelling of ["info@b.co", "\u0130nfo@b.co", "INFO@b.co", "i\u0307nfo@b.co", "info@b.co"]) await service.signIn(spelling, "wrongpassword!", "ip1");
+    expect(await service.signIn("info@b.co", PW, "ip1")).toEqual({ ok: false, error: "rate_limited" });
+    expect(limitAddress("\u0130nfo@B.co")).toBe("info@b.co");
   });
   it("does not store the raw token", async () => {
     const { service, store } = setup();

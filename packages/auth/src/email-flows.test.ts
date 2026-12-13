@@ -56,6 +56,25 @@ describe("password reset", () => {
     expect(sent).toHaveLength(4);
   });
 
+  it("does not spend the address's resets on requests the client's limit refuses", async () => {
+    const { service, sent, signUp } = setup();
+    await signUp();
+    // Someone uses up their own client allowance on made-up addresses, then asks for ana's.
+    for (let i = 0; i < 5; i++) await service.requestPasswordReset(`ghost${i}@example.com`, "attacker");
+    for (let i = 0; i < 3; i++) expect(await service.requestPasswordReset("ana@example.com", "attacker")).toEqual({ ok: false, error: "rate_limited" });
+    expect(sent).toHaveLength(0);
+    // Ana's own request still goes out.
+    expect(await service.requestPasswordReset("ana@example.com", "ana-home")).toEqual({ ok: true, value: undefined });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("works without a known client, limited per address", async () => {
+    const { service, sent, signUp } = setup();
+    await signUp();
+    for (let i = 0; i < 5; i++) await service.requestPasswordReset("ana@example.com", null);
+    expect(sent).toHaveLength(3);
+  });
+
   it("sets the new password, signs out every session and signs in afresh", async () => {
     const { service, sent, signUp } = setup();
     const { token: oldSession } = await signUp();
