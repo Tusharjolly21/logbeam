@@ -4,6 +4,7 @@ import type {
   AccountRecord,
   AdminReader,
   PlanRecord,
+  SiteRecord,
   SubscriptionRecord,
   WaitlistRecord,
 } from "./types";
@@ -63,6 +64,17 @@ LEFT JOIN LATERAL (
   WHERE m.workspace_id = s.workspace_id AND m.role = 'owner' LIMIT 1
 ) o ON true
 ORDER BY s.last_event_at DESC
+LIMIT ${MAX_ROWS}`;
+
+export const SITES_SQL = `
+SELECT s.id, s.domain, s.name, s.mode, s.created_at, s.workspace_id, w.name AS workspace_name, o.id AS owner_id, o.email AS owner_email
+FROM sites s
+JOIN workspaces w ON w.id = s.workspace_id
+LEFT JOIN LATERAL (
+  SELECT u.id, u.email FROM memberships m JOIN users u ON u.id = m.user_id
+  WHERE m.workspace_id = s.workspace_id AND m.role = 'owner' LIMIT 1
+) o ON true
+ORDER BY s.created_at DESC
 LIMIT ${MAX_ROWS}`;
 
 const date = (v: unknown): Date | null =>
@@ -139,6 +151,20 @@ export class PostgresAdminReader implements AdminReader {
       owner: r.owner_id ? { id: String(r.owner_id), email: String(r.owner_email), name: (r.owner_name as string | null) ?? null } : null,
       plan: planOf(r)!,
       lastEventAt: date(r.last_event_at)!,
+    }));
+  }
+
+  async sites(): Promise<SiteRecord[]> {
+    const { rows } = await this.db.query(SITES_SQL);
+    return rows.map((r) => ({
+      id: String(r.id),
+      domain: String(r.domain),
+      name: String(r.name),
+      mode: r.mode === "product" ? "product" : "private",
+      createdAt: date(r.created_at)!,
+      workspaceId: String(r.workspace_id),
+      workspaceName: String(r.workspace_name),
+      owner: r.owner_id ? { id: String(r.owner_id), email: String(r.owner_email) } : null,
     }));
   }
 }

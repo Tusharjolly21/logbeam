@@ -6,9 +6,11 @@ import {
   toAccountView,
   type AccountView,
 } from "@/lib/admin/accounts";
-import { adminReader } from "@/lib/admin/server";
+import { adminReader, adminTraffic } from "@/lib/admin/server";
 import { toRevenueRow, type RevenueRow } from "@/lib/admin/revenue";
-import type { SubscriptionRecord } from "@/lib/admin/types";
+import type { DayTraffic, SiteTraffic } from "@/lib/admin/traffic";
+import type { SiteRecord, SubscriptionRecord } from "@/lib/admin/types";
+import { usageWindow } from "@/lib/admin/usage";
 import {
   filterWaitlist,
   parseWaitlistFilter,
@@ -65,4 +67,19 @@ export function csvResponse(body: string, name: string, now: Date): Response {
 export async function loadRevenue(now: Date): Promise<{ subs: SubscriptionRecord[]; rows: RevenueRow[] }> {
   const subs = await adminReader().subscriptions();
   return { subs, rows: subs.map((s) => toRevenueRow(s, DEFAULT_CATALOG, now)) };
+}
+
+/** Everything the usage page shows: sites, their traffic for the last 30 days and the 30 before, plan use. */
+export async function loadUsage(now: Date): Promise<{
+  sites: SiteRecord[];
+  traffic: SiteTraffic[];
+  days: DayTraffic[];
+  accounts: AccountView[];
+}> {
+  const reader = adminReader();
+  const [sites, records] = await Promise.all([reader.sites(), reader.accounts(now)]);
+  const w = usageWindow(now);
+  const store = adminTraffic(sites.map((s) => s.id));
+  const [traffic, days] = await Promise.all([store.bySite(w.split, w.to), store.byDay(w.from, w.to)]);
+  return { sites, traffic, days, accounts: records.map((r) => toAccountView(r, DEFAULT_CATALOG, now)) };
 }

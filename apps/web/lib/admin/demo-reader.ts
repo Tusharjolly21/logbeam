@@ -2,6 +2,7 @@ import type {
   AccountRecord,
   AdminReader,
   PlanRecord,
+  SiteRecord,
   SubscriptionRecord,
   WaitlistRecord,
 } from "./types";
@@ -137,6 +138,21 @@ export function demoSubscriptions(now: Date): SubscriptionRecord[] {
   );
 }
 
+export function demoSites(now: Date): SiteRecord[] {
+  return demoAccounts(now).flatMap((a) =>
+    a.siteDomains.map((domain, j) => ({
+      id: `demo_site_${a.userId}_${j}`,
+      domain,
+      name: domain,
+      mode: j === 0 ? ("product" as const) : ("private" as const),
+      createdAt: new Date(a.createdAt.getTime() + (j + 1) * HOUR),
+      workspaceId: a.workspace!.id,
+      workspaceName: a.workspace!.name,
+      owner: { id: a.userId, email: a.email },
+    })),
+  );
+}
+
 export class DemoAdminReader implements AdminReader {
   async accounts(now: Date): Promise<AccountRecord[]> {
     return demoAccounts(now);
@@ -146,5 +162,8 @@ export class DemoAdminReader implements AdminReader {
   }
   async subscriptions(): Promise<SubscriptionRecord[]> {
     return demoSubscriptions(new Date());
+  }
+  async sites(): Promise<SiteRecord[]> {
+    return demoSites(new Date());
   }
 }

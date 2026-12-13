@@ -2,10 +2,13 @@ import "server-only";
 import type { User } from "@logbeam/auth";
 import { notFound } from "next/navigation";
 import { currentSession } from "../auth";
+import { clickHouseClient } from "../clickhouse-client";
 import { poolFor } from "../db";
 import { isAdmin } from "./access";
 import { DemoAdminReader } from "./demo-reader";
+import { DemoAdminTraffic } from "./demo-traffic";
 import { PostgresAdminReader } from "./postgres-reader";
+import { ClickHouseAdminTraffic, type AdminTraffic } from "./traffic";
 import type { AdminReader } from "./types";
 
 /**
@@ -36,5 +39,23 @@ export function adminReader(env: NodeJS.ProcessEnv = process.env): AdminReader {
   if (env.LOGBEAM_DEMO_DATA === "1") return new DemoAdminReader();
   throw new Error(
     "No database configured: set DATABASE_URL (or LOGBEAM_DEMO_DATA=1 for made-up accounts)",
+  );
+}
+
+/**
+ * ClickHouse when CLICKHOUSE_URL is set (read-only, 15 s like the reports); made-up traffic for `siteIds` in the
+ * demo.
+ */
+export function adminTraffic(
+  siteIds: readonly string[],
+  env: NodeJS.ProcessEnv = process.env,
+): AdminTraffic {
+  if (env.CLICKHOUSE_URL)
+    return new ClickHouseAdminTraffic(
+      clickHouseClient(env, { timeoutMs: 15_000, readonly: true }),
+    );
+  if (env.LOGBEAM_DEMO_DATA === "1") return new DemoAdminTraffic(siteIds);
+  throw new Error(
+    "No analytics store configured: set CLICKHOUSE_URL, or LOGBEAM_DEMO_DATA=1 for sample data",
   );
 }
