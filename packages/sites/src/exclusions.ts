@@ -98,7 +98,7 @@ export function compileExclusions(rules: readonly Exclusion[]): ExclusionMatcher
   if (rules.length === 0) return NO_EXCLUSIONS;
   const ranges: Cidr[] = [];
   const countries = new Set<string>();
-  const paths: RegExp[] = [];
+  const paths: { test(path: string): boolean }[] = [];
   const hosts = new Set<string>();
   const suffixes: string[] = [];
   for (const r of rules) {
@@ -126,20 +126,66 @@ export function compileExclusions(rules: readonly Exclusion[]): ExclusionMatcher
   };
 }
 
-/** "/blog/*" matches one segment, "/docs/**" any depth (also "/docs" itself), everything else literally. */
-function pathPattern(pattern: string): RegExp {
-  let re = "";
+/** Paths longer than this are matched on their first part, the same length the collector stores. */
+export const MAX_MATCHED_PATH = 2048;
+
+type GlobToken = { k: "lit"; c: string } | { k: "star" } | { k: "dstar" } | { k: "slashAny"; after: number };
+
+/**
+ * "/blog/*" matches one segment, "/docs/**" any depth (also "/docs" itself), everything else literally.
+ *
+ * Matched by stepping through the path once while tracking every place in the pattern it could have
+ * reached (a Thompson automaton), so the work is at most path length times pattern length. A regular
+ * expression built from the pattern backtracks: a few "*" against a long crafted path took seconds,
+ * on every event the collector checks.
+ */
+function pathPattern(pattern: string): { test(path: string): boolean } {
+  const tokens: GlobToken[] = [];
   for (let i = 0; i < pattern.length; i++) {
     const ch = pattern[i]!;
     if (ch === "*" && pattern[i + 1] === "*") {
-      // "/x/**" also matches "/x": the slash before ** is optional.
-      if (re.endsWith("\\/")) re = `${re.slice(0, -2)}(?:\\/.*)?`;
-      else re += ".*";
       i++;
-    } else if (ch === "*") re += "[^/]*";
-    else re += ch.replace(/[.+?^${}()|[\]\\/]/g, "\\$&");
+      const last = tokens.at(-1);
+      // "/x/**" also matches "/x": the slash before ** is optional, together with what follows it.
+      if (last?.k === "lit" && last.c === "/") tokens[tokens.length - 1] = { k: "slashAny", after: tokens.length + 1 };
+      tokens.push({ k: "dstar" });
+    } else if (ch === "*") {
+      if (tokens.at(-1)?.k !== "star") tokens.push({ k: "star" }); // "**" is handled above; runs of "*" add nothing
+    } else tokens.push({ k: "lit", c: ch });
   }
-  return new RegExp(`^${re}$`);
+  const end = tokens.length;
+  return {
+    test(path: string): boolean {
+      const input = path.length > MAX_MATCHED_PATH ? path.slice(0, MAX_MATCHED_PATH) : path;
+      let on = new Uint8Array(end + 1);
+      let next = new Uint8Array(end + 1);
+      const reach = (set: Uint8Array, i: number): void => {
+        if (set[i]) return;
+        set[i] = 1;
+        const t = tokens[i];
+        if (!t) return;
+        if (t.k === "star" || t.k === "dstar") reach(set, i + 1);
+        else if (t.k === "slashAny") reach(set, t.after);
+      };
+      reach(on, 0);
+      for (let p = 0; p < input.length; p++) {
+        const ch = input[p]!;
+        next.fill(0);
+        let any = false;
+        for (let i = 0; i < end; i++) {
+          if (!on[i]) continue;
+          const t = tokens[i]!;
+          if (t.k === "lit" ? t.c === ch : t.k === "slashAny" ? ch === "/" : false) reach(next, i + 1);
+          else if (t.k === "star" ? ch !== "/" : t.k === "dstar") reach(next, i);
+          else continue;
+          any = true;
+        }
+        if (!any) return false;
+        [on, next] = [next, on];
+      }
+      return on[end] === 1;
+    },
+  };
 }
 
 /**
