@@ -1,7 +1,10 @@
 import type {
   AccountRecord,
   AdminReader,
+  IncidentRecord,
+  JobTraces,
   PlanRecord,
+  SignalRecord,
   SiteRecord,
   SubscriptionRecord,
   WaitlistRecord,
@@ -153,6 +156,49 @@ export function demoSites(now: Date): SiteRecord[] {
   );
 }
 
+/** A few made-up problems: two open, one fixed yesterday. */
+export function demoIncidents(now: Date): IncidentRecord[] {
+  const sites = demoSites(now);
+  const t = now.getTime();
+  const base = (i: number) => {
+    const s = sites[i % sites.length]!;
+    return { siteId: s.id, domain: s.domain, workspaceName: s.workspaceName, owner: s.owner };
+  };
+  return [
+    { ...base(4), kind: "stopped", reason: "", detail: "", lastEventAt: new Date(t - 5 * HOUR), usualPerHour: 14, startedAt: new Date(t - 3 * HOUR), notifiedAt: new Date(t - 3 * HOUR), resolvedAt: null },
+    { ...base(9), kind: "refused", reason: "origin_not_allowed", detail: "https://www.example-shop.com", lastEventAt: new Date(t - 26 * HOUR), usualPerHour: null, startedAt: new Date(t - 20 * HOUR), notifiedAt: new Date(t - 20 * HOUR), resolvedAt: null },
+    { ...base(2), kind: "stopped", reason: "", detail: "", lastEventAt: new Date(t - 40 * HOUR), usualPerHour: 3, startedAt: new Date(t - 36 * HOUR), notifiedAt: null, resolvedAt: new Date(t - 22 * HOUR) },
+  ];
+}
+
+export function demoSignals(now: Date): SignalRecord[] {
+  const sites = demoSites(now);
+  const t = now.getTime();
+  const sig = (i: number, signal: string, detail: string, hoursAgo: number, seen: number): SignalRecord => {
+    const s = sites[i % sites.length]!;
+    return { siteId: s.id, domain: s.domain, owner: s.owner, signal, detail, firstSeenAt: new Date(t - (hoursAgo + 30) * HOUR), lastSeenAt: new Date(t - hoursAgo * HOUR), seen };
+  };
+  return [
+    sig(9, "origin_not_allowed", "https://www.example-shop.com", 0.2, 412),
+    sig(6, "ids_missing", "", 1, 88),
+    sig(12, "invalid_batch", "", 30, 3),
+    sig(1, "origin_not_allowed", "http://localhost:5173", 50, 17),
+  ];
+}
+
+export function demoJobs(now: Date): JobTraces {
+  const t = now.getTime();
+  return {
+    usageCountedAt: new Date(t - 18 * 60_000),
+    reportSentAt: new Date(t - 2 * DAY),
+    reportsLastWeek: 23,
+    usageAlertAt: new Date(t - 4 * DAY),
+    trafficAlertAt: new Date(t - 9 * HOUR),
+    healthEmailAt: new Date(t - 3 * HOUR),
+    exports: { total: 2, failing: 1, lastRunAt: new Date(t - 7 * HOUR) },
+  };
+}
+
 export class DemoAdminReader implements AdminReader {
   async accounts(now: Date): Promise<AccountRecord[]> {
     return demoAccounts(now);
@@ -165,5 +211,14 @@ export class DemoAdminReader implements AdminReader {
   }
   async sites(): Promise<SiteRecord[]> {
     return demoSites(new Date());
+  }
+  async incidents(since: Date): Promise<IncidentRecord[]> {
+    return demoIncidents(new Date()).filter((i) => !i.resolvedAt || i.resolvedAt >= since);
+  }
+  async signals(since: Date): Promise<SignalRecord[]> {
+    return demoSignals(new Date()).filter((s) => s.lastSeenAt >= since);
+  }
+  async jobs(now: Date): Promise<JobTraces> {
+    return demoJobs(now);
   }
 }

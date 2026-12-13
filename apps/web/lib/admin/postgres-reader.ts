@@ -3,7 +3,10 @@ import type { BillingInterval, SubscriptionStatus } from "@logbeam/billing";
 import type {
   AccountRecord,
   AdminReader,
+  IncidentRecord,
+  JobTraces,
   PlanRecord,
+  SignalRecord,
   SiteRecord,
   SubscriptionRecord,
   WaitlistRecord,
@@ -77,6 +80,41 @@ LEFT JOIN LATERAL (
 ORDER BY s.created_at DESC
 LIMIT ${MAX_ROWS}`;
 
+const SITE_OWNER = `
+JOIN sites s ON s.id = x.site_id
+JOIN workspaces w ON w.id = s.workspace_id
+LEFT JOIN LATERAL (
+  SELECT u.id, u.email FROM memberships m JOIN users u ON u.id = m.user_id
+  WHERE m.workspace_id = s.workspace_id AND m.role = 'owner' LIMIT 1
+) o ON true`;
+
+/** Open problems first, then the ones fixed since $1; newest first in each. */
+export const INCIDENTS_SQL = `
+SELECT x.*, s.domain, w.name AS workspace_name, o.id AS owner_id, o.email AS owner_email
+FROM site_health_incidents x ${SITE_OWNER}
+WHERE x.resolved_at IS NULL OR x.resolved_at >= $1
+ORDER BY (x.resolved_at IS NULL) DESC, x.started_at DESC
+LIMIT 500`;
+
+export const SIGNALS_SQL = `
+SELECT x.*, s.domain, o.id AS owner_id, o.email AS owner_email
+FROM site_signals x ${SITE_OWNER}
+WHERE x.last_seen_at >= $1
+ORDER BY x.last_seen_at DESC
+LIMIT 1000`;
+
+export const JOBS_SQL = `
+SELECT
+  (SELECT max(counted_at) FROM workspace_usage) AS usage_counted_at,
+  (SELECT max(sent_at) FROM email_report_sends) AS report_sent_at,
+  (SELECT count(*) FROM email_report_sends WHERE sent_at >= $1) AS reports_last_week,
+  (SELECT max(sent_at) FROM usage_alerts) AS usage_alert_at,
+  (SELECT max(last_fired_at) FROM site_alerts) AS traffic_alert_at,
+  (SELECT max(last_notified_at) FROM site_health_incidents) AS health_email_at,
+  (SELECT count(*) FROM site_warehouse_exports) AS exports_total,
+  (SELECT count(*) FROM site_warehouse_exports WHERE last_error IS NOT NULL) AS exports_failing,
+  (SELECT max(last_run_at) FROM site_warehouse_exports) AS exports_last_run`;
+
 const date = (v: unknown): Date | null =>
   v === null || v === undefined
     ? null
@@ -85,6 +123,9 @@ const date = (v: unknown): Date | null =>
       : new Date(String(v));
 const num = (v: unknown): number | null =>
   v === null || v === undefined ? null : Number(v);
+
+const ownerOf = (r: Record<string, unknown>) =>
+  r.owner_id ? { id: String(r.owner_id), email: String(r.owner_email) } : null;
 
 function planOf(row: Record<string, unknown>): PlanRecord | null {
   if (row.plan_id === null || row.plan_id === undefined) return null;
@@ -166,5 +207,51 @@ export class PostgresAdminReader implements AdminReader {
       workspaceName: String(r.workspace_name),
       owner: r.owner_id ? { id: String(r.owner_id), email: String(r.owner_email) } : null,
     }));
+  }
+
+  async incidents(since: Date): Promise<IncidentRecord[]> {
+    const { rows } = await this.db.query(INCIDENTS_SQL, [since]);
+    return rows.map((r) => ({
+      siteId: String(r.site_id),
+      domain: String(r.domain),
+      workspaceName: String(r.workspace_name),
+      owner: ownerOf(r),
+      kind: r.kind === "refused" ? "refused" : "stopped",
+      reason: String(r.reason ?? ""),
+      detail: String(r.detail ?? ""),
+      lastEventAt: date(r.last_event_at),
+      usualPerHour: num(r.usual_per_hour),
+      startedAt: date(r.started_at)!,
+      notifiedAt: date(r.notified_at),
+      resolvedAt: date(r.resolved_at),
+    }));
+  }
+
+  async signals(since: Date): Promise<SignalRecord[]> {
+    const { rows } = await this.db.query(SIGNALS_SQL, [since]);
+    return rows.map((r) => ({
+      siteId: String(r.site_id),
+      domain: String(r.domain),
+      owner: ownerOf(r),
+      signal: String(r.signal),
+      detail: String(r.detail ?? ""),
+      firstSeenAt: date(r.first_seen_at)!,
+      lastSeenAt: date(r.last_seen_at)!,
+      seen: num(r.seen) ?? 0,
+    }));
+  }
+
+  async jobs(now: Date): Promise<JobTraces> {
+    const { rows } = await this.db.query(JOBS_SQL, [new Date(now.getTime() - 7 * 86_400_000)]);
+    const r = rows[0] ?? {};
+    return {
+      usageCountedAt: date(r.usage_counted_at),
+      reportSentAt: date(r.report_sent_at),
+      reportsLastWeek: num(r.reports_last_week) ?? 0,
+      usageAlertAt: date(r.usage_alert_at),
+      trafficAlertAt: date(r.traffic_alert_at),
+      healthEmailAt: date(r.health_email_at),
+      exports: { total: num(r.exports_total) ?? 0, failing: num(r.exports_failing) ?? 0, lastRunAt: date(r.exports_last_run) },
+    };
   }
 }
