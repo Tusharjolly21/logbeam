@@ -7,7 +7,7 @@ import { observeProblems } from "@logbeam/script/src/problems";
 import { observeScroll, SCROLL_EVENT } from "@logbeam/script/src/scroll";
 import { observeVitals, VITALS_EVENT } from "@logbeam/script/src/vitals";
 import { useEffect } from "react";
-import { OWN_SITE_KEY, ownPageUrl } from "@/lib/analytics/own-site";
+import { OWN_COLLECTION_MODE, OWN_SITE_KEY, ownPageUrl } from "@/lib/analytics/own-site";
 import { attachOwnTracker } from "@/lib/analytics/track";
 
 /** One tracker per page load, whatever React re-runs (Strict Mode, layouts remounting). */
@@ -24,6 +24,7 @@ export function OwnTracker() {
     const env = browserEnv();
     const lb = createLogBeam({
       projectKey: OWN_SITE_KEY,
+      collectionMode: OWN_COLLECTION_MODE,
       env: {
         ...env,
         location: {
