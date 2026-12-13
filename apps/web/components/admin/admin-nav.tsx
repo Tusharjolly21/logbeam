@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { ChartIcon, CoinIcon, GridIcon, InboxIcon, PeopleIcon } from "../icons";
+import { ChartIcon, CoinIcon, GridIcon, InboxIcon, PeopleIcon, PulseIcon } from "../icons";
 import type { NavIcon } from "../shell/nav";
 import { NavLink } from "../shell/nav-link";
 
@@ -19,6 +19,7 @@ export const ADMIN_NAV: { label: string | null; items: AdminLink[] }[] = [
       { href: "/admin", label: "Overview", icon: ChartIcon },
       { href: "/admin/accounts", label: "Accounts", icon: PeopleIcon },
       { href: "/admin/revenue", label: "Revenue", icon: CoinIcon },
+      { href: "/admin/usage", label: "Usage", icon: PulseIcon },
       { href: "/admin/waitlist", label: "Waitlist", icon: InboxIcon },
     ],
   },

@@ -52,9 +52,22 @@ export interface SubscriptionRecord {
   lastEventAt: Date;
 }
 
+/** A site with its workspace and owner. */
+export interface SiteRecord {
+  id: string;
+  domain: string;
+  name: string;
+  mode: "private" | "product";
+  createdAt: Date;
+  workspaceId: string;
+  workspaceName: string;
+  owner: { id: string; email: string } | null;
+}
+
 /** What the admin area reads. Read-only on purpose: the admin area never changes anyone's data. */
 export interface AdminReader {
   accounts(now: Date): Promise<AccountRecord[]>;
   waitlist(): Promise<WaitlistRecord[]>;
   subscriptions(): Promise<SubscriptionRecord[]>;
+  sites(): Promise<SiteRecord[]>;
 }

@@ -114,6 +114,13 @@ describe.skipIf(!url)("postgres admin reader", () => {
     ]);
   });
 
+  it("lists every site newest first with its workspace and owner", async () => {
+    expect(await reader.sites()).toEqual([
+      { id: "s2", domain: "blog.ada.dev", name: "Blog", mode: "private", createdAt: new Date("2026-12-03T00:00:00Z"), workspaceId: "w1", workspaceName: "Ada HQ", owner: { id: "u1", email: "ada@example.com" } },
+      { id: "s1", domain: "ada.dev", name: "Ada", mode: "private", createdAt: new Date("2026-12-02T00:00:00Z"), workspaceId: "w1", workspaceName: "Ada HQ", owner: { id: "u1", email: "ada@example.com" } },
+    ]);
+  });
+
   it("lists the waitlist newest first and spots who made an account since", async () => {
     expect(await reader.waitlist()).toEqual([
       {
