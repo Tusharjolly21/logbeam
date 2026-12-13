@@ -405,7 +405,7 @@ const AI_SEARCH: FeaturePage = {
     { icon: "globe", q: "How do I track traffic from Google AI Overviews?", a: "Only Google Search Console has it, because those clicks look like normal Google clicks to any script. Connect Search Console in LogBeam and the AI search page shows AI Overview and AI Mode impressions and clicks by page." },
   ],
   related: ["ai-crawler-tracking", "mcp-analytics", "revenue-attribution"],
-  links: [["Free UTM builder", "/tools/utm-builder"]],
+  links: [["How to track AI traffic", "/docs/ai-traffic"], ["Free UTM builder", "/tools/utm-builder"]],
 };
 
 const CRAWLERS: FeaturePage = {

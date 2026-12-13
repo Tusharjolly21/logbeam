@@ -1,5 +1,6 @@
 import { PROVIDER_GUIDES } from "@/app/dashboard/[siteId]/settings/payment-providers";
 import { SOURCE_GUIDES } from "@/app/dashboard/[siteId]/settings/import/guides";
+import { ASSISTANTS } from "@/lib/ai-search/assistants";
 import type { IconName } from "@/lib/marketing/content";
 import type { DocBlock, DocSection } from "./guides";
 
@@ -226,7 +227,71 @@ const IMPORTS: TopicPage = {
   ],
 };
 
-export const TOPICS: readonly TopicPage[] = [REVENUE, SERVER_API, IMPORTS];
+/** When the Google Analytics facts below were read (Google's default channel group definitions, answer 9756891). */
+export const GA4_CHECKED = "2026-12-13";
+
+const AI_TRAFFIC: TopicPage = {
+  slug: "ai-traffic",
+  name: "AI traffic",
+  icon: "route",
+  title: "Track AI traffic from ChatGPT, Perplexity and AI Overviews",
+  description: "How to track AI traffic: visits from ChatGPT, Perplexity, Claude and Gemini, AI crawlers, and Google AI Overview clicks, in LogBeam and in GA4.",
+  lead: "AI traffic arrives three ways: people clicking links in assistants like ChatGPT and Perplexity, AI crawlers reading your pages, and clicks from Google's AI Overviews. Each needs a different source, and each is one step in LogBeam.",
+  numbered: 3,
+  sections: [
+    {
+      id: "assistants",
+      icon: "code",
+      title: "Count visits from AI assistants",
+      blocks: [
+        p("[Install the script](/docs). That is all: visits from AI assistants are recognised from their referrer, or from a `utm_source` such as `chatgpt.com` when the app dropped the referrer, and grouped under the **AI assistants** channel and on the **AI search** page."),
+        { kind: "table", head: ["Assistant", "Recognised from"], rows: ASSISTANTS.map((a) => [a.name, a.hosts.join(", ")]) },
+      ],
+    },
+    {
+      id: "crawlers",
+      icon: "server",
+      title: "Send your server's requests for AI crawlers",
+      blocks: [
+        p("AI crawlers such as GPTBot and ClaudeBot never run JavaScript, so no tracking script sees them. Open the site's **Settings**, then **AI crawlers**, create a server key, and send the requests your server or CDN serves; LogBeam keeps only the AI crawlers. The AI search page then shows, for each page, how often AI read it next to the visits AI sent. See [AI crawler tracking](/features/ai-crawler-tracking)."),
+      ],
+    },
+    {
+      id: "ai-overviews",
+      icon: "globe",
+      title: "Connect Google Search Console for AI Overviews",
+      blocks: [
+        p("A click from a Google AI Overview or AI Mode comes from google.com, exactly like a normal result, so only Google can count it. Connect it in the site's **Settings**, then **Search Console**, and LogBeam reads Google's AI numbers live: impressions and clicks for AI Overviews and AI Mode together, by page. Google keeps them from 18 May 2026 on."),
+      ],
+    },
+    {
+      id: "utm-chatgpt",
+      icon: "tag",
+      title: "What utm_source=chatgpt.com means",
+      blocks: [
+        p("It is a tag ChatGPT has added to some of the links in its answers, so the site it links to can tell the visit came from ChatGPT even when the referrer is lost. It is not a campaign of yours and needs no action. Don't rely on it alone: links in AI answers don't always carry it, and apps often send no referrer, so some AI visits always land in direct traffic."),
+      ],
+    },
+    {
+      id: "ga4",
+      icon: "chart",
+      title: "Tracking AI traffic in Google Analytics 4",
+      blocks: [
+        p("Google Analytics 4 has an **AI Assistant** default channel, added in May 2026. Google puts a session in it when the referrer matches its list of AI assistants, and its definitions page names ChatGPT, Gemini, DeepSeek, Copilot and Grok. Find it under the **Session default channel group** dimension in the Acquisition reports."),
+        list(
+          "**Perplexity and Claude are not on Google's list**, so their visits stay in Referral.",
+          "**A visit without a referrer is not matched**, even with `utm_source=chatgpt.com`, so it lands elsewhere.",
+          "**AI Overviews and AI Mode count as Organic Search**, not as AI Assistant.",
+        ),
+        p("To catch them, build a custom channel group whose rule matches **Session source** with a regular expression such as the one below, and place it above Referral."),
+        code("Session source matches regex", "chatgpt\\.com|openai|perplexity|claude\\.ai|gemini\\.google\\.com|copilot\\.microsoft\\.com|deepseek|grok\\.com|meta\\.ai|mistral"),
+        p("LogBeam's **AI assistants** channel already matches the referrer or the `utm_source` of all the assistants above, Perplexity and Claude included. See [how LogBeam compares with Google Analytics](/compare/google-analytics)."),
+      ],
+    },
+  ],
+};
+
+export const TOPICS: readonly TopicPage[] = [REVENUE, SERVER_API, IMPORTS, AI_TRAFFIC];
 
 export const topicPath = (t: Pick<TopicPage, "slug">) => `/docs/${t.slug}`;
 
