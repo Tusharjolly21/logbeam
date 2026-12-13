@@ -2,6 +2,7 @@ import type {
   AccountRecord,
   AdminReader,
   PlanRecord,
+  SubscriptionRecord,
   WaitlistRecord,
 } from "./types";
 
@@ -127,11 +128,23 @@ export function demoWaitlist(now: Date): WaitlistRecord[] {
   }));
 }
 
+/** The demo accounts' plans, as the revenue page reads them. */
+export function demoSubscriptions(now: Date): SubscriptionRecord[] {
+  return demoAccounts(now).flatMap((a, i) =>
+    a.plan && a.workspace
+      ? [{ workspaceId: a.workspace.id, workspaceName: a.workspace.name, owner: { id: a.userId, email: a.email, name: a.name }, plan: a.plan, lastEventAt: new Date(now.getTime() - (i + 1) * 5 * HOUR) }]
+      : [],
+  );
+}
+
 export class DemoAdminReader implements AdminReader {
   async accounts(now: Date): Promise<AccountRecord[]> {
     return demoAccounts(now);
   }
   async waitlist(): Promise<WaitlistRecord[]> {
     return demoWaitlist(new Date());
+  }
+  async subscriptions(): Promise<SubscriptionRecord[]> {
+    return demoSubscriptions(new Date());
   }
 }

@@ -42,8 +42,19 @@ export interface WaitlistRecord {
   signedUpAt: Date | null;
 }
 
+/** A workspace's plan with who owns it, for the revenue page. */
+export interface SubscriptionRecord {
+  workspaceId: string;
+  workspaceName: string;
+  owner: { id: string; email: string; name: string | null } | null;
+  plan: PlanRecord;
+  /** When the payment provider last changed this plan (a start, renewal, failure, cancel). */
+  lastEventAt: Date;
+}
+
 /** What the admin area reads. Read-only on purpose: the admin area never changes anyone's data. */
 export interface AdminReader {
   accounts(now: Date): Promise<AccountRecord[]>;
   waitlist(): Promise<WaitlistRecord[]>;
+  subscriptions(): Promise<SubscriptionRecord[]>;
 }

@@ -7,6 +7,8 @@ import {
   type AccountView,
 } from "@/lib/admin/accounts";
 import { adminReader } from "@/lib/admin/server";
+import { toRevenueRow, type RevenueRow } from "@/lib/admin/revenue";
+import type { SubscriptionRecord } from "@/lib/admin/types";
 import {
   filterWaitlist,
   parseWaitlistFilter,
@@ -57,4 +59,10 @@ export function csvResponse(body: string, name: string, now: Date): Response {
       "x-robots-tag": "noindex",
     },
   });
+}
+
+/** Every workspace with a plan, and the same rows as the revenue page shows them (same order). */
+export async function loadRevenue(now: Date): Promise<{ subs: SubscriptionRecord[]; rows: RevenueRow[] }> {
+  const subs = await adminReader().subscriptions();
+  return { subs, rows: subs.map((s) => toRevenueRow(s, DEFAULT_CATALOG, now)) };
 }
