@@ -15,7 +15,7 @@ describe.skipIf(!url)("postgres store", () => {
     await setup.query("DROP SCHEMA IF EXISTS auth_test CASCADE; CREATE SCHEMA auth_test");
     await setup.end();
     pool = new Pool({ connectionString: url, options: "-c search_path=auth_test" });
-    for (const f of ["001_auth.sql", "011_email_auth.sql", "017_auth_rate_limits.sql", "020_account.sql"]) {
+    for (const f of ["001_auth.sql", "011_email_auth.sql", "017_auth_rate_limits.sql", "038_auth_rate_limit_take.sql", "020_account.sql"]) {
       await pool.query(readFileSync(new URL(`../../../db/postgres/${f}`, import.meta.url), "utf8"));
     }
   });
@@ -61,6 +61,16 @@ describe.skipIf(!url)("postgres store", () => {
     await l.fail("k2");
     expect((await pool.query("SELECT count(*)::int c FROM auth_rate_limits")).rows[0].c).toBe(1);
     expect(() => createPostgresLimiter(pool, { name: "y", max: 1, windowMs: 2 * 86_400_000 })).toThrow();
+  });
+
+  it("take() lets exactly the limit through when attempts arrive together, and counts nothing it refuses", async () => {
+    const l = createPostgresLimiter(pool, { name: "burst", max: 5, windowMs: 15 * 60_000 });
+    const results = await Promise.all(Array.from({ length: 25 }, () => l.take("same-key")));
+    expect(results.filter(Boolean)).toHaveLength(5);
+    expect((await pool.query("SELECT count(*)::int c FROM auth_rate_limits")).rows[0].c).toBe(5);
+    expect(await l.allow("same-key")).toBe(false);
+    await l.reset("same-key");
+    expect(await l.take("same-key")).toBe(true);
   });
 
   it("rejects a duplicate email case-insensitively and creates nothing extra", async () => {

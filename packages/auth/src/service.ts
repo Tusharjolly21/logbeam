@@ -33,7 +33,13 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: AuthError }
  * such as createPostgresLimiter, or each process would get its own allowance.
  */
 export interface Limiter {
-  /** Returns true when this key may try again. Called before the password check. */
+  /**
+   * Counts one attempt for the key and returns true, or returns false (counting nothing) when the key
+   * is already at its limit. Atomic: of simultaneous calls only as many as the limit allows get true.
+   * Use it before a password check, then reset() on success, so parallel guesses can't race the count.
+   */
+  take(key: string): boolean | Promise<boolean>;
+  /** Returns true when this key is under its limit, without counting. */
   allow(key: string): boolean | Promise<boolean>;
   fail(key: string): void | Promise<void>;
   reset(key: string): void | Promise<void>;
@@ -44,6 +50,12 @@ export function createLimiter(now: () => number = Date.now, max = 5, windowMs = 
   const fails = new Map<string, number[]>();
   const recent = (k: string) => (fails.get(k) ?? []).filter((t) => now() - t < windowMs);
   return {
+    take(k) {
+      const r = recent(k);
+      if (r.length >= max) return false;
+      fails.set(k, [...r, now()]);
+      return true;
+    },
     allow: (k) => recent(k).length < max,
     fail(k) { fails.set(k, [...recent(k), now()]); },
     reset(k) { fails.delete(k); },
@@ -53,8 +65,13 @@ export function createLimiter(now: () => number = Date.now, max = 5, windowMs = 
 export interface AuthOptions {
   store: AuthStore;
   now?: () => Date;
-  /** Failed sign-ins. */
+  /** Password attempts per client and address (sign-in), and per user (change password, delete account). Default 5 per 15 minutes. */
   limiter?: Limiter;
+  /**
+   * Sign-in attempts per account, whatever the client: caps guessing from many addresses at once.
+   * Higher than `limiter` so the owner is rarely locked out by someone else. Default 30 per hour.
+   */
+  accountLimiter?: Limiter;
   /** Emails a user can trigger (reset, verification): every request counts. Default 3 per address per hour. */
   requestLimiter?: Limiter;
   /** New accounts per client (the `limitKey` given to signUp): every attempt counts. Default 5 per hour. */
@@ -63,12 +80,23 @@ export interface AuthOptions {
   notifier?: AuthNotifier;
 }
 
+/**
+ * One spelling of an address for attempt counting. Postgres matches addresses with lower(), which maps
+ * "İ" to "i", while JavaScript's toLowerCase gives "i" plus a combining dot: without folding, each
+ * "i" could be typed two ways for a fresh allowance on the same account. Accents and compatibility
+ * forms fold away (NFKD, marks dropped), then case.
+ */
+export function limitAddress(email: string): string {
+  return email.trim().normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
 export function createAuthService(opts: AuthOptions) {
   const { store } = opts;
   const now = opts.now ?? (() => new Date());
   const limiter = opts.limiter ?? createLimiter();
+  const accountLimiter = opts.accountLimiter ?? createLimiter(() => now().getTime(), 30, 60 * 60 * 1000);
   const requestLimiter = opts.requestLimiter ?? createLimiter(() => now().getTime(), 3, 60 * 60 * 1000);
   const signupLimiter = opts.signupLimiter ?? createLimiter(() => now().getTime(), 5, 60 * 60 * 1000);
   const notifier = opts.notifier;
@@ -77,13 +105,6 @@ export function createAuthService(opts: AuthOptions) {
     const token = randomBytes(32).toString("base64url");
     await store.saveAuthToken({ tokenHash: sha256(token), userId, purpose, expiresAt: new Date(now().getTime() + ttlMs) });
     return token;
-  }
-
-  /** Counts one request against the key; false when the key is over its limit. */
-  async function take(l: Limiter, key: string): Promise<boolean> {
-    if (!(await l.allow(key))) return false;
-    await l.fail(key);
-    return true;
   }
 
   async function startSession(userId: string, workspaceId: string) {
@@ -110,7 +131,7 @@ export function createAuthService(opts: AuthOptions) {
       const e = email.trim();
       if (!EMAIL_RE.test(e) || e.length > 254) return { ok: false, error: "invalid_email" };
       if (password.length < 10 || password.length > 200) return { ok: false, error: "weak_password" };
-      if (limitKey !== undefined && !(await take(signupLimiter, `signup|${limitKey}`))) return { ok: false, error: "rate_limited" };
+      if (limitKey !== undefined && !(await signupLimiter.take(`signup|${limitKey}`))) return { ok: false, error: "rate_limited" };
       const user = { id: randomUUID(), email: e, emailVerifiedAt: null, passwordHash: await hashPassword(password) };
       const created = await store.createUserWithWorkspace(user, { id: randomUUID(), name: personalWorkspaceName(e) });
       if (!created) return { ok: false, error: "email_taken" };
@@ -128,7 +149,7 @@ export function createAuthService(opts: AuthOptions) {
       const e = email.trim();
       if (!EMAIL_RE.test(e) || e.length > 254) return { ok: false, error: "invalid_email" };
       if (password.length < 10 || password.length > 200) return { ok: false, error: "weak_password" };
-      if (opts.limitKey !== undefined && !(await take(signupLimiter, `signup|${opts.limitKey}`))) return { ok: false, error: "rate_limited" };
+      if (opts.limitKey !== undefined && !(await signupLimiter.take(`signup|${opts.limitKey}`))) return { ok: false, error: "rate_limited" };
       const user = { id: randomUUID(), email: e, emailVerifiedAt: opts.verified ? now() : null, passwordHash: await hashPassword(password) };
       if (!(await store.createUser(user))) return { ok: false, error: "email_taken" };
       return { ok: true, value: { id: user.id, email: user.email, emailVerifiedAt: user.emailVerifiedAt } };
@@ -154,15 +175,23 @@ export function createAuthService(opts: AuthOptions) {
       return true;
     },
 
-    /** `limitKey` should combine email and client IP so one attacker cannot lock out a victim from everywhere. */
-    async signIn(email: string, password: string, limitKey: string): Promise<Result<{ user: User; token: string; expiresAt: Date }>> {
-      const key = `${limitKey}|${email.trim().toLowerCase()}`;
-      if (!(await limiter.allow(key))) return { ok: false, error: "rate_limited" };
+    /**
+     * `limitKey` is the client (IP, or its /64 for IPv6), or null when the client is not known. Every
+     * attempt is counted before the password check, so simultaneous guesses can't race the count:
+     * 5 per 15 minutes per client and address, and 30 per hour per address from anywhere. A success
+     * clears both, so the owner is not held back by their own typos.
+     */
+    async signIn(email: string, password: string, limitKey: string | null): Promise<Result<{ user: User; token: string; expiresAt: Date }>> {
+      const address = limitAddress(email);
+      const clientKey = limitKey === null ? null : `${limitKey}|${address}`;
+      if (clientKey !== null && !(await limiter.take(clientKey))) return { ok: false, error: "rate_limited" };
+      if (!(await accountLimiter.take(`account|${address}`))) return { ok: false, error: "rate_limited" };
       const u = await store.findUserByEmail(email.trim());
       // Verify against a dummy hash when the user is missing so timing does not reveal which emails exist.
       const ok = await verifyPassword(password, u?.passwordHash ?? DUMMY_HASH);
-      if (!u || !ok) { await limiter.fail(key); return { ok: false, error: "invalid_credentials" }; }
-      await limiter.reset(key);
+      if (!u || !ok) return { ok: false, error: "invalid_credentials" };
+      if (clientKey !== null) await limiter.reset(clientKey);
+      await accountLimiter.reset(`account|${address}`);
       const ws = await workspaceOrNew(u);
       const s = await startSession(u.id, ws.id);
       return { ok: true, value: { user: { id: u.id, email: u.email, emailVerifiedAt: u.emailVerifiedAt }, ...s } };
@@ -173,14 +202,16 @@ export function createAuthService(opts: AuthOptions) {
      * so the form cannot be used to find out who has an account. Run it after the response is sent
      * (Next.js `after`) so response timing does not reveal it either.
      */
-    async requestPasswordReset(email: string, limitKey: string): Promise<Result<void>> {
+    async requestPasswordReset(email: string, limitKey: string | null): Promise<Result<void>> {
       const e = email.trim().toLowerCase();
       if (!EMAIL_RE.test(e)) return { ok: false, error: "invalid_email" };
-      if (!(await take(requestLimiter, `reset|${e}`))) return { ok: false, error: "rate_limited" };
-      if (!(await take(limiter, `reset-ip|${limitKey}`))) return { ok: false, error: "rate_limited" };
+      // The client's limit comes first, and the address's 3 per hour is only spent on an email that
+      // really goes out: a refused request must not use up the owner's own resets.
+      if (limitKey !== null && !(await limiter.take(`reset-ip|${limitKey}`))) return { ok: false, error: "rate_limited" };
       const u = await store.findUserByEmail(e);
       if (!u) return { ok: true, value: undefined };
       if (!notifier) return { ok: false, error: "email_unavailable" };
+      if (!(await requestLimiter.take(`reset|${limitAddress(e)}`))) return { ok: false, error: "rate_limited" };
       const token = await issueToken(u.id, "password_reset", PASSWORD_RESET_TTL_MS);
       try {
         await notifier.passwordReset({ id: u.id, email: u.email, emailVerifiedAt: u.emailVerifiedAt }, token);
@@ -215,7 +246,7 @@ export function createAuthService(opts: AuthOptions) {
       if (!user) return { ok: false, error: "invalid_credentials" };
       if (user.emailVerifiedAt) return { ok: false, error: "already_verified" };
       if (!notifier) return { ok: false, error: "email_unavailable" };
-      if (!(await take(requestLimiter, `verify|${userId}`))) return { ok: false, error: "rate_limited" };
+      if (!(await requestLimiter.take(`verify|${userId}`))) return { ok: false, error: "rate_limited" };
       const token = await issueToken(userId, "email_verification", EMAIL_VERIFICATION_TTL_MS);
       try {
         await notifier.emailVerification(user, token);
@@ -250,13 +281,10 @@ export function createAuthService(opts: AuthOptions) {
      */
     async changePassword(userId: string, workspaceId: string, current: string, next: string): Promise<Result<{ token: string; expiresAt: Date }>> {
       const key = `change|${userId}`;
-      if (!(await limiter.allow(key))) return { ok: false, error: "rate_limited" };
+      if (!(await limiter.take(key))) return { ok: false, error: "rate_limited" };
       const user = await store.findUserById(userId);
       const stored = user ? await store.findUserByEmail(user.email) : null;
-      if (!stored || !(await verifyPassword(current, stored.passwordHash))) {
-        await limiter.fail(key);
-        return { ok: false, error: "invalid_credentials" };
-      }
+      if (!stored || !(await verifyPassword(current, stored.passwordHash))) return { ok: false, error: "invalid_credentials" };
       await limiter.reset(key);
       if (next.length < 10 || next.length > 200) return { ok: false, error: "weak_password" };
       await store.setPasswordAndRevokeSessions(userId, await hashPassword(next));
@@ -285,13 +313,10 @@ export function createAuthService(opts: AuthOptions) {
      */
     async deleteAccount(userId: string, password: string): Promise<Result<{ deletedWorkspaceIds: string[] }>> {
       const key = `delete|${userId}`;
-      if (!(await limiter.allow(key))) return { ok: false, error: "rate_limited" };
+      if (!(await limiter.take(key))) return { ok: false, error: "rate_limited" };
       const user = await store.findUserById(userId);
       const stored = user ? await store.findUserByEmail(user.email) : null;
-      if (!stored || !(await verifyPassword(password, stored.passwordHash))) {
-        await limiter.fail(key);
-        return { ok: false, error: "invalid_credentials" };
-      }
+      if (!stored || !(await verifyPassword(password, stored.passwordHash))) return { ok: false, error: "invalid_credentials" };
       await limiter.reset(key);
       const done = await store.deleteUser(userId);
       return done ? { ok: true, value: done } : { ok: false, error: "owns_shared_workspace" };

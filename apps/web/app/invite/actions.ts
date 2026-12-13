@@ -3,7 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth, currentSession } from "@/lib/auth";
-import { authErrorMessage, clientIp, SESSION_COOKIE } from "@/lib/auth-core";
+import { authErrorMessage, rateLimitClient, SESSION_COOKIE } from "@/lib/auth-core";
 import { teams } from "@/lib/teams";
 import { teamErrorMessage } from "@/lib/teams-core";
 import { setSessionCookie } from "../login/actions";
@@ -36,7 +36,7 @@ export async function joinWithNewAccount(_prev: InviteActionState, form: FormDat
   if (!invite) return { error: teamErrorMessage("invalid_invite") };
 
   const { service } = auth();
-  const created = await service.createAccount(invite.email, password, { verified: true, limitKey: clientIp(await headers()) });
+  const created = await service.createAccount(invite.email, password, { verified: true, limitKey: rateLimitClient(await headers()) ?? "unknown" });
   if (!created.ok) {
     return { error: created.error === "email_taken" ? "An account with this email already exists. Log in to accept." : authErrorMessage(created.error) };
   }

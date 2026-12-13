@@ -21,10 +21,14 @@ export class MemoryOAuthStore implements OAuthStore {
     return g ? structuredClone(g) : null;
   }
   async listConnections(workspaceId: string): Promise<Connection[]> {
+    const redeemed = new Set([...this.tokens.values()].filter((t) => t.kind !== "code").map((t) => t.grantId));
     return [...this.grants.values()]
-      .filter((g) => g.workspaceId === workspaceId && !g.revokedAt)
+      .filter((g) => g.workspaceId === workspaceId && !g.revokedAt && redeemed.has(g.id))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .map((g) => ({ ...structuredClone(g), clientName: this.clients.get(g.clientId)?.name ?? "" }));
+      .map((g) => {
+        const client = this.clients.get(g.clientId);
+        return { ...structuredClone(g), clientName: client?.name ?? "", clientRedirectUris: [...(client?.redirectUris ?? [])] };
+      });
   }
   async revokeGrant(workspaceId: string, grantId: string, at: Date) {
     const g = this.grants.get(grantId);

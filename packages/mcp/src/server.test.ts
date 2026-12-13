@@ -1,7 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { describe, expect, it, vi } from "vitest";
-import { createMcpHandler, createMemoryRateLimiter, MAX_BODY_BYTES, SITE_NOT_FOUND, type AnalyticsReader } from "./index";
+import { createMcpHandler, createMemoryRateLimiter, MAX_BATCH_MESSAGES, MAX_BODY_BYTES, SITE_NOT_FOUND, type AnalyticsReader } from "./index";
 import { fakeAuth, fakeReader, fakeSites, fakeWriter, PRINCIPAL, SECRET, type Call } from "./fakes.test-helpers";
 
 const URL_ = "https://app.logbeam.io/api/mcp";
@@ -80,6 +80,26 @@ describe("HTTP layer", () => {
     const auth = { authorization: `Bearer ${SECRET}` };
     expect((await handler(post("x".repeat(MAX_BODY_BYTES + 1), auth))).status).toBe(413);
     expect((await handler(post("{not json", auth))).status).toBe(400);
+  });
+
+  it("refuses a chunked body past the cap without reading all of it", async () => {
+    const { handler } = setup();
+    let pulls = 0;
+    const chunk = new TextEncoder().encode("x".repeat(16 * 1024));
+    const body = new ReadableStream<Uint8Array>({ pull: (c) => void (pulls++ < 10_000 ? c.enqueue(chunk) : c.close()) });
+    const req = new Request(URL_, { method: "POST", body, duplex: "half", headers: { authorization: `Bearer ${SECRET}`, "content-type": "application/json", accept: "application/json, text/event-stream" } } as RequestInit);
+    expect((await handler(req)).status).toBe(413);
+    expect(pulls).toBeLessThan(10);
+  });
+
+  it("counts every message of a JSON-RPC batch toward the rate limit", async () => {
+    const auth = { authorization: `Bearer ${SECRET}` };
+    const ping = (id: number) => ({ jsonrpc: "2.0", id, method: "ping" });
+    const { handler } = setup({ limiter: createMemoryRateLimiter(5, 60_000, () => 0) });
+    const res = await handler(post(JSON.stringify([1, 2, 3, 4, 5, 6].map(ping)), auth));
+    expect(res.status).toBe(429);
+    const big = setup().handler;
+    expect((await big(post(JSON.stringify(Array.from({ length: MAX_BATCH_MESSAGES + 1 }, (_, i) => ping(i))), auth))).status).toBe(413);
   });
 });
 

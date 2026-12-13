@@ -88,7 +88,8 @@ not json
 func TestPostHog(t *testing.T) {
 	r, _ := NewPostHog(strings.NewReader(posthogJSONL))
 	kept, skipped := drain(t, r)
-	if len(kept) != 2 || skipped != 3 {
+	// The blank line counts as a skipped line too, so a file of blank lines meets the row cap.
+	if len(kept) != 2 || skipped != 4 {
 		t.Fatalf("kept %d skipped %d", len(kept), skipped)
 	}
 	pv := kept[0]

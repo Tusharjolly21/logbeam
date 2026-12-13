@@ -58,10 +58,20 @@ describe.skipIf(!url)("postgres oauth store", () => {
     const next = await oauth.token({ grant_type: "refresh_token", client_id: clientId, refresh_token: tokens.body.refresh_token });
     expect(next.ok).toBe(true);
     const [conn] = await oauth.listConnections("ws1");
-    expect(conn).toMatchObject({ clientId, clientName: "Claude", resource: "https://logbeam.io/api/mcp", revokedAt: null });
+    expect(conn).toMatchObject({ clientId, clientName: "Claude", clientRedirectUris: [REDIRECT], resource: "https://logbeam.io/api/mcp", revokedAt: null });
     expect(conn!.lastUsedAt).toBeInstanceOf(Date);
     expect(await oauth.disconnect("ws1", conn!.id)).toBe(true);
     expect(await oauth.disconnect("ws1", conn!.id)).toBe(false);
+    expect(await oauth.listConnections("ws1")).toEqual([]);
+  });
+
+  it("lists only approvals whose code was redeemed", async () => {
+    const oauth = service();
+    const reg = await oauth.register({ client_name: "Claude", redirect_uris: [REDIRECT] });
+    if (!reg.ok) throw new Error();
+    const check = await oauth.checkAuthorize({ response_type: "code", client_id: reg.body.client_id as string, redirect_uri: REDIRECT, code_challenge: s256(VERIFIER), code_challenge_method: "S256" });
+    if (!check.ok) throw new Error();
+    expect((await oauth.approve(check.request, { workspaceId: "ws1", userId: "u1", siteIds: ["s1"], access: "read" })).ok).toBe(true);
     expect(await oauth.listConnections("ws1")).toEqual([]);
   });
 

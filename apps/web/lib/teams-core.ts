@@ -73,7 +73,8 @@ const SAME_SITE = "https://logbeam.invalid";
  * Where to go after logging in. Only paths on this site, so a crafted link cannot send someone
  * elsewhere after they type their password. Browsers drop tabs and line breaks from addresses and
  * read a backslash as "/", so "/<tab>/evil.com" opens evil.com: the path is checked as the browser will read it,
- * and anything with control characters or backslashes is refused outright.
+ * and anything with control characters or backslashes is refused outright. Dot segments are folded
+ * first, so "/.//evil.com" (which folds to "//evil.com") is refused too.
  */
 export function safeNextPath(next: unknown, fallback = "/dashboard"): string {
   if (typeof next !== "string" || !next.startsWith("/") || /[\u0000-\u001f\u007f\\]/.test(next)) return fallback;
@@ -83,5 +84,8 @@ export function safeNextPath(next: unknown, fallback = "/dashboard"): string {
   } catch {
     return fallback;
   }
-  return url.origin === SAME_SITE ? `${url.pathname}${url.search}${url.hash}` : fallback;
+  if (url.origin !== SAME_SITE) return fallback;
+  const path = `${url.pathname}${url.search}${url.hash}`;
+  // "/.//evil.com" normalises to "//evil.com", which a browser opens as another site.
+  return path.startsWith("//") ? fallback : path;
 }

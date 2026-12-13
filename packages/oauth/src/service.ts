@@ -28,12 +28,13 @@ export interface AuthorizeRequest {
   requested: OAuthAccess;
 }
 
-export type AuthorizeCheck =
-  | { ok: true; request: AuthorizeRequest }
-  /** The client or redirect URI is wrong: show the error, never redirect to an unverified address. */
-  | { ok: false; show: string }
-  /** Anything else is reported to the app at its redirect URI. */
-  | { ok: false; redirect: string };
+/**
+ * A bad request is always shown on LogBeam's own page and never sent back to the app's redirect URI.
+ * Anyone can register a client (Dynamic Client Registration) with any https redirect URI, so sending
+ * errors there without the user doing anything would turn /oauth/authorize into an open redirect
+ * (RFC 9700 section 4.11.2). The browser only leaves LogBeam after a signed-in user presses Allow or Cancel.
+ */
+export type AuthorizeCheck = { ok: true; request: AuthorizeRequest } | { ok: false; show: string };
 
 export type ApproveError = "no_sites" | "unknown_site" | "not_allowed" | "too_many";
 export type ApproveResult = { ok: true; redirect: string } | { ok: false; error: ApproveError };
@@ -187,10 +188,10 @@ export function createOAuthService(opts: OAuthServiceOptions) {
       const redirectUri = params.redirect_uri ?? (client.redirectUris.length === 1 ? client.redirectUris[0]! : undefined);
       if (!redirectUri || !redirectMatches(client.redirectUris, redirectUri)) return { ok: false, show: "The app sent a return address it did not register. Nothing was shared." };
       const state = params.state ?? null;
-      const fail = (error: string, description: string): AuthorizeCheck => ({ ok: false, redirect: withParams(redirectUri, { error, error_description: description, state, iss: issuer }) });
-      if (params.response_type !== "code") return fail("unsupported_response_type", "Only response_type=code is supported.");
-      if (params.code_challenge_method !== "S256" || !params.code_challenge || !CHALLENGE.test(params.code_challenge)) return fail("invalid_request", "PKCE with code_challenge_method=S256 is required.");
-      if (params.resource !== undefined && !sameResource(params.resource)) return fail("invalid_target", `This server only issues tokens for ${resource}.`);
+      const fail = (description: string): AuthorizeCheck => ({ ok: false, show: `The app sent a request LogBeam can't accept: ${description}` });
+      if (params.response_type !== "code") return fail("only response_type=code is supported.");
+      if (params.code_challenge_method !== "S256" || !params.code_challenge || !CHALLENGE.test(params.code_challenge)) return fail("PKCE with code_challenge_method=S256 is required.");
+      if (params.resource !== undefined && !sameResource(params.resource)) return fail(`this server only issues tokens for ${resource}.`);
       const scopes = (params.scope ?? "").split(" ").filter(Boolean);
       return { ok: true, request: { client, redirectUri, state, codeChallenge: params.code_challenge, requested: scopes.includes("analytics:write") ? "write" : "read" } };
     },

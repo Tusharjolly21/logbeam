@@ -30,14 +30,14 @@ const (
 )
 
 type umami struct {
-	r        *csv.Reader
+	r        *guardedCSV
 	col      map[string]int
 	siteHost string
 }
 
 // NewUmami reads a CSV of Umami events with a header row. siteHost fills rows without a hostname.
 func NewUmami(r io.Reader, siteHost string) (Reader, error) {
-	cr := csv.NewReader(r)
+	cr := newGuardedCSV(r)
 	cr.ReuseRecord = true
 	cr.FieldsPerRecord = -1
 	header, err := cr.Read()

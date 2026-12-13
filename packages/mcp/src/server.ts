@@ -1,10 +1,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { readTextCapped } from "@logbeam/shared";
 import { createMemoryRateLimiter, type RateLimiter } from "./limiter";
 import { permissions, type AnalyticsReader, type AnalyticsWriter, type Authenticator, type Logger, type Principal, type SiteCatalog } from "./ports";
 import { registerTools } from "./tools/index";
 
 export const MAX_BODY_BYTES = 64 * 1024;
+/** JSON-RPC messages in one batched POST. Each counts as one request toward the rate limit. */
+export const MAX_BATCH_MESSAGES = 10;
 
 /** What the server tells the model, matching the tools this token gets. */
 export function instructions(scopes: readonly string[]): string {
@@ -99,15 +102,21 @@ export function createMcpHandler(opts: McpHandlerOptions): (req: Request) => Pro
     const wait = limiter.hit(principal.tokenId);
     if (wait > 0) return jsonError(429, "Too many requests. Slow down and retry shortly.", { "retry-after": String(wait) });
 
-    const length = Number(req.headers.get("content-length") ?? 0);
-    if (length > MAX_BODY_BYTES) return jsonError(413, "Request body too large.");
-    const body = await req.text();
-    if (body.length > MAX_BODY_BYTES) return jsonError(413, "Request body too large.");
+    const body = await readTextCapped(req, MAX_BODY_BYTES);
+    if (body === null) return jsonError(413, "Request body too large.");
     let parsed: unknown;
     try {
       parsed = JSON.parse(body);
     } catch {
       return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32700, message: "Parse error" }, id: null }), { status: 400, headers: { "content-type": "application/json" } });
+    }
+    // A JSON-RPC batch runs every message in it, so each one counts toward the rate limit, not just the POST.
+    if (Array.isArray(parsed)) {
+      if (parsed.length > MAX_BATCH_MESSAGES) return jsonError(413, `Send at most ${MAX_BATCH_MESSAGES} messages in one batch.`);
+      for (let i = 1; i < parsed.length; i++) {
+        const more = limiter.hit(principal.tokenId);
+        if (more > 0) return jsonError(429, "Too many requests. Slow down and retry shortly.", { "retry-after": String(more) });
+      }
     }
 
     const server = createAnalyticsServer(principal, { ...opts, logger });

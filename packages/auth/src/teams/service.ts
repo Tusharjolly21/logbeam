@@ -134,9 +134,8 @@ export function createTeamService(opts: TeamServiceOptions) {
       if (!inviter) return fail("forbidden");
       const key = `invite|${actor.workspaceId}`;
       const recipientKey = `invite-to|${lower}`;
-      if (!(await limiter.allow(key)) || !(await recipientLimiter.allow(recipientKey))) return fail("rate_limited");
-      await limiter.fail(key);
-      await recipientLimiter.fail(recipientKey);
+      // take() checks and counts in one step, so a burst of requests cannot all pass the check.
+      if (!(await limiter.take(key)) || !(await recipientLimiter.take(recipientKey))) return fail("rate_limited");
 
       const token = randomBytes(32).toString("base64url");
       const created = now();

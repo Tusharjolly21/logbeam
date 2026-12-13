@@ -7,7 +7,7 @@ import { withSignedUpMarker } from "@/lib/analytics/track";
 import { auth, requireUser } from "@/lib/auth";
 import { CONFIRM_EMAIL_PATH } from "@/lib/email-confirmation";
 import { mail } from "@/lib/mail";
-import { authErrorMessage, clientIp, SESSION_COOKIE, signupEnabled } from "@/lib/auth-core";
+import { authErrorMessage, clientIp, rateLimitClient, SESSION_COOKIE, signupEnabled } from "@/lib/auth-core";
 import { safeNextPath } from "@/lib/teams-core";
 import { TURNSTILE_FIELD, turnstileConfig, turnstileMessage, verifyTurnstile } from "@/lib/turnstile";
 
@@ -33,7 +33,7 @@ function fields(form: FormData) {
 
 export async function login(_prev: AuthFormState, form: FormData): Promise<AuthFormState> {
   const { email, password } = fields(form);
-  const result = await auth().service.signIn(email, password, clientIp(await headers()));
+  const result = await auth().service.signIn(email, password, rateLimitClient(await headers()));
   if (!result.ok) return { error: authErrorMessage(result.error), email };
   await setSessionCookie(result.value.token, result.value.expiresAt);
   redirect(safeNextPath(form.get("next")));
@@ -42,13 +42,16 @@ export async function login(_prev: AuthFormState, form: FormData): Promise<AuthF
 export async function signup(_prev: AuthFormState, form: FormData): Promise<AuthFormState> {
   const { email, password } = fields(form);
   if (!signupEnabled()) return { error: "Sign-up is closed on this server.", email };
-  const ip = clientIp(await headers());
+  const h = await headers();
+  const ip = clientIp(h);
   const turnstile = turnstileConfig();
   if (turnstile) {
     const check = await verifyTurnstile(String(form.get(TURNSTILE_FIELD) ?? ""), ip, turnstile.secretKey);
     if (!check.ok) return { error: turnstileMessage(check.reason), email };
   }
-  const result = await auth().service.signUp(email, password, ip);
+  // An unknown client shares one sign-up allowance: sign-up is off unless switched on, and a server that
+  // takes sign-ups should set LOGBEAM_TRUST_PROXY (logbeam.io runs on Cloudflare, which needs nothing).
+  const result = await auth().service.signUp(email, password, rateLimitClient(h) ?? "unknown");
   if (!result.ok) return { error: authErrorMessage(result.error), email };
   await setSessionCookie(result.value.token, result.value.expiresAt);
   const userId = result.value.user.id;
@@ -74,10 +77,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export async function requestPasswordReset(_prev: ForgotPasswordState, form: FormData): Promise<ForgotPasswordState> {
   const email = String(form.get("email") ?? "").trim();
   if (!EMAIL_RE.test(email)) return { error: authErrorMessage("invalid_email"), email };
-  const ip = clientIp(await headers());
+  const client = rateLimitClient(await headers());
   // After the response, so how long the request takes does not reveal whether the account exists.
   after(async () => {
-    const r = await auth().service.requestPasswordReset(email, ip);
+    const r = await auth().service.requestPasswordReset(email, client);
     if (!r.ok && r.error !== "rate_limited") console.warn(`[auth] password reset email not sent: ${r.error}`);
   });
   return { sent: true, email };

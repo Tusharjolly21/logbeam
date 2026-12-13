@@ -23,7 +23,7 @@ function setup(limit = 30) {
       new Request("https://app.logbeam.io/api/v1/notes", {
         method: "POST",
         headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
-        body: typeof body === "string" ? body : JSON.stringify(body),
+        body: typeof body === "string" || body instanceof ReadableStream ? body : JSON.stringify(body),
         ...init,
       }),
     );
@@ -79,6 +79,15 @@ describe("POST /api/v1/notes", () => {
     expect(await bad({ text: "x".repeat(281) })).toEqual([400, expect.stringContaining("280")]);
     expect(await bad({ text: "x", day: "2026-13-01" })).toEqual([400, "Pick a day."]);
     expect(await bad({ text: "x", day: 20261201 })).toEqual([400, "Pass day as YYYY-MM-DD."]);
+  });
+
+  it("refuses a chunked body past the cap without reading all of it", async () => {
+    const { post } = setup();
+    let pulls = 0;
+    const chunk = new TextEncoder().encode("x".repeat(1024));
+    const body = new ReadableStream<Uint8Array>({ pull: (c) => void (pulls++ < 100_000 ? c.enqueue(chunk) : c.close()) });
+    expect((await post("notes", body, { duplex: "half" } as RequestInit)).status).toBe(413);
+    expect(pulls).toBeLessThan(10);
   });
 
   it("limits body size, methods and request rate", async () => {

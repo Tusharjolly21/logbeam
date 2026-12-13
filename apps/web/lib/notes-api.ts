@@ -1,3 +1,4 @@
+import { readTextCapped } from "@logbeam/shared";
 import { permissions, type AnalyticsWriter, type Authenticator, type Logger, type RateLimiter } from "@logbeam/mcp";
 
 export const MAX_NOTES_BODY_BYTES = 4 * 1024;
@@ -35,9 +36,8 @@ export function createNotesApi({ auth, writer, limiter, logger = console }: Note
     const wait = limiter.hit(principal.tokenId);
     if (wait > 0) return json(429, { error: "Too many requests. Retry shortly." }, { "retry-after": String(wait) });
 
-    if (Number(req.headers.get("content-length") ?? 0) > MAX_NOTES_BODY_BYTES) return json(413, { error: "Request body too large." });
-    const raw = await req.text();
-    if (raw.length > MAX_NOTES_BODY_BYTES) return json(413, { error: "Request body too large." });
+    const raw = await readTextCapped(req, MAX_NOTES_BODY_BYTES);
+    if (raw === null) return json(413, { error: "Request body too large." });
     let body: unknown;
     try {
       body = JSON.parse(raw);
