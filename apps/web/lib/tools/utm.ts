@@ -34,6 +34,7 @@ export interface UtmPreset {
 export const UTM_PRESETS: readonly UtmPreset[] = [
   { id: "google-ads", label: "Google Ads", mark: "google", source: "google", medium: "cpc" },
   { id: "facebook", label: "Facebook", mark: "facebook", source: "facebook", medium: "social" },
+  { id: "facebook-ads", label: "Facebook ads", mark: "facebook", source: "facebook", medium: "paid_social" },
   { id: "instagram", label: "Instagram", mark: "instagram", source: "instagram", medium: "social" },
   { id: "linkedin", label: "LinkedIn", mark: "linkedin", source: "linkedin", medium: "social" },
   { id: "x", label: "X", mark: "x", source: "x", medium: "social" },

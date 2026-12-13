@@ -87,6 +87,21 @@ describe("feature pages", () => {
     }
   });
 
+  it("answers the searches Google already shows these pages for (Search Console, Dec 2026)", () => {
+    // Each phrase is a query logbeam.io got impressions for; the page it landed on should say it in so many words.
+    const shown: readonly (readonly [string, string])[] = [
+      ["ai-search-analytics", "perplexity"],
+      ["ai-search-analytics", "source"],
+      ["ai-search-analytics", "ai overview"],
+      ["ai-crawler-tracking", "ai crawler logs"],
+      ["funnel-analysis", "drop off analysis"],
+    ];
+    for (const [slug, phrase] of shown) {
+      const f = feature(slug)!;
+      expect(words(`${f.description} ${f.sections.map((s) => s.title).join(" ")}`), `${slug}: ${phrase}`).toContain(phrase);
+    }
+  });
+
   it("makes no claim the private repository can't back", () => {
     for (const f of FEATURES) expect(allText(f)).not.toMatch(/open source|self-host|mit license|npm install|@logbeam\/script/i);
   });
