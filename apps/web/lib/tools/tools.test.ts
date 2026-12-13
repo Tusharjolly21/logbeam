@@ -4,6 +4,7 @@ import type { DocBlock, DocSection } from "@/lib/docs/guides";
 import { parseInline } from "@/lib/inline-text";
 import { publicPages } from "@/lib/marketing/public-pages";
 import { AB_TEST_FAQ, AB_TEST_PAGE, AB_TEST_SECTIONS, abTestJsonLd, abTestMetadata } from "./ab-test-guide";
+import { AI_CRAWLER_FAQ, AI_CRAWLER_PAGE, AI_CRAWLER_SECTIONS, aiCrawlerJsonLd, aiCrawlerMetadata } from "./ai-crawler-guide";
 import { abErrorText, abVerdict, rateErrorText, runAdvice, sampleErrorText } from "./calc-words";
 import { moreToolsSection, TOOLS } from "./catalog";
 import { CONVERSION_RATE_FAQ, CONVERSION_RATE_PAGE, CONVERSION_RATE_SECTIONS, conversionRateJsonLd, conversionRateMetadata } from "./conversion-rate-guide";
@@ -27,6 +28,7 @@ const CASES: Case[] = [
   { info: CONVERSION_RATE_PAGE, faq: CONVERSION_RATE_FAQ, sections: CONVERSION_RATE_SECTIONS, metadata: conversionRateMetadata, jsonLd: conversionRateJsonLd },
   { info: AB_TEST_PAGE, faq: AB_TEST_FAQ, sections: AB_TEST_SECTIONS, metadata: abTestMetadata, jsonLd: abTestJsonLd },
   { info: SAMPLE_SIZE_PAGE, faq: SAMPLE_SIZE_FAQ, sections: SAMPLE_SIZE_SECTIONS, metadata: sampleSizeMetadata, jsonLd: sampleSizeJsonLd },
+  { info: AI_CRAWLER_PAGE, faq: AI_CRAWLER_FAQ, sections: AI_CRAWLER_SECTIONS, metadata: aiCrawlerMetadata, jsonLd: aiCrawlerJsonLd },
 ];
 
 describe("free tool pages", () => {

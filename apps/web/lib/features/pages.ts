@@ -467,7 +467,7 @@ const CRAWLERS: FeaturePage = {
     { icon: "server", q: "Where can I find AI crawler logs?", a: "In your web server's or CDN's access logs, by searching the user agent for names like GPTBot or ClaudeBot. LogBeam saves you the digging: send it the requests your server serves and it keeps only the AI crawler visits, grouped by crawler, page and day." },
   ],
   related: ["ai-search-analytics", "mcp-analytics", "cookieless-analytics"],
-  links: [],
+  links: [["Free AI crawler checker", "/tools/ai-crawler-checker"]],
 };
 
 const MCP: FeaturePage = {
