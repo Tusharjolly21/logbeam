@@ -29,6 +29,7 @@ export function createTeams({ store, accounts, seats, notifier, db }: TeamDeps):
     seats,
     notifier,
     limiter: db ? createPostgresLimiter(db, { name: "invite", max: 20, windowMs: 60 * 60_000 }) : undefined,
+    recipientLimiter: db ? createPostgresLimiter(db, { name: "invite-recipient", max: 5, windowMs: 24 * 60 * 60_000 }) : undefined,
   });
 }
 

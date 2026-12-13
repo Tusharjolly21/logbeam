@@ -6,6 +6,7 @@ import { alertAudience, type ExtraRecipient } from "../alert-emails/service";
 import { emailLogo } from "../brand/files";
 import { reason } from "../insights/text";
 import type { AlertEvent } from "./engine";
+import { assertPublicTarget, type ResolveHost } from "./validate";
 
 export interface DeliveryDeps {
   mailer: Mailer;
@@ -19,6 +20,8 @@ export interface DeliveryDeps {
   baseUrl: () => string;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  /** Resolves a target's host before each POST, to refuse private addresses. Left out on Workers. */
+  resolve?: ResolveHost;
 }
 
 const num = (n: number) => n.toLocaleString("en-US");
@@ -83,6 +86,7 @@ export function createAlertDelivery(deps: DeliveryDeps): (e: AlertEvent) => Prom
   };
 
   async function post(url: string, body: string, headers: Record<string, string>) {
+    await assertPublicTarget(url, deps.resolve);
     // No redirects: a 3xx could point the request somewhere the URL check never saw.
     const res = await doFetch(url, { method: "POST", body, headers: { "content-type": "application/json", "user-agent": "LogBeam-Alerts/1", ...headers }, redirect: "manual", signal: AbortSignal.timeout(timeoutMs) });
     if (res.status < 200 || res.status >= 300) throw new Error(`alert POST answered ${res.status}`);

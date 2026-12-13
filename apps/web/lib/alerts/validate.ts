@@ -37,8 +37,8 @@ export function parseAlertInput(body: Record<string, unknown>): ParsedAlert {
 /**
  * The URL when LogBeam may POST to it: https, no credentials, default port, and a public host. Refuses names and
  * address literals that point inside a network (localhost, private, link-local and similar ranges), so an alert
- * cannot be aimed at the server's own neighbours. Names are not resolved here: hosts on Workers cannot reach
- * private networks anyway, and self-hosted installs should send outbound traffic through their egress rules.
+ * cannot be aimed at the server's own neighbours. Names are not resolved here; the alert job resolves them again
+ * right before sending (publicHostCheck), since a public-looking name can point at a private address.
  */
 export function safeUrl(raw: string): URL | null {
   let url: URL;
@@ -48,14 +48,16 @@ export function safeUrl(raw: string): URL | null {
     return null;
   }
   if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
-  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  // "localhost." and "intranet.corp." are the same hosts as without the final dot.
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
   if (!host.includes(".") && isIP(host) === 0) return null;
   if (/(^|\.)(localhost|local|internal|intranet|lan|home|corp|localdomain)$/.test(host)) return null;
   if (isIP(host) && !isPublicAddress(host)) return null;
   return url;
 }
 
-function isPublicAddress(ip: string): boolean {
+/** Whether an IP address is on the public internet (not loopback, private, link-local, CGNAT, multicast…). */
+export function isPublicAddress(ip: string): boolean {
   if (isIP(ip) === 4) {
     const [a, b] = ip.split(".").map(Number) as [number, number, number, number];
     return !(
@@ -74,4 +76,29 @@ function isPublicAddress(ip: string): boolean {
   if (mapped) return isPublicAddress(mapped[2]!);
   if (/^::ffff:/.test(v6)) return false;
   return !/^(fc|fd|fe[89ab]|ff)/.test(v6);
+}
+
+/** Answers every address a host name resolves to. */
+export type ResolveHost = (host: string) => Promise<string[]>;
+
+/**
+ * Before a POST on a self-hosted (Node) server: refuses a URL whose host resolves to any address that is not
+ * public, so a name like internal.example.com pointing at 10.0.0.5 can't aim an alert inside the network.
+ * On Cloudflare Workers fetch already refuses private addresses (global_fetch_strictly_public), so there is
+ * nothing to check and `resolve` is left out.
+ */
+export async function assertPublicTarget(url: string, resolve: ResolveHost | undefined): Promise<void> {
+  if (!resolve) return;
+  const host = new URL(url).hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+  const addresses = isIP(host) ? [host] : await resolve(host);
+  if (addresses.length === 0 || addresses.some((a) => !isPublicAddress(a))) throw new Error(`alert target ${host} does not resolve to a public address`);
+}
+
+/** Node's resolver, or undefined on Cloudflare Workers (see assertPublicTarget). */
+export function nodeResolver(): ResolveHost | undefined {
+  if (typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers") return undefined;
+  return async (host) => {
+    const { lookup } = await import("node:dns/promises");
+    return (await lookup(host, { all: true, verbatim: true })).map((r) => r.address);
+  };
 }

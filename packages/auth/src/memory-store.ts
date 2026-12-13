@@ -148,11 +148,19 @@ function memoryTeamStore(t: MemoryTables): TeamStore {
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
         .map(publicInvite);
     },
-    async saveInvite(invite) {
+    // Synchronous from count to save, so concurrent calls cannot interleave (the Postgres store locks).
+    async saveInvite(invite, limits) {
+      const lower = invite.email.toLowerCase();
+      const others = [...t.invites.values()].filter((i) => i.workspaceId === invite.workspaceId && i.email.toLowerCase() !== lower);
+      if (others.length >= limits.maxOpen) return "too_many_invites";
+      const members = t.memberships.filter((m) => m.workspaceId === invite.workspaceId).length;
+      const live = others.filter((i) => i.expiresAt.getTime() > invite.createdAt.getTime()).length;
+      if (limits.seatLimit !== null && members + live + 1 > limits.seatLimit) return "no_seats";
       for (const [id, i] of t.invites) {
-        if (i.workspaceId === invite.workspaceId && i.email.toLowerCase() === invite.email.toLowerCase()) t.invites.delete(id);
+        if (i.workspaceId === invite.workspaceId && i.email.toLowerCase() === lower) t.invites.delete(id);
       }
       t.invites.set(invite.id, { ...invite });
+      return "saved";
     },
     async deleteInvite(workspaceId, inviteId) {
       const i = t.invites.get(inviteId);

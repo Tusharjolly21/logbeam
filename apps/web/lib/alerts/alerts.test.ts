@@ -58,6 +58,8 @@ describe("safeUrl", () => {
       "https://user:pw@hooks.example.com/",
       "https://hooks.example.com:8443/",
       "https://localhost/x",
+      "https://localhost./x",
+      "https://db.internal./x",
       "https://intranet/x",
       "https://db.internal/x",
       "https://printer.local/x",
@@ -245,6 +247,16 @@ describe("alert delivery", () => {
     expect(calls[0]!.url).toBe("https://hooks.slack.com/services/T/B/x");
     expect(JSON.parse(String(calls[0]!.init.body)).text).toContain("Traffic spike on example.com");
     expect(calls[0]!.init.redirect).toBe("manual");
+  });
+
+  it("refuses to post to a name that resolves to a private address", async () => {
+    const resolve = async (host: string) => (host === "hooks.example.com" ? ["10.0.0.5"] : ["203.0.113.9"]);
+    const { deliver, calls } = setup({ resolve });
+    await expect(deliver(event({ channel: "webhook", targetSealed: box.seal("https://hooks.example.com/in"), secretSealed: box.seal("whsec_test") }))).rejects.toThrow(/public address/);
+    expect(calls).toHaveLength(0);
+    const ok = setup({ resolve: async () => ["203.0.113.9"] });
+    await ok.deliver(event({ channel: "webhook", targetSealed: box.seal("https://hooks.example.com/in"), secretSealed: box.seal("whsec_test") }));
+    expect(ok.calls).toHaveLength(1);
   });
 
   it("signs webhook bodies with the alert's secret", async () => {

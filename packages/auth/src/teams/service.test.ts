@@ -145,6 +145,50 @@ function teamScenarios(label: string, stores: () => Stores, opts: { skip?: boole
       expect(await team.previewInvite(sent[2]!.token)).toMatchObject({ role: "admin" });
     });
 
+    it("never lets two invitations sent at the same moment take the last seat", async () => {
+      const ada = await signUp("ada@example.com");
+      seatLimit = 2;
+      const { team } = setup();
+      const results = await Promise.all([
+        team.invite(ada.actor, "bob@example.com", "viewer"),
+        team.invite(ada.actor, "cy@example.com", "viewer"),
+        team.invite(ada.actor, "dee@example.com", "viewer"),
+      ]);
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      expect(results.filter((r) => !r.ok).map((r) => !r.ok && r.error)).toEqual(["no_seats", "no_seats"]);
+      // Only the saved invitation was emailed.
+      expect(sent).toHaveLength(1);
+      expect(await team.seatUsage(ada.actor.workspaceId)).toEqual({ used: 2, limit: 2 });
+    });
+
+    it("checks seats and open invitations as the store saves", async () => {
+      const ada = await signUp("ada@example.com");
+      const base = { workspaceId: ada.actor.workspaceId, role: "viewer" as const, invitedBy: ada.user.id, createdAt: new Date(t), expiresAt: new Date(t + INVITE_TTL_MS) };
+      const save = (id: string, email: string, limits: { seatLimit: number | null; maxOpen: number }) =>
+        s.team.saveInvite({ ...base, id, email, tokenHash: `hash-${id}` }, limits);
+      expect(await save("i1", "bob@example.com", { seatLimit: 2, maxOpen: 50 })).toBe("saved");
+      expect(await save("i2", "cy@example.com", { seatLimit: 2, maxOpen: 50 })).toBe("no_seats");
+      // Replacing Bob's invitation needs no new seat.
+      expect(await save("i3", "BOB@example.com", { seatLimit: 2, maxOpen: 50 })).toBe("saved");
+      expect(await save("i4", "cy@example.com", { seatLimit: null, maxOpen: 1 })).toBe("too_many_invites");
+      expect(await save("i5", "cy@example.com", { seatLimit: null, maxOpen: 2 })).toBe("saved");
+      expect((await s.team.listInvites(ada.actor.workspaceId)).map((i) => i.id).sort()).toEqual(["i3", "i5"]);
+    });
+
+    it("limits how many invitations one address gets in a day", async () => {
+      const ada = await signUp("ada@example.com");
+      const { team } = setup();
+      for (let i = 0; i < 5; i++) {
+        expect((await team.invite(ada.actor, i % 2 ? "BOB@example.com" : "bob@example.com", "viewer")).ok).toBe(true);
+        t += 60_000;
+      }
+      expect(await team.invite(ada.actor, "bob@example.com", "viewer")).toEqual({ ok: false, error: "rate_limited" });
+      // Other addresses are not affected.
+      expect((await team.invite(ada.actor, "cy@example.com", "viewer")).ok).toBe(true);
+      t += 24 * 60 * 60 * 1000;
+      expect((await team.invite(ada.actor, "bob@example.com", "viewer")).ok).toBe(true);
+    });
+
     it("refuses to invite existing members and bad input", async () => {
       const ada = await signUp("ada@example.com");
       const { team } = setup();
@@ -298,7 +342,7 @@ beforeAll(async () => {
   await setup.query(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}`);
   await setup.end();
   pool = new Pool({ connectionString: url, options: `-c search_path=${SCHEMA}` });
-  for (const f of ["001_auth.sql", "011_email_auth.sql", "017_auth_rate_limits.sql", "019_teams.sql", "020_account.sql"]) await pool.query(sql(f));
+  for (const f of ["001_auth.sql", "011_email_auth.sql", "017_auth_rate_limits.sql", "019_teams.sql", "020_account.sql", "039_invite_save.sql"]) await pool.query(sql(f));
 });
 afterAll(async () => { await pool?.end(); });
 

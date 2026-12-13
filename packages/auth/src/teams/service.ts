@@ -47,6 +47,11 @@ export interface TeamServiceOptions {
   notifier?: InviteNotifier;
   /** Invitations sent per workspace: every one counts. Default 20 an hour. */
   limiter?: Limiter;
+  /**
+   * Invitations sent to one address, from any workspace: every one counts. Default 5 a day. Stops
+   * many workspaces (or resends) being used to flood one inbox.
+   */
+  recipientLimiter?: Limiter;
   now?: () => Date;
 }
 
@@ -74,6 +79,7 @@ export function createTeamService(opts: TeamServiceOptions) {
   const { store, accounts, seats, notifier } = opts;
   const now = opts.now ?? (() => new Date());
   const limiter = opts.limiter ?? createLimiter(() => now().getTime(), 20, 60 * 60 * 1000);
+  const recipientLimiter = opts.recipientLimiter ?? createLimiter(() => now().getTime(), 5, 24 * 60 * 60 * 1000);
 
   const roleOf = async (a: Actor): Promise<Role | null> => (await accounts.findWorkspace(a.workspaceId, a.userId))?.role ?? null;
   const live = (i: Invite) => i.expiresAt.getTime() > now().getTime();
@@ -127,8 +133,10 @@ export function createTeamService(opts: TeamServiceOptions) {
       const inviter = await accounts.findUserById(actor.userId);
       if (!inviter) return fail("forbidden");
       const key = `invite|${actor.workspaceId}`;
-      if (!(await limiter.allow(key))) return fail("rate_limited");
+      const recipientKey = `invite-to|${lower}`;
+      if (!(await limiter.allow(key)) || !(await recipientLimiter.allow(recipientKey))) return fail("rate_limited");
       await limiter.fail(key);
+      await recipientLimiter.fail(recipientKey);
 
       const token = randomBytes(32).toString("base64url");
       const created = now();
@@ -141,7 +149,10 @@ export function createTeamService(opts: TeamServiceOptions) {
         createdAt: created,
         expiresAt: new Date(created.getTime() + INVITE_TTL_MS),
       };
-      await store.saveInvite({ ...invite, tokenHash: sha256(token) });
+      // The counts above give a clear answer in the usual case; the store checks again as it saves,
+      // so two invitations sent at the same moment cannot both take the last seat.
+      const saved = await store.saveInvite({ ...invite, tokenHash: sha256(token) }, { seatLimit: limit, maxOpen: MAX_OPEN_INVITES });
+      if (saved !== "saved") return fail(saved);
       const ws = await accounts.findWorkspace(actor.workspaceId, actor.userId);
       try {
         await notifier.invite({ to: address, workspaceName: ws?.name ?? "a workspace", invitedBy: inviter, role: invite.role, expiresAt: invite.expiresAt }, token);
