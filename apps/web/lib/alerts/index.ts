@@ -20,7 +20,7 @@ import { createAlertEngine } from "./engine";
 import { createMemoryAlertStore } from "./memory-store";
 import { createPostgresAlertStore } from "./postgres-store";
 import type { AlertStore } from "./types";
-import type { AlertInput } from "./validate";
+import { nodeResolver, type AlertInput } from "./validate";
 
 type Handler = (req: Request) => Promise<Response>;
 const g = globalThis as unknown as { __logbeamAlerts?: { store: AlertStore; box: SecretBox | null }; __logbeamAlertsApi?: Handler };
@@ -65,6 +65,7 @@ export function trafficAlerts() {
       extras: extraAlertRecipients,
       box,
       baseUrl: () => emailBaseUrl(process.env),
+      resolve: nodeResolver(),
     }),
     onError: (err, alertId) => console.error(`[alerts] alert ${alertId} failed`, err),
   });

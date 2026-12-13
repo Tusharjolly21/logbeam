@@ -28,6 +28,16 @@ export interface StoredInvite extends Invite {
   tokenHash: string;
 }
 
+/** Room a workspace has for invitations, checked by {@link TeamStore.saveInvite}. */
+export interface InviteLimits {
+  /** Members plus live invitations allowed. Null means no limit. */
+  seatLimit: number | null;
+  /** Open invitations allowed, expired ones included. */
+  maxOpen: number;
+}
+
+export type SaveInviteResult = "saved" | "no_seats" | "too_many_invites";
+
 /** Persistence port for the teams module. Postgres in production, memory in tests and demo mode. */
 export interface TeamStore {
   /** Members of a workspace: the owner first, then by join time. */
@@ -35,10 +45,16 @@ export interface TeamStore {
   /** Open invitations of a workspace, newest first, expired ones included. */
   listInvites(workspaceId: string): Promise<Invite[]>;
   /**
-   * Saves an invitation. An open one for the same address in the same workspace is replaced
-   * entirely (id, token, role, expiry), so sending again acts as "resend" and the old link stops working.
+   * Saves an invitation if the workspace has room for it. An open one for the same address in the
+   * same workspace is replaced entirely (id, token, role, expiry), so sending again acts as
+   * "resend" and the old link stops working; it never counts against itself.
+   *
+   * The check and the save are one step: two invitations saved at the same moment cannot both
+   * take the last seat. Members plus live invitations (other addresses, not expired at the
+   * invitation's createdAt) plus this one must fit `seatLimit`, and open invitations to other
+   * addresses, expired ones included, must stay under `maxOpen`. Nothing is saved otherwise.
    */
-  saveInvite(invite: StoredInvite): Promise<void>;
+  saveInvite(invite: StoredInvite, limits: InviteLimits): Promise<SaveInviteResult>;
   /** Deletes an invitation of this workspace. Returns whether one was deleted. */
   deleteInvite(workspaceId: string, inviteId: string): Promise<boolean>;
   /** The invitation behind a link, with the name of its workspace (the invitee is not a member yet). */

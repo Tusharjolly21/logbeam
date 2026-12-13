@@ -6,6 +6,7 @@ import { AuthCard } from "../auth-card";
 import { TrackOnLoad } from "@/components/analytics/track-on-load";
 import { SIGNED_UP_PARAM } from "@/lib/analytics/track";
 import { logout } from "../login/actions";
+import { confirmEmail } from "./actions";
 import { CheckIcon, InboxIcon, MailIcon } from "@/components/icons";
 import { ResendVerification } from "@/components/resend-verification";
 import { WaitForConfirmation } from "@/components/wait-for-confirmation";
@@ -20,21 +21,39 @@ const AFTER_CONFIRMING = "/dashboard";
  * Two jobs. Opening the emailed link (`?token=`) confirms the address. Without a token it is the "check your
  * inbox" page that sign-up and every product page send an unconfirmed user to (lib/email-confirmation.ts).
  *
- * Nobody waits on a button: a browser that is signed in goes straight to the dashboard once the address is
- * confirmed (also when a mail scanner used the token first), and the waiting page watches its own session
- * (WaitForConfirmation) so it moves on by itself when the link is opened on a phone. A device that is not signed
- * in only gets the confirmation: the link never signs anyone in.
+ * A browser that is signed in confirms on opening the link and goes straight to the dashboard, and the waiting
+ * page watches its own session (WaitForConfirmation) so it moves on by itself when the link is opened on a phone.
+ * A device that is not signed in gets a "Confirm my email" button instead: mail scanners open every link in a
+ * message without a session, and opening alone must not confirm an address nobody has looked at (the address
+ * is what lets someone into an admin area or a workspace invite). The link never signs anyone in.
  */
-export default async function VerifyEmailPage({ searchParams }: { searchParams: Promise<{ token?: string | string[]; [SIGNED_UP_PARAM]?: string | string[] }> }) {
-  const { token, [SIGNED_UP_PARAM]: signedUp } = await searchParams;
+export default async function VerifyEmailPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string | string[]; confirmed?: string | string[]; expired?: string | string[]; [SIGNED_UP_PARAM]?: string | string[] }>;
+}) {
+  const { token, confirmed, expired, [SIGNED_UP_PARAM]: signedUp } = await searchParams;
   const hasToken = typeof token === "string" && token !== "";
-  const result = hasToken ? await auth().service.verifyEmail(token) : null;
   const user = await currentUser();
-  if (!user && !hasToken) redirect("/login");
+  const result = hasToken && user ? await auth().service.verifyEmail(token) : null;
+  if (!user && !hasToken && confirmed !== "1" && expired !== "1") redirect("/login");
 
   if (user && (result?.ok || user.emailVerifiedAt)) redirect(AFTER_CONFIRMING);
 
-  if (result?.ok) {
+  if (!user && hasToken) {
+    return (
+      <AuthCard icon={<MailIcon />} title="Confirm your email" subtitle="Press the button to confirm this address for your LogBeam account.">
+        <form action={confirmEmail}>
+          <input type="hidden" name="token" value={token} />
+          <button type="submit" className="btn btn-primary w-full !py-2.5">
+            Confirm my email
+          </button>
+        </form>
+      </AuthCard>
+    );
+  }
+
+  if (result?.ok || (!user && confirmed === "1")) {
     return (
       <AuthCard
         icon={<CheckIcon />}

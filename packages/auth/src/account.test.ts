@@ -107,7 +107,7 @@ beforeAll(async () => {
   await setup.query(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}`);
   await setup.end();
   pool = new Pool({ connectionString: url, options: `-c search_path=${SCHEMA}` });
-  for (const f of ["001_auth.sql", "011_email_auth.sql", "017_auth_rate_limits.sql", "038_auth_rate_limit_take.sql", "019_teams.sql", "020_account.sql"]) {
+  for (const f of ["001_auth.sql", "011_email_auth.sql", "017_auth_rate_limits.sql", "038_auth_rate_limit_take.sql", "019_teams.sql", "020_account.sql", "039_invite_save.sql"]) {
     await pool.query(readFileSync(new URL(`../../../db/postgres/${f}`, import.meta.url), "utf8"));
   }
 });

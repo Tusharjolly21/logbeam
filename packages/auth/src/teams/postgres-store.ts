@@ -1,6 +1,6 @@
 import type { Queryable } from "../postgres-store";
 import type { Role } from "../types";
-import type { Invite, InviteRole, StoredInvite, TeamStore } from "./types";
+import type { Invite, InviteLimits, InviteRole, SaveInviteResult, StoredInvite, TeamStore } from "./types";
 
 const toInvite = (r: Record<string, any>): Invite => ({
   id: r.id,
@@ -34,16 +34,16 @@ export function createPostgresTeamStore(db: Queryable): TeamStore {
       return rows.map(toInvite);
     },
 
-    // The unique (workspace_id, lower(email)) index turns a second invitation into a replacement.
-    async saveInvite(i: StoredInvite) {
-      await db.query(
-        `INSERT INTO workspace_invites (id, workspace_id, email, role, token_hash, invited_by, created_at, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         ON CONFLICT (workspace_id, lower(email)) DO UPDATE SET
-           id = EXCLUDED.id, email = EXCLUDED.email, role = EXCLUDED.role, token_hash = EXCLUDED.token_hash,
-           invited_by = EXCLUDED.invited_by, created_at = EXCLUDED.created_at, expires_at = EXCLUDED.expires_at`,
-        [i.id, i.workspaceId, i.email, i.role, i.tokenHash, i.invitedBy, i.createdAt, i.expiresAt],
+    // db/postgres/039_invite_save.sql counts and saves under a per-workspace lock. now() in the
+    // query text keeps a caching pool (Cloudflare Hyperdrive) from treating it as a cacheable read.
+    async saveInvite(i: StoredInvite, limits: InviteLimits) {
+      const { rows } = await db.query(
+        `SELECT workspace_invite_save($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) AS result, now() AS checked_at`,
+        [i.id, i.workspaceId, i.email, i.role, i.tokenHash, i.invitedBy, i.createdAt, i.expiresAt, limits.seatLimit, limits.maxOpen],
       );
+      const result = rows[0]?.result;
+      if (result !== "saved" && result !== "no_seats" && result !== "too_many_invites") throw new Error(`workspace_invite_save returned ${String(result)}`);
+      return result as SaveInviteResult;
     },
 
     async deleteInvite(workspaceId, inviteId) {
