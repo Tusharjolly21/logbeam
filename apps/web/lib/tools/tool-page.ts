@@ -36,8 +36,8 @@ export const TOOLS_HUB = {
   path: "/tools",
   title: "Free analytics tools",
   metaTitle: "Free analytics and marketing tools: UTM builder, A/B test calculators · LogBeam",
-  description: "Free calculators and builders for marketers and founders: UTM links, conversion rate, A/B test significance and sample size. No sign-up, all in your browser.",
-  lead: "Small tools for everyday questions: is this test a real win, how many visitors does it need, what is our conversion rate. Free, no sign-up, and everything runs in your browser.",
+  description: "Free tools for marketers and founders: UTM links, conversion rate, A/B test significance, sample size and an AI crawler checker. No sign-up, in your browser.",
+  lead: "Small tools for everyday questions: is this test a real win, how many visitors does it need, what is our conversion rate, which AI crawlers may read our site. Free, no sign-up, and everything runs in your browser.",
 } as const;
 
 export function toolCrumbs(page: Pick<ToolPageInfo, "path" | "label">): readonly { href: string; label: string }[] {

@@ -436,7 +436,7 @@ const CRAWLERS: FeaturePage = {
     { icon: "ban", q: "Should I block AI crawlers?", a: "It depends on whether you want AI assistants to know and cite your pages. Seeing which crawlers come and which pages they read is the first step before deciding in your robots.txt." },
   ],
   related: ["ai-search-analytics", "mcp-analytics", "cookieless-analytics"],
-  links: [],
+  links: [["Free AI crawler checker", "/tools/ai-crawler-checker"]],
 };
 
 const MCP: FeaturePage = {
