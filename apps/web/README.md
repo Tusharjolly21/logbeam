@@ -89,7 +89,9 @@ The check reads the newest event of the site (`ORDER BY ts DESC LIMIT 1` inside 
 
 ## Accounts
 
-Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATABASE_URL` and apply `db/postgres/001_auth.sql`. Each sign-up gets its own workspace as owner. Sessions are opaque 30-day tokens in the `lb_session` cookie (httpOnly, sameSite lax, secure in production); only their hash is stored, and logging out deletes the session row. Failed logins are limited per IP and email (5 per 15 minutes), counted in Postgres (`db/postgres/017_auth_rate_limits.sql`) so the limit holds across server processes.
+Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATABASE_URL` and apply `db/postgres/001_auth.sql`. Each sign-up gets its own workspace as owner. Sessions are opaque 30-day tokens in the `lb_session` cookie (httpOnly, sameSite lax, secure in production); only their hash is stored, and logging out deletes the session row. Sign-in attempts are limited per client and email (5 per 15 minutes) and per email from anywhere (30 per hour), counted in Postgres (`db/postgres/017_auth_rate_limits.sql`, `038_auth_rate_limit_take.sql`) so the limits hold across server processes. Each attempt is counted before the password is checked, in one locked step, so a burst of simultaneous guesses gets no more than the limit; a right password clears the count.
+
+The client's address (for these limits, IP exclusions and own-visit detection) is only read from a header something trusted wrote. On Cloudflare Workers that is `cf-connecting-ip`, with nothing to set. On a self-hosted server set `LOGBEAM_TRUST_PROXY`: `cloudflare` when it is only reachable through Cloudflare, or `1` behind nginx, Caddy or a load balancer that appends to `X-Forwarded-For` (the last entry is used). Without it no address header is believed, since any client could send one: per-client limits then fall back to per-account ones, and IP exclusions can't match the viewer. IPv6 clients are limited by their /64 network.
 
 `/signup` only exists when `LOGBEAM_ALLOW_SIGNUP=1`. Pages call `requireUser()` and `getCurrentWorkspace()` from `lib/auth.ts`.
 

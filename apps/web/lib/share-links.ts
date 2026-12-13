@@ -21,9 +21,9 @@ export function shareLinks(env: Record<string, string | undefined> = process.env
 }
 
 /**
- * Wrong share-link passwords, shared by every server process through Postgres: 10 per address and 100 per link in
- * 15 minutes. The per-link cap stops a guessing spread over many addresses without letting one address lock
- * everyone else out.
+ * Share-link password tries, shared by every server process through Postgres: 10 per client (IPv6 by /64) and 100 per
+ * link in 15 minutes. The per-link cap stops a guessing spread over many networks; reaching it takes ten networks, and
+ * the owner can always set a new password or make a new link.
  */
 export function shareUnlockLimiters(env: Record<string, string | undefined> = process.env): { ip: Limiter; link: Limiter } {
   const make = (name: string, max: number): Limiter =>

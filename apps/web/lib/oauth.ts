@@ -19,6 +19,6 @@ export function oauth(): OAuthService {
 export function registerLimiter(env: NodeJS.ProcessEnv = process.env): Limiter {
   g.__logbeamOAuthRegisterLimiter ??= env.DATABASE_URL
     ? createPostgresLimiter(poolFor(env.DATABASE_URL), { name: "oauth-register", max: REGISTER_LIMIT, windowMs: 60 * 60 * 1000 })
-    : { allow: async () => true, fail: async () => {}, reset: async () => {} };
+    : { take: async () => true, allow: async () => true, fail: async () => {}, reset: async () => {} };
   return g.__logbeamOAuthRegisterLimiter;
 }

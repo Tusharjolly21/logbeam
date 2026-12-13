@@ -16,14 +16,28 @@ export interface PostgresLimiterOptions {
 /**
  * A Limiter shared by every server process, kept in the auth_rate_limits table
  * (db/postgres/017_auth_rate_limits.sql). Keys are stored as SHA-256 hashes, so the table holds no
- * email or IP address. The check and the count are separate statements: a burst of simultaneous
- * attempts can pass a few over the limit, which is fine for slowing down password guessing.
+ * email or IP address. take() checks and counts in one locked step (038_auth_rate_limit_take.sql), so
+ * a burst of simultaneous attempts cannot get past the limit; allow() and fail() are the older
+ * two-step form, for counting only what failed.
  */
 export function createPostgresLimiter(db: Queryable, opts: PostgresLimiterOptions): Limiter {
   if (opts.windowMs > KEEP_MS) throw new Error("createPostgresLimiter: window longer than a day");
   const now = opts.now ?? (() => new Date());
   const hash = (key: string) => createHash("sha256").update(`${opts.name}|${key}`).digest("hex");
   return {
+    async take(key) {
+      const t = now();
+      // now() in the text keeps Cloudflare Hyperdrive from caching this SELECT: it can't tell that the
+      // function writes, and only skips the cache for queries naming a known volatile function.
+      const { rows } = await db.query("SELECT auth_rate_limit_take($1, $2, $3, $4, $5) AS ok, now() AS checked_at", [
+        hash(key),
+        t,
+        new Date(t.getTime() - opts.windowMs),
+        opts.max,
+        new Date(t.getTime() - KEEP_MS),
+      ]);
+      return rows[0]?.ok === true;
+    },
     async allow(key) {
       const since = new Date(now().getTime() - opts.windowMs);
       const { rows } = await db.query("SELECT count(*)::int AS n FROM auth_rate_limits WHERE key_hash = $1 AND at > $2", [hash(key), since]);

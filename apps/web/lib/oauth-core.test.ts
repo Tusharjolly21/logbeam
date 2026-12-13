@@ -19,7 +19,7 @@ function service() {
 }
 
 function limiter(allowed = true): Limiter & { fail: ReturnType<typeof vi.fn> } {
-  return { allow: async () => allowed, fail: vi.fn(async () => {}), reset: async () => {} };
+  return { take: async () => allowed, allow: async () => allowed, fail: vi.fn(async () => {}), reset: async () => {} };
 }
 
 const post = (body: string, type = "application/json") => new Request("https://app.logbeam.io/x", { method: "POST", headers: { "content-type": type }, body });
