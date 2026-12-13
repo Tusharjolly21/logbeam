@@ -9,3 +9,4 @@ export * from "./vitals";
 export * from "./referrers";
 export * from "./checkout-hosts";
 export * from "./problems";
+export * from "./body";
