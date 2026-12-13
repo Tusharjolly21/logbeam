@@ -1,5 +1,5 @@
 import type { SiteSignalRecord, SiteSignalStore } from "@logbeam/sites";
-import { ACTIVITY_WINDOW_MS, DAY, QUIET_MS, REFUSAL_FRESH_MS, assessSite } from "./assess";
+import { ACTIVITY_WINDOW_MS, DAY, QUIET_MS, REFUSAL_FRESH_MS, assessSite, canTellIfStopped } from "./assess";
 import type { ActivitySource, HealthIncident, HealthProblem, IncidentStore, SiteActivity } from "./types";
 
 /** A site as the job needs it. */
@@ -45,7 +45,7 @@ export const NOTIFY_COOLDOWN_MS = DAY;
  * - A live site with a problem gets an incident, and its owners and admins one email (claimed before sending, so
  *   overlapping runs never send twice; a failed send is released and tried on the next run).
  * - An incident closes once a visit is counted after it opened. Owners who got the problem email get a short
- *   "counting again" email.
+ *   "counting again" email. A "stopped" incident the rules no longer see closes quietly.
  * - Sites with no counted visit in the window are left alone: never-installed sites have the install check.
  */
 export function createHealthMonitor(deps: HealthMonitorDeps) {
@@ -87,8 +87,14 @@ export function createHealthMonitor(deps: HealthMonitorDeps) {
               }
               continue;
             }
-            // Still broken: keep what it says current (the cause can change), and email if that is still owed.
             const problem = act ? await assessSite(deps.activity, act, signals.get(siteId) ?? [], at) : null;
+            // A "stopped" the rules no longer see (a quiet or new site, judged by older rules): a false alarm, so it
+            // closes without a "counting again" email. A real stop only grows more certain as the silence goes on.
+            if (!problem && act && incident.problem.kind === "stopped" && canTellIfStopped(act, at)) {
+              if (await deps.incidents.resolve(siteId, at)) result.resolved++;
+              continue;
+            }
+            // Still broken: keep what it says current (the cause can change), and email if that is still owed.
             if (problem) await deps.incidents.refresh(siteId, problem);
             await notifyOnce(site, problem ?? incident.problem, at, result);
             continue;

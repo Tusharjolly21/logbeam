@@ -4,7 +4,7 @@ import { createMemorySiteSignalStore, type SiteSignal, type SiteSignalRecord } f
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MemoryActivity, type ActivityEvent } from "./activity";
-import { DAY, assessSite, currentRefusals, expectedVisits, maxExpectedVisits, tagNeedsIds } from "./assess";
+import { DAY, assessSite, canTellIfStopped, currentRefusals, expectedVisits, maxExpectedVisits, quietDay, tagNeedsIds } from "./assess";
 import { createHealthDelivery, healthEmail } from "./deliver";
 import { createMemoryIncidentStore, createPostgresIncidentStore } from "./incidents";
 import { createHealthMonitor, type HealthNotice, type HealthSite } from "./monitor";
@@ -16,6 +16,9 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 const NOW = new Date("2026-12-09T16:00:00Z");
 const ago = (ms: number) => new Date(NOW.getTime() - ms);
+
+/** Seven days of `perHour` page views an hour, up to `to`. */
+const week = (site: string, perHour: number, to: Date) => steady(site, perHour, new Date(to.getTime() - 7 * DAY), to);
 
 /** `perHour` page views every hour from `from` to `to` (evenly spread), for one site. */
 function steady(site: string, perHour: number, from: Date, to: Date): ActivityEvent[] {
@@ -48,13 +51,30 @@ describe("MemoryActivity", () => {
       { siteId: "s1", firstAt: new Date("2026-12-08T10:00:00.000Z"), lastAt: new Date("2026-12-09T10:30:00.000Z"), events: 2 },
     ]);
   });
-  it("counts a span, end exclusive", async () => {
-    expect(await src.count("s1", new Date("2026-12-08T10:00:00Z"), new Date("2026-12-09T10:30:00Z"))).toBe(1);
+  it("counts visits on each earlier day in the same clock span, most recent day first", async () => {
+    // 10:00-11:00 on Dec 9 against Dec 8 and Dec 7: the 10:00 visit on Dec 8; Dec 9's own visit is not before `start`.
+    expect(await src.visitsByDay("s1", new Date("2026-12-09T10:00:00Z"), HOUR, 2)).toEqual([1, 0]);
+    expect(await src.visitsByDay("s1", new Date("2026-12-09T10:01:00Z"), HOUR, 1)).toEqual([0]);
+    // A whole day gives daily totals.
+    expect(await src.visitsByDay("s1", new Date("2026-12-09T10:00:00Z"), DAY, 1)).toEqual([1]);
   });
-  it("counts the same clock hours on earlier days", async () => {
-    // 10:00-11:00 on Dec 9 against Dec 8: the 10:00 visit; Dec 9's own visit is not before `start`.
-    expect(await src.countSameHours("s1", new Date("2026-12-09T10:00:00Z"), new Date("2026-12-09T11:00:00Z"), 1)).toBe(1);
-    expect(await src.countSameHours("s1", new Date("2026-12-09T10:01:00Z"), new Date("2026-12-09T11:00:00Z"), 1)).toBe(0);
+  it("counts one person reading many pages as one visit, and an event with no session as its own", async () => {
+    const one = MemoryActivity.of([
+      ...Array.from({ length: 12 }, (_, i) => ({ site_id: "s1", ts: `2026-12-08T10:0${i % 10}:00.000Z`, type: "pageview", session_id: "sess-a" })),
+      { site_id: "s1", ts: "2026-12-08T10:20:00.000Z", type: "event", session_id: "sess-b" },
+      { site_id: "s1", ts: "2026-12-08T10:30:00.000Z", type: "event" },
+      { site_id: "s1", ts: "2026-12-08T10:31:00.000Z", type: "event", session_id: "" },
+    ]);
+    expect(await one.visitsByDay("s1", new Date("2026-12-09T10:00:00Z"), HOUR, 1)).toEqual([4]);
+  });
+});
+
+describe("quietDay", () => {
+  it("takes the second-quietest day, so one odd day does not lower the bar but a quiet weekend does", () => {
+    expect(quietDay([])).toBe(0);
+    expect(quietDay([7])).toBe(7);
+    expect(quietDay([30, 0, 28, 31])).toBe(28);
+    expect(quietDay([30, 30, 30, 30, 30, 3, 2])).toBe(3);
   });
 });
 
@@ -99,10 +119,10 @@ describe("expectedVisits", () => {
 });
 
 describe("assessSite", () => {
-  const busy = () => MemoryActivity.of(steady("s1", 25, ago(6 * HOUR), ago(90 * MIN)));
+  const busy = () => MemoryActivity.of(week("s1", 25, ago(90 * MIN)));
 
   it("is fine while visits keep coming", async () => {
-    const src = MemoryActivity.of(steady("s1", 25, ago(6 * HOUR), ago(MIN)));
+    const src = MemoryActivity.of(week("s1", 25, ago(MIN)));
     expect(await assessSite(src, await activityOf(src), [], NOW)).toBeNull();
   });
 
@@ -115,13 +135,52 @@ describe("assessSite", () => {
   });
 
   it("waits an hour before calling it stopped", async () => {
-    const src = MemoryActivity.of(steady("s1", 25, ago(6 * HOUR), ago(50 * MIN)));
+    const src = MemoryActivity.of(week("s1", 25, ago(50 * MIN)));
     expect(await assessSite(src, await activityOf(src), [], NOW)).toBeNull();
   });
 
   it("does not call a small site stopped for a quiet hour", async () => {
-    const src = MemoryActivity.of(steady("s1", 2, ago(6 * HOUR), ago(2 * HOUR)));
+    const src = MemoryActivity.of(week("s1", 2, ago(2 * HOUR)));
     expect(await assessSite(src, await activityOf(src), [], NOW)).toBeNull();
+  });
+
+  it("never calls a just-added site stopped after its owner tried the tag", async () => {
+    // Thirty page views in ten minutes (the owner clicking around), then nobody for the rest of the day.
+    const src = MemoryActivity.of(steady("s1", 180, ago(10 * HOUR), ago(10 * HOUR - 10 * MIN)));
+    expect(await assessSite(src, await activityOf(src), [], NOW)).toBeNull();
+  });
+
+  it("never calls a site stopped before it has three days of visits to compare with", async () => {
+    const src = MemoryActivity.of(steady("s1", 25, ago(2 * DAY), ago(2 * HOUR)));
+    expect(await assessSite(src, await activityOf(src), [], NOW)).toBeNull();
+    const older = MemoryActivity.of(steady("s1", 25, ago(3 * DAY + 3 * HOUR), ago(2 * HOUR)));
+    expect(await assessSite(older, await activityOf(older), [], NOW)).toMatchObject({ kind: "stopped" });
+  });
+
+  it("does not hold a quiet site to the traffic of one launch day", async () => {
+    // Six days of a visit every two hours, and one day of 200 an hour (a launch post); then three quiet hours.
+    const src = MemoryActivity.of([...week("s1", 0.5, ago(3 * HOUR)), ...steady("s1", 200, ago(4 * DAY), ago(3 * DAY))]);
+    expect(await assessSite(src, await activityOf(src), [], NOW)).toBeNull();
+  });
+
+  it("counts visits, not page views: one reader of many pages an hour is a small site", async () => {
+    // Every hour for a week, one person reads 15 pages: 15 page views but one visit an hour.
+    const events: ActivityEvent[] = steady("s1", 15, ago(7 * DAY), ago(2 * HOUR)).map((e) => ({ ...e, session_id: `s-${e.ts.slice(0, 13)}` }));
+    const src = MemoryActivity.of(events);
+    expect(await assessSite(src, await activityOf(src), [], NOW)).toBeNull();
+  });
+
+  it("does not call a weekday site stopped on a quiet weekend", async () => {
+    // Sunday Dec 6 (NOW is a Wednesday): 20 visits an hour on weekdays, 2 an hour on weekends, silent since 12:30.
+    const sunday = new Date("2026-12-06T16:00:00Z");
+    const events = [
+      ...steady("s1", 2, new Date("2026-11-28T00:00:00Z"), new Date("2026-11-30T00:00:00Z")),
+      ...steady("s1", 20, new Date("2026-11-30T00:00:00Z"), new Date("2026-12-05T00:00:00Z")),
+      ...steady("s1", 2, new Date("2026-12-05T00:00:00Z"), new Date("2026-12-06T12:30:01Z")),
+    ];
+    const src = MemoryActivity.of(events);
+    const a = (await src.recent(new Date(sunday.getTime() - 8 * DAY), sunday))[0]!;
+    expect(await assessSite(src, a, [], sunday)).toBeNull();
   });
 
   it("names refusals that began when counting stopped, before the hour is up", async () => {
@@ -142,6 +201,17 @@ describe("assessSite", () => {
     const a = await activityOf(src);
     expect(await assessSite(src, a, [signal("invalid_batch", ago(19 * MIN), ago(65 * MIN))], NOW)).toBeNull();
     expect(await assessSite(src, a, [signal("invalid_batch", ago(30 * MIN), ago(25 * MIN))], NOW)).toBeNull();
+  });
+});
+
+describe("canTellIfStopped", () => {
+  const act = (firstAt: Date, lastAt: Date): SiteActivity => ({ siteId: "s1", firstAt, lastAt, events: 100 });
+  it("can tell for a site with days of history, or one whose whole history is in view", () => {
+    expect(canTellIfStopped(act(ago(7 * DAY), ago(2 * HOUR)), NOW)).toBe(true);
+    expect(canTellIfStopped(act(ago(10 * HOUR), ago(9 * HOUR)), NOW)).toBe(true);
+  });
+  it("cannot for a site gone quiet so long that its history before the silence is out of view", () => {
+    expect(canTellIfStopped(act(ago(8 * DAY - HOUR), ago(6 * DAY)), NOW)).toBe(false);
   });
 });
 
@@ -312,7 +382,7 @@ describe("health monitor", () => {
   });
 
   it("opens an incident for a stopped site, emails once, and says when counting is back", async () => {
-    const h = setup(steady("s1", 25, ago(6 * HOUR), ago(90 * MIN)));
+    const h = setup(week("s1", 25, ago(90 * MIN)));
     expect(await h.monitor.run()).toMatchObject({ opened: 1, notified: 1, failed: 0 });
     expect(h.sent).toHaveLength(1);
     expect(h.sent[0]).toMatchObject({ type: "problem", site: sites.s1, problem: { kind: "stopped" } });
@@ -337,7 +407,7 @@ describe("health monitor", () => {
   });
 
   it("keeps the email owed when sending fails, and sends it on the next run", async () => {
-    const h = setup(steady("s1", 25, ago(6 * HOUR), ago(90 * MIN)), { failNotify: true });
+    const h = setup(week("s1", 25, ago(90 * MIN)), { failNotify: true });
     expect(await h.monitor.run()).toMatchObject({ opened: 1, notified: 0, failed: 1 });
     expect((await h.incidents.get("s1"))!.notifiedAt).toBeNull();
     h.setFailNotify(false);
@@ -346,7 +416,7 @@ describe("health monitor", () => {
   });
 
   it("does not email the recovery of an incident it never emailed about", async () => {
-    const h = setup(steady("s1", 25, ago(6 * HOUR), ago(90 * MIN)), { failNotify: true });
+    const h = setup(week("s1", 25, ago(90 * MIN)), { failNotify: true });
     await h.monitor.run();
     h.setFailNotify(false);
     h.add([{ site_id: "s1", ts: new Date(NOW.getTime() + MIN).toISOString(), type: "pageview" }]);
@@ -355,8 +425,30 @@ describe("health monitor", () => {
     expect(h.sent).toEqual([]);
   });
 
+  it("closes a stopped warning the rules no longer see, without a 'counting again' email", async () => {
+    // A new site that had a few test visits, flagged by older rules.
+    const h = setup(steady("s1", 30, ago(5 * HOUR), ago(4 * HOUR)));
+    await h.incidents.open("s1", { kind: "stopped", lastEventAt: ago(4 * HOUR), usualPerHour: 30 }, ago(3 * HOUR));
+    expect(await h.monitor.run()).toMatchObject({ resolved: 1, opened: 0, notified: 0 });
+    expect(await h.incidents.listOpen()).toEqual([]);
+    expect(h.sent).toEqual([]);
+  });
+
+  it("keeps the warning of a busy site that has been silent for days", async () => {
+    const h = setup(steady("s1", 25, ago(14 * DAY), ago(6 * DAY)));
+    await h.incidents.open("s1", { kind: "stopped", lastEventAt: ago(6 * DAY), usualPerHour: 25 }, ago(6 * DAY - HOUR));
+    await h.monitor.run();
+    expect((await h.incidents.listOpen()).map((i) => i.siteId)).toEqual(["s1"]);
+  });
+
+  it("emails nobody when a small site has a quiet afternoon", async () => {
+    const h = setup(week("s1", 1, ago(5 * HOUR)));
+    expect(await h.monitor.run()).toMatchObject({ opened: 0, notified: 0 });
+    expect(h.sent).toEqual([]);
+  });
+
   it("skips deleted sites and keeps going after one site fails", async () => {
-    const h = setup([...steady("gone", 25, ago(6 * HOUR), ago(90 * MIN)), ...steady("s2", 25, ago(6 * HOUR), ago(90 * MIN))]);
+    const h = setup([...week("gone", 25, ago(90 * MIN)), ...week("s2", 25, ago(90 * MIN))]);
     expect(await h.monitor.run()).toMatchObject({ checked: 2, opened: 1, failed: 0 });
     expect(h.sent.map((n) => n.site.id)).toEqual(["s2"]);
   });

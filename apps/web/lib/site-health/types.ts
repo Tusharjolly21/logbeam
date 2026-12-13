@@ -29,21 +29,20 @@ export interface SiteActivity {
   /** Oldest counted visit in the window: how much history there is to compare with. */
   firstAt: Date;
   lastAt: Date;
-  /** Counted visits in the window. */
+  /** Counted events (page views and custom events) in the window. */
   events: number;
 }
 
 /** Reads counted visits (ClickHouse in production, memory in tests and demo mode). */
 export interface ActivitySource {
-  /** Every site with a counted visit from `since` to `now`. */
+  /** Every site with a counted event from `since` to `now`. `events` counts raw events, never fewer than visits. */
   recent(since: Date, now: Date): Promise<SiteActivity[]>;
-  /** Counted visits of one site from `start` to `end` (end exclusive). */
-  count(siteId: string, start: Date, end: Date): Promise<number>;
   /**
-   * Counted visits of one site during the same clock hours as `start`..`end` on each of the `days` days before
-   * `start`, added up. `end - start` is under a day.
+   * Visits (sessions, not page views: one person reading ten pages is one visit) of one site on each of the `days`
+   * days before `start`, during the span of `length` that starts at the same clock time. Index 0 is one day before,
+   * index 1 two days before, and so on; always `days` entries. `length` is at most a day (a day gives daily totals).
    */
-  countSameHours(siteId: string, start: Date, end: Date, days: number): Promise<number>;
+  visitsByDay(siteId: string, start: Date, length: number, days: number): Promise<number[]>;
 }
 
 /** The problem a site has, or had last. One per site (db/postgres/034_site_health.sql). */
