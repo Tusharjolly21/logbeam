@@ -174,7 +174,7 @@ type plausible struct {
 	files    []plausibleFileRef
 	siteHost string
 
-	cur    *csv.Reader
+	cur    *guardedCSV
 	closer io.Closer
 	table  plausibleTable
 	col    map[string]int
@@ -203,6 +203,14 @@ func NewPlausible(r io.ReaderAt, size int64, siteHost string) (DailyReader, erro
 	}
 	if !hasTotals {
 		return nil, &ErrFormat{Msg: "the ZIP has no imported_visitors file, so it is not a Plausible CSV export"}
+	}
+	// archive/zip stops an entry that inflates past its declared size, so the declared sizes bound what is read.
+	var unpacked uint64
+	for _, ref := range p.files {
+		unpacked += ref.file.UncompressedSize64
+		if ref.file.UncompressedSize64 > uint64(MaxUnpackedBytes) || unpacked > uint64(MaxUnpackedBytes) {
+			return nil, ErrUnpackedTooLarge
+		}
 	}
 	// The totals file first, so the page shows days as soon as possible; the rest in name order.
 	sort.SliceStable(p.files, func(i, j int) bool {
@@ -324,8 +332,8 @@ func (p *plausible) cells(rec []string) ([]DailyCell, bool, error) {
 	return p.table.cells(p, get, m), true, nil
 }
 
-func openCSV(r io.Reader, ref plausibleFileRef, t plausibleTable) (*csv.Reader, map[string]int, error) {
-	cr := csv.NewReader(r)
+func openCSV(r io.Reader, ref plausibleFileRef, t plausibleTable) (*guardedCSV, map[string]int, error) {
+	cr := newGuardedCSV(r)
 	cr.FieldsPerRecord = -1
 	cr.ReuseRecord = true
 	name := path.Base(ref.file.Name)

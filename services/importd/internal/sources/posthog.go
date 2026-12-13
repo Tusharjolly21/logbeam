@@ -55,8 +55,12 @@ func (p *posthog) Next() (Event, bool, error) {
 			return Event{}, false, io.EOF
 		}
 		line := strings.TrimSpace(p.s.Text())
+		if line == "" && !p.seen {
+			continue // before the first event; bounded by MaxUnpackedBytes
+		}
 		if line == "" {
-			continue
+			// Counted as a skipped line, so a file of endless blank lines meets the import's row cap.
+			return Event{}, false, nil
 		}
 		var l posthogLine
 		if err := json.Unmarshal([]byte(line), &l); err != nil || l.Event == "" {
