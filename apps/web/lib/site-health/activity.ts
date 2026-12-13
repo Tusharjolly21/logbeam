@@ -29,26 +29,27 @@ export class ClickHouseActivity implements ActivitySource {
     return rows.map((r) => ({ siteId: r.site_id, firstAt: new Date(fromChTs(r.first)), lastAt: new Date(fromChTs(r.last)), events: Number(r.n) }));
   }
 
-  async count(siteId: string, start: Date, end: Date): Promise<number> {
-    const [row] = await this.rows<{ n: string }>(
-      `SELECT count() AS n FROM ${this.table}
-       WHERE site_id = {site:String} AND ts >= {start:DateTime64(3, 'UTC')} AND ts < {end:DateTime64(3, 'UTC')} AND ${COUNTED}`,
-      { site: siteId, start: chTs(start), end: chTs(end) },
-    );
-    return Number(row?.n ?? 0);
-  }
-
-  async countSameHours(siteId: string, start: Date, end: Date, days: number): Promise<number> {
+  async visitsByDay(siteId: string, start: Date, length: number, days: number): Promise<number[]> {
     const from = new Date(start.getTime() - days * DAY);
-    // Milliseconds since `from` are never negative here, so the modulo picks the same clock hours on every day.
-    const [row] = await this.rows<{ n: string }>(
-      `SELECT count() AS n FROM ${this.table}
+    // Milliseconds since `from` are never negative here, so the modulo picks the same clock span on every day and the
+    // division names the day. An event with no session (server events) is a visit of its own.
+    const rows = await this.rows<{ d: string; n: string }>(
+      `SELECT intDiv(toUnixTimestamp64Milli(ts) - {fromMs:Int64}, ${DAY}) AS d, uniqExact(if(session_id = '', event_id, session_id)) AS n
+       FROM ${this.table}
        WHERE site_id = {site:String} AND ts >= {from:DateTime64(3, 'UTC')} AND ts < {to:DateTime64(3, 'UTC')} AND ${COUNTED}
-         AND (toUnixTimestamp64Milli(ts) - {fromMs:Int64}) % ${DAY} < {lenMs:Int64}`,
-      { site: siteId, from: chTs(from), to: chTs(start), fromMs: from.getTime(), lenMs: end.getTime() - start.getTime() },
+         AND (toUnixTimestamp64Milli(ts) - {fromMs:Int64}) % ${DAY} < {lenMs:Int64}
+       GROUP BY d`,
+      { site: siteId, from: chTs(from), to: chTs(start), fromMs: from.getTime(), lenMs: Math.min(length, DAY) },
     );
-    return Number(row?.n ?? 0);
+    return byDaysBefore(rows.map((r) => [Number(r.d), Number(r.n)]), days);
   }
+}
+
+/** Visits per day bucket (0 = the oldest of `days`) to an array whose index 0 is the most recent day. */
+function byDaysBefore(buckets: Iterable<readonly [number, number]>, days: number): number[] {
+  const out = new Array<number>(days).fill(0);
+  for (const [d, n] of buckets) if (d >= 0 && d < days) out[days - 1 - d] = n;
+  return out;
 }
 
 /** One stored event, as far as health needs it. */
@@ -56,6 +57,8 @@ export interface ActivityEvent {
   site_id: string;
   ts: string;
   type: string;
+  /** Empty or missing: the event is a visit of its own, as on ClickHouse. */
+  session_id?: string;
 }
 
 /** The same rules on an array of events, for tests and demo mode. */
@@ -68,8 +71,9 @@ export class MemoryActivity implements ActivitySource {
 
   private counted(siteId?: string) {
     return this.events()
-      .filter((e) => (e.type === "pageview" || e.type === "event") && (siteId === undefined || e.site_id === siteId))
-      .map((e) => ({ site: e.site_id, t: new Date(e.ts).getTime() }));
+      .map((e, i) => ({ e, i }))
+      .filter(({ e }) => (e.type === "pageview" || e.type === "event") && (siteId === undefined || e.site_id === siteId))
+      .map(({ e, i }) => ({ site: e.site_id, t: new Date(e.ts).getTime(), session: e.session_id || `#event-${i}` }));
   }
 
   async recent(since: Date, now: Date): Promise<SiteActivity[]> {
@@ -82,13 +86,15 @@ export class MemoryActivity implements ActivitySource {
     return [...bySite].map(([siteId, s]) => ({ siteId, firstAt: new Date(s.first), lastAt: new Date(s.last), events: s.n }));
   }
 
-  async count(siteId: string, start: Date, end: Date): Promise<number> {
-    return this.counted(siteId).filter((e) => e.t >= start.getTime() && e.t < end.getTime()).length;
-  }
-
-  async countSameHours(siteId: string, start: Date, end: Date, days: number): Promise<number> {
+  async visitsByDay(siteId: string, start: Date, length: number, days: number): Promise<number[]> {
     const from = start.getTime() - days * DAY;
-    const len = end.getTime() - start.getTime();
-    return this.counted(siteId).filter((e) => e.t >= from && e.t < start.getTime() && (e.t - from) % DAY < len).length;
+    const len = Math.min(length, DAY);
+    const sessions = new Map<number, Set<string>>();
+    for (const e of this.counted(siteId)) {
+      if (e.t < from || e.t >= start.getTime() || (e.t - from) % DAY >= len) continue;
+      const d = Math.floor((e.t - from) / DAY);
+      sessions.set(d, (sessions.get(d) ?? new Set()).add(e.session));
+    }
+    return byDaysBefore([...sessions].map(([d, s]) => [d, s.size] as const), days);
   }
 }

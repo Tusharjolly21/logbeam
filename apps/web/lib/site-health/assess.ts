@@ -18,8 +18,14 @@ export const QUIET_MS = 5 * MINUTE;
 /** Never call a site stopped before this long without a counted visit. */
 export const MIN_SILENCE_MS = HOUR;
 /**
- * A site is stopped once the silence would usually hold at least this many visits. With visits arriving at random,
- * missing 10 expected ones by chance happens about once in 22,000 checks, so this almost never fires falsely.
+ * Never call a site stopped before it has this many whole days of visits to compare with. A new site's first visits
+ * are mostly its owner trying the tag, which says nothing about how many visitors it gets.
+ */
+export const STOPPED_MIN_HISTORY_DAYS = 3;
+/**
+ * A site is stopped once the silence would hold at least this many visits even on its second-quietest recent day.
+ * Visits (sessions) arrive independently, so missing 10 by chance happens about once in 22,000 checks; judging by a
+ * quiet day rather than the average keeps a launch-day spike or a weekday rush from setting the bar.
  */
 export const STOPPED_MIN_EXPECTED = 10;
 /** With refusals as evidence, fewer missing visits are enough. */
@@ -32,36 +38,58 @@ function historyDays(activity: SiteActivity, start: Date): number {
   return Math.min(HISTORY_DAYS, Math.floor((start.getTime() - activity.firstAt.getTime()) / DAY));
 }
 
-/** The rate so far, for a site with under a day of history: its only evidence. */
+/** The rate so far, for a site with under a day of history: its only evidence (only used with refusals). */
 function flatRate(activity: SiteActivity): number {
   return activity.events / Math.max(activity.lastAt.getTime() - activity.firstAt.getTime(), HOUR);
 }
 
 /**
+ * The second-lowest of the days (the lowest when there is one): one odd day, such as an outage or a holiday, does not
+ * lower the bar, while a quiet weekend (two days) does, so a weekday site is not called stopped on a Sunday.
+ */
+export function quietDay(perDay: readonly number[]): number {
+  if (perDay.length === 0) return 0;
+  const sorted = [...perDay].sort((a, b) => a - b);
+  return sorted[Math.min(1, sorted.length - 1)]!;
+}
+
+/**
  * The most `expectedVisits` can be, from the window's totals alone (no query): lets the job skip the many quiet small
- * sites that could never reach a threshold.
+ * sites that could never reach a threshold. Visits never outnumber events, and the second-lowest of n days is at most
+ * their total over n - 1.
  */
 export function maxExpectedVisits(activity: SiteActivity, start: Date, now: Date): number {
   const silence = now.getTime() - start.getTime();
   if (silence <= 0) return 0;
   const days = historyDays(activity, start);
   if (days < 1) return flatRate(activity) * silence;
-  return silence < DAY ? activity.events / days : (activity.events / days) * (silence / DAY);
+  const perDay = activity.events / Math.max(1, days - 1);
+  return silence < DAY ? perDay : perDay * (silence / DAY);
 }
 
 /**
- * Visits the site would usually have got from `start` to `now`. With a day or more of history: the same clock hours on
- * up to 7 earlier days (so a site that is quiet at night is not called stopped at night). For a silence of a day or
- * more: the daily average times its length. With under a day of history: its rate so far, the only evidence there is.
+ * Visits the site would get from `start` to `now` on a quiet day. With a day or more of history: the same clock hours
+ * on up to 7 earlier days, taking the second-quietest (so a site that is quiet at night is not called stopped at night,
+ * nor a spiky one after its spike). For a silence of a day or more: that quiet day's total times the silence's length.
+ * With under a day of history: its rate so far, the only evidence there is.
  */
 export async function expectedVisits(source: ActivitySource, activity: SiteActivity, start: Date, now: Date): Promise<number> {
   const silence = now.getTime() - start.getTime();
   if (silence <= 0) return 0;
   const days = historyDays(activity, start);
   if (days < 1) return flatRate(activity) * silence;
-  if (silence < DAY) return (await source.countSameHours(activity.siteId, start, now, days)) / days;
-  const before = await source.count(activity.siteId, new Date(start.getTime() - days * DAY), start);
-  return (before / days) * (silence / DAY);
+  const perDay = quietDay(await source.visitsByDay(activity.siteId, start, Math.min(silence, DAY), days));
+  return silence < DAY ? perDay : perDay * (silence / DAY);
+}
+
+/**
+ * Whether the job can tell that a site is not stopped: it has the days of history the rule needs, or the window shows
+ * its whole history (its first visit is well inside it, so it is a new site rather than one gone quiet for days).
+ * When neither holds, a "stopped" verdict stays as it was.
+ */
+export function canTellIfStopped(activity: SiteActivity, now: Date): boolean {
+  if (historyDays(activity, activity.lastAt) >= STOPPED_MIN_HISTORY_DAYS) return true;
+  return activity.firstAt.getTime() >= now.getTime() - ACTIVITY_WINDOW_MS + DAY;
 }
 
 const newestFirst = (a: SiteSignalRecord, b: SiteSignalRecord) => b.lastSeenAt.getTime() - a.lastSeenAt.getTime();
@@ -82,9 +110,11 @@ export function currentRefusals(signals: readonly SiteSignalRecord[], lastEventA
 }
 
 /**
- * Whether a live site (one with counted visits in the window) has a problem now. Refusals only count when they began
- * around the time counting stopped: a developer's localhost or a translation proxy is refused every day while the
- * real site counts fine, and must never raise an alarm.
+ * Whether a live site (one with counted visits in the window) has a problem now. Silence alone is never enough for a
+ * site that is new or small: it is called stopped only after an hour, with days of history, and when even its quiet
+ * days would have brought several visits by now. Refusals only count when they began around the time counting stopped:
+ * a developer's localhost or a translation proxy is refused every day while the real site counts fine, and must never
+ * raise an alarm.
  */
 export async function assessSite(
   source: ActivitySource,
@@ -96,13 +126,14 @@ export async function assessSite(
   const silence = now.getTime() - last.getTime();
   if (silence < QUIET_MS) return null;
   const refusal = currentRefusals(signals, last, now).find((s) => s.firstSeenAt.getTime() >= last.getTime() - REFUSAL_CORRELATION_MS);
-  const bar = refusal ? REFUSED_MIN_EXPECTED : silence >= MIN_SILENCE_MS ? STOPPED_MIN_EXPECTED : Infinity;
+  const mayBeStopped = silence >= MIN_SILENCE_MS && historyDays(activity, last) >= STOPPED_MIN_HISTORY_DAYS;
+  const bar = refusal ? REFUSED_MIN_EXPECTED : mayBeStopped ? STOPPED_MIN_EXPECTED : Infinity;
   if (maxExpectedVisits(activity, last, now) < bar) return null;
   const expected = await expectedVisits(source, activity, last, now);
   if (refusal && expected >= REFUSED_MIN_EXPECTED) {
     return { kind: "refused", reason: refusal.signal, detail: refusal.detail, lastEventAt: last };
   }
-  if (silence >= MIN_SILENCE_MS && expected >= STOPPED_MIN_EXPECTED) {
+  if (mayBeStopped && expected >= STOPPED_MIN_EXPECTED) {
     return { kind: "stopped", lastEventAt: last, usualPerHour: expected / (silence / HOUR) };
   }
   return null;

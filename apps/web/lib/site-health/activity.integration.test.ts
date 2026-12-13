@@ -18,7 +18,13 @@ const HOUR = 3_600_000;
 
 const events: ActivityEvent[] = [
   // s1: busy for days, stopped two hours ago. Includes events right on the window edges.
-  ...Array.from({ length: 8 * 24 * 4 }, (_, i) => ({ site_id: "s1", ts: new Date(NOW.getTime() - 2 * HOUR - i * 15 * 60_000).toISOString(), type: i % 5 === 0 ? "event" : "pageview" })),
+  // Every two events share a session; every tenth event has none (a visit of its own).
+  ...Array.from({ length: 8 * 24 * 4 }, (_, i) => ({
+    site_id: "s1",
+    ts: new Date(NOW.getTime() - 2 * HOUR - i * 15 * 60_000).toISOString(),
+    type: i % 5 === 0 ? "event" : "pageview",
+    session_id: i % 10 === 9 ? "" : `sess-${Math.floor(i / 2)}`,
+  })),
   { site_id: "s1", ts: new Date(NOW.getTime() - 3 * HOUR).toISOString(), type: "identify" },
   { site_id: "s1", ts: new Date(NOW.getTime() - 3 * HOUR).toISOString(), type: "vitals" },
   // s2: one visit nine days ago (outside the window), one an hour ago.
@@ -44,7 +50,7 @@ describe.skipIf(!url)("site health activity on ClickHouse", () => {
       clickhouse_settings: { date_time_input_format: "best_effort" },
       values: events.map((e, n) => ({
         event_id: `e-${n}`, site_id: e.site_id, ts: e.ts.replace("T", " ").replace("Z", ""), type: e.type, name: "", host: "x", path: "/",
-        referrer: "", utm: {}, country: "", visitor_id: "v", session_id: "", user_id: "", props: "{}",
+        referrer: "", utm: {}, country: "", visitor_id: "v", session_id: e.session_id ?? "", user_id: "", props: "{}",
       })),
     });
     ch = new ClickHouseActivity(createClient({ url, database: DB }));
@@ -64,23 +70,14 @@ describe.skipIf(!url)("site health activity on ClickHouse", () => {
     expect(got.map((a) => a.siteId)).toEqual(["s1", "s2"]);
   });
 
-  it("counts a span the same way", async () => {
-    for (const [start, end] of [
-      [NOW.getTime() - 24 * HOUR, NOW.getTime()],
-      [NOW.getTime() - 5 * 24 * HOUR, NOW.getTime() - 2 * HOUR],
-      [NOW.getTime() - 2 * HOUR, NOW.getTime()],
-    ] as const) {
-      expect(await ch.count("s1", new Date(start), new Date(end))).toBe(await mem.count("s1", new Date(start), new Date(end)));
-    }
-  });
-
-  it("counts the same clock hours on earlier days the same way", async () => {
+  it("counts visits per earlier day in the same clock span the same way", async () => {
     const start = new Date(NOW.getTime() - 2 * HOUR);
-    for (const days of [1, 3, 7]) {
-      const n = await ch.countSameHours("s1", start, NOW, days);
-      expect(n).toBe(await mem.countSameHours("s1", start, NOW, days));
-      // Two hours a day at four visits an hour.
-      expect(n).toBe(days * 8);
+    for (const [length, days] of [[2 * HOUR, 1], [2 * HOUR, 3], [2 * HOUR, 7], [24 * HOUR, 7], [30 * 60_000, 5]] as const) {
+      const got = await ch.visitsByDay("s1", start, length, days);
+      expect(got).toEqual(await mem.visitsByDay("s1", start, length, days));
+      expect(got).toHaveLength(days);
     }
+    // Two hours a day at four events an hour, mostly two to a session: four or five visits a day, not eight.
+    for (const n of await ch.visitsByDay("s1", start, 2 * HOUR, 7)) expect([4, 5]).toContain(n);
   });
 });
