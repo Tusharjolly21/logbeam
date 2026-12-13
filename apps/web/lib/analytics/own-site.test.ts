@@ -56,3 +56,10 @@ describe("ownPageUrl", () => {
     expect(ownPageUrl("https://logbeam.io/pricing?utm_source=x")).toBe("https://logbeam.io/pricing?utm_source=x");
   });
 });
+
+describe("logbeam.io's own tracker mode", () => {
+  it("matches the logbeam.io site's Product mode, so its visits carry ids", async () => {
+    const { OWN_COLLECTION_MODE } = await import("./own-site");
+    expect(OWN_COLLECTION_MODE).toBe("product");
+  });
+});

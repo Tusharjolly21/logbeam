@@ -55,8 +55,9 @@ const NAME_RE = /^[A-Za-z][A-Za-z0-9._:-]{0,99}$/;
 const MAX_BATCH = 50;
 /** A product-mode session ends after 30 minutes without events. */
 export const SESSION_IDLE_MS = 30 * 60 * 1000;
-const K_ANON = "lb_aid";
-const K_SESSION = "lb_sid";
+/** Product mode only: the browser's random visitor id and its current session, in the site's localStorage. */
+export const K_ANON = "lb_aid";
+export const K_SESSION = "lb_sid";
 const K_USER = "lb_uid";
 /**
  * Set in a browser whose visits its site owner does not want counted, on any network: opening any page of the site

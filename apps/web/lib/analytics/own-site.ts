@@ -8,6 +8,13 @@ type Env = Record<string, string | undefined>;
 /** The logbeam.io site's public project key, as its Install page gives it. Public by design (it sits in the page). */
 export const OWN_SITE_KEY = "lb_live_fnBXE_vcILRpBvmu0qeLnSlN";
 
+/**
+ * The logbeam.io site is in Product mode, so its tracker keeps a random visitor id in the browser: visits then join
+ * up with sign-ups and purchases, and the collector never has to fall back to daily ids (which also raised the
+ * "your tag needs data-mode=product" notice on logbeam.io's own dashboard). The privacy policy lists the storage.
+ */
+export const OWN_COLLECTION_MODE = "product" as const;
+
 /** The only hosts the logbeam.io site accepts events from. */
 const OWN_HOSTS: ReadonlySet<string> = new Set(["logbeam.io", "www.logbeam.io"]);
 
