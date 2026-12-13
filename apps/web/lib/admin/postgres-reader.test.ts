@@ -102,6 +102,18 @@ describe.skipIf(!url)("postgres admin reader", () => {
     });
   });
 
+  it("lists every plan with its workspace and owner, latest change first", async () => {
+    expect(await reader.subscriptions()).toEqual([
+      {
+        workspaceId: "w1",
+        workspaceName: "Ada HQ",
+        owner: { id: "u1", email: "ada@example.com", name: "Ada" },
+        plan: { planId: "1m", interval: "month", status: "active", provider: "polar", trialEndsAt: new Date("2026-12-20T00:00:00Z"), currentPeriodEnd: new Date("2026-12-20T00:00:00Z"), cancelAtPeriodEnd: false },
+        lastEventAt: new Date("2026-12-06T00:00:00Z"),
+      },
+    ]);
+  });
+
   it("lists the waitlist newest first and spots who made an account since", async () => {
     expect(await reader.waitlist()).toEqual([
       {

@@ -66,7 +66,7 @@ describe("admin navigation", async () => {
   it("lists each admin page once, every one under /admin except the way back", () => {
     const hrefs = ADMIN_NAV.flatMap((g) => g.items.map((i) => i.href));
     expect(new Set(hrefs).size).toBe(hrefs.length);
-    expect(hrefs.filter((h) => !h.startsWith("/admin/"))).toEqual(["/dashboard"]);
+    expect(hrefs.filter((h) => !h.startsWith("/admin"))).toEqual(["/dashboard"]);
   });
   it("lights the admin page shown, and never the way back", () => {
     expect(isAdminLinkActive("/admin/accounts", "/admin/accounts")).toBe(true);

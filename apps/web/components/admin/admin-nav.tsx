@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { GridIcon, InboxIcon, PeopleIcon } from "../icons";
+import { ChartIcon, CoinIcon, GridIcon, InboxIcon, PeopleIcon } from "../icons";
 import type { NavIcon } from "../shell/nav";
 import { NavLink } from "../shell/nav-link";
 
@@ -16,7 +16,9 @@ export const ADMIN_NAV: { label: string | null; items: AdminLink[] }[] = [
   {
     label: "Admin",
     items: [
+      { href: "/admin", label: "Overview", icon: ChartIcon },
       { href: "/admin/accounts", label: "Accounts", icon: PeopleIcon },
+      { href: "/admin/revenue", label: "Revenue", icon: CoinIcon },
       { href: "/admin/waitlist", label: "Waitlist", icon: InboxIcon },
     ],
   },
@@ -28,6 +30,7 @@ export const ADMIN_NAV: { label: string | null; items: AdminLink[] }[] = [
 
 export function isAdminLinkActive(pathname: string, href: string): boolean {
   if (href === "/dashboard") return false;
+  if (href === "/admin") return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

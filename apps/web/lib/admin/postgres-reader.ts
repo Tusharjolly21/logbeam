@@ -4,6 +4,7 @@ import type {
   AccountRecord,
   AdminReader,
   PlanRecord,
+  SubscriptionRecord,
   WaitlistRecord,
 } from "./types";
 
@@ -50,6 +51,18 @@ SELECT w.email, w.source, w.created_at, u.created_at AS signed_up_at
 FROM waitlist_entries w
 LEFT JOIN users u ON lower(u.email) = w.email
 ORDER BY w.created_at DESC
+LIMIT ${MAX_ROWS}`;
+
+export const SUBSCRIPTIONS_SQL = `
+SELECT s.workspace_id, w.name AS workspace_name, s.plan_id, s.billing_interval, s.status, s.provider, s.trial_ends_at,
+       s.current_period_end, s.cancel_at_period_end, s.last_event_at, o.id AS owner_id, o.email AS owner_email, o.name AS owner_name
+FROM subscriptions s
+JOIN workspaces w ON w.id = s.workspace_id
+LEFT JOIN LATERAL (
+  SELECT u.id, u.email, u.name FROM memberships m JOIN users u ON u.id = m.user_id
+  WHERE m.workspace_id = s.workspace_id AND m.role = 'owner' LIMIT 1
+) o ON true
+ORDER BY s.last_event_at DESC
 LIMIT ${MAX_ROWS}`;
 
 const date = (v: unknown): Date | null =>
@@ -115,6 +128,17 @@ export class PostgresAdminReader implements AdminReader {
       source: String(r.source ?? ""),
       createdAt: date(r.created_at)!,
       signedUpAt: date(r.signed_up_at),
+    }));
+  }
+
+  async subscriptions(): Promise<SubscriptionRecord[]> {
+    const { rows } = await this.db.query(SUBSCRIPTIONS_SQL);
+    return rows.map((r) => ({
+      workspaceId: String(r.workspace_id),
+      workspaceName: String(r.workspace_name),
+      owner: r.owner_id ? { id: String(r.owner_id), email: String(r.owner_email), name: (r.owner_name as string | null) ?? null } : null,
+      plan: planOf(r)!,
+      lastEventAt: date(r.last_event_at)!,
     }));
   }
 }
