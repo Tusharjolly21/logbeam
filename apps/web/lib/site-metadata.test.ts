@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MANIFEST_ICONS } from "./brand/files";
-import { siteManifest, siteMetadata, siteUrl } from "./site-metadata";
+import { BING_SITE_VERIFICATION, siteManifest, siteMetadata, siteUrl } from "./site-metadata";
 
 describe("siteMetadata", () => {
   it("builds absolute share-image links from LOGBEAM_APP_URL", () => {
@@ -16,6 +16,14 @@ describe("siteMetadata", () => {
     const m = siteMetadata({});
     expect(m.twitter).toMatchObject({ card: "summary_large_image" });
     expect(m.robots).toEqual({ index: false });
+  });
+
+  it("proves logbeam.io ownership to Bing only on logbeam.io", () => {
+    const bing = { other: { "msvalidate.01": BING_SITE_VERIFICATION } };
+    expect(siteMetadata({ LOGBEAM_APP_URL: "https://logbeam.io" }).verification).toEqual(bing);
+    expect(siteMetadata({ LOGBEAM_APP_URL: "https://www.logbeam.io" }).verification).toEqual(bing);
+    expect(siteMetadata({ LOGBEAM_APP_URL: "https://analytics.example.com" }).verification).toBeUndefined();
+    expect(siteMetadata({}).verification).toBeUndefined();
   });
 });
 

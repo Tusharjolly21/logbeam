@@ -8,6 +8,13 @@ const NAME = "LogBeam";
 const DESCRIPTION = "Privacy-friendly web analytics";
 
 /**
+ * Bing Webmaster Tools' ownership token for logbeam.io (its "HTML Meta Tag" method). Public by design: it sits in
+ * the page. Only logbeam.io itself sends it, so other copies of this app never claim that site.
+ */
+export const BING_SITE_VERIFICATION = "A945B47B0877E272A31D1A50A49B79E8";
+const OWN_HOSTS: ReadonlySet<string> = new Set(["logbeam.io", "www.logbeam.io"]);
+
+/**
  * The app's absolute address, so link previews point at the real share image. LOGBEAM_APP_URL in
  * production; a request's Host header is never trusted for this.
  */
@@ -29,6 +36,7 @@ export function siteMetadata(env: Env): Metadata {
     openGraph: { type: "website", siteName: NAME, title: NAME, description: DESCRIPTION },
     twitter: { card: "summary_large_image", title: NAME, description: DESCRIPTION },
     appleWebApp: { title: NAME, statusBarStyle: "default" },
+    ...(OWN_HOSTS.has(siteUrl(env).hostname) ? { verification: { other: { "msvalidate.01": BING_SITE_VERIFICATION } } } : {}),
   };
 }
 
