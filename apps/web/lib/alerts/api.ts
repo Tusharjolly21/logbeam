@@ -1,3 +1,4 @@
+import { readTextCapped } from "@logbeam/shared";
 import { permissions, type Authenticator, type Logger, type RateLimiter } from "@logbeam/mcp";
 import type { SecretBox } from "@logbeam/sites";
 import { createAlert } from "./create";
@@ -54,9 +55,8 @@ export function createAlertsApi({ auth, store, box, limiter, logger = console }:
 
     let body: Record<string, unknown> = {};
     if (req.method === "POST") {
-      if (Number(req.headers.get("content-length") ?? 0) > MAX_ALERTS_BODY_BYTES) return json(413, { error: "Request body too large." });
-      const raw = await req.text();
-      if (raw.length > MAX_ALERTS_BODY_BYTES) return json(413, { error: "Request body too large." });
+      const raw = await readTextCapped(req, MAX_ALERTS_BODY_BYTES);
+      if (raw === null) return json(413, { error: "Request body too large." });
       let parsed: unknown = null;
       try {
         parsed = JSON.parse(raw);

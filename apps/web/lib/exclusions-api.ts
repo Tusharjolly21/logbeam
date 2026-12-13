@@ -1,3 +1,4 @@
+import { readTextCapped } from "@logbeam/shared";
 import { permissions, type Authenticator, type Logger, type RateLimiter } from "@logbeam/mcp";
 import { parseExclusion, type ExclusionStore, type SiteExclusion } from "@logbeam/sites";
 
@@ -48,9 +49,8 @@ export function createExclusionsApi({ auth, store, limiter, logger = console }: 
 
     let body: Record<string, unknown> = {};
     if (req.method === "POST") {
-      if (Number(req.headers.get("content-length") ?? 0) > MAX_EXCLUSIONS_BODY_BYTES) return json(413, { error: "Request body too large." });
-      const raw = await req.text();
-      if (raw.length > MAX_EXCLUSIONS_BODY_BYTES) return json(413, { error: "Request body too large." });
+      const raw = await readTextCapped(req, MAX_EXCLUSIONS_BODY_BYTES);
+      if (raw === null) return json(413, { error: "Request body too large." });
       let parsed: unknown;
       try {
         parsed = JSON.parse(raw);
