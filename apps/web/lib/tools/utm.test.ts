@@ -56,6 +56,11 @@ describe("UTM_PRESETS", () => {
     for (const p of UTM_PRESETS) expect(p.mark ? p.mark in BRAND_ICON_DATA : Boolean(p.icon)).toBe(true);
   });
 
+  it("tags paid Facebook ads apart from free posts", () => {
+    expect(UTM_PRESETS.find((p) => p.id === "facebook-ads")).toMatchObject({ source: "facebook", medium: "paid_social" });
+    expect(UTM_PRESETS.find((p) => p.id === "facebook")).toMatchObject({ source: "facebook", medium: "social" });
+  });
+
   it("uses tidy values and distinct ids", () => {
     expect(new Set(UTM_PRESETS.map((p) => p.id)).size).toBe(UTM_PRESETS.length);
     for (const p of UTM_PRESETS) expect([tidyValue(p.source), tidyValue(p.medium)]).toEqual([p.source, p.medium]);
@@ -70,6 +75,13 @@ describe("UTM builder page", () => {
     expect(meta.robots).toEqual({ index: true, follow: true });
     expect((meta.title as { absolute: string }).absolute).toMatch(/^Free UTM Builder/);
     expect(meta.description!.length).toBeLessThanOrEqual(160);
+  });
+
+  it("explains Meta's dynamic URL parameters for Facebook ads", async () => {
+    const { UTM_PAGE, UTM_SECTIONS } = await import("./utm-guide");
+    expect(UTM_PAGE.metaTitle).toMatch(/Facebook ads/);
+    const text = JSON.stringify(UTM_SECTIONS.find((s) => s.id === "facebook-ads"));
+    for (const p of ["{{campaign.name}}", "{{adset.name}}", "{{ad.name}}", "{{campaign.id}}", "utm_medium=paid_social"]) expect(text).toContain(p);
   });
 
   it("marks the tool as free and puts exactly the visible questions in the FAQPage", async () => {

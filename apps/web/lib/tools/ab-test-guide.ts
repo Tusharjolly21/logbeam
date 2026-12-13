@@ -8,7 +8,7 @@ export const AB_TEST_PAGE = {
   title: "A/B test significance calculator",
   label: "A/B test calculator",
   metaTitle: "A/B Test Significance Calculator: free, with p-value · LogBeam",
-  description: "Check whether version B really beat A. Enter visitors and conversions for each version to get the uplift, p-value and confidence range. Free, no sign-up.",
+  description: "Free A/B testing statistical significance calculator. Enter visitors and conversions for A and B to get the uplift, p-value and confidence range.",
   lead: "Enter how many visitors saw each version and how many of them converted. You get the uplift, the p-value and a plain answer on whether the difference is real or could be chance.",
   blurb: "Check whether version B really beat A, with the uplift and p-value.",
   icon: "branch",

@@ -194,7 +194,7 @@ export const COMPETITORS: readonly Competitor[] = [
       { label: "PostHog FAQ", url: "https://posthog.com/faq" },
       { label: "How to do cookieless tracking with PostHog", url: "https://posthog.com/tutorials/cookieless-tracking" },
     ],
-    description: "Looking for a PostHog alternative for web analytics? Compare LogBeam and PostHog on cookies, script, pricing, revenue attribution, MCP and AI crawlers.",
+    description: "Comparing PostHog competitors? See how LogBeam, a PostHog alternative for web analytics, differs on cookies, script, pricing, revenue and AI crawlers.",
     lead: "PostHog is a big product suite: analytics, session replay, feature flags and more. LogBeam does web and product analytics only, without cookies, and ties visits to revenue.",
     them: {
       price: "1,000,000 events a month free, then from $0.00005 per event",

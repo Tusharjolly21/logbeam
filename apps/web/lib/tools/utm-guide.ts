@@ -8,8 +8,8 @@ export const UTM_PAGE = {
   path: "/tools/utm-builder",
   title: "Free UTM builder",
   label: "UTM builder",
-  metaTitle: "Free UTM Builder: create campaign links with UTM tags · LogBeam",
-  description: "Build links with UTM tags for Google Ads, Facebook, LinkedIn and newsletters. Free, no sign-up, runs in your browser. Copy the link and track every campaign.",
+  metaTitle: "Free UTM Builder: campaign links for Google and Facebook ads · LogBeam",
+  description: "Build UTM links for Google Ads, Facebook ads, Instagram, LinkedIn and newsletters, with Meta's dynamic URL parameters. Free, no sign-up, runs in your browser.",
   lead: "Add UTM tags to any link in a few seconds. Pick where you'll post it, name the campaign and copy the link. It runs in your browser: nothing you type is sent anywhere.",
   blurb: "Add UTM tags to any link and copy a clean campaign link in seconds.",
   icon: "link",
@@ -35,6 +35,10 @@ export const UTM_FAQ: readonly ToolFaq[] = [
   {
     q: "Can I use UTM links in emails and QR codes?",
     a: "Yes. A UTM link is an ordinary web address, so it works anywhere a link does: emails, QR codes, PDFs, bios and ads.",
+  },
+  {
+    q: "What UTM parameters should I use for Facebook ads?",
+    a: "utm_source=facebook, utm_medium=paid_social and a campaign name. Pick \"Facebook ads\" above to fill in the first two. In Ads Manager you can also use Meta's dynamic parameters, such as {{campaign.name}} and {{ad.name}}, so every ad is tagged with its own name.",
   },
   {
     q: "Does this tool save my links?",
@@ -72,6 +76,36 @@ export const UTM_SECTIONS: readonly DocSection[] = [
           "**Medium is the kind of link**, such as `cpc`, `social`, `email` or `referral`. The place goes in source.",
           "**Never tag links between your own pages.** It makes an ordinary visit look like it came from a campaign.",
         ],
+      },
+    ],
+  },
+  {
+    id: "facebook-ads",
+    icon: "link",
+    title: "UTM parameters for Facebook and Instagram ads",
+    blocks: [
+      {
+        kind: "p",
+        text: "For paid Meta ads, use `utm_source=facebook` (or `instagram`) and `utm_medium=paid_social`, so the visits are kept apart from your free posts. The **Facebook ads** button above fills both in.",
+      },
+      {
+        kind: "p",
+        text: "Instead of typing a campaign name for every ad, put the tags in the ad's URL parameters field in Ads Manager and use Meta's dynamic parameters. Meta replaces each one with the real value when the ad runs:",
+      },
+      {
+        kind: "table",
+        head: ["Dynamic parameter", "Replaced with"],
+        rows: [
+          ["{{campaign.name}}", "The campaign's name"],
+          ["{{adset.name}}", "The ad set's name"],
+          ["{{ad.name}}", "The ad's name"],
+          ["{{campaign.id}}, {{adset.id}}, {{ad.id}}", "Their IDs, which never change"],
+        ],
+      },
+      { kind: "code", label: "URL parameters for a Meta ad", code: "utm_source=facebook&utm_medium=paid_social&utm_campaign={{campaign.name}}&utm_content={{ad.name}}" },
+      {
+        kind: "p",
+        text: "Meta keeps the names as they were when the ad was first published, so renaming a campaign later does not change its tag. Use the IDs if you rename often.",
       },
     ],
   },
