@@ -38,12 +38,18 @@ const GROUPS: readonly { name: string; features: readonly SetupFeature[] }[] = [
   { name: "In your app's code", features: ["identify", "events", "revenue", "crawlers"] },
 ];
 
-/** "One prompt for tracking script, payments and AI crawlers." for the copy step's hint. */
-export function selectionSummary(features: readonly SetupFeature[]): string {
+/**
+ * "One prompt for tracking script, payments and AI crawlers." for the copy step's hint. `updateTag`: the script is
+ * picked to bring an existing tag up to date (Product mode), so it is named as that.
+ */
+export function selectionSummary(features: readonly SetupFeature[], { updateTag = false }: { updateTag?: boolean } = {}): string {
   if (features.length === 0) return "Pick at least one thing below.";
-  if (features.length === 1 && features[0] === "script") return "It has your key and says where the script goes for your framework.";
+  if (features.length === 1 && features[0] === "script") {
+    return updateTag ? "It updates the LogBeam tag on your pages for Product mode." : "It has your key and says where the script goes for your framework.";
+  }
   const skips = features.some((f) => MAY_NOT_APPLY.includes(f)) ? " Parts that don't fit your site are skipped." : "";
-  return `One prompt for ${listPhrase(features.map((f) => FEATURE_INFO[f].short))}.${skips}`;
+  const names = features.map((f) => (f === "script" && updateTag ? "the tag update" : FEATURE_INFO[f].short));
+  return `One prompt for ${listPhrase(names)}.${skips}`;
 }
 
 /** A round check that fills with the accent, springing in. */
@@ -69,12 +75,12 @@ function FeatureTile({ feature, on }: { feature: SetupFeature; on: boolean }) {
   );
 }
 
-function FeatureText({ feature }: { feature: SetupFeature }) {
+function FeatureText({ feature, hint }: { feature: SetupFeature; hint?: string }) {
   const info = FEATURE_INFO[feature];
   return (
     <span className="min-w-0 flex-1">
       <span className="block text-sm">{info.title}</span>
-      <span className="block text-xs text-muted">{info.hint}</span>
+      <span className="block text-xs text-muted">{hint ?? info.hint}</span>
     </span>
   );
 }
@@ -102,7 +108,7 @@ function DoneRow({ feature, mark, onPick }: { feature: SetupFeature; mark: Featu
   );
 }
 
-function Row({ feature, on, onToggle }: { feature: SetupFeature; on: boolean; onToggle: () => void }) {
+function Row({ feature, on, onToggle, hint }: { feature: SetupFeature; on: boolean; onToggle: () => void; hint?: string }) {
   return (
     <button
       type="button"
@@ -112,14 +118,14 @@ function Row({ feature, on, onToggle }: { feature: SetupFeature; on: boolean; on
       className="picker-row flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-[var(--surface-2)]"
     >
       <FeatureTile feature={feature} on={on} />
-      <FeatureText feature={feature} />
+      <FeatureText feature={feature} hint={hint} />
       <Check on={on} />
     </button>
   );
 }
 
 /** Why a row can't be ticked yet, in the row itself: the one line a first-time user needs. */
-export const NEEDS_IDS_HINT = "Needs visitor ids, which Private mode keeps off. Turn on to add it.";
+export const NEEDS_IDS_HINT = "Needs Product mode, which remembers visitors. Turn it on to add this.";
 
 /**
  * Signed-in users or Payments on a Private mode site. Ticking it alone would do nothing (visits only join up with a
@@ -143,8 +149,8 @@ function NeedsIdsRow({ siteId, feature, onTurnedOn }: { siteId: string; feature:
       <button
         type="button"
         disabled={pending}
-        aria-label={`Turn on visitor ids and add ${info.title}`}
-        title="Turns on visitor ids for this site, then adds it to the prompt"
+        aria-label={`Turn on Product mode and add ${info.title}`}
+        title="Switches this site to Product mode, then adds it to the prompt"
         onClick={() =>
           start(async () => {
             setError(null);
@@ -181,9 +187,10 @@ export interface SetupPickerProps {
 export function SetupPicker({ siteId, selection, onChange, productMode, prompt, marks = {} }: SetupPickerProps) {
   const picked = SETUP_FEATURES.filter((f) => selection[f]);
   // "Select all" means everything still to set up; what already works stays as it is unless picked again by hand.
+  // A mark that needs an update (an old tag) counts as still to set up.
   // Without visitor ids these rows can't be ticked: they explain why and turn ids on instead.
   const locked = (f: SetupFeature) => !productMode && NEEDS_VISITOR_IDS.includes(f) && !marks[f];
-  const open = SETUP_FEATURES.filter((f) => !marks[f] && !locked(f));
+  const open = SETUP_FEATURES.filter((f) => (!marks[f] || marks[f]!.update) && !locked(f));
   const all = open.length > 0 && open.every((f) => selection[f]);
   const turnedOn = () => onChange({ ...selection, ...Object.fromEntries(NEEDS_VISITOR_IDS.filter((f) => !marks[f]).map((f) => [f, true])) });
   const setAll = (on: boolean) => onChange(Object.fromEntries(SETUP_FEATURES.map((f) => [f, on && open.includes(f)])) as Record<SetupFeature, boolean>);
@@ -191,8 +198,7 @@ export function SetupPicker({ siteId, selection, onChange, productMode, prompt, 
     <div id="setup-everything" className="scroll-mt-24">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-sm font-medium">
-          {Object.keys(marks).length ? "Add more to your site" : "What the prompt sets up"}{" "}
-          <span className="font-normal text-muted">· tick what you want, then copy one prompt</span>
+          What the prompt sets up <span className="font-normal text-muted">· tick what you want; it all goes in one prompt</span>
         </h3>
         {open.length > 0 && (
           <button type="button" onClick={() => setAll(!all)} className="shrink-0 text-xs text-muted transition-colors hover:text-ink">
@@ -209,14 +215,14 @@ export function SetupPicker({ siteId, selection, onChange, productMode, prompt, 
                 const mark = marks[f];
                 const toggle = () => onChange({ ...selection, [f]: !selection[f] });
                 if (locked(f)) return <NeedsIdsRow key={f} siteId={siteId} feature={f} onTurnedOn={turnedOn} />;
-                return mark && !selection[f] ? <DoneRow key={f} feature={f} mark={mark} onPick={toggle} /> : <Row key={f} feature={f} on={selection[f]} onToggle={toggle} />;
+                return mark && !selection[f] ? <DoneRow key={f} feature={f} mark={mark} onPick={toggle} /> : <Row key={f} feature={f} on={selection[f]} onToggle={toggle} hint={mark?.update ? mark.detail : undefined} />;
               })}
             </div>
           </div>
         ))}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-[14px] border border-line px-4 py-3">
           <p className="min-w-0 grow basis-56 text-xs text-muted" aria-live="polite">
-            {picked.length ? selectionSummary(picked) : open.length ? "Pick at least one thing above." : "Everything here is set up."}
+            {picked.length ? selectionSummary(picked, { updateTag: Boolean(marks.script?.update) }) : open.length ? "Pick at least one thing above." : "Everything here is set up."}
           </p>
           <CopyPrompt text={prompt ?? ""} disabled={!prompt} />
         </div>

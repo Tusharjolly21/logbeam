@@ -1,3 +1,4 @@
+import { modeInfo } from "../site-mode";
 /* What the General settings rows say, worked out from the form's values. Pure, so it is tested without a page. */
 
 /** The origins textarea as a clean list: one per line, blanks dropped. */
@@ -26,9 +27,7 @@ export function originsSummary(text: string): string {
   return `${hosts[0]} and ${hosts.length - 1} more can send visits`;
 }
 
-/** Under "Tracking mode": what the chosen mode does, in one line. */
+/** Under "Tracking mode": what the chosen mode does, in one line (the same words as the add-site form and setup pages). */
 export function modeHint(mode: string): string {
-  return mode === "product"
-    ? "Remembers returning visitors with an anonymous id, so visits join up with sign-ins and sales"
-    : "No cookies or storage. Visitors are counted, but not remembered between days";
+  return modeInfo(mode).summary;
 }

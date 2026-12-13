@@ -50,7 +50,7 @@ export default async function SiteLayout({ children, params }: { children: React
         <UsageBanner workspaceId={workspaceId} />
       </Suspense>
       <Suspense>
-        <SiteHealthBanner site={{ id: site.id, domain: site.domain, timezone: clock.zone, mode: site.mode, publicKey: site.publicKey }} />
+        <SiteHealthBanner site={{ id: site.id, domain: site.domain, timezone: clock.zone, mode: site.mode }} />
       </Suspense>
       <TimeZonePrompt siteId={site.id} siteTimeZone={site.timezone} canEdit={role !== "viewer"} />
       <ClockProvider clock={clock}>{children}</ClockProvider>

@@ -28,7 +28,7 @@ describe("originsSummary", () => {
 
 describe("modeHint", () => {
   it("says what each mode does", () => {
-    expect(modeHint("product")).toContain("anonymous id");
-    expect(modeHint("private")).toContain("No cookies");
+    expect(modeHint("product")).toContain("random id");
+    expect(modeHint("private")).toContain("without cookies");
   });
 });

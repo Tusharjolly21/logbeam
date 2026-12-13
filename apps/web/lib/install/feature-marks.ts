@@ -8,7 +8,13 @@ import { NEEDS_VISITOR_IDS, SETUP_FEATURES, type SetupFeature } from "./setup-pr
  * read like a to-do list. Pure: the server reads the evidence, this decides the words.
  */
 
-export type FeatureMark = { tone: "good" | "waiting"; label: string; detail: string };
+export type FeatureMark = {
+  tone: "good" | "waiting";
+  label: string;
+  detail: string;
+  /** Works, but needs the prompt run again (a tag set for the other mode): the picker ticks it and says why. */
+  update?: boolean;
+};
 
 export type FeatureMarks = Partial<Record<SetupFeature, FeatureMark>>;
 
@@ -31,6 +37,17 @@ export interface FeatureEvidence {
 }
 
 export const ON_MARK: FeatureMark = { tone: "good", label: "On", detail: "Data is coming in" };
+
+/**
+ * The tracking script on a Product mode site whose tag still sends no ids (it was added before the switch). Visits
+ * count, but don't join up with people until the tag gets data-mode="product", which the setup prompt writes.
+ */
+export const TAG_UPDATE_MARK: FeatureMark = {
+  tone: "waiting",
+  label: "Needs update",
+  detail: "Your tag was added before Product mode. The prompt updates it so visits join up with people.",
+  update: true,
+};
 
 const seen = (at: Date | null | undefined): FeatureMark | undefined => (at instanceof Date ? ON_MARK : undefined);
 

@@ -10,7 +10,7 @@ import { mail } from "../mail";
 import { clickHouseClient } from "../clickhouse-client";
 import { siteStore } from "../sites";
 import { ClickHouseActivity, MemoryActivity } from "./activity";
-import { currentRefusals } from "./assess";
+import { currentRefusals, tagNeedsIds } from "./assess";
 import { chooseNotice, type HealthSiteInfo, type SiteHealthNotice } from "./notice";
 import { createHealthDelivery } from "./deliver";
 import { createMemoryIncidentStore, createPostgresIncidentStore } from "./incidents";
@@ -87,5 +87,19 @@ export async function readSiteHealth(site: HealthSiteInfo, now = new Date()): Pr
   } catch (e) {
     console.error("[site-health] read failed", e);
     return null;
+  }
+}
+
+/**
+ * Whether a Product mode site's tag still sends no visitor ids, for the setup pages: they fold the fix into the setup
+ * prompt instead of showing the notice. False when it can't be read, like the notice.
+ */
+export async function readTagOutdated(site: { id: string; mode: string }, now = new Date()): Promise<boolean> {
+  if (site.mode !== "product") return false;
+  try {
+    return tagNeedsIds(site.mode, await stores().signals.list(site.id), now);
+  } catch (e) {
+    console.error("[site-health] tag read failed", e);
+    return false;
   }
 }

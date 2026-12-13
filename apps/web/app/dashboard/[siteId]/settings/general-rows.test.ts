@@ -7,7 +7,7 @@ vi.mock("../../../sites/actions", () => ({ updateSite: vi.fn(), deleteSite: vi.f
 const { DeleteSiteRow, SiteSettingsForm } = await import("./settings-forms");
 
 const site = { id: "s1", name: "NexusUI", mode: "private", allowedOrigins: "https://nexus-ui.com\nhttps://www.nexus-ui.com", timezone: "UTC" };
-const form = (over: Partial<typeof site> = {}) => renderToStaticMarkup(createElement(SiteSettingsForm, { site: { ...site, ...over }, productTag: "<script data-mode=\"product\"></script>" }));
+const form = (over: Partial<typeof site> = {}) => renderToStaticMarkup(createElement(SiteSettingsForm, { site: { ...site, ...over } }));
 
 describe("SiteSettingsForm", () => {
   it("is one Site group of rows with a single save", () => {
@@ -25,8 +25,13 @@ describe("SiteSettingsForm", () => {
   });
 
   it("says what the saved mode does", () => {
-    expect(form({ mode: "private" })).toContain("No cookies or storage");
-    expect(form({ mode: "product" })).toContain("anonymous id");
+    expect(form({ mode: "private" })).toContain("without cookies");
+    expect(form({ mode: "product" })).toContain("random id");
+  });
+
+  it("names each mode in plain words in the picker", () => {
+    const html = form();
+    expect(html).toContain("Private · visits only");
   });
 
   it("names the saved zone in the time zone row", () => {

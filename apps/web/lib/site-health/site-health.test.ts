@@ -8,7 +8,7 @@ import { DAY, assessSite, canTellIfStopped, currentRefusals, expectedVisits, max
 import { createHealthDelivery, healthEmail } from "./deliver";
 import { createMemoryIncidentStore, createPostgresIncidentStore } from "./incidents";
 import { createHealthMonitor, type HealthNotice, type HealthSite } from "./monitor";
-import { chooseNotice } from "./notice";
+import { chooseNotice, noticeHiddenOn } from "./notice";
 import { formatTime, problemText, refusalText, tagIdsText } from "./text";
 import type { HealthProblem, IncidentStore, SiteActivity } from "./types";
 
@@ -277,10 +277,12 @@ describe("text", () => {
       expect(t.fix.length).toBeGreaterThan(20);
     }
   });
-  it("gives the Product mode tag to copy", () => {
-    const t = tagIdsText("s1", '<script defer src="x" data-key="k" data-mode="product"></script>');
-    expect(t.tag).toContain('data-mode="product"');
-    expect(t.body).toContain("Visits are still counted");
+  it("sends the Product mode tag fix to the setup prompt, with no raw tag to copy", () => {
+    const t = tagIdsText("s1");
+    expect(t).not.toHaveProperty("tag");
+    expect(t.body).toContain("Visits still count");
+    expect(t.fix).toContain("setup prompt");
+    expect(t.action).toEqual({ label: "Update the tag", href: "/dashboard/s1/install" });
   });
 });
 
@@ -527,7 +529,7 @@ describe.skipIf(!url)("postgres incident store", () => {
 });
 
 describe("chooseNotice", () => {
-  const site = { id: "s1", domain: "one.com", timezone: "UTC", mode: "product", publicKey: "lb_live_k" };
+  const site = { id: "s1", domain: "one.com", timezone: "UTC", mode: "product" };
   const open = { siteId: "s1", problem: { kind: "stopped", lastEventAt: ago(2 * HOUR), usualPerHour: 25 } as HealthProblem, startedAt: ago(HOUR), notifiedAt: null, resolvedAt: null, lastNotifiedAt: null };
   const refused = signal("origin_not_allowed", ago(30 * MIN), ago(2 * MIN), "https://www.one.com");
   const noIds = signal("ids_missing", ago(DAY), ago(MIN));
@@ -541,7 +543,18 @@ describe("chooseNotice", () => {
       title: "Visits from https://www.one.com are being turned away",
     });
     const tag = chooseNotice({ site, incident: null, signals: [refused, noIds], lastEventAt: ago(MIN / 2), now: NOW });
-    expect(tag).toMatchObject({ tone: "info", tag: '<script defer src="https://cdn.logbeam.io/script.js" data-key="lb_live_k" data-mode="product"></script>' });
+    expect(tag).toMatchObject({ tone: "info", title: "Your LogBeam tag needs one update", action: { href: "/dashboard/s1/install" } });
+  });
+  it("leaves the tag notice out on the setup pages, which say it in their steps", () => {
+    const info = { tone: "info" as const };
+    expect(noticeHiddenOn(info, "/dashboard/s1/install")).toBe(true);
+    expect(noticeHiddenOn(info, "/dashboard/s1/settings/install")).toBe(true);
+    expect(noticeHiddenOn(info, "/dashboard/s1")).toBe(false);
+    expect(noticeHiddenOn(info, "/dashboard/s1/people")).toBe(false);
+    expect(noticeHiddenOn(info, null)).toBe(false);
+    // Visits not counting is news everywhere, the setup pages included.
+    expect(noticeHiddenOn({ tone: "critical" }, "/dashboard/s1/install")).toBe(false);
+    expect(noticeHiddenOn({ tone: "warning" }, "/dashboard/s1/install")).toBe(false);
   });
   it("names each problem with a key, so closing one hides only that problem", () => {
     expect(chooseNotice({ site, incident: open, signals: [], lastEventAt: null, now: NOW })?.key).toBe(`incident:${ago(HOUR).toISOString()}`);

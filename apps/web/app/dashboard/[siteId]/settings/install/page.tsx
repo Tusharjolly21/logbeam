@@ -6,6 +6,7 @@ import { installSiteProps } from "@/lib/install/panel-props";
 import { suggestedFeatures } from "@/lib/install/feature-marks";
 import { readFeatureMarks } from "@/lib/install/read-feature-marks";
 import { parseFeatures } from "@/lib/install/setup-prompt";
+import { readTagOutdated } from "@/lib/site-health";
 import { getSiteForPage } from "@/lib/sites";
 
 export const dynamic = "force-dynamic";
@@ -19,13 +20,13 @@ export default async function InstallSettingsPage({ params, searchParams }: { pa
   const { siteId } = await params;
   const features = parseFeatures((await searchParams).with);
   const { site } = await getSiteForPage(siteId);
-  const [installStatus, marks] = await Promise.all([readInstallStatus(site.id), readFeatureMarks(site)]);
+  const [installStatus, marks, tagOutdated] = await Promise.all([readInstallStatus(site.id), readFeatureMarks(site), readTagOutdated(site)]);
   return (
     <div className="pb-4">
       <SettingsIntro icon={<CodeIcon width={18} height={18} />} title="Install">
         Let your coding agent set up LogBeam on {site.domain}, everything you pick in one prompt.
       </SettingsIntro>
-      <InstallPanel {...installSiteProps(site, installStatus)} initialFeatures={features.length ? features : suggestedFeatures(marks, site.mode === "product")} marks={marks} />
+      <InstallPanel {...installSiteProps(site, installStatus)} initialFeatures={features.length ? features : suggestedFeatures(marks, site.mode === "product")} marks={marks} tagOutdated={tagOutdated} />
     </div>
   );
 }

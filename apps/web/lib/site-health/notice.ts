@@ -1,4 +1,4 @@
-import { installSnippet, type SiteSignalRecord } from "@logbeam/sites";
+import type { SiteSignalRecord } from "@logbeam/sites";
 import { currentRefusals, tagNeedsIds } from "./assess";
 import { problemText, refusalText, tagIdsText, type HealthText } from "./text";
 import type { HealthIncident } from "./types";
@@ -10,7 +10,7 @@ import type { HealthIncident } from "./types";
 export type SiteHealthNotice = { key: string } & (
   | ({ tone: "critical" } & HealthText)
   | ({ tone: "warning" } & HealthText)
-  | ({ tone: "info"; tag: string } & HealthText)
+  | ({ tone: "info" } & HealthText)
 );
 
 export interface HealthSiteInfo {
@@ -18,14 +18,14 @@ export interface HealthSiteInfo {
   domain: string;
   timezone: string;
   mode: string;
-  publicKey: string;
 }
 
 /**
  * 1. An open incident: the job found the site stopped, or its visits refused.
  * 2. Visits refused in the last hour with nothing counted since: shown at once, before the job runs, and also for a
  *    site that was never counted (a wrong origin is the usual install mistake).
- * 3. A Product mode site whose tag sends no ids.
+ * 3. A Product mode site whose tag sends no ids: points to the setup prompt, which rewrites the tag. The setup pages
+ *    leave this one out (they say it in the steps), see HIDDEN_ON.
  */
 export function chooseNotice(input: {
   site: HealthSiteInfo;
@@ -44,7 +44,18 @@ export function chooseNotice(input: {
   }
   if (tagNeedsIds(site.mode, signals, now)) {
     const since = signals.find((s) => s.signal === "ids_missing")?.firstSeenAt.toISOString() ?? "";
-    return { tone: "info", key: `tag-ids:${since}`, ...tagIdsText(site.id, installSnippet({ publicKey: site.publicKey, mode: "product" })) };
+    return { tone: "info", key: `tag-ids:${since}`, ...tagIdsText(site.id) };
   }
   return null;
+}
+
+/** The setup pages, which say the same thing inside their steps: /dashboard/<site>/install and its settings twin. */
+const HIDDEN_ON = /^\/dashboard\/[^/]+\/(?:settings\/)?install\/?$/;
+
+/**
+ * Whether a notice is left out on this page. The tag notice is, on the setup pages: there the prompt already has the
+ * fix and the picker says why the script is ticked, so a second box with the same news would only confuse.
+ */
+export function noticeHiddenOn(notice: Pick<SiteHealthNotice, "tone">, pathname: string | null): boolean {
+  return notice.tone === "info" && pathname !== null && HIDDEN_ON.test(pathname);
 }
