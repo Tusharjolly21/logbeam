@@ -93,6 +93,10 @@ Login uses `@logbeam/auth` (`packages/auth`) with its Postgres store: set `DATAB
 
 `/signup` only exists when `LOGBEAM_ALLOW_SIGNUP=1`. Pages call `requireUser()` and `getCurrentWorkspace()` from `lib/auth.ts`.
 
+### Admin area
+
+`/admin` is the operator's view of the whole install: every account (plan, sites, this month's events, sign-ups per day, CSV) and the waitlist. It is read-only. Only people whose sign-in email is in `LOGBEAM_ADMIN_EMAILS` (comma separated) and who have confirmed that address get in; everyone else, signed in or not, gets a plain 404, and the Admin link in the sidebar only shows for them. Every page and download under `app/admin` checks this itself (`requireAdmin()` / `adminOrNull()` in `lib/admin/server.ts`; a test fails when one does not). Reads are in `lib/admin/postgres-reader.ts`.
+
 ### Quota emails (Cloud)
 
 Every member can turn on a weekly and a monthly email report per website under Settings, Notifications (`/settings/notifications`, code in `lib/reports`, tables in `db/postgres/021_email_reports.sql`). Weekly reports cover Monday to Sunday and monthly ones the calendar month, in the website's own days like the dashboard; each goes out at 8 AM in its time zone on the morning the period closes, at most once per person and period (a ledger), and not at all when the site had no page views. Schedule `POST /api/cron/email-reports` hourly with `Authorization: Bearer $CRON_SECRET` (the `logbeam-cron` Worker does). Every report has an unsubscribe link (`/unsubscribe`, a page with a button) and, on https installs, one-click List-Unsubscribe headers that post to `/api/unsubscribe`.

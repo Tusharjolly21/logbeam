@@ -59,3 +59,22 @@ describe("workspace navigation", async () => {
     expect(isWorkspaceLinkActive("/settings/membersx", "/settings/members")).toBe(false);
   });
 });
+
+describe("admin navigation", async () => {
+  const { ADMIN_NAV, isAdminLinkActive } = await import("../admin/admin-nav");
+  const { ADMIN_GROUP, WORKSPACE_NAV } = await import("./workspace-nav");
+  it("lists each admin page once, every one under /admin except the way back", () => {
+    const hrefs = ADMIN_NAV.flatMap((g) => g.items.map((i) => i.href));
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    expect(hrefs.filter((h) => !h.startsWith("/admin/"))).toEqual(["/dashboard"]);
+  });
+  it("lights the admin page shown, and never the way back", () => {
+    expect(isAdminLinkActive("/admin/accounts", "/admin/accounts")).toBe(true);
+    expect(isAdminLinkActive("/admin/waitlist", "/admin/accounts")).toBe(false);
+    expect(isAdminLinkActive("/dashboard", "/dashboard")).toBe(false);
+  });
+  it("keeps the Admin link out of the normal workspace sidebar", () => {
+    expect(WORKSPACE_NAV.flatMap((g) => g.items.map((i) => i.href))).not.toContain("/admin");
+    expect(ADMIN_GROUP.items.map((i) => i.href)).toEqual(["/admin"]);
+  });
+});

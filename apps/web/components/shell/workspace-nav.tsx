@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { AssistantIcon, BellIcon, CardIcon, GridIcon, PeopleIcon, PersonIcon } from "../icons";
+import { AssistantIcon, BellIcon, CardIcon, GridIcon, PeopleIcon, PersonIcon, ShieldIcon } from "../icons";
 import type { NavIcon } from "./nav";
 import { NavLink } from "./nav-link";
 
@@ -26,17 +26,21 @@ export const WORKSPACE_NAV: { label: string | null; items: WorkspaceLink[] }[] =
   { label: "You", items: [{ href: "/settings/account", label: "Account", icon: PersonIcon }] },
 ];
 
+/** Shown only to the people on LOGBEAM_ADMIN_EMAILS, at the bottom of the sidebar. */
+export const ADMIN_GROUP: { label: string; items: WorkspaceLink[] } = { label: "LogBeam", items: [{ href: "/admin", label: "Admin", icon: ShieldIcon }] };
+
 /** Whether `href` is the page shown: exact for All websites, the page or its sub-pages otherwise. */
 export function isWorkspaceLinkActive(pathname: string, href: string): boolean {
   if (href === "/dashboard") return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function WorkspaceNav() {
+export function WorkspaceNav({ admin = false }: { /** Adds the Admin link (checked on the server). */ admin?: boolean }) {
   const pathname = usePathname();
+  const groups = admin ? [...WORKSPACE_NAV, ADMIN_GROUP] : WORKSPACE_NAV;
   return (
     <nav aria-label="Workspace" className="min-h-0 flex-1 space-y-5 overflow-y-auto">
-      {WORKSPACE_NAV.map((g) => (
+      {groups.map((g) => (
         <div key={g.label ?? "main"}>
           {g.label && <p className="nav-label">{g.label}</p>}
           <ul className="space-y-px">

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { viewerIsAdmin } from "@/lib/admin/server";
 import { AppShell } from "./shell/app-shell";
 import { WorkspaceNav } from "./shell/workspace-nav";
 import { Skeleton } from "./skeleton";
@@ -9,7 +10,7 @@ import { Skeleton } from "./skeleton";
  */
 export async function WorkspaceShell({ email, width, children }: { email: string; width?: string; children: ReactNode }) {
   return (
-    <AppShell email={email} site={null} nav={<WorkspaceNav />}>
+    <AppShell email={email} site={null} nav={<WorkspaceNav admin={await viewerIsAdmin()} />}>
       {width ? <div className={`${width} mx-auto`}>{children}</div> : children}
     </AppShell>
   );
