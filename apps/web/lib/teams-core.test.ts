@@ -86,6 +86,13 @@ describe("teams-core helpers", () => {
     expect(safeNextPath("/a/../settings")).toBe("/settings");
   });
 
+  it("refuses paths whose dot segments fold into another site", () => {
+    for (const trick of ["/.//evil.example", "/..//evil.example", "/%2e//evil.example", "/%2E%2E//evil.example", "/a/..//evil.example/x"]) {
+      expect(safeNextPath(trick)).toBe("/dashboard");
+    }
+    expect(safeNextPath("/settings//x")).toBe("/settings//x");
+  });
+
   it("has a message for every error", () => {
     expect(teamErrorMessage("no_seats")).toMatch(/seat/);
     expect(teamErrorMessage("wrong_account")).toMatch(/another email/);

@@ -1,6 +1,6 @@
 import type { MemberAccess, WorkspaceDirectory } from "@logbeam/access-tokens";
 import { describe, expect, it } from "vitest";
-import { isAllowedRedirectUri, redirectLabel, redirectMatches } from "./redirect";
+import { isAllowedRedirectUri, redirectLabel, redirectMatches, redirectTarget } from "./redirect";
 import { s256 } from "./secret";
 import { ACCESS_TTL_MS, CODE_TTL_MS, createOAuthService, MAX_CONNECTIONS_PER_WORKSPACE, REFRESH_TTL_MS } from "./service";
 import { MemoryOAuthStore } from "./memory-store";
@@ -60,7 +60,16 @@ describe("redirect URIs", () => {
   });
   it("labels where the code goes", () => {
     expect(redirectLabel(REDIRECT)).toBe("claude.ai");
-    expect(redirectLabel("cursor://anysphere.cursor-retrieval/oauth")).toBe("cursor://anysphere.cursor-retrieval");
+    expect(redirectLabel("cursor://anysphere.cursor-retrieval/oauth")).toBe("cursor://anysphere.cursor-retrieval/oauth");
+    expect(redirectLabel("com.evil.app:/steal?x=1")).toBe("com.evil.app:/steal?x=1");
+  });
+  it("tells a website apart from an app on the user's own computer", () => {
+    expect(redirectTarget(REDIRECT)).toEqual({ kind: "web", host: "claude.ai" });
+    expect(redirectTarget("https://Claude.AI./cb")).toEqual({ kind: "web", host: "claude.ai" });
+    expect(redirectTarget("http://localhost:3333/callback")).toEqual({ kind: "device" });
+    expect(redirectTarget("cursor://anysphere.cursor-retrieval/oauth")).toEqual({ kind: "device" });
+    expect(redirectTarget("http://evil.example/cb")).toBeNull();
+    expect(redirectTarget("javascript:alert(1)")).toBeNull();
   });
 });
 
@@ -97,21 +106,18 @@ describe("authorize", () => {
     expect(await s.oauth.checkAuthorize(authorizeParams("lbc_nope"))).toMatchObject({ ok: false, show: expect.any(String) });
     expect(await s.oauth.checkAuthorize(authorizeParams(clientId, { redirect_uri: "https://evil.example/cb" }))).toMatchObject({ ok: false, show: expect.any(String) });
   });
-  it("reports other problems to the app, with state and iss", async () => {
+  it("shows other problems on LogBeam's page and never redirects to the app's address", async () => {
     const s = setup();
     const clientId = await registered(s);
-    for (const [extra, error] of [
-      [{ code_challenge_method: "plain" }, "invalid_request"],
-      [{ code_challenge: "short" }, "invalid_request"],
-      [{ response_type: "token" }, "unsupported_response_type"],
-      [{ resource: "https://other.example/mcp" }, "invalid_target"],
+    for (const [extra, says] of [
+      [{ code_challenge_method: "plain" }, /PKCE/],
+      [{ code_challenge: "short" }, /PKCE/],
+      [{ response_type: "token" }, /response_type=code/],
+      [{ resource: "https://other.example/mcp" }, /only issues tokens/],
     ] as const) {
       const r = await s.oauth.checkAuthorize(authorizeParams(clientId, extra));
-      if (r.ok || !("redirect" in r)) throw new Error("expected a redirect");
-      const u = new URL(r.redirect);
-      expect(u.searchParams.get("error")).toBe(error);
-      expect(u.searchParams.get("state")).toBe("xyz");
-      expect(u.searchParams.get("iss")).toBe(ISSUER);
+      expect(r).toEqual({ ok: false, show: expect.stringMatching(says) });
+      expect(JSON.stringify(r)).not.toContain(REDIRECT);
     }
   });
   it("preselects write access when the app asked for it, and accepts a trailing slash on the resource", async () => {
@@ -139,10 +145,24 @@ describe("authorize", () => {
   });
   it("limits connections per workspace", async () => {
     const s = setup();
+    const clientId = await registered(s);
+    const r = await s.oauth.checkAuthorize(authorizeParams(clientId));
+    if (!r.ok) throw new Error();
+    for (let i = 0; i < MAX_CONNECTIONS_PER_WORKSPACE; i++) {
+      const a = await s.oauth.approve(r.request, { workspaceId: "w1", userId: "u1", siteIds: ["s1"], access: "read" });
+      if (!a.ok) throw new Error(a.error);
+      const code = new URL(a.redirect).searchParams.get("code")!;
+      expect((await s.oauth.token({ grant_type: "authorization_code", client_id: clientId, code, code_verifier: VERIFIER })).ok).toBe(true);
+    }
+    expect(await s.oauth.approve(r.request, { workspaceId: "w1", userId: "u1", siteIds: ["s1"], access: "read" })).toEqual({ ok: false, error: "too_many" });
+  });
+  it("does not count approvals whose code was never redeemed, so they cannot fill the limit", async () => {
+    const s = setup();
     const r = await s.oauth.checkAuthorize(authorizeParams(await registered(s)));
     if (!r.ok) throw new Error();
-    for (let i = 0; i < MAX_CONNECTIONS_PER_WORKSPACE; i++) await s.oauth.approve(r.request, { workspaceId: "w1", userId: "u1", siteIds: ["s1"], access: "read" });
-    expect(await s.oauth.approve(r.request, { workspaceId: "w1", userId: "u1", siteIds: ["s1"], access: "read" })).toEqual({ ok: false, error: "too_many" });
+    for (let i = 0; i < MAX_CONNECTIONS_PER_WORKSPACE + 5; i++) await s.oauth.approve(r.request, { workspaceId: "w1", userId: "u1", siteIds: ["s1"], access: "read" });
+    expect(await s.oauth.listConnections("w1")).toEqual([]);
+    expect((await s.oauth.approve(r.request, { workspaceId: "w1", userId: "u1", siteIds: ["s1"], access: "read" })).ok).toBe(true);
   });
 });
 
@@ -255,7 +275,7 @@ describe("verifyAccessToken", () => {
     const s = setup();
     const t = await connected(s);
     const [conn] = await s.oauth.listConnections("w1");
-    expect(conn).toMatchObject({ clientName: "Claude", siteIds: ["s1"] });
+    expect(conn).toMatchObject({ clientName: "Claude", clientRedirectUris: [REDIRECT], siteIds: ["s1"] });
     expect(await s.oauth.disconnect("w2", conn!.id)).toBe(false);
     expect(await s.oauth.disconnect("w1", conn!.id)).toBe(true);
     expect(await s.oauth.verifyAccessToken(t.access_token)).toBeNull();

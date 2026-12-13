@@ -1,4 +1,4 @@
-import { brandForApp } from "@/lib/icons/brands";
+import type { BrandId } from "@/lib/icons/brands";
 import { BrandMark } from "./brand-chip";
 import { AssistantIcon, LinkIcon } from "./icons";
 import { LogoMark } from "./logo";
@@ -7,10 +7,10 @@ const SIZE = { md: { box: "size-9 rounded-[11px]", mark: 18 }, lg: { box: "size-
 
 /**
  * The logo of an app connected by signing in (Claude, Cursor, Codex…) on a white tile, or a chat bubble
- * for an app we have no logo for. Decorative: always next to the app's name.
+ * for an app we have no logo for. Pass a brand only once appIdentity() verified it: a logo vouches for
+ * who the app is. Decorative: always next to the app's name.
  */
-export function AppMark({ name, size = "md" }: { name: string; size?: keyof typeof SIZE }) {
-  const brand = brandForApp(name);
+export function AppMark({ brand, size = "md" }: { brand: BrandId | null; size?: keyof typeof SIZE }) {
   const s = SIZE[size];
   return (
     <span aria-hidden className={`flex shrink-0 items-center justify-center border border-line bg-surface-1 shadow-[var(--shadow-card)] ${s.box} ${brand ? "" : "text-accent"}`}>
@@ -20,10 +20,10 @@ export function AppMark({ name, size = "md" }: { name: string; size?: keyof type
 }
 
 /** "App ⇄ LogBeam": the two logos joined by a dotted line, above the consent form. Decorative. */
-export function ConnectPair({ name }: { name: string }) {
+export function ConnectPair({ brand }: { brand: BrandId | null }) {
   return (
     <div aria-hidden className="flex items-center gap-2">
-      <AppMark name={name} size="lg" />
+      <AppMark brand={brand} size="lg" />
       <span className="relative flex w-16 items-center justify-center">
         <span className="absolute inset-x-0 top-1/2 border-t-2 border-dotted border-line-strong" />
         <span className="relative flex size-6 items-center justify-center rounded-full border border-line bg-surface-1 text-accent shadow-[var(--shadow-card)]">

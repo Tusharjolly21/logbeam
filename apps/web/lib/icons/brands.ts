@@ -232,7 +232,7 @@ const APPS: ReadonlyArray<readonly [BrandId, RegExp]> = [
   ["perplexity", /perplexity/i],
 ];
 
-/** The logo of a connected AI app by its registered name, or null for one we don't know. */
+/** The brand an app's registered name points to, or null for one we don't know. Never shown on its own. */
 export function brandForApp(name: string): BrandId | null {
   return APPS.find(([, re]) => re.test(name))?.[0] ?? null;
 }

@@ -10,12 +10,14 @@ interface Props {
   requested: "read" | "write";
   canWrite: boolean;
   appName: string;
+  /** LogBeam can't vouch for the app and the code goes to a website: tick no sites and offer read only. */
+  careful: boolean;
 }
 
 /** Pick websites and access, then Allow or Cancel. The request itself travels in hidden fields. */
-export function ConsentForm({ params, sites, requested, canWrite, appName }: Props) {
+export function ConsentForm({ params, sites, requested, canWrite, appName, careful }: Props) {
   const [state, action, pending] = useActionState<DecideState, FormData>(decide, {});
-  const defaultAccess = requested === "write" && canWrite ? "write" : "read";
+  const defaultAccess = requested === "write" && canWrite && !careful ? "write" : "read";
   return (
     <form action={action} className="space-y-5">
       {Object.entries(params).map(([k, v]) => (v === undefined ? null : <input key={k} type="hidden" name={k} value={v} />))}
@@ -25,7 +27,7 @@ export function ConsentForm({ params, sites, requested, canWrite, appName }: Pro
         <div className="mt-2 space-y-1.5">
           {sites.map((s) => (
             <label key={s.id} className="inset flex cursor-pointer items-center gap-3 px-3 py-2 text-sm">
-              <input type="checkbox" name="site" value={s.id} defaultChecked className="size-4 accent-[var(--accent)]" />
+              <input type="checkbox" name="site" value={s.id} defaultChecked={!careful} className="size-4 accent-[var(--accent)]" />
               <span className="min-w-0 flex-1 truncate font-medium">{s.name}</span>
               <span className="truncate text-xs text-muted">{s.domain}</span>
             </label>
