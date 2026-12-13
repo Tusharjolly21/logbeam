@@ -1,9 +1,10 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { CloseIcon } from "@/components/icons";
 import { DISMISS_MAX_AGE_S, dismissCookieName, withDismissed } from "@/lib/site-health/dismiss";
-import type { SiteHealthNotice } from "@/lib/site-health/notice";
+import { noticeHiddenOn, type SiteHealthNotice } from "@/lib/site-health/notice";
 import { SiteHealthNoticeView } from "./site-health-notice";
 
 function readCookie(name: string): string | undefined {
@@ -21,7 +22,8 @@ export function rememberDismissed(siteId: string, key: string): void {
 /** The site health notice with an X that closes it until a different problem comes up. */
 export function DismissibleSiteHealthNotice({ siteId, notice }: { siteId: string; notice: SiteHealthNotice }) {
   const [closed, setClosed] = useState(false);
-  if (closed) return null;
+  const pathname = usePathname();
+  if (closed || noticeHiddenOn(notice, pathname)) return null;
   const close = (
     <button
       type="button"

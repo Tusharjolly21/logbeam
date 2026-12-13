@@ -10,7 +10,7 @@ describe("installSiteProps", () => {
     expect(p.snippet).toBe('<script defer src="https://cdn.example.com/lb/script.js" data-key="lb_live_abc"></script>');
     expect(p.addonSrc).toEqual({ vitals: "https://cdn.example.com/lb/vitals.js", scroll: "https://cdn.example.com/lb/scroll.js", problems: "https://cdn.example.com/lb/problems.js" });
     expect(p.docsUrl).toBe("https://app.example.com/docs");
-    expect(p.modeLabel).toBe("Private mode, no cookies");
+    expect(p.modeLabel).toBe("Private mode · visits only");
   });
   it("names the script and event hosts and the accepted origins, for the prompt", () => {
     const p = installSiteProps(site, null, env);
@@ -22,7 +22,7 @@ describe("installSiteProps", () => {
   });
   it("names product mode and keeps it in the tag", () => {
     const p = installSiteProps({ ...site, mode: "product" }, null, env);
-    expect(p.modeLabel).toBe("Product mode");
+    expect(p.modeLabel).toBe("Product mode · visits and people");
     expect(p.snippet).toContain('data-mode="product"');
   });
   it("gives the set-up-everything prompt the deployment's hosts and the site's own settings links", () => {

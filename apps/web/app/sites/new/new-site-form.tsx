@@ -5,6 +5,8 @@ import { LiveSiteMark } from "@/components/live-site-mark";
 import { GlobeIcon } from "@/components/icons";
 import { browserTimeZone } from "@/lib/browser-time-zone";
 import { zoneSummary } from "@/lib/timezone-names";
+import { ModeCards } from "@/components/install/mode-choice";
+import { siteMode } from "@/lib/site-mode";
 import { createSite, type SiteFormState } from "../actions";
 
 /** Waits this long after the last key before showing the typed site's icon, so a half-typed domain fetches nothing. */
@@ -44,10 +46,10 @@ export function NewSiteForm({ heading }: { heading: ReactNode }) {
           <input name="name" maxLength={100} placeholder="Shown in the site switcher" defaultValue={v.name} className={input} />
         </label>
         <fieldset>
-          <legend className="text-sm font-medium">Tracking mode</legend>
-          <div className="mt-2 space-y-2">
-            <ModeOption value="private" checked={(v.mode ?? "private") === "private"} title="Private (recommended)" body="No cookies or storage. Visitors are counted with a daily-rotating anonymous hash, so no consent banner is needed in most places." />
-            <ModeOption value="product" checked={v.mode === "product"} title="Product" body="Keeps an anonymous id in the browser so you can follow visitors across days and call identify(). May need consent." />
+          <legend className="text-sm font-medium">What do you want to see?</legend>
+          <span className="mt-0.5 block text-xs text-muted">You can switch later. The setup prompt always writes the tag that matches.</span>
+          <div className="mt-2.5">
+            <ModeCards defaultMode={siteMode(v.mode ?? "private")} />
           </div>
         </fieldset>
         <input type="hidden" name="timezone" value={zone} />
@@ -69,17 +71,5 @@ export function NewSiteForm({ heading }: { heading: ReactNode }) {
         </button>
       </form>
     </>
-  );
-}
-
-function ModeOption({ value, checked, title, body }: { value: string; checked: boolean; title: string; body: string }) {
-  return (
-    <label className="flex cursor-pointer gap-3 rounded-xl border border-line p-3.5 transition-colors hover:border-line-strong has-[:checked]:border-accent has-[:checked]:bg-accent/[0.05] has-[:checked]:shadow-[0_0_0_3px_var(--accent-wash)]">
-      <input type="radio" name="mode" value={value} defaultChecked={checked} className="mt-0.5 accent-[var(--accent)]" />
-      <span>
-        <span className="block text-sm font-medium">{title}</span>
-        <span className="mt-0.5 block text-xs leading-relaxed text-muted">{body}</span>
-      </span>
-    </label>
   );
 }

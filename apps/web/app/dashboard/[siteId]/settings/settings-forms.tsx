@@ -2,13 +2,15 @@
 
 import { ConfirmDelete } from "@/components/confirm-dialog";
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { CodeBlock } from "@/components/code-block";
+import Link from "next/link";
 import { deleteSite, updateSite, type SiteFormState } from "../../../sites/actions";
 import { Select } from "@/components/select";
 import { CheckIcon, ChevronDownIcon, ClockIcon, GlobeIcon, LinkIcon, PersonIcon, ShieldIcon, TagIcon, TrashIcon } from "@/components/icons";
 import { Reveal } from "@/components/install/parts";
 import { RowBody, RowTile, SettingsGroup, SettingsRow } from "@/components/settings/settings-ui";
 import { modeHint, originsSummary } from "@/lib/settings/general-view";
+import { installPath } from "@/lib/install/paths";
+import { MODE_INFO } from "@/lib/site-mode";
 import { browserTimeZone } from "@/lib/browser-time-zone";
 import { sameZone, zoneLongName, zoneOffsetLabel, zoneOptions, zonePlace, zoneSummary } from "@/lib/timezone-names";
 
@@ -69,17 +71,20 @@ function TimeZoneRow({ defaultValue }: { defaultValue: string }) {
 const FIELD_W = "w-full sm:w-64";
 
 /**
- * Under Tracking mode while a Private mode site is being switched to Product: the tag it will need. (A Product mode
- * site whose tag still sends no ids gets the same tag in the notice at the top of every page.)
+ * Under Tracking mode while a Private mode site is being switched to Product: the one thing left to do, which the setup
+ * prompt does. (A Product mode site whose tag still sends no ids is told the same at the top of its pages.)
  */
-function ProductTagNotice({ tag }: { tag: string }) {
+function ProductTagNotice({ siteId }: { siteId: string }) {
   return (
     <div role="status" className="rounded-xl border border-line bg-surface-2 p-3 text-xs">
-      <p className="font-medium text-ink">Product mode needs data-mode=&quot;product&quot; on your tag</p>
-      <p className="mt-0.5 text-muted">Put this tag on your pages after saving, or copy the setup prompt from Install again. Until then visits are still counted, just not joined up.</p>
-      <div className="mt-2.5">
-        <CodeBlock label="Your LogBeam tag" text={tag} copyLabel="Copy tag" />
-      </div>
+      <p className="font-medium text-ink">After saving, update the tag on your pages</p>
+      <p className="mt-0.5 text-muted">
+        Copy the setup prompt on{" "}
+        <Link href={installPath(siteId)} className="font-medium text-ink hover:underline">
+          Set up
+        </Link>{" "}
+        and paste it into your coding agent: it updates the tag for you. Until then visits still count, they just don&apos;t join up with people.
+      </p>
     </div>
   );
 }
@@ -118,10 +123,8 @@ function OriginsRow({ defaultValue }: { defaultValue: string }) {
 
 export function SiteSettingsForm({
   site,
-  productTag,
 }: {
   site: { id: string; name: string; mode: string; allowedOrigins: string; timezone: string };
-  productTag: string;
 }) {
   const [state, action, pending] = useActionState<SiteFormState, FormData>(updateSite, {});
   const v = state.values ?? site;
@@ -174,15 +177,15 @@ export function SiteSettingsForm({
               size="sm"
               className={FIELD_W}
               options={[
-                { value: "private", label: "Private", hint: "No cookies or storage", icon: <ShieldIcon /> },
-                { value: "product", label: "Product", hint: "Anonymous id in the browser", icon: <PersonIcon /> },
+                { value: "private", label: `Private · ${MODE_INFO.private.plain.toLowerCase()}`, hint: "No cookies, no consent banner", icon: <ShieldIcon /> },
+                { value: "product", label: `Product · ${MODE_INFO.product.plain.toLowerCase()}`, hint: "Signed-in users and sales", icon: <PersonIcon /> },
               ]}
             />
           }
         >
           {mode === "product" && site.mode !== "product" && (
             <RowBody>
-              <ProductTagNotice tag={productTag} />
+              <ProductTagNotice siteId={site.id} />
             </RowBody>
           )}
         </SettingsRow>

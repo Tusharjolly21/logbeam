@@ -88,12 +88,11 @@ export function problemText(p: HealthProblem, site: { id: string; domain: string
 }
 
 /** The Product mode tag notice: the site keeps ids, its tag does not send them yet. */
-export function tagIdsText(siteId: string, publicKeyTag: string): HealthText & { tag: string } {
+export function tagIdsText(siteId: string): HealthText {
   return {
-    title: "Your tag still needs data-mode=\"product\"",
-    body: "This site is in Product mode, but the LogBeam tag on your pages sends no visitor ids. Visits are still counted, but People and Revenue cannot link them to signed-in users.",
-    fix: "Replace the tag on your pages with this one:",
-    action: { label: "Open Install", href: installPath(siteId) },
-    tag: publicKeyTag,
+    title: "Your LogBeam tag needs one update",
+    body: "This site is in Product mode (visits and people), but the tag on your pages was added before that. Visits still count, but they can't join up with signed-in users or sales yet.",
+    fix: "Copy the setup prompt and paste it into your coding agent: it updates the tag for you.",
+    action: { label: "Update the tag", href: installPath(siteId) },
   };
 }

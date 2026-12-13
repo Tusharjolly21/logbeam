@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { TAG_UPDATE_MARK } from "@/lib/install/feature-marks";
 import { selectionOf, SETUP_FEATURES } from "@/lib/install/setup-prompt";
 
 vi.mock("@/app/dashboard/[siteId]/setup-actions", () => ({ turnOnVisitorIds: async () => ({ ok: true }) }));
@@ -34,7 +35,7 @@ describe("SetupPicker", () => {
     expect(html).toContain('title="Key made Dec 9."');
     expect(html).toContain(">No report yet<");
     expect(html).toContain("More for Web vitals");
-    expect(html).toContain("Add more to your site");
+    expect(html).toContain("What the prompt sets up");
     expect(render()).not.toContain("data-done");
   });
 
@@ -62,7 +63,7 @@ describe("SetupPicker", () => {
     for (const f of ["identify", "revenue"] as const) {
       const row = html.slice(html.indexOf(`data-needs-ids="${f}"`));
       expect(row.slice(0, row.indexOf("</div>") + 200)).toContain(NEEDS_IDS_HINT);
-      expect(html).toContain(`aria-label="Turn on visitor ids and add ${FEATURE_INFO[f].title}"`);
+      expect(html).toContain(`aria-label="Turn on Product mode and add ${FEATURE_INFO[f].title}"`);
     }
     expect(html.match(/role="checkbox"/g)).toHaveLength(SETUP_FEATURES.length - 2);
     expect(html.match(/>Turn on</g)).toHaveLength(2);
@@ -80,6 +81,17 @@ describe("SetupPicker", () => {
     expect(html).toContain('data-done="revenue"');
     expect(html).not.toContain('data-needs-ids="revenue"');
     expect(html).toContain('data-needs-ids="identify"');
+  });
+
+  it("ticks a script whose tag needs an update and says why in its row", () => {
+    const html = render({ marks: { script: TAG_UPDATE_MARK }, selection: selectionOf(["script"]) });
+    expect(html).not.toContain('data-done="script"');
+    expect(html).toContain(TAG_UPDATE_MARK.detail);
+    const unticked = render({ marks: { script: TAG_UPDATE_MARK }, selection: selectionOf([]) });
+    expect(unticked).toContain('data-done="script"');
+    expect(unticked).toContain(">Needs update<");
+    // Still to do, so Select all picks it.
+    expect(unticked).toContain(">Select all<");
   });
 
   it("select all on a Private mode site counts only the rows that can be ticked", () => {
@@ -105,5 +117,9 @@ describe("selectionSummary", () => {
     expect(selectionSummary(["script"])).toContain("where the script goes");
     expect(selectionSummary(["script", "vitals", "events"])).toBe("One prompt for tracking script, web vitals and key actions.");
     expect(selectionSummary(["script", "identify", "revenue"])).toBe("One prompt for tracking script, signed-in users and payments. Parts that don't fit your site are skipped.");
+  });
+  it("names the script as the tag update when that is why it is picked", () => {
+    expect(selectionSummary(["script"], { updateTag: true })).toBe("It updates the LogBeam tag on your pages for Product mode.");
+    expect(selectionSummary(["script", "identify"], { updateTag: true })).toBe("One prompt for the tag update and signed-in users. Parts that don't fit your site are skipped.");
   });
 });

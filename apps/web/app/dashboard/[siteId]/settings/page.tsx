@@ -1,4 +1,3 @@
-import { installSnippet } from "@logbeam/sites";
 import { SettingsIcon } from "@/components/icons";
 import { SettingsGroup, SettingsIntro } from "@/components/settings/settings-ui";
 import { SiteIcon } from "@/components/site-icon";
@@ -33,7 +32,6 @@ export default async function SiteSettingsPage({ params }: { params: Promise<{ s
       {canEdit ? (
         <SiteSettingsForm
           site={{ id: site.id, name: site.name, mode: site.mode, allowedOrigins: site.allowedOrigins.join("\n"), timezone: site.timezone }}
-          productTag={installSnippet({ publicKey: site.publicKey, mode: "product" })}
         />
       ) : (
         <p className="text-sm text-muted">Viewers cannot change settings.</p>

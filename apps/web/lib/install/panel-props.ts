@@ -7,6 +7,7 @@ import { settingsHref } from "@/components/shell/settings-nav";
 import { addonScriptUrl, collectorUrl, crawlerUrl, scriptUrl } from "@/lib/sites-core";
 import type { InstallAddon } from "./agent-prompt";
 import type { SetupPromptContext } from "./setup-prompt";
+import { modeLabel } from "../site-mode";
 
 type Env = Record<string, string | undefined>;
 
@@ -39,7 +40,7 @@ export function installSiteProps(site: Pick<Site, "id" | "domain" | "publicKey" 
     domain: site.domain,
     snippet,
     publicKey: site.publicKey,
-    modeLabel: site.mode === "product" ? "Product mode" : "Private mode, no cookies",
+    modeLabel: modeLabel(site.mode),
     addonSrc,
     docsUrl,
     hosts,

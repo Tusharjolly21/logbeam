@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CodeBlock } from "@/components/code-block";
 import { BanIcon, CodeIcon, PulseIcon } from "@/components/icons";
 import type { SiteHealthNotice } from "@/lib/site-health/notice";
 
@@ -39,11 +38,6 @@ export function SiteHealthNoticeView({ notice, closeButton }: { notice: SiteHeal
           {closeButton}
         </div>
       </div>
-      {notice.tone === "info" && (
-        <div className="mt-3">
-          <CodeBlock label="Your LogBeam tag" text={notice.tag} copyLabel="Copy tag" />
-        </div>
-      )}
     </div>
   );
 }
