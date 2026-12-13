@@ -44,6 +44,12 @@ describe.skipIf(!url)("postgres admin reader", () => {
       INSERT INTO sessions (token_hash, user_id, workspace_id, expires_at, created_at) VALUES
         ('t1', 'u1', 'w1', '2027-01-01T00:00:00Z', '2026-12-12T10:00:00Z'), ('t0', 'u1', 'w1', '2027-01-01T00:00:00Z', '2026-12-05T10:00:00Z'),
         ('t2', 'u2', 'w2', '2026-12-12T00:00:00Z', '2026-11-12T00:00:00Z');
+      INSERT INTO site_health_incidents (site_id, kind, reason, detail, last_event_at, usual_per_hour, started_at, notified_at, resolved_at, last_notified_at) VALUES
+        ('s1', 'refused', 'origin_not_allowed', 'https://shop.ada.dev', '2026-12-12T08:00:00Z', NULL, '2026-12-12T09:00:00Z', '2026-12-12T09:00:00Z', NULL, '2026-12-12T09:00:00Z'),
+        ('s2', 'stopped', '', '', '2026-12-01T08:00:00Z', 2.5, '2026-12-01T12:00:00Z', NULL, '2026-12-02T00:00:00Z', NULL);
+      INSERT INTO site_signals (site_id, signal, detail, first_seen_at, last_seen_at, seen) VALUES
+        ('s1', 'origin_not_allowed', 'https://shop.ada.dev', '2026-12-12T09:00:00Z', '2026-12-12T10:00:00Z', 40),
+        ('s2', 'invalid_json', '', '2026-11-01T09:00:00Z', '2026-11-02T10:00:00Z', 2);
       INSERT INTO waitlist_entries (email, source, leave_token_hash, created_at) VALUES
         ('ada@example.com', '/pricing', 'h1', '2026-11-20T00:00:00Z'), ('zed@example.com', '', 'h2', '2026-11-25T00:00:00Z');
     `);
@@ -119,6 +125,28 @@ describe.skipIf(!url)("postgres admin reader", () => {
       { id: "s2", domain: "blog.ada.dev", name: "Blog", mode: "private", createdAt: new Date("2026-12-03T00:00:00Z"), workspaceId: "w1", workspaceName: "Ada HQ", owner: { id: "u1", email: "ada@example.com" } },
       { id: "s1", domain: "ada.dev", name: "Ada", mode: "private", createdAt: new Date("2026-12-02T00:00:00Z"), workspaceId: "w1", workspaceName: "Ada HQ", owner: { id: "u1", email: "ada@example.com" } },
     ]);
+  });
+
+  it("lists open site problems, and fixed ones only since the given time", async () => {
+    const open = {
+      siteId: "s1", domain: "ada.dev", workspaceName: "Ada HQ", owner: { id: "u1", email: "ada@example.com" }, kind: "refused", reason: "origin_not_allowed",
+      detail: "https://shop.ada.dev", lastEventAt: new Date("2026-12-12T08:00:00Z"), usualPerHour: null, startedAt: new Date("2026-12-12T09:00:00Z"),
+      notifiedAt: new Date("2026-12-12T09:00:00Z"), resolvedAt: null,
+    };
+    expect(await reader.incidents(new Date("2026-12-06T00:00:00Z"))).toEqual([open]);
+    expect((await reader.incidents(new Date("2026-12-01T00:00:00Z"))).map((i) => [i.siteId, i.kind, i.usualPerHour])).toEqual([
+      ["s1", "refused", null],
+      ["s2", "stopped", 2.5],
+    ]);
+  });
+
+  it("lists collector signals seen since the given time, and the jobs' newest traces", async () => {
+    expect(await reader.signals(new Date("2026-12-06T00:00:00Z"))).toEqual([
+      { siteId: "s1", domain: "ada.dev", owner: { id: "u1", email: "ada@example.com" }, signal: "origin_not_allowed", detail: "https://shop.ada.dev", firstSeenAt: new Date("2026-12-12T09:00:00Z"), lastSeenAt: new Date("2026-12-12T10:00:00Z"), seen: 40 },
+    ]);
+    const jobs = await reader.jobs(new Date("2026-12-13T00:00:00Z"));
+    expect(jobs).toMatchObject({ reportSentAt: null, reportsLastWeek: 0, usageAlertAt: null, trafficAlertAt: null, healthEmailAt: new Date("2026-12-12T09:00:00Z"), exports: { total: 0, failing: 0, lastRunAt: null } });
+    expect(jobs.usageCountedAt).toBeInstanceOf(Date);
   });
 
   it("lists the waitlist newest first and spots who made an account since", async () => {

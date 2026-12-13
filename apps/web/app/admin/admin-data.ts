@@ -9,7 +9,8 @@ import {
 import { adminReader, adminTraffic } from "@/lib/admin/server";
 import { toRevenueRow, type RevenueRow } from "@/lib/admin/revenue";
 import type { DayTraffic, SiteTraffic } from "@/lib/admin/traffic";
-import type { SiteRecord, SubscriptionRecord } from "@/lib/admin/types";
+import { HEALTH_DAYS } from "@/lib/admin/health";
+import type { IncidentRecord, JobTraces, SignalRecord, SiteRecord, SubscriptionRecord } from "@/lib/admin/types";
 import { usageWindow } from "@/lib/admin/usage";
 import {
   filterWaitlist,
@@ -82,4 +83,16 @@ export async function loadUsage(now: Date): Promise<{
   const store = adminTraffic(sites.map((s) => s.id));
   const [traffic, days] = await Promise.all([store.bySite(w.split, w.to), store.byDay(w.from, w.to)]);
   return { sites, traffic, days, accounts: records.map((r) => toAccountView(r, DEFAULT_CATALOG, now)) };
+}
+
+/** Everything the health page shows: open problems and those fixed lately, collector signals, job traces. */
+export async function loadHealth(now: Date): Promise<{
+  incidents: IncidentRecord[];
+  signals: SignalRecord[];
+  jobs: JobTraces;
+}> {
+  const reader = adminReader();
+  const since = new Date(now.getTime() - HEALTH_DAYS * 86_400_000);
+  const [incidents, signals, jobs] = await Promise.all([reader.incidents(since), reader.signals(since), reader.jobs(now)]);
+  return { incidents, signals, jobs };
 }

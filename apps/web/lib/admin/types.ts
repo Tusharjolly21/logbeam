@@ -64,10 +64,65 @@ export interface SiteRecord {
   owner: { id: string; email: string } | null;
 }
 
+/** A site's health problem (db/postgres/034_site_health.sql), with the site and its owner. */
+export interface IncidentRecord {
+  siteId: string;
+  domain: string;
+  workspaceName: string;
+  owner: { id: string; email: string } | null;
+  kind: "stopped" | "refused";
+  /** For refused: the collector's signal behind it. Empty for stopped. */
+  reason: string;
+  /** For origin_not_allowed: the refused origin. */
+  detail: string;
+  lastEventAt: Date | null;
+  usualPerHour: number | null;
+  startedAt: Date;
+  /** When the owner was emailed about it; null when not (yet). */
+  notifiedAt: Date | null;
+  resolvedAt: Date | null;
+}
+
+/** Something the collector noticed about a site's tag (site_signals), with the site and its owner. */
+export interface SignalRecord {
+  siteId: string;
+  domain: string;
+  owner: { id: string; email: string } | null;
+  signal: string;
+  detail: string;
+  firstSeenAt: Date;
+  lastSeenAt: Date;
+  seen: number;
+}
+
+/**
+ * The newest trace each background job leaves in the database. There is no job log, so these are what the jobs wrote
+ * last, not when they last ran.
+ */
+export interface JobTraces {
+  /** Newest monthly event count saved for a workspace (the hourly usage job, and dashboard loads). */
+  usageCountedAt: Date | null;
+  /** Newest weekly or monthly report email, and how many went out in the last 7 days. */
+  reportSentAt: Date | null;
+  reportsLastWeek: number;
+  /** Newest 80% / 100% plan email. */
+  usageAlertAt: Date | null;
+  /** Newest traffic alert that fired. */
+  trafficAlertAt: Date | null;
+  /** Newest site health email. */
+  healthEmailAt: Date | null;
+  exports: { total: number; failing: number; lastRunAt: Date | null };
+}
+
 /** What the admin area reads. Read-only on purpose: the admin area never changes anyone's data. */
 export interface AdminReader {
   accounts(now: Date): Promise<AccountRecord[]>;
   waitlist(): Promise<WaitlistRecord[]>;
   subscriptions(): Promise<SubscriptionRecord[]>;
   sites(): Promise<SiteRecord[]>;
+  /** Problems still open, and those fixed since `since`. */
+  incidents(since: Date): Promise<IncidentRecord[]>;
+  /** Signals seen since `since`. */
+  signals(since: Date): Promise<SignalRecord[]>;
+  jobs(now: Date): Promise<JobTraces>;
 }
