@@ -161,7 +161,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if job.Source == "plausible" {
 		counts, err := h.importDaily(ctx, claims, job, upload)
 		if err != nil {
-			if !sources.IsFormat(err) && !errors.Is(err, importer.ErrTooLarge) && !isTooBig(err) {
+			if !sources.IsFormat(err) && !tooLarge(err) {
 				log.Printf("importd: import %s: %v", claims.ImportID, err)
 			}
 			finish(statusFor(err), counts, userMessage(err))
@@ -193,7 +193,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	counts, err := importer.Run(ctx, importer.Job{ImportID: claims.ImportID, SiteID: claims.SiteID, Source: job.Source, Cutoff: cutoff}, reader, h.Events, h.Jobs, h.Options)
 	if err != nil {
-		if !sources.IsFormat(err) && !errors.Is(err, importer.ErrTooLarge) {
+		if !sources.IsFormat(err) && !tooLarge(err) {
 			log.Printf("importd: import %s: %v", claims.ImportID, err)
 		}
 		finish(statusFor(err), counts, userMessage(err))
@@ -225,11 +225,6 @@ func (h *Handler) importDaily(ctx context.Context, claims token.Claims, job stor
 	return daily.Run(ctx, daily.Job{ImportID: claims.ImportID, SiteID: claims.SiteID, TimeZone: job.TimeZone}, reader, h.Daily, h.Jobs, h.Options)
 }
 
-func isTooBig(err error) bool {
-	var tooBig *http.MaxBytesError
-	return errors.As(err, &tooBig)
-}
-
 func readerFor(job store.Claimed, body io.Reader) (sources.Reader, error) {
 	switch job.Source {
 	case "umami":
@@ -242,21 +237,35 @@ func readerFor(job store.Claimed, body io.Reader) (sources.Reader, error) {
 }
 
 // maybeGunzip opens .gz uploads (Umami Cloud sends its export gzip-compressed) and passes others through.
+// What it unpacks is capped at sources.MaxUnpackedBytes, so a small upload can't unpack without end.
 func maybeGunzip(r io.Reader) (io.Reader, error) {
+	return maybeGunzipCapped(r, sources.MaxUnpackedBytes)
+}
+
+func maybeGunzipCapped(r io.Reader, max int64) (io.Reader, error) {
 	br := bufio.NewReaderSize(r, 64<<10)
 	magic, err := br.Peek(2)
 	if err == nil && magic[0] == 0x1f && magic[1] == 0x8b {
-		return gzip.NewReader(br)
+		zr, err := gzip.NewReader(br)
+		if err != nil {
+			return nil, err
+		}
+		return sources.CapUnpacked(zr, max), nil
 	}
 	return br, nil
 }
 
-func statusFor(err error) int {
+// tooLarge is every way an import can be bigger than one import allows.
+func tooLarge(err error) bool {
 	var tooBig *http.MaxBytesError
+	return errors.Is(err, importer.ErrTooLarge) || errors.Is(err, sources.ErrUnpackedTooLarge) || errors.As(err, &tooBig)
+}
+
+func statusFor(err error) int {
 	switch {
 	case sources.IsFormat(err):
 		return http.StatusUnprocessableEntity
-	case errors.Is(err, importer.ErrTooLarge), errors.As(err, &tooBig):
+	case tooLarge(err):
 		return http.StatusRequestEntityTooLarge
 	default:
 		return http.StatusInternalServerError
@@ -265,7 +274,6 @@ func statusFor(err error) int {
 
 // userMessage is what the import page shows. It never includes internal details.
 func userMessage(err error) string {
-	var tooBig *http.MaxBytesError
 	switch {
 	case sources.IsFormat(err):
 		msg := err.Error()
@@ -274,7 +282,7 @@ func userMessage(err error) string {
 			msg += "."
 		}
 		return msg
-	case errors.Is(err, importer.ErrTooLarge), errors.As(err, &tooBig):
+	case tooLarge(err):
 		return "The file is larger than one import allows. Split it by date range and import the parts one by one."
 	case errors.Is(err, context.Canceled), errors.Is(err, io.ErrUnexpectedEOF):
 		return "The upload stopped before the whole file arrived. Undo this import, then upload the file again."

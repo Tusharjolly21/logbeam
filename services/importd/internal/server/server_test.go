@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/Tusharjolly21/logbeam/services/importd/internal/daily"
 	"github.com/Tusharjolly21/logbeam/services/importd/internal/importer"
+	"github.com/Tusharjolly21/logbeam/services/importd/internal/sources"
 	"github.com/Tusharjolly21/logbeam/services/importd/internal/store"
 	"github.com/Tusharjolly21/logbeam/services/importd/internal/token"
 )
@@ -123,6 +125,29 @@ func TestUploadOpensGzip(t *testing.T) {
 	h, _, events := setup("umami")
 	if rec := upload(h, "imp_1", gz.Bytes(), tok("imp_1", "s1")); rec.Code != 200 || len(events.rows) != 1 {
 		t.Fatalf("status %d rows %d", rec.Code, len(events.rows))
+	}
+}
+
+func TestGzipUnpacksOnlyUpToTheCap(t *testing.T) {
+	// 1 MB of zeros compresses to about 1 KB: a small upload that unpacks far past its size.
+	var gz bytes.Buffer
+	w := gzip.NewWriter(&gz)
+	w.Write(make([]byte, 1<<20))
+	w.Close()
+	r, err := maybeGunzipCapped(bytes.NewReader(gz.Bytes()), 64<<10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = io.Copy(io.Discard, r)
+	if !errors.Is(err, sources.ErrUnpackedTooLarge) {
+		t.Fatalf("got %v", err)
+	}
+	if statusFor(err) != http.StatusRequestEntityTooLarge || !strings.Contains(userMessage(err), "larger than one import allows") {
+		t.Fatalf("status %d message %q", statusFor(err), userMessage(err))
+	}
+	plain, _ := maybeGunzipCapped(strings.NewReader("a,b\n"), 1)
+	if got, _ := io.ReadAll(plain); string(got) != "a,b\n" {
+		t.Fatalf("plain files pass through: %q", got)
 	}
 }
 
