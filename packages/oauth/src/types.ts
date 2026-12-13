@@ -34,9 +34,10 @@ export interface OAuthGrant {
   revokedAt: Date | null;
 }
 
-/** A grant as listed under Settings, with the app's name. */
+/** A grant as listed under Settings, with the app's name and the addresses it registered. */
 export interface Connection extends OAuthGrant {
   clientName: string;
+  clientRedirectUris: string[];
 }
 
 export type TokenKind = "code" | "access" | "refresh";
@@ -60,7 +61,11 @@ export interface OAuthStore {
   findClient(id: string): Promise<OAuthClient | null>;
   insertGrant(grant: OAuthGrant): Promise<void>;
   findGrant(id: string): Promise<OAuthGrant | null>;
-  /** The workspace's grants that are not revoked, newest first. */
+  /**
+   * The workspace's connected apps, newest first: grants that are not revoked and whose code the app
+   * redeemed for tokens. An approval whose code was never redeemed is not a connection, so it neither
+   * shows under Settings nor counts toward the limit.
+   */
   listConnections(workspaceId: string): Promise<Connection[]>;
   /** Revokes the grant if it is the workspace's and still active. Returns whether it changed. */
   revokeGrant(workspaceId: string, grantId: string, at: Date): Promise<boolean>;

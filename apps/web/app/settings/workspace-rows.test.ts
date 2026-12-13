@@ -83,6 +83,7 @@ describe("AI access rows", () => {
       id: "g1",
       clientId: "c1",
       clientName: "Claude",
+      clientRedirectUris: ["https://claude.ai/api/mcp/auth_callback"],
       workspaceId: "w1",
       userId: "u1",
       siteIds: ["s1"],
@@ -96,6 +97,17 @@ describe("AI access rows", () => {
     expect(html).toContain("Read only · Nexus · Connected Dec 1, 2026 by you");
     expect(html).toContain("More actions for Claude");
     expect(html).not.toContain("No apps connected yet");
+    expect(html).not.toContain("Not verified");
+  });
+
+  it("flags an app that calls itself Claude but returns somewhere else", () => {
+    const connection = {
+      id: "g2", clientId: "c2", clientName: "Claude", clientRedirectUris: ["https://claude-ai.evil.example/cb"],
+      workspaceId: "w1", userId: "u2", siteIds: ["s1"], scopes: ["analytics:read" as const], resource: props.mcpUrl,
+      createdAt: new Date("2026-12-01T00:00:00Z"), lastUsedAt: null, revokedAt: null,
+    };
+    const html = render(ConnectedApps, { ...props, connections: [connection] });
+    expect(html).toContain("Not verified: returns to claude-ai.evil.example");
   });
 
   it("puts Revoke behind the token's ⋯ menu", () => {

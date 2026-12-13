@@ -38,9 +38,25 @@ export function redirectMatches(registered: readonly string[], presented: string
   });
 }
 
-/** The host to show on the consent page, so people see where they are sending the code. */
+/**
+ * Where to show the code goes on the consent page. A website shows as its host. An app's own scheme
+ * shows whole, because its "host" is often empty or meaningless ("com.example.app:/cb") and hiding the
+ * rest would hide where the code really goes.
+ */
 export function redirectLabel(uri: string): string {
   const u = parse(uri);
   if (!u) return uri;
-  return u.protocol === "https:" || u.protocol === "http:" ? u.host : `${u.protocol}//${u.host}`;
+  return u.protocol === "https:" || u.protocol === "http:" ? u.host : uri;
+}
+
+/**
+ * Who receives the code. "web": a website anyone on the internet could run, so the host is what to
+ * trust. "device": a loopback port or an app's own scheme, which only reaches an app on the user's own
+ * computer; nobody else can receive a code sent there.
+ */
+export function redirectTarget(uri: string): { kind: "web"; host: string } | { kind: "device" } | null {
+  const u = parse(uri);
+  if (!u) return null;
+  if (u.protocol === "https:") return { kind: "web", host: u.hostname.toLowerCase().replace(/\.$/, "") };
+  return isLoopback(u) || (u.protocol !== "http:" && !BLOCKED_SCHEMES.has(u.protocol)) ? { kind: "device" } : null;
 }

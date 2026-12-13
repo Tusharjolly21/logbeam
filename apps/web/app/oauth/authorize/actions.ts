@@ -21,10 +21,7 @@ export async function decide(_prev: DecideState, form: FormData): Promise<Decide
   confirmEmailFirst(session.user);
   const service = oauth();
   const check = await service.checkAuthorize(pickParams((k) => form.get(k)));
-  if (!check.ok) {
-    if ("redirect" in check) redirect(check.redirect);
-    return { error: check.show };
-  }
+  if (!check.ok) return { error: check.show };
   if (form.get("decision") !== "allow") redirect(service.deny(check.request));
   const access = form.get("access") === "write" ? "write" : "read";
   const siteIds = form.getAll("site").filter((v): v is string => typeof v === "string");

@@ -51,11 +51,13 @@ export class PostgresOAuthStore implements OAuthStore {
 
   async listConnections(workspaceId: string): Promise<Connection[]> {
     const { rows } = await this.db.query(
-      `SELECT ${GRANT_COLUMNS}, c.name AS client_name FROM oauth_grants g JOIN oauth_clients c ON c.id = g.client_id
-       WHERE g.workspace_id = $1 AND g.revoked_at IS NULL ORDER BY g.created_at DESC, g.id`,
+      `SELECT ${GRANT_COLUMNS}, c.name AS client_name, c.redirect_uris AS client_redirect_uris FROM oauth_grants g JOIN oauth_clients c ON c.id = g.client_id
+       WHERE g.workspace_id = $1 AND g.revoked_at IS NULL
+         AND EXISTS (SELECT 1 FROM oauth_tokens t WHERE t.grant_id = g.id AND t.kind IN ('access', 'refresh'))
+       ORDER BY g.created_at DESC, g.id`,
       [workspaceId],
     );
-    return rows.map((r) => ({ ...toGrant(r), clientName: r.client_name }));
+    return rows.map((r) => ({ ...toGrant(r), clientName: r.client_name, clientRedirectUris: r.client_redirect_uris }));
   }
 
   async revokeGrant(workspaceId: string, grantId: string, at: Date): Promise<boolean> {
