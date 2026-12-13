@@ -253,7 +253,7 @@ const AI_TRAFFIC: TopicPage = {
       icon: "server",
       title: "Send your server's requests for AI crawlers",
       blocks: [
-        p("AI crawlers such as GPTBot and ClaudeBot never run JavaScript, so no tracking script sees them. Open the site's **Settings**, then **AI crawlers**, create a server key, and send the requests your server or CDN serves; LogBeam keeps only the AI crawlers. The AI search page then shows, for each page, how often AI read it next to the visits AI sent. See [AI crawler tracking](/features/ai-crawler-tracking)."),
+        p("AI crawlers such as GPTBot and ClaudeBot never run JavaScript, so no tracking script sees them. Open the site's **Settings**, then **AI crawlers**, create a server key, and send the requests your server or CDN serves; LogBeam keeps only the AI crawlers. The AI search page then shows, for each page, how often AI read it next to the visits AI sent. See [AI crawler tracking](/features/ai-crawler-tracking), and check which AI crawlers your robots.txt lets in with the free [AI crawler checker](/tools/ai-crawler-checker)."),
       ],
     },
     {

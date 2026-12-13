@@ -54,7 +54,7 @@ export const AI_TERMS: readonly GlossaryTerm[] = [
         title: "Why your analytics does not see them",
         blocks: [
           p("Crawlers fetch the page's HTML and do not run its JavaScript, so a tracking script never fires for them. The only place they show up is your server or CDN, in the requests it served."),
-          p("Each crawler names itself in its user agent, and most respect `robots.txt`, so you can allow or block them by name."),
+          p("Each crawler names itself in its user agent, and most respect `robots.txt`, so you can allow or block them by name. The free [AI crawler checker](/tools/ai-crawler-checker) shows which ones your robots.txt lets in."),
         ],
       },
       {
