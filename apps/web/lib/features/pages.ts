@@ -375,7 +375,7 @@ const AI_SEARCH: FeaturePage = {
     { icon: "bot", q: "What is the difference between AI referrals and AI crawlers?", a: "A referral is a person clicking a link in an AI assistant. A crawler is the AI company's bot reading your page. LogBeam shows both, side by side for each page." },
   ],
   related: ["ai-crawler-tracking", "mcp-analytics", "revenue-attribution"],
-  links: [["Free UTM builder", "/tools/utm-builder"]],
+  links: [["How to track AI traffic", "/docs/ai-traffic"], ["Free UTM builder", "/tools/utm-builder"]],
 };
 
 const CRAWLERS: FeaturePage = {

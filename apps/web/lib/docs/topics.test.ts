@@ -5,7 +5,9 @@ import { PROVIDER_GUIDES } from "@/app/dashboard/[siteId]/settings/payment-provi
 import { SOURCE_GUIDES } from "@/app/dashboard/[siteId]/settings/import/guides";
 import { parseInline } from "@/lib/inline-text";
 import { publicPages } from "@/lib/marketing/public-pages";
+import { ASSISTANTS } from "@/lib/ai-search/assistants";
 import { collectorUrl } from "@/lib/sites-core";
+import { channelOf } from "@/lib/stats/channels";
 import type { DocBlock } from "./guides";
 import { topicMetadata } from "./seo";
 import { COLLECTOR, topic, topicPath, TOPICS } from "./topics";
@@ -68,6 +70,24 @@ describe("docs topic pages", () => {
       for (const step of g.steps) expect(s!.blocks.flatMap(texts)).toContain(step);
       expect(t.title).toContain(g.name);
     }
+  });
+
+  it("AI traffic: lists every assistant LogBeam recognises, and the channel really counts what the page says", () => {
+    const t = topic("ai-traffic")!;
+    const table = t.sections.find((s) => s.id === "assistants")!.blocks.find((b) => b.kind === "table");
+    expect(table && table.kind === "table" && table.rows.map((r) => r[0])).toEqual(ASSISTANTS.map((a) => a.name));
+    const ai = (referrer: string, utmSource = "") => channelOf({ referrer, utmSource, utmMedium: "" });
+    expect(ai("perplexity.ai")).toBe("ai");
+    expect(ai("claude.ai")).toBe("ai");
+    expect(ai("", "chatgpt.com")).toBe("ai");
+    expect(pageText("ai-traffic")).toContain("Perplexity and Claude included");
+  });
+
+  it("AI traffic: the GA4 regex catches each assistant host it names", () => {
+    const block = topic("ai-traffic")!.sections.find((s) => s.id === "ga4")!.blocks.find((b) => b.kind === "code");
+    const re = new RegExp(block!.kind === "code" ? block!.code : "^$");
+    for (const host of ["chatgpt.com", "perplexity.ai", "www.perplexity.ai", "claude.ai", "gemini.google.com", "copilot.microsoft.com", "chat.deepseek.com", "grok.com", "meta.ai", "chat.mistral.ai"]) expect(re.test(host), host).toBe(true);
+    for (const host of ["google.com", "news.ycombinator.com", "chatgptcom.example"]) expect(re.test(host), host).toBe(false);
   });
 
   it("link only to public pages", () => {
