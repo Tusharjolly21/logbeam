@@ -1,5 +1,6 @@
 import type { BillingInterval, CheckoutError, PlanChangeAccepted, SubscriptionChangeError } from "@logbeam/billing";
 import type { Role } from "@logbeam/auth";
+import { SUPPORT_EMAIL } from "./marketing/company";
 
 export type CheckoutFormError = CheckoutError | SubscriptionChangeError | "forbidden" | "invalid_request" | "checkout_failed" | "change_failed";
 
@@ -17,6 +18,7 @@ const MESSAGES: Record<CheckoutFormError, string> = {
   unknown_plan: "That plan doesn't exist.",
   already_subscribed: "This workspace already has a plan or a trial. Pick another plan below to switch to it.",
   billing_disabled: "Billing is not enabled on this server.",
+  payments_not_live: `We're still switching on payments, so trials can't start just yet. Please try again later today, or write to ${SUPPORT_EMAIL} and we'll tell you as soon as it's ready.`,
   forbidden: "Only workspace owners and admins can change the plan.",
   invalid_request: "Something was wrong with that request. Please try again.",
   checkout_failed: "We couldn't reach the payment provider. Please try again in a minute.",

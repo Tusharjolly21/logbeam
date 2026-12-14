@@ -3,7 +3,7 @@ import { createDodoProvider } from "./dodo/provider";
 import { NOW, PRODUCTS, SECRET, signedHeaders, subscriptionEvent } from "./dodo/test-fixtures";
 import { createFixedUsage, createMemoryBillingStore } from "./memory-store";
 import { DEFAULT_CATALOG } from "./plans";
-import { ProviderConflictError, type ChangePlanRequest, type PaymentProvider } from "./ports";
+import { ProviderConflictError, ProviderNotLiveError, type ChangePlanRequest, type PaymentProvider } from "./ports";
 import { createBillingService } from "./service";
 import { complimentarySubscription } from "./subscription";
 
@@ -25,7 +25,7 @@ function setup(opts: { provider?: PaymentProvider | null } = {}) {
   const provider = opts.provider === null ? undefined : (opts.provider ?? dodo);
   const billing = createBillingService({ store, catalog: DEFAULT_CATALOG, usage, provider, now: () => new Date(t), onWarning: (m) => warnings.push(m) });
   const deliver = async (body: string, id = "msg_1") => billing.handleWebhook(await signedHeaders(body, { id, at: new Date(t) }), body);
-  return { billing, store, usage, checkouts, warnings, deliver, advance: (ms: number) => void (t += ms) };
+  return { billing, store, usage, checkouts, warnings, deliver, dodo, advance: (ms: number) => void (t += ms) };
 }
 
 const at = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
@@ -136,6 +136,20 @@ describe("startCheckout", () => {
     const trialing = setup();
     await trialing.deliver(trialStarted());
     expect(await trialing.billing.startCheckout(req)).toEqual({ ok: false, error: "already_subscribed" });
+  });
+
+  it("answers payments_not_live, with a warning, when the provider account cannot take real payments yet", async () => {
+    const dodo = setup().dodo;
+    const notLive: PaymentProvider = { ...dodo, name: "dodo", createCheckout: async () => { throw new ProviderNotLiveError("Dodo checkout failed with 403: MERCHANT_NOT_LIVE"); } };
+    const { billing, warnings } = setup({ provider: notLive });
+    expect(await billing.startCheckout(req)).toEqual({ ok: false, error: "payments_not_live" });
+    expect(warnings).toEqual([expect.stringMatching(/cannot take live payments/)]);
+  });
+
+  it("still throws other provider failures, so the page shows that the provider couldn't be reached", async () => {
+    const dodo = setup().dodo;
+    const down: PaymentProvider = { ...dodo, name: "dodo", createCheckout: async () => { throw new Error("network down"); } };
+    await expect(setup({ provider: down }).billing.startCheckout(req)).rejects.toThrow("network down");
   });
 
   it("lets a workspace buy again after its subscription has expired, without a second trial", async () => {

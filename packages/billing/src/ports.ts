@@ -95,6 +95,12 @@ export interface ChangePlanRequest {
  */
 export class ProviderConflictError extends Error {}
 
+/**
+ * The provider refused because the seller's account cannot take real payments yet (Dodo answers
+ * MERCHANT_NOT_LIVE until it has finished reviewing the business). Nothing the buyer does fixes it.
+ */
+export class ProviderNotLiveError extends Error {}
+
 /** Payment provider adapter (Polar or Dodo). The billing service depends on this, never on a vendor SDK. */
 export interface PaymentProvider {
   readonly name: string;
