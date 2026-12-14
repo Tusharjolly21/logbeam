@@ -78,7 +78,8 @@ jobs:
           set -euo pipefail
           if [ "$DODO_MODE" = live ]; then export DODO_API_KEY=$LIVE_API_KEY; else export DODO_API_KEY=$TEST_API_KEY; fi
           # Exits 1 when adding local prices fails or Dodo refuses a test checkout (the products are made and printed
-          # first). Keeps going so the website still gets its settings; the run is marked failed at the end with the reason.
+          # first). The website then keeps its current settings (a checkout Dodo refuses must never become the one
+          # buyers get), and the run is marked failed at the end with the reason.
           status=0
           node packages/billing/src/dodo/products-cli.ts > "$RUNNER_TEMP/dodo-products.json" 2> "$RUNNER_TEMP/dodo-cli.log" || status=$?
           cat "$RUNNER_TEMP/dodo-cli.log" >&2
@@ -90,7 +91,10 @@ jobs:
           fi
 
       # Written to a file only the runner sees, handed to wrangler, then deleted. Nothing secret is echoed.
+      # Skipped when Dodo refused the checkout check (for example MERCHANT_NOT_LIVE before Dodo enables live payments):
+      # switching the website to Dodo then would break every "Start free trial" button.
       - name: Turn billing on for the website
+        if: steps.products.outputs.checkout_error == ''
         working-directory: apps/web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -126,7 +130,7 @@ jobs:
 
       # Limits are never switched on before the owner's workspaces have a plan: without one they would stop counting.
       - name: Give the owner's workspaces a free plan
-        if: inputs.enforce_limits
+        if: inputs.enforce_limits && steps.products.outputs.checkout_error == ''
         env:
           DATABASE_URL: ${{ secrets.MIGRATE_DATABASE_URL }}
           GRANT_EMAIL: ${{ inputs.owner_email }}
@@ -138,7 +142,7 @@ jobs:
           node packages/billing/.complimentary.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Enforce plan limits on the collector
-        if: inputs.enforce_limits
+        if: inputs.enforce_limits && steps.products.outputs.checkout_error == ''
         working-directory: apps/collector
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -152,6 +156,7 @@ jobs:
           if [ -n "$CHECKOUT_ERROR" ]; then
             echo "::error::$CHECKOUT_ERROR"
             echo "### $CHECKOUT_ERROR" >> "$GITHUB_STEP_SUMMARY"
+            echo "The website was not changed: it still sells through whatever it sold through before this run." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           echo "Dodo opened test checkouts with the trial, in US dollars and in rupees."
