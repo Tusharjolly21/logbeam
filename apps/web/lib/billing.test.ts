@@ -1,7 +1,7 @@
 import { DEFAULT_CATALOG, createFixedUsage, sign, type BillingStatus, type Subscription } from "@logbeam/billing";
 import { describe, expect, it } from "vitest";
 import { canManageBilling, changeOutcome, changeOutcomeMessage, checkoutErrorMessage, parseCheckoutForm } from "./billing-actions-core";
-import { appUrl, createBillingFromEnv, dodoConfigFromEnv, polarConfigFromEnv, providerFromEnv, statsUsage, webhookResponse } from "./billing-core";
+import { appUrl, createBillingFromEnv, dodoConfigFromEnv, polarConfigFromEnv, providerFromEnv, retiredProvidersFromEnv, statsUsage, webhookResponse } from "./billing-core";
 import { billingNotice, billingPageNotice, canChangeInPlace, choosingFirstPlan, daysLeft, formatPrice, parseInterval, planCards, planHeadline, suggestedPlanId, trialTerms, upcomingChange, usagePercent } from "./billing-view";
 import { MemoryStats } from "./stats/memory";
 
@@ -122,6 +122,47 @@ describe("createBillingFromEnv", () => {
     expect(webhookResponse(await service.handleWebhook(h, body))).toEqual({ status: 200, body: { outcome: "applied" } });
     expect((await service.getStatus("w1")).entitlement).toMatchObject({ source: "paid", monthlyEvents: 2_000_000 });
     expect(webhookResponse(await service.handleWebhook(new Headers(), body)).status).toBe(401);
+  });
+});
+
+describe("moving sales between providers", () => {
+  const POLAR_SECRET = `whsec_${Buffer.from("web-test-polar-key").toString("base64")}`;
+  const BOTH = { ...DODO_ENV, ...POLAR_ENV, POLAR_WEBHOOK_SECRET: POLAR_SECRET };
+  const signed = async (secret: string, body: string) => {
+    const ts = String(Math.floor(Date.now() / 1000));
+    return new Headers({ "webhook-id": `msg_${ts}_${body.length}`, "webhook-timestamp": ts, "webhook-signature": `v1,${await sign(secret, `msg_${ts}_${body.length}`, ts, body)}` });
+  };
+
+  it("sells through the chosen provider and keeps the other one serving the plans it already sold", () => {
+    expect(retiredProvidersFromEnv(BOTH, providerFromEnv({ ...BOTH, BILLING_PROVIDER: "dodo" })).map((r) => r.name)).toEqual(["polar"]);
+    expect(retiredProvidersFromEnv(BOTH, providerFromEnv({ ...BOTH, BILLING_PROVIDER: "polar" })).map((r) => r.name)).toEqual(["dodo"]);
+    expect(retiredProvidersFromEnv(DODO_ENV, providerFromEnv(DODO_ENV))).toEqual([]);
+    expect(createBillingFromEnv({ ...BOTH, BILLING_PROVIDER: "dodo" }, { usage: createFixedUsage() })).toMatchObject({ provider: "dodo", retired: ["polar"] });
+  });
+
+  it("does not need a retired provider to have a product for every plan", () => {
+    const fewer = JSON.stringify([{ productId: "prod-1m_month", planId: "1m", interval: "month" }]);
+    expect(createBillingFromEnv({ ...BOTH, POLAR_PRODUCTS: fewer, BILLING_PROVIDER: "dodo" }, { usage: createFixedUsage() }).retired).toEqual(["polar"]);
+  });
+
+  it("applies webhooks from both through the one billing webhook address", async () => {
+    const { service } = createBillingFromEnv({ ...BOTH, BILLING_PROVIDER: "dodo" }, { usage: createFixedUsage() });
+    const now = new Date().toISOString();
+    const polar = JSON.stringify({
+      type: "subscription.updated",
+      timestamp: now,
+      data: { id: "sub-1", status: "active", product_id: "prod-2m_year", customer_id: "cus-1", metadata: { workspace_id: "w1" }, created_at: now, modified_at: now, current_period_end: "2099-01-01T00:00:00Z", cancel_at_period_end: false },
+    });
+    expect(webhookResponse(await service.handleWebhook(await signed(POLAR_SECRET, polar), polar))).toEqual({ status: 200, body: { outcome: "applied" } });
+    expect(await service.getSubscription("w1")).toMatchObject({ provider: "polar", planId: "2m" });
+
+    const dodo = JSON.stringify({
+      type: "subscription.active",
+      timestamp: now,
+      data: { subscription_id: "sub_2", status: "active", product_id: "pdt_1m_month", customer: { customer_id: "cus_2" }, metadata: { workspace_id: "w2" }, next_billing_date: "2099-01-01T00:00:00Z" },
+    });
+    expect(webhookResponse(await service.handleWebhook(await signed(SECRET, dodo), dodo))).toEqual({ status: 200, body: { outcome: "applied" } });
+    expect(await service.getSubscription("w2")).toMatchObject({ provider: "dodo", planId: "1m" });
   });
 });
 

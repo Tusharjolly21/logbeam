@@ -1,5 +1,5 @@
 import { classifyPlanChange, findPlan, type BillingInterval, type PlanCatalog } from "./plans";
-import { ProviderConflictError, type BillingStore, type ChangeTiming, type PaymentProvider, type UsageSource, type WebhookError } from "./ports";
+import { ProviderConflictError, type BillingStore, type ChangeTiming, type ParseResult, type PaymentProvider, type UsageSource, type WebhookError } from "./ports";
 import { inCardTrial, isComplimentary, resolveEntitlement, retentionMonthsFor, stillBilling, trialEligible, type Entitlement, type Subscription } from "./subscription";
 import { evaluateUsage, usagePeriod, type LimitPolicy, type UsageReport } from "./usage";
 
@@ -46,8 +46,14 @@ export interface BillingDeps {
   store: BillingStore;
   catalog: PlanCatalog;
   usage: UsageSource;
-  /** Omit on self-hosted builds: checkout and webhooks then answer billing_disabled. */
+  /** The provider that sells new plans. Omit on self-hosted builds: checkout and webhooks then answer billing_disabled. */
   provider?: PaymentProvider;
+  /**
+   * Providers that no longer sell new plans but still serve the subscriptions they sold: their webhooks, plan
+   * changes, cancellations and portal links keep working after the switch to another provider. Each subscription
+   * stays with the provider that sold it until it ends; its next checkout goes through `provider`.
+   */
+  retiredProviders?: readonly PaymentProvider[];
   policy?: LimitPolicy;
   now?: () => Date;
   /** Called for events that verified but could not be applied, so operators can see them. */
@@ -70,6 +76,13 @@ export function createBillingService(deps: BillingDeps) {
 
   const trialOfferDays = (sub: Subscription | null): number => (trialEligible(sub) ? catalog.trial.days : 0);
 
+  /** Every configured provider, the selling one first: webhooks are tried in this order. */
+  const allProviders: readonly PaymentProvider[] = deps.provider ? [deps.provider, ...(deps.retiredProviders ?? [])] : [];
+
+  /** The provider that sold this subscription, if it is still configured. */
+  const providerOf = (sub: Subscription | null): PaymentProvider | null =>
+    (sub?.provider && allProviders.find((p) => p.name === sub.provider)) || null;
+
   type Changeable = { provider: PaymentProvider; sub: Subscription & { providerSubscriptionId: string } };
 
   /**
@@ -80,10 +93,23 @@ export function createBillingService(deps: BillingDeps) {
   async function changeable(workspaceId: string): Promise<Result<Changeable, SubscriptionChangeError>> {
     if (!deps.provider) return { ok: false, error: "billing_disabled" };
     const sub = await store.getSubscription(workspaceId);
-    if (!sub || sub.provider !== deps.provider.name || !sub.providerSubscriptionId) return { ok: false, error: "not_subscribed" };
+    const provider = providerOf(sub);
+    if (!sub || !provider || !sub.providerSubscriptionId) return { ok: false, error: "not_subscribed" };
     if (sub.status === "past_due" || sub.status === "on_hold") return { ok: false, error: "payment_issue" };
     if (sub.status !== "active") return { ok: false, error: "not_subscribed" };
-    return { ok: true, value: { provider: deps.provider, sub: { ...sub, providerSubscriptionId: sub.providerSubscriptionId } } };
+    return { ok: true, value: { provider, sub: { ...sub, providerSubscriptionId: sub.providerSubscriptionId } } };
+  }
+
+  /**
+   * The first provider whose signing secret verifies the delivery, with what it parsed. Null when none does.
+   * Secrets differ per provider, so at most one can verify a genuine delivery.
+   */
+  async function verifyWithAnyProvider(headers: Headers, rawBody: string): Promise<{ provider: PaymentProvider; parsed: ParseResult } | null> {
+    for (const provider of allProviders) {
+      const parsed = await provider.parseWebhook(headers, rawBody);
+      if (parsed.ok || parsed.error !== "invalid_signature") return { provider, parsed };
+    }
+    return null;
   }
 
   /** Runs a provider call, turning a provider-side state conflict into a typed error. Other failures throw. */
@@ -196,22 +222,26 @@ export function createBillingService(deps: BillingDeps) {
      */
     async openPortal(workspaceId: string, returnUrl: string): Promise<Result<{ url: string }, SubscriptionChangeError>> {
       if (!deps.provider) return { ok: false, error: "billing_disabled" };
-      const provider = deps.provider;
       const sub = await store.getSubscription(workspaceId);
-      const customerId = sub?.provider === provider.name ? sub.providerCustomerId : null;
-      if (!customerId) return { ok: false, error: "no_customer" };
+      // The portal of the provider that sold the subscription: that is where its card and invoices are.
+      const provider = providerOf(sub);
+      const customerId = provider ? sub!.providerCustomerId : null;
+      if (!provider || !customerId) return { ok: false, error: "no_customer" };
       return guarded(() => provider.createPortalSession({ providerCustomerId: customerId, returnUrl }));
     },
 
     /**
      * Verifies and applies a provider webhook. Safe to call repeatedly with the same delivery:
      * state writes are ordered by event time and the event id is recorded.
+     * Every configured provider posts to the same address; the one whose signing secret verifies the delivery
+     * handles it (a retired provider still reports renewals and cancellations of the plans it sold).
      * Answer 2xx for any ok result, 401 for invalid_signature, 400 otherwise.
      */
     async handleWebhook(headers: Headers, rawBody: string): Promise<Result<WebhookOutcome, WebhookError | "billing_disabled">> {
-      if (!deps.provider) return { ok: false, error: "billing_disabled" };
-      const provider = deps.provider;
-      const parsed = await provider.parseWebhook(headers, rawBody);
+      if (allProviders.length === 0) return { ok: false, error: "billing_disabled" };
+      const verified = await verifyWithAnyProvider(headers, rawBody);
+      if (!verified) return { ok: false, error: "invalid_signature" };
+      const { provider, parsed } = verified;
       if (!parsed.ok) return parsed;
       const event = parsed.event;
       if (event.kind === "ignored") {
