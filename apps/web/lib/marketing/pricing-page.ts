@@ -1,4 +1,5 @@
 import { REFUND_WINDOW_DAYS } from "../legal/content";
+import { SELLER } from "./merchant";
 import { FAQ, type IconName } from "./content";
 
 export const PRICING_PAGE = {
@@ -19,7 +20,7 @@ export const BILLING_FAQ: readonly { icon: IconName; q: string; a: string }[] = 
   {
     icon: "card",
     q: "Who charges my card?",
-    a: "Polar, our merchant of record. Polar takes the payment, sends your invoice and works out any sales tax or VAT for your country at checkout, so your card statement shows Polar.",
+    a: `${SELLER.name}, our merchant of record. ${SELLER.name} takes the payment, sends your invoice and works out any sales tax or VAT for your country at checkout.`,
   },
   {
     icon: "ban",

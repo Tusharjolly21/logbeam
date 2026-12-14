@@ -1,6 +1,6 @@
 # @logbeam/billing
 
-Plans, subscriptions, checkout and webhooks through a payment provider (Polar, or Dodo Payments as a second option), and monthly event-limit enforcement for LogBeam Cloud.
+Plans, subscriptions, checkout and webhooks through a payment provider (Dodo Payments since Dec 14, 2026; Polar before, kept serving the subscriptions it sold), and monthly event-limit enforcement for LogBeam Cloud.
 Self-hosted builds skip all of it: create the service without a `provider` and do not pass `allowCollection` to the collector.
 
 ## Pieces
@@ -12,8 +12,8 @@ Self-hosted builds skip all of it: create the service without a `provider` and d
 | `usage.ts` | Soft limit: warn at 80%, over at 100%, block at 120%. Metering period is the UTC calendar month. |
 | `service.ts` | `createBillingService`: trial start, checkout, webhook handling, status. |
 | `quota.ts` | `createQuotaGate`: cached per-workspace allow/deny for the collector. Fails open. |
-| `polar/` | Polar adapter (the provider LogBeam Cloud sells through): Standard Webhooks signature check (both kinds of Polar secret), checkout with the card trial, change plan, cancel at period end, customer portal, product setup script. |
-| `dodo/` | Dodo adapter, kept as a second provider: Standard Webhooks signature check (WebCrypto), checkout, change plan, cancel at period end, customer portal. |
+| `polar/` | Polar adapter (sold LogBeam Cloud plans Dec 12 to 14, 2026; now retired, see "Switching providers"): Standard Webhooks signature check (both kinds of Polar secret), checkout with the card trial, change plan, cancel at period end, customer portal, product setup script. |
+| `dodo/` | Dodo adapter (the provider LogBeam Cloud sells through): Standard Webhooks signature check (WebCrypto), checkout in the buyer's currency, change plan, cancel at period end, customer portal, product and local-price setup script. |
 | `product-map.ts` | Parses a provider's `*_PRODUCTS` env value and lists plans that have no product. |
 | `postgres-store.ts` | `BillingStore` for `db/postgres/003_billing.sql` and `023_subscription_changes.sql` (pending cancellation, scheduled change). |
 | `usage-alerts.ts` | `createUsageAlerts`: the 80% and 100% quota emails, each at most once per workspace and month. Ports: `UsageAlertStore`, `UsageAlertNotifier`. |
@@ -36,7 +36,7 @@ Webhook handling is idempotent and ordered: state only moves forward by event ti
 
 ## Polar
 
-LogBeam Cloud sells through Polar (merchant of record; pays out to Indian bank accounts through Stripe Connect Express). Env on `logbeam-web`:
+Polar sold LogBeam Cloud plans from Dec 12 to Dec 14, 2026 (merchant of record; pays out to Indian bank accounts through Stripe Connect Express). Its settings stay on `logbeam-web`, so it keeps serving any subscription it sold. Env:
 
 | Env | Meaning |
 |---|---|
@@ -44,7 +44,7 @@ LogBeam Cloud sells through Polar (merchant of record; pays out to Indian bank a
 | `POLAR_WEBHOOK_SECRET` | Secret of the webhook endpoint (`https://<app>/api/billing/webhook`, format Raw, all `subscription.*` events). Both the newer Standard Webhooks secrets and the older ones verify. |
 | `POLAR_MODE` | `sandbox` (sandbox-api.polar.sh, its own account and token) or `production`. |
 | `POLAR_PRODUCTS` | Same shape as `DODO_PRODUCTS`. Parse with `parsePolarProducts`. |
-| `BILLING_PROVIDER` | `polar` or `dodo`. Needed only when both providers are configured. |
+| `BILLING_PROVIDER` | `polar` or `dodo`: which one sells new plans. Needed only when both providers are configured; the other is retired. |
 
 How Polar maps onto LogBeam:
 - Checkout (`POST /v1/checkouts/`) always says the trial: `trial_interval: "day"`, `trial_interval_count: 14`, or `allow_trial: false` once a workspace used it. Polar takes the card at checkout and charges it when the trial ends. The workspace id travels in checkout metadata, which Polar copies onto the subscription.
@@ -55,7 +55,7 @@ How Polar maps onto LogBeam:
 - Turn on "Prevent trial abuse" in Polar (Settings > Subscriptions) as a second guard; LogBeam already offers the trial once per workspace.
 - Local currencies: every product has a price in 116 of the 126 currencies Polar charges in (`src/regional-prices.ts`; the other ten would pass Polar's largest price on the biggest plan): the dollar price x the exchange rate of `PRICE_RATES_DATE` x a price level by purchasing power (full, 80%, 60%, 45%), rounded to a clean amount, yearly = 10 local months. Zero-decimal currencies (yen, won) are in whole units, except ISK, which Stripe and Polar take in hundredths. Polar picks the buyer's currency from `customer_ip_address`, which checkout sends when it has a real address; elsewhere it falls back to US dollars. Plan changes keep the subscription's currency, which every product has. Changing a level or the rates changes new products only: the setup script adds prices in missing currencies but never edits a price already in Polar.
 
-`src/polar/products-cli.ts` creates the 12 products (`POLAR_ACCESS_TOKEN=... POLAR_MODE=sandbox node packages/billing/src/polar/products-cli.ts`) exactly like the Dodo script below. On LogBeam Cloud the **Polar setup** workflow (`.github/workflows/polar-setup.yml`) runs it and puts the `POLAR_*` settings and `BILLING_PROVIDER=polar` on `logbeam-web`; it reads the secrets `POLAR_SANDBOX_ACCESS_TOKEN` / `POLAR_SANDBOX_WEBHOOK_SECRET` (or the `PRODUCTION` pair).
+`src/polar/products-cli.ts` creates the 12 products (`POLAR_ACCESS_TOKEN=... POLAR_MODE=sandbox node packages/billing/src/polar/products-cli.ts`) exactly like the Dodo script below. On LogBeam Cloud the **Polar setup** workflow (`.github/workflows/polar-setup.yml`) runs it and puts the `POLAR_*` settings on `logbeam-web` (and `BILLING_PROVIDER=polar` only when "sell with Polar" is ticked); it reads the secrets `POLAR_SANDBOX_ACCESS_TOKEN` / `POLAR_SANDBOX_WEBHOOK_SECRET` (or the `PRODUCTION` pair).
 
 ## Configuration (Cloud, Dodo)
 
@@ -68,6 +68,8 @@ How Polar maps onto LogBeam:
 
 Create one Dodo subscription product per plan and interval (12 for the launch ladder), priced to match the catalog, each with the catalog's trial days on its price.
 
+Local currencies: each product is in Dodo's by-currency pricing mode with a localized price in the 80 currencies of `DODO_CURRENCIES` (`src/regional-prices.ts`, same amounts as Polar had). Checkout always sends `billing_currency` (the buyer's pick on the Billing page, checked with `canPayIn`, else their country's currency) and `billing_address.country` (Cloudflare's), and turns Dodo's own currency switch off, so nobody can pick a cheaper country's price at checkout. Dodo charges exactly the localized price (its Adaptive Currency fee is not added when one matches). Adaptive Currency must be on in the Dodo dashboard (Settings > Business).
+
 ### Creating the products
 
 Don't make them by hand. `src/dodo/products-cli.ts` creates the 12 products from `DEFAULT_CATALOG` and prints the `DODO_PRODUCTS` value:
@@ -76,6 +78,13 @@ Don't make them by hand. `src/dodo/products-cli.ts` creates the 12 products from
 DODO_API_KEY=... DODO_MODE=test node packages/billing/src/dodo/products-cli.ts
 ```
 
-It finds products by their metadata (`logbeam_plan`, `logbeam_interval`), so running it again creates only what is missing. It never edits or archives a product; a price or trial that differs from the catalog is reported as a warning (fix it in the Dodo dashboard, where a price change applies to new customers only).
+It finds products by their metadata (`logbeam_plan`, `logbeam_interval`), so running it again creates only what is missing. It then adds any missing localized price (`src/dodo/local-prices.ts`). It never edits or archives a product or changes a price already set; a price or trial that differs from the catalog is reported as a warning (fix it in the Dodo dashboard, where a price change applies to new customers only).
 
-On LogBeam Cloud the **Dodo setup** workflow (`.github/workflows/dodo-setup.yml`, run by hand) does the whole connection: it runs the script, then puts `DODO_API_KEY`, `DODO_WEBHOOK_SECRET`, `DODO_MODE` and `DODO_PRODUCTS` on the `logbeam-web` Worker. With "enforce limits" ticked it also sets `LOGBEAM_BILLING=1` on the collector. It reads the repository secrets `DODO_TEST_API_KEY` / `DODO_TEST_WEBHOOK_SECRET` (or the `LIVE` pair). The webhook endpoint (`https://<app>/api/billing/webhook`, all events) is created in the Dodo dashboard, because the API does not hand out its signing secret.
+On LogBeam Cloud the **Dodo setup** workflow (`.github/workflows/dodo-setup.yml`, run by hand) does the whole connection: it runs the script, then puts `DODO_API_KEY`, `DODO_WEBHOOK_SECRET`, `DODO_MODE`, `DODO_PRODUCTS` and `BILLING_PROVIDER=dodo` on the `logbeam-web` Worker. With "enforce limits" ticked it also sets `LOGBEAM_BILLING=1` on the collector. It reads the repository secrets `DODO_TEST_API_KEY` / `DODO_TEST_WEBHOOK_SECRET` (or the `LIVE` pair). The webhook endpoint (`https://<app>/api/billing/webhook`, all events) is created in the Dodo dashboard, because the API does not hand out its signing secret.
+
+## Switching providers
+
+`BILLING_PROVIDER` picks the provider that sells new plans. Any other provider whose settings are still on the Worker is retired, not ignored (`retiredProviders` in `createBillingService`): both post to the one webhook address and the one whose secret verifies a delivery handles it, and plan changes, cancelling and the portal go to the provider that sold each subscription. So a switch never strands a paying customer. A former customer of the retired provider checks out with the selling one, without a second trial.
+
+The website names the seller from `SELLER` in `apps/web/lib/marketing/merchant.ts` (pricing, about, contact, Terms, Privacy, refunds). Those pages are built ahead of time, so change `SELLER` in the same pull request that moves sales.
+

@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { REFUND_WINDOW_DAYS } from "../legal/content";
 import { ABOUT_PAGE, COMPANY_FACTS, PRINCIPLES } from "./about";
-import { HELLO_EMAIL, POLAR_SUPPORT_EMAIL, SUPPORT_EMAIL } from "./company";
+import { HELLO_EMAIL, SUPPORT_EMAIL } from "./company";
+import { MERCHANTS, SELLER } from "./merchant";
 import { CONTACT_CHANNELS, CONTACT_PAGE, CONTACT_SHORTCUTS, initialTopic } from "./contact-page";
 import { FAQ, NAV, SOURCE_PUBLIC } from "./content";
 import { PRIVATE_PATHS } from "./crawl-rules";
@@ -38,10 +39,10 @@ describe("company pages", () => {
 });
 
 describe("contact page", () => {
-  it("lists both logbeam.io inboxes and Polar's, and links only to public pages", () => {
-    expect(CONTACT_CHANNELS.map((c) => c.email)).toEqual([SUPPORT_EMAIL, HELLO_EMAIL, POLAR_SUPPORT_EMAIL]);
-    // Polar shows its real logo (BrandMark), never a letter tile.
-    expect(CONTACT_CHANNELS.find((c) => c.email === POLAR_SUPPORT_EMAIL)?.icon).toBe("polar");
+  it("lists both logbeam.io inboxes and the seller's, and links only to public pages", () => {
+    expect(CONTACT_CHANNELS.map((c) => c.email)).toEqual([SUPPORT_EMAIL, HELLO_EMAIL, "support@dodopayments.com"]);
+    // The seller shows its real logo (BrandMark), never a letter tile.
+    expect(CONTACT_CHANNELS.find((c) => c.email === SELLER.supportEmail)?.icon).toBe("dodo");
     const pages = new Set(publicPages().map((p) => p.path));
     for (const s of CONTACT_SHORTCUTS) expect(pages.has(s.href) || s.href.startsWith("/demo")).toBe(true);
   });
@@ -59,9 +60,8 @@ describe("pricing page", () => {
     expect(BILLING_FAQ).toContain(FAQ.find((f) => f.q === "How does the free trial work?"));
     const words = BILLING_FAQ.map((f) => f.a).join(" ");
     expect(words).toContain(`within ${REFUND_WINDOW_DAYS} days`);
-    expect(words).toContain("Polar");
-    expect(words).toContain("merchant of record");
-    expect(words).not.toMatch(/dodo/i);
+    expect(words).toContain("Dodo Payments, our merchant of record");
+    expect(words).not.toContain(MERCHANTS.polar.name);
     expect(new Set(BILLING_FAQ.map((f) => f.q)).size).toBe(BILLING_FAQ.length);
   });
 });
@@ -72,9 +72,9 @@ describe("about page", () => {
     expect(words).not.toMatch(/open source|open-source|self-host|\bMIT\b/i);
   });
 
-  it("names Polar as the seller and both contact addresses", () => {
+  it("names the seller, its currency count and both contact addresses", () => {
     const facts = COMPANY_FACTS.map((f) => f.value).join(" ");
-    expect(facts).toContain("Polar");
+    expect(facts).toContain("Sold through Dodo Payments, our merchant of record, in 81 currencies");
     expect(facts).toContain(SUPPORT_EMAIL);
     expect(facts).toContain(HELLO_EMAIL);
   });

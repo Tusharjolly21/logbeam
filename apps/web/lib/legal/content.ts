@@ -1,5 +1,6 @@
 import { DEFAULT_CATALOG } from "@logbeam/billing";
-import { HELLO_EMAIL, POLAR_SUPPORT_EMAIL, SUPPORT_EMAIL } from "../marketing/company";
+import { HELLO_EMAIL, SUPPORT_EMAIL } from "../marketing/company";
+import { SELLER } from "../marketing/merchant";
 import { SOURCE_PUBLIC, type IconName } from "../marketing/content";
 
 /**
@@ -47,7 +48,7 @@ export const SUBPROCESSORS: readonly { name: string; purpose: string; location: 
   { name: "Neon", purpose: "Account database: users, workspaces, sites, settings", location: "Frankfurt, Germany (AWS), USA company" },
   { name: "ClickHouse Cloud", purpose: "Analytics database: page views and events", location: "Frankfurt, Germany (AWS), USA company" },
   { name: "Resend", purpose: "Sending account and report emails", location: "Ireland (AWS), USA company" },
-  { name: "Polar", purpose: "Checkout, invoices and taxes for LogBeam plans (merchant of record)", location: "USA (Polar Software, Inc.; card payments through Stripe)" },
+  { name: SELLER.name, purpose: "Checkout, invoices and taxes for LogBeam plans (merchant of record)", location: SELLER.location },
 ];
 
 export const PRIVACY: LegalDoc = {
@@ -102,7 +103,7 @@ export const PRIVACY: LegalDoc = {
         list(
           "**Account**: your name, email address and password. Passwords are stored only as a salted scrypt hash; we cannot read them.",
           "**Workspace**: your sites and their settings, team members and invitations, goals, funnels, notes, shared links, alerts and email report preferences.",
-          "**Billing**: your plan, its dates and usage. Payments are handled by Polar; we never see your full card number.",
+          `**Billing**: your plan, its dates and usage. Payments are handled by ${SELLER.name}; we never see your full card number.`,
           "**Connections you set up**: access tokens for the API and for AI assistants (only a hash is stored), and payment provider or storage secrets (stored encrypted).",
           "**Security records**: to stop password guessing we count recent attempts per sign-in; these records hold no email or IP address and are deleted after a day. Our hosting network keeps short-lived request logs to run and protect the service.",
           "**Support**: emails you send us.",
@@ -273,8 +274,8 @@ export const TERMS: LegalDoc = {
       blocks: [
         list(
           "**Trial.** A workspace gets one free trial, on the plan you choose at checkout. You enter a card to start it and nothing is charged during the trial. When it ends, the card is charged for that plan, which then renews monthly or yearly until you cancel. Cancel before the trial ends and you pay nothing. If you cancel, LogBeam stops recording new events when the trial ends, and your data is kept for the plan's retention period, so you can pick up where you left off.",
-          "**Plans** are priced by the events your sites send each month, shown on the pricing page in your own currency where Polar supports it, otherwise in US dollars. You are charged in the currency shown at checkout, and a subscription keeps that currency when you change plans. We email you at 80% and 100% of your plan; well past the limit, new events stop being recorded until you upgrade or the next month starts.",
-          "**Payment.** Polar (Polar Software, Inc.) sells LogBeam plans to you as our merchant of record: it takes the payment, issues the invoice and handles sales tax or VAT. Its own terms apply to the payment.",
+          "**Plans** are priced by the events your sites send each month, shown on the pricing page in your own currency where " + SELLER.name + " supports it, otherwise in US dollars. You are charged in the currency shown at checkout, and a subscription keeps that currency when you change plans. We email you at 80% and 100% of your plan; well past the limit, new events stop being recorded until you upgrade or the next month starts.",
+          `**Payment.** ${SELLER.name} (${SELLER.legalName}) sells LogBeam plans to you as our merchant of record: it takes the payment, issues the invoice and handles sales tax or VAT. Its own terms apply to the payment.`,
           "**Renewal.** Plans renew automatically each month or year until you cancel. You can cancel or change plans any time from the Billing page; a cancellation takes effect at the end of the period you paid for.",
           "**Refunds.** Our [Refund and cancellation policy](/refunds) says when you get your money back, including a full refund of a plan's first charge if you ask within " + REFUND_WINDOW_DAYS + " days. Partly used renewal periods are otherwise not refunded, except where the law of your country gives you a right to one.",
           "**Price changes** apply from your next renewal, and we will email you at least 30 days before.",
@@ -381,7 +382,7 @@ const TRIAL_DAYS = DEFAULT_CATALOG.trial.days;
 export const REFUNDS: LegalDoc = {
   path: "/refunds",
   title: "Refund and cancellation policy",
-  lead: "How the free trial, cancelling, plan changes and refunds work for LogBeam plans, which Polar sells as our merchant of record.",
+  lead: `How the free trial, cancelling, plan changes and refunds work for LogBeam plans, which ${SELLER.name} sells as our merchant of record.`,
   summary: [
     { icon: "card", text: `The ${TRIAL_DAYS}-day trial is free. Cancel before it ends and **nothing is charged**.` },
     { icon: "coin", text: `Not right for you? Ask within **${REFUND_WINDOW_DAYS} days** of a plan's first charge, or of a yearly renewal, and we refund it in full.` },
@@ -394,8 +395,8 @@ export const REFUNDS: LegalDoc = {
       icon: "card",
       title: "Who sells LogBeam plans",
       blocks: [
-        p("LogBeam plans are sold by **Polar** (Polar Software, Inc.), our merchant of record. Polar takes the payment, issues your invoice and handles sales tax or VAT, so your card statement and invoice name Polar. LogBeam decides refunds under this policy, and Polar sends the money back to you."),
-        p("Polar's buyer terms also apply to the payment. Nothing in this policy takes away a right your country's consumer law gives you."),
+        p(`LogBeam plans are sold by **${SELLER.name}** (${SELLER.legalName}), our merchant of record. ${SELLER.name} takes the payment, issues your invoice and handles sales tax or VAT, so your invoice names ${SELLER.name}. LogBeam decides refunds under this policy, and ${SELLER.name} sends the money back to you.`),
+        p(`${SELLER.name}'s buyer terms also apply to the payment. Nothing in this policy takes away a right your country's consumer law gives you.`),
       ],
     },
     {
@@ -456,9 +457,9 @@ export const REFUNDS: LegalDoc = {
       icon: "mail",
       title: "How to ask for a refund",
       blocks: [
-        p("Email " + SUPPORT_EMAIL + " from the address you sign in with, or send the form on the [contact page](/contact) with the topic Billing. Say which charge it is (the date or the invoice number from Polar's email). We answer within one business day."),
-        p("Once approved, Polar returns the money to the card or account you paid with. How long it takes to show up depends on your bank."),
-        p("You can also write to Polar at " + POLAR_SUPPORT_EMAIL + " about any payment. Please talk to us or Polar before disputing a charge with your bank: it is quicker for you, and you keep your right to a chargeback either way."),
+        p("Email " + SUPPORT_EMAIL + " from the address you sign in with, or send the form on the [contact page](/contact) with the topic Billing. Say which charge it is (the date or the invoice number from " + SELLER.name + "'s email). We answer within one business day."),
+        p("Once approved, " + SELLER.name + " returns the money to the card or account you paid with. How long it takes to show up depends on your bank."),
+        p("You can also write to " + SELLER.name + " at " + SELLER.supportEmail + " about any payment. Please talk to us or " + SELLER.name + " before disputing a charge with your bank: it is quicker for you, and you keep your right to a chargeback either way."),
       ],
     },
   ],

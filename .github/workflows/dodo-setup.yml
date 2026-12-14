@@ -2,7 +2,8 @@
 #   1. creates LogBeam's 12 subscription products in Dodo (6 plans x monthly/yearly, 14-day card trial),
 #      or finds them if an earlier run made them (safe to run again; it never changes or deletes a product),
 #      and adds any missing local-currency price to each (80 currencies, regional-prices.ts; prices set are kept);
-#   2. puts DODO_API_KEY, DODO_WEBHOOK_SECRET, DODO_MODE and DODO_PRODUCTS on the logbeam-web Worker, which
+#   2. puts DODO_API_KEY, DODO_WEBHOOK_SECRET, DODO_MODE, DODO_PRODUCTS and BILLING_PROVIDER=dodo on the logbeam-web
+#      Worker (the website names Dodo as seller from SELLER in apps/web/lib/marketing/merchant.ts), which
 #      turns billing on (new workspaces start their trial at Dodo checkout);
 #   3. only when "enforce_limits" is ticked: first gives every workspace that "owner_email" owns a free plan that
 #      never ends (so the founder's own sites can never stop counting), then LOGBEAM_BILLING=1 on logbeam-collector,
