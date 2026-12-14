@@ -1,4 +1,4 @@
-import { canPayIn, currencyChoices, currencyForCountry, isPriceCurrency, type PriceCurrency } from "@logbeam/billing/src/regional-prices";
+import { canPayIn, currencyChoices, currencyForCountry, DODO_CURRENCIES, isPriceCurrency, POLAR_CURRENCIES, type ChargeCurrencies, type PriceCurrency } from "@logbeam/billing/src/regional-prices";
 
 /** The cookie that remembers the currency a visitor picked, so the Billing page and checkout use it too. */
 export const CURRENCY_COOKIE = "lb_currency";
@@ -10,25 +10,31 @@ export interface PricingCurrency {
   choices: PriceCurrency[];
 }
 
+/** The currencies each provider's products carry prices in. Any other provider (or none, self-hosted): dollars only. */
+const CHARGES: Record<string, ChargeCurrencies> = { polar: POLAR_CURRENCIES, dodo: DODO_CURRENCIES };
+
 /**
- * The currency a visitor sees prices in, and the ones they may switch to. Only Polar products carry local prices,
- * so with any other provider (or none, on a self-hosted build) it is US dollars only. A visitor may pick any
- * currency not cheaper than their own country's (`canPayIn`): the country is Cloudflare's cf-ipcountry.
+ * The currency a visitor sees prices in, and the ones they may switch to: those the selling provider charges in, and
+ * of those any not cheaper than the visitor's own country's (`canPayIn`). The country is Cloudflare's cf-ipcountry.
  */
 export function pricingCurrency(country: string | null, provider: string | null, picked?: string | null): PricingCurrency {
-  if (provider !== "polar") return { currency: "usd", choices: ["usd"] };
-  const choices = currencyChoices(country);
-  const chosen = picked && isPriceCurrency(picked) && canPayIn(country, picked) ? picked : null;
-  return { currency: chosen ?? currencyForCountry(country), choices };
+  const charges = provider ? CHARGES[provider] : undefined;
+  if (!charges) return { currency: "usd", choices: ["usd"] };
+  const choices = currencyChoices(country, charges);
+  const chosen = picked && isPriceCurrency(picked) && charges.has(picked) && canPayIn(country, picked) ? picked : null;
+  return { currency: chosen ?? currencyForCountry(country, charges), choices };
 }
 
 /**
- * The currency to send to checkout: the visitor's pick when they may pay in it, otherwise none, which lets Polar
- * use their own country's. Never a currency cheaper than theirs, whatever the form or cookie says.
+ * The currency to send to checkout: the visitor's pick when they may pay in it. Otherwise, for Polar none (Polar uses
+ * their country's), and for Dodo their own country's currency, sent explicitly so Dodo charges the local price
+ * LogBeam showed them. Never a currency cheaper than theirs, whatever the form or cookie says.
  */
 export function checkoutCurrency(country: string | null, provider: string | null, picked: string | null | undefined): PriceCurrency | null {
-  if (provider !== "polar" || !picked || !isPriceCurrency(picked)) return null;
-  return canPayIn(country, picked) ? picked : null;
+  const charges = provider ? CHARGES[provider] : undefined;
+  if (!charges) return null;
+  if (picked && isPriceCurrency(picked) && charges.has(picked) && canPayIn(country, picked)) return picked;
+  return provider === "dodo" ? currencyForCountry(country, charges) : null;
 }
 
 /** The value of one cookie in a Cookie header. */

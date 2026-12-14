@@ -3,13 +3,27 @@ import { planPriceIn } from "./local-currency";
 import { checkoutCurrency, CURRENCY_COOKIE, pricingCurrency, readCookie } from "./price-currency";
 
 describe("pricing page currency", () => {
-  it("shows the visitor's own currency only when Polar sells the plans", () => {
+  it("shows the visitor's own currency when the selling provider charges in it", () => {
     expect(pricingCurrency("IN", "polar").currency).toBe("inr");
     expect(pricingCurrency("de", "polar").currency).toBe("eur");
     expect(pricingCurrency("RU", "polar").currency).toBe("usd");
     expect(pricingCurrency(null, "polar").currency).toBe("usd");
-    expect(pricingCurrency("IN", "dodo")).toEqual({ currency: "usd", choices: ["usd"] });
+    expect(pricingCurrency("IN", "dodo").currency).toBe("inr");
+    expect(pricingCurrency("JP", "dodo").currency).toBe("jpy");
     expect(pricingCurrency("IN", null)).toEqual({ currency: "usd", choices: ["usd"] });
+    expect(pricingCurrency("IN", "stripe")).toEqual({ currency: "usd", choices: ["usd"] });
+  });
+
+  it("with Dodo, offers only Dodo's currencies and charges the rest in dollars", () => {
+    // Kenya's shilling is priced for Polar but Dodo does not charge in it.
+    expect(pricingCurrency("KE", "polar").currency).toBe("kes");
+    expect(pricingCurrency("KE", "dodo").currency).toBe("usd");
+    expect(pricingCurrency("KE", "dodo").choices).not.toContain("kes");
+    // Kenya's price level still applies: a Kenyan buyer may pick rupees, which Dodo charges in.
+    expect(pricingCurrency("KE", "dodo").choices).toContain("inr");
+    expect(pricingCurrency("KE", "dodo", "kes").currency).toBe("usd");
+    expect(pricingCurrency("US", "dodo").choices).not.toContain("inr");
+    expect(pricingCurrency("US", "dodo", "eur").currency).toBe("eur");
   });
 
   it("offers the visitor's own currency first, then dollars, and nothing cheaper than theirs", () => {
@@ -33,7 +47,16 @@ describe("pricing page currency", () => {
     expect(checkoutCurrency("US", "polar", "inr")).toBeNull();
     expect(checkoutCurrency("IN", "polar", "")).toBeNull();
     expect(checkoutCurrency("IN", "polar", "xyz")).toBeNull();
-    expect(checkoutCurrency("IN", "dodo", "usd")).toBeNull();
+    expect(checkoutCurrency("IN", null, "usd")).toBeNull();
+  });
+
+  it("always tells Dodo the currency, so it charges the price LogBeam showed", () => {
+    expect(checkoutCurrency("IN", "dodo", "")).toBe("inr");
+    expect(checkoutCurrency("IN", "dodo", "usd")).toBe("usd");
+    expect(checkoutCurrency("US", "dodo", "inr")).toBe("usd");
+    expect(checkoutCurrency("DE", "dodo", null)).toBe("eur");
+    expect(checkoutCurrency("KE", "dodo", "kes")).toBe("usd");
+    expect(checkoutCurrency(null, "dodo", undefined)).toBe("usd");
   });
 
   it("reads one cookie from a Cookie header", () => {

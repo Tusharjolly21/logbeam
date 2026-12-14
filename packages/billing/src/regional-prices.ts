@@ -1,7 +1,7 @@
 /**
- * Local-currency prices. Polar charges each customer in their own currency, picked from where they are at
- * checkout (falling back to US dollars), when the product has a price in it. LogBeam gives every product a price
- * in 116 of the 126 currencies Polar can charge in, derived from the catalog's dollar price:
+ * Local-currency prices. The payment provider charges each customer in their own currency when the product has a
+ * price in it, falling back to US dollars. LogBeam prices in up to 116 currencies (every one Polar can charge in but
+ * ten; Dodo charges in the 80 of them in DODO_CURRENCIES), derived from the catalog's dollar price:
  *
  *   local = dollars x the exchange rate on PRICE_RATES_DATE x the currency's price level, then rounded to a clean amount
  *
@@ -9,7 +9,7 @@
  * Germany. Everything is computed from the constants below, never from live rates, so the setup script, the
  * checkout and the pricing page always agree, and a price only changes when this file does.
  *
- * Plain node runs this file (the Polar setup CLI), so it has no runtime imports.
+ * Plain node runs this file (the Polar and Dodo setup CLIs), so it has no runtime imports.
  */
 import type { BillingInterval, PlanCatalog } from "./plans.ts";
 
@@ -52,6 +52,24 @@ export const PRICE_CURRENCIES: readonly PriceCurrency[] = ["usd", ...(Object.key
 export const usdRate = (currency: PriceCurrency): number => USD_RATES[currency];
 
 export const isPriceCurrency = (v: string): v is PriceCurrency => Object.prototype.hasOwnProperty.call(USD_RATES, v);
+
+/** A set of currencies one payment provider can charge in (always including US dollars). */
+export type ChargeCurrencies = ReadonlySet<PriceCurrency>;
+
+/** Polar charges in every currency LogBeam prices in. */
+export const POLAR_CURRENCIES: ChargeCurrencies = new Set(PRICE_CURRENCIES);
+
+/**
+ * The currencies Dodo charges in (its Adaptive Currency list) that LogBeam prices in, plus US dollars, the products'
+ * own currency. Dodo's list also has MWK and TZS, which LogBeam does not price in, so buyers there pay in dollars.
+ */
+export const DODO_CURRENCIES: ChargeCurrencies = new Set<PriceCurrency>([
+  "usd", "aed", "all", "amd", "aud", "awg", "azn", "bam", "bdt", "bmd", "bnd", "bob", "brl", "bsd", "bwp", "bzd", "cad", "chf",
+  "clp", "cny", "crc", "czk", "dkk", "dop", "egp", "etb", "eur", "fjd", "gbp", "gel", "gmd", "gtq", "gyd", "hkd", "hnl", "huf",
+  "idr", "ils", "inr", "jpy", "krw", "kzt", "lkr", "lrd", "lsl", "mad", "mkd", "mop", "mur", "mvr", "mxn", "myr", "ngn", "nok",
+  "npr", "nzd", "pen", "pgk", "php", "pln", "pyg", "qar", "ron", "rsd", "sar", "sbd", "scr", "sek", "sgd", "szl", "thb", "top",
+  "try", "twd", "uyu", "vnd", "wst", "xaf", "xof", "zar", "zmw",
+]);
 
 /**
  * Share of the dollar price charged, by what money buys there:
@@ -166,9 +184,16 @@ const COUNTRY_CURRENCY: Record<string, PriceCurrency> = {
   VC: "xcd", VN: "vnd", VU: "vuv", WF: "xpf", WS: "wst", YE: "yer", YT: "eur", ZA: "zar", ZM: "zmw",
 };
 
-/** The currency a visitor from `country` (two letters, any case) is charged in. */
-export function currencyForCountry(country: string | null | undefined): PriceCurrency {
-  return (country && COUNTRY_CURRENCY[country.toUpperCase()]) || "usd";
+/** The country's own currency when LogBeam prices in it, else US dollars. Sets the country's price level. */
+const ownCurrency = (country: string | null | undefined): PriceCurrency => (country && COUNTRY_CURRENCY[country.toUpperCase()]) || "usd";
+
+/**
+ * The currency a visitor from `country` (two letters, any case) is charged in: their own when the provider charges
+ * in it (`charges`, every priced currency by default), else US dollars.
+ */
+export function currencyForCountry(country: string | null | undefined, charges: ChargeCurrencies = POLAR_CURRENCIES): PriceCurrency {
+  const own = ownCurrency(country);
+  return charges.has(own) ? own : "usd";
 }
 
 /**
@@ -182,7 +207,7 @@ const LEVEL_OF_COUNTRY: Record<string, PriceLevel> = {
 /** What a dollar buys in `country`, as a price level. Unknown or missing countries are "full". */
 export function countryPriceLevel(country: string | null | undefined): PriceLevel {
   const code = country?.toUpperCase() ?? "";
-  return LEVEL_OF_COUNTRY[code] ?? priceLevel(currencyForCountry(code));
+  return LEVEL_OF_COUNTRY[code] ?? priceLevel(ownCurrency(code));
 }
 
 /**
@@ -194,10 +219,13 @@ export function canPayIn(country: string | null | undefined, currency: PriceCurr
   return PRICE_LEVELS[priceLevel(currency)] >= PRICE_LEVELS[countryPriceLevel(country)];
 }
 
-/** The currencies a buyer in `country` may pick: their own first, then US dollars, then the rest by code. */
-export function currencyChoices(country: string | null | undefined): PriceCurrency[] {
-  const own = currencyForCountry(country);
-  const rest = PRICE_CURRENCIES.filter((c) => c !== own && c !== "usd" && canPayIn(country, c)).sort();
+/**
+ * The currencies a buyer in `country` may pick among those the provider charges in: their own first, then US
+ * dollars, then the rest by code.
+ */
+export function currencyChoices(country: string | null | undefined, charges: ChargeCurrencies = POLAR_CURRENCIES): PriceCurrency[] {
+  const own = currencyForCountry(country, charges);
+  const rest = PRICE_CURRENCIES.filter((c) => c !== own && c !== "usd" && charges.has(c) && canPayIn(country, c)).sort();
   return own === "usd" ? ["usd", ...rest] : [own, "usd", ...rest];
 }
 

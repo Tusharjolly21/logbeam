@@ -145,6 +145,16 @@ describe("Dodo provider: checkout", () => {
     expect(sent.subscription_data).toEqual({ trial_period_days: 0 });
   });
 
+  it("charges the local price in the currency LogBeam chose, from the buyer's country", async () => {
+    let sent: Record<string, unknown> = {};
+    const fake = (async (_url: string, init: RequestInit) => {
+      sent = JSON.parse(init.body as string);
+      return new Response(JSON.stringify({ checkout_url: "https://checkout.dodopayments.com/cks_3" }), { status: 200 });
+    }) as unknown as typeof fetch;
+    await provider(fake).createCheckout({ workspaceId: "w1", planId: "1m", interval: "month", customerEmail: "a@b.co", returnUrl: "https://x", trialDays: 14, currency: "inr", customerCountry: "IN" });
+    expect(sent).toMatchObject({ billing_currency: "INR", billing_address: { country: "IN" }, feature_flags: { allow_currency_selection: false } });
+  });
+
   it("puts Dodo's reason for a refused checkout in the error, for the server log", async () => {
     const refuse = (async () => new Response(JSON.stringify({ code: "NOT_VERIFIED", message: "Business is not verified" }), { status: 403 })) as unknown as typeof fetch;
     const req = { workspaceId: "w1", planId: "1m", interval: "month" as const, customerEmail: "a@b.co", returnUrl: "https://x", trialDays: 14 };

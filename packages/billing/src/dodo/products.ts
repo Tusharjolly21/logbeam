@@ -63,6 +63,8 @@ export function createProductBody(spec: ProductSpec) {
       // The trial needs a card: Dodo saves it with a $0 authorization at checkout and charges it when the trial ends.
       trial_payment_method_optional: false,
     },
+    // Local-currency prices are added after creation (local-prices.ts); by-currency mode makes Dodo look them up.
+    pricing_mode: "by_currency",
     metadata: { logbeam_plan: spec.planId, logbeam_interval: spec.interval },
   };
 }
@@ -165,6 +167,9 @@ export async function checkCheckout(opts: {
   trialDays: number;
   customerEmail: string;
   returnUrl: string;
+  /** Charge in this currency from this country, as the app does for a buyer abroad. Left out: plain US dollars. */
+  currency?: string;
+  country?: string;
   fetch?: typeof fetch;
 }): Promise<CheckoutCheck> {
   const doFetch = opts.fetch ?? fetch;
@@ -179,6 +184,8 @@ export async function checkCheckout(opts: {
         trialDays: opts.trialDays,
         // Not a workspace: if this session were ever completed, the webhook would find no workspace and skip it.
         metadata: { workspace_id: "setup-check", plan_id: opts.product.planId, interval: opts.product.interval },
+        currency: opts.currency,
+        country: opts.country,
       }),
     ),
   });

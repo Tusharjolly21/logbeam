@@ -30,4 +30,23 @@ describe("checkoutBody", () => {
       metadata: { workspace_id: "w1" },
     });
   });
+
+  it("charges in the currency LogBeam chose, from the buyer's country, with Dodo's own currency switch off", () => {
+    const base = { productId: "pdt_1", customerEmail: "a@b.co", returnUrl: "https://x/billing", trialDays: 0, metadata: {} };
+    expect(checkoutBody({ ...base, currency: "inr", country: "in" })).toMatchObject({
+      billing_address: { country: "IN" },
+      billing_currency: "INR",
+      feature_flags: { allow_currency_selection: false },
+    });
+  });
+
+  it("leaves out a country Cloudflare could not place, and the currency when none was chosen", () => {
+    const base = { productId: "pdt_1", customerEmail: "a@b.co", returnUrl: "https://x/billing", trialDays: 0, metadata: {} };
+    for (const country of ["XX", "T1", "", null, undefined]) {
+      const body = checkoutBody({ ...base, country, currency: null });
+      expect(body).not.toHaveProperty("billing_address");
+      expect(body).not.toHaveProperty("billing_currency");
+      expect(body).not.toHaveProperty("feature_flags");
+    }
+  });
 });

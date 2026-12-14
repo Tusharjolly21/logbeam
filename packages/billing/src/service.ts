@@ -151,6 +151,7 @@ export function createBillingService(deps: BillingDeps) {
       customerEmail: string;
       returnUrl: string;
       customerIpAddress?: string | null;
+      customerCountry?: string | null;
       currency?: string | null;
     }): Promise<Result<{ url: string; trialDays: number }, CheckoutError>> {
       if (!deps.provider) return { ok: false, error: "billing_disabled" };

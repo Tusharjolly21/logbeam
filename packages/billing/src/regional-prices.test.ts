@@ -6,6 +6,8 @@ import {
   countryPriceLevel,
   currencyChoices,
   currencyForCountry,
+  DODO_CURRENCIES,
+  POLAR_CURRENCIES,
   formatLocalPrice,
   isPriceCurrency,
   localPrice,
@@ -150,5 +152,22 @@ describe("regional prices", () => {
     expect(us).not.toContain("inr");
     expect(us.every((c) => canPayIn("US", c))).toBe(true);
     expect(currencyChoices("CO")[0]).toBe("usd");
+  });
+});
+
+describe("currencies per provider", () => {
+  it("Dodo charges in 80 priced currencies plus dollars, all of them ones LogBeam prices in", () => {
+    expect(DODO_CURRENCIES.size).toBe(81);
+    for (const c of DODO_CURRENCIES) expect(POLAR_CURRENCIES.has(c), c).toBe(true);
+  });
+
+  it("charges a country in its own currency only when the provider can, else in dollars at the country's level", () => {
+    expect(currencyForCountry("KE")).toBe("kes");
+    expect(currencyForCountry("KE", DODO_CURRENCIES)).toBe("usd");
+    expect(currencyForCountry("IN", DODO_CURRENCIES)).toBe("inr");
+    expect(countryPriceLevel("KE")).toBe("low");
+    expect(currencyChoices("KE", DODO_CURRENCIES).slice(0, 1)).toEqual(["usd"]);
+    expect(currencyChoices("KE", DODO_CURRENCIES)).toContain("inr");
+    expect(currencyChoices("KE", DODO_CURRENCIES).every((c) => DODO_CURRENCIES.has(c))).toBe(true);
   });
 });

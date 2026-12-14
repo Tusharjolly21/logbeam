@@ -159,6 +159,8 @@ export function createDodoProvider(cfg: DodoConfig): PaymentProvider {
           returnUrl: req.returnUrl,
           trialDays: req.trialDays,
           metadata: { workspace_id: req.workspaceId, plan_id: req.planId, interval: req.interval },
+          currency: req.currency,
+          country: req.customerCountry,
         }),
       );
       if (!res.ok) throw new DodoApiError(res.status, `Dodo checkout failed with ${res.status}: ${await dodoErrorReason(res)}`);
