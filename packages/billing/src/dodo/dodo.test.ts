@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProviderConflictError } from "../ports";
+import { ProviderConflictError, ProviderNotLiveError } from "../ports";
 import { createDodoProvider, DodoApiError, parseDodoProducts } from "./provider";
 import { verifyWebhookSignature } from "./signature";
 import { NOW, PRODUCTS, SECRET, signedHeaders, subscriptionEvent } from "./test-fixtures";
@@ -159,6 +159,14 @@ describe("Dodo provider: checkout", () => {
     const refuse = (async () => new Response(JSON.stringify({ code: "NOT_VERIFIED", message: "Business is not verified" }), { status: 403 })) as unknown as typeof fetch;
     const req = { workspaceId: "w1", planId: "1m", interval: "month" as const, customerEmail: "a@b.co", returnUrl: "https://x", trialDays: 14 };
     await expect(provider(refuse).createCheckout(req)).rejects.toThrow("Dodo checkout failed with 403: NOT_VERIFIED: Business is not verified");
+  });
+
+  it("throws ProviderNotLiveError when Dodo has not turned on live payments for the business", async () => {
+    const refuse = (async () => new Response(JSON.stringify({ code: "MERCHANT_NOT_LIVE", message: "Live payments not enabled for merchant" }), { status: 403 })) as unknown as typeof fetch;
+    const req = { workspaceId: "w1", planId: "1m", interval: "month" as const, customerEmail: "a@b.co", returnUrl: "https://x", trialDays: 14 };
+    const err = await provider(refuse).createCheckout(req).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ProviderNotLiveError);
+    expect((err as Error).message).toBe("Dodo checkout failed with 403: MERCHANT_NOT_LIVE: Live payments not enabled for merchant");
   });
 
   it("throws on API errors, responses without a url, and unconfigured plans", async () => {

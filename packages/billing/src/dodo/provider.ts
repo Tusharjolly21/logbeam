@@ -1,6 +1,6 @@
 import type { BillingInterval } from "../plans";
 import { parseProductMap, type ProviderProduct } from "../product-map";
-import { ProviderConflictError, type ChangePlanRequest, type ChangeTiming, type CheckoutRequest, type ParseResult, type PaymentProvider, type ProviderEvent } from "../ports";
+import { ProviderConflictError, ProviderNotLiveError, type ChangePlanRequest, type ChangeTiming, type CheckoutRequest, type ParseResult, type PaymentProvider, type ProviderEvent } from "../ports";
 import type { ScheduledChange, SubscriptionStatus } from "../subscription";
 import { checkoutBody, dodoErrorReason } from "./api-shapes";
 import { DEFAULT_TOLERANCE_SEC, verifyWebhookSignature } from "./signature";
@@ -163,7 +163,12 @@ export function createDodoProvider(cfg: DodoConfig): PaymentProvider {
           country: req.customerCountry,
         }),
       );
-      if (!res.ok) throw new DodoApiError(res.status, `Dodo checkout failed with ${res.status}: ${await dodoErrorReason(res)}`);
+      if (!res.ok) {
+        const reason = await dodoErrorReason(res);
+        const message = `Dodo checkout failed with ${res.status}: ${reason}`;
+        if (res.status === 403 && reason.includes("MERCHANT_NOT_LIVE")) throw new ProviderNotLiveError(message);
+        throw new DodoApiError(res.status, message);
+      }
       const body: unknown = await res.json();
       const url = isObj(body) ? str(body.checkout_url) : null;
       if (!url) throw new DodoApiError(res.status, "Dodo checkout response had no checkout_url");

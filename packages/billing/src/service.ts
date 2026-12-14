@@ -1,11 +1,12 @@
 import { classifyPlanChange, findPlan, type BillingInterval, type PlanCatalog } from "./plans";
-import { ProviderConflictError, type BillingStore, type ChangeTiming, type ParseResult, type PaymentProvider, type UsageSource, type WebhookError } from "./ports";
+import { ProviderConflictError, ProviderNotLiveError, type BillingStore, type ChangeTiming, type ParseResult, type PaymentProvider, type UsageSource, type WebhookError } from "./ports";
 import { inCardTrial, isComplimentary, resolveEntitlement, retentionMonthsFor, stillBilling, trialEligible, type Entitlement, type Subscription } from "./subscription";
 import { evaluateUsage, usagePeriod, type LimitPolicy, type UsageReport } from "./usage";
 
 export type Result<T, E extends string> = { ok: true; value: T } | { ok: false; error: E };
 
-export type CheckoutError = "unknown_plan" | "already_subscribed" | "billing_disabled";
+/** payments_not_live: the seller's provider account cannot take real payments yet (see ProviderNotLiveError). */
+export type CheckoutError = "unknown_plan" | "already_subscribed" | "billing_disabled" | "payments_not_live";
 /**
  * Why a change to a running subscription was refused.
  * - not_subscribed: no paid subscription to change (trial, lapsed or never paid): use checkout instead.
@@ -160,8 +161,14 @@ export function createBillingService(deps: BillingDeps) {
       // A workspace still paying (or in a card trial) must change plans, not buy a second subscription.
       if (stillBilling(sub)) return { ok: false, error: "already_subscribed" };
       const trialDays = trialOfferDays(sub);
-      const { url } = await deps.provider.createCheckout({ ...input, trialDays });
-      return { ok: true, value: { url, trialDays } };
+      try {
+        const { url } = await deps.provider.createCheckout({ ...input, trialDays });
+        return { ok: true, value: { url, trialDays } };
+      } catch (e) {
+        if (!(e instanceof ProviderNotLiveError)) throw e;
+        warn("checkout refused: the payment provider account cannot take live payments yet", { provider: deps.provider.name, reason: e.message });
+        return { ok: false, error: "payments_not_live" };
+      }
     },
 
     /**

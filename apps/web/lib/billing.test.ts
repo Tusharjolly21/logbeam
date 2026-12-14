@@ -206,6 +206,7 @@ describe("billing actions core", () => {
   });
   it("maps only known error codes to messages", () => {
     expect(checkoutErrorMessage("forbidden")).toMatch(/owners and admins/);
+    expect(checkoutErrorMessage("payments_not_live")).toMatch(/still switching on payments.*support@logbeam\.io/);
     expect(checkoutErrorMessage("<script>")).toBeNull();
     expect(checkoutErrorMessage("constructor")).toBeNull();
     expect(checkoutErrorMessage(undefined)).toBeNull();
