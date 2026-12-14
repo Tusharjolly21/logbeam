@@ -8,12 +8,11 @@ import { atRisk, planMix, revenueSummary, trialsBySoonest, usd } from "@/lib/adm
 import { requireAdmin } from "@/lib/admin/server";
 import { viewerClock } from "@/lib/viewer-clock-server";
 import { loadRevenue } from "../admin-data";
+import { SELLER } from "@/lib/marketing/merchant";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Revenue · Admin · LogBeam" };
 
-/** Polar's dashboard for LogBeam's own organization: real payouts, refunds and invoices live there. */
-const POLAR_DASHBOARD = "https://polar.sh/dashboard/logbeam";
 
 export default async function RevenuePage() {
   await requireAdmin();
@@ -30,8 +29,9 @@ export default async function RevenuePage() {
       <PageHeader
         title="Revenue"
         actions={
-          <a href={POLAR_DASHBOARD} target="_blank" rel="noreferrer" className="btn h-9 gap-1.5 !px-3 text-sm">
-            Payouts in Polar
+          <a href={SELLER.dashboardUrl} target="_blank" rel="noreferrer" className="btn h-9 gap-1.5 !px-3 text-sm">
+            {/* The seller's dashboard for LogBeam's own account: real payouts, refunds and invoices live there. */}
+            Payouts in {SELLER.name}
             <ExternalIcon width={13} height={13} />
           </a>
         }

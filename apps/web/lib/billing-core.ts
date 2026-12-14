@@ -31,6 +31,8 @@ export interface BillingRuntime {
   enabled: boolean;
   /** Which payment provider sells the plans, or null when billing is off. */
   provider: BillingProviderName | null;
+  /** Providers that sell nothing new but still serve the subscriptions they sold (their settings are still set). */
+  retired: BillingProviderName[];
 }
 
 export type BillingProviderName = "polar" | "dodo";
@@ -69,8 +71,8 @@ export type ProviderSetup = { name: "polar"; config: PolarConfig } | { name: "do
 
 /**
  * The payment provider that sells LogBeam's plans: Polar or Dodo, whichever is configured, or null when neither is
- * (self-hosted). With both configured, BILLING_PROVIDER ("polar" or "dodo") must say which one; one webhook route
- * serves the chosen provider only.
+ * (self-hosted). With both configured, BILLING_PROVIDER ("polar" or "dodo") must say which one sells; the other
+ * keeps serving its existing subscribers (retiredProvidersFromEnv).
  */
 export function providerFromEnv(env: Env): ProviderSetup | null {
   const choice = env.BILLING_PROVIDER?.trim() || null;
@@ -91,6 +93,25 @@ export function providerFromEnv(env: Env): ProviderSetup | null {
   return null;
 }
 
+/**
+ * The configured providers that do not sell (BILLING_PROVIDER chose the other one). They keep serving the plans they
+ * sold before the switch, so moving sales from Polar to Dodo (or back) never strands a paying customer: their
+ * renewals, plan changes, cancellation and portal keep working until the subscription ends.
+ */
+export function retiredProvidersFromEnv(env: Env, selling: ProviderSetup | null): ProviderSetup[] {
+  if (!selling) return [];
+  const others: ProviderSetup[] = [];
+  if (selling.name !== "polar") {
+    const polar = polarConfigFromEnv(env);
+    if (polar) others.push({ name: "polar", config: polar });
+  }
+  if (selling.name !== "dodo") {
+    const dodo = dodoConfigFromEnv(env);
+    if (dodo) others.push({ name: "dodo", config: dodo });
+  }
+  return others;
+}
+
 const PRODUCTS_VAR: Record<BillingProviderName, string> = { polar: "POLAR_PRODUCTS", dodo: "DODO_PRODUCTS" };
 
 function createProvider(setup: ProviderSetup): PaymentProvider {
@@ -104,15 +125,18 @@ export function createBillingFromEnv(env: Env, deps: { db?: Queryable; usage: Us
     const missing = missingProducts(catalog, setup.config.products);
     if (missing.length) throw new Error(`${PRODUCTS_VAR[setup.name]} has no product for ${missing.join(", ")}`);
   }
+  // A retired provider only maps the products it already sold, so a plan added since needs no product there.
+  const retired = retiredProvidersFromEnv(env, setup);
   const store = deps.db ? createPostgresBillingStore(deps.db) : createMemoryBillingStore();
   const service = createBillingService({
     store,
     catalog,
     usage: deps.usage,
     provider: setup ? createProvider(setup) : undefined,
+    retiredProviders: retired.map(createProvider),
     onWarning: (message, detail) => console.warn(`[billing] ${message}`, detail),
   });
-  return { service, catalog, enabled: !!setup, provider: setup?.name ?? null };
+  return { service, catalog, enabled: !!setup, provider: setup?.name ?? null, retired: retired.map((r) => r.name) };
 }
 
 /**

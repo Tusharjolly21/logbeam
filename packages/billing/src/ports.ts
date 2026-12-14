@@ -38,6 +38,8 @@ export interface CheckoutRequest {
    * Left out when unknown: the provider then falls back to US dollars.
    */
   customerIpAddress?: string | null;
+  /** The buyer's country (ISO alpha-2, from the request's location), for the provider's currency and tax. Optional. */
+  customerCountry?: string | null;
   /**
    * The currency the buyer chose (lower-case ISO code), instead of the one their location gives. The caller checks
    * that it is one they may pay in. Left out: the provider decides.

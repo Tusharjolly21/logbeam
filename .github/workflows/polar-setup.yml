@@ -2,8 +2,10 @@
 #   1. creates LogBeam's 12 subscription products in Polar (6 plans x monthly/yearly, 14-day card trial, priced in
 #      116 currencies), or finds them if an earlier run made them (safe to run again; it never deletes a product or
 #      changes a price, and only adds prices in currencies a product lacks);
-#   2. puts POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET, POLAR_MODE, POLAR_PRODUCTS and BILLING_PROVIDER=polar on the
-#      logbeam-web Worker, which turns billing on through Polar (new workspaces start their trial at Polar checkout);
+#   2. puts POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET, POLAR_MODE and POLAR_PRODUCTS on the logbeam-web Worker, so
+#      Polar subscribers are served; only when "sell_with_polar" is ticked also BILLING_PROVIDER=polar, which makes
+#      Polar sell new plans again (since Dec 14, 2026 Dodo sells them: see SELLER in apps/web/lib/marketing/merchant.ts,
+#      which must change in the same pull request, so the website names the right seller);
 #   3. only when "enforce_limits" is ticked: first gives every workspace that "owner_email" owns a free plan that
 #      never ends (so the founder's own sites can never stop counting), then LOGBEAM_BILLING=1 on logbeam-collector,
 #      so workspaces without a plan or trial stop being counted. Leave it off while testing, so live sites keep counting;
@@ -36,6 +38,10 @@ on:
         default: ""
       open_signup:
         description: "Also let anyone make an account at logbeam.io/signup (LOGBEAM_ALLOW_SIGNUP=1 on the website)"
+        type: boolean
+        default: false
+      sell_with_polar:
+        description: "Move sales of new plans back to Polar (BILLING_PROVIDER=polar). Leave unticked: Dodo sells them"
         type: boolean
         default: false
 concurrency:
@@ -98,6 +104,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           OPEN_SIGNUP: ${{ inputs.open_signup }}
+          SELL_WITH_POLAR: ${{ inputs.sell_with_polar }}
         run: |
           set -euo pipefail
           if [ "$MODE" = production ]; then export POLAR_ACCESS_TOKEN=$PRODUCTION_TOKEN POLAR_WEBHOOK_SECRET=$PRODUCTION_WEBHOOK_SECRET; else export POLAR_ACCESS_TOKEN=$SANDBOX_TOKEN POLAR_WEBHOOK_SECRET=$SANDBOX_WEBHOOK_SECRET; fi
@@ -111,8 +118,8 @@ jobs:
               POLAR_WEBHOOK_SECRET: process.env.POLAR_WEBHOOK_SECRET.trim(),
               POLAR_MODE: process.env.MODE,
               POLAR_PRODUCTS: products,
-              // Polar wins even if Dodo settings are still on the Worker from an earlier Dodo setup run.
-              BILLING_PROVIDER: "polar",
+              // Only when ticked does Polar sell new plans; otherwise it keeps serving the subscriptions it sold.
+              ...(process.env.SELL_WITH_POLAR === "true" ? { BILLING_PROVIDER: "polar" } : {}),
               // Only added when ticked: leaving it out keeps whatever the website has now (bulk never removes).
               ...(process.env.OPEN_SIGNUP === "true" ? { LOGBEAM_ALLOW_SIGNUP: "1" } : {}),
             }), { mode: 0o600 });

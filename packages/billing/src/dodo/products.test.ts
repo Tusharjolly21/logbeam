@@ -48,6 +48,7 @@ describe("Dodo product specs", () => {
         subscription_period_count: 20, subscription_period_interval: "Year",
         trial_period_days: 14, trial_payment_method_optional: false,
       },
+      pricing_mode: "by_currency",
       metadata: { logbeam_plan: "300k", logbeam_interval: "year" },
     });
   });

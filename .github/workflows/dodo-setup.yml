@@ -1,7 +1,9 @@
 # Connects LogBeam Cloud to Dodo Payments in one run, started by hand from the Actions tab:
 #   1. creates LogBeam's 12 subscription products in Dodo (6 plans x monthly/yearly, 14-day card trial),
-#      or finds them if an earlier run made them (safe to run again; it never changes or deletes a product);
-#   2. puts DODO_API_KEY, DODO_WEBHOOK_SECRET, DODO_MODE and DODO_PRODUCTS on the logbeam-web Worker, which
+#      or finds them if an earlier run made them (safe to run again; it never changes or deletes a product),
+#      and adds any missing local-currency price to each (80 currencies, regional-prices.ts; prices set are kept);
+#   2. puts DODO_API_KEY, DODO_WEBHOOK_SECRET, DODO_MODE, DODO_PRODUCTS and BILLING_PROVIDER=dodo on the logbeam-web
+#      Worker (the website names Dodo as seller from SELLER in apps/web/lib/marketing/merchant.ts), which
 #      turns billing on (new workspaces start their trial at Dodo checkout);
 #   3. only when "enforce_limits" is ticked: first gives every workspace that "owner_email" owns a free plan that
 #      never ends (so the founder's own sites can never stop counting), then LOGBEAM_BILLING=1 on logbeam-collector,
@@ -39,7 +41,8 @@ jobs:
   setup:
     runs-on: ubuntu-latest
     environment: production
-    timeout-minutes: 10
+    # The first run adds about 960 local-currency prices (12 products x 80 currencies), a few minutes of API calls.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -74,15 +77,16 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$DODO_MODE" = live ]; then export DODO_API_KEY=$LIVE_API_KEY; else export DODO_API_KEY=$TEST_API_KEY; fi
-          # Exits 1 when Dodo refuses a test checkout (the products are made and printed first). Keeps going so the
-          # website still gets its settings; the run is marked failed at the end with Dodo's reason.
+          # Exits 1 when adding local prices fails or Dodo refuses a test checkout (the products are made and printed
+          # first). Keeps going so the website still gets its settings; the run is marked failed at the end with the reason.
           status=0
           node packages/billing/src/dodo/products-cli.ts > "$RUNNER_TEMP/dodo-products.json" 2> "$RUNNER_TEMP/dodo-cli.log" || status=$?
           cat "$RUNNER_TEMP/dodo-cli.log" >&2
           if [ ! -s "$RUNNER_TEMP/dodo-products.json" ]; then echo "::error::$(tail -1 "$RUNNER_TEMP/dodo-cli.log")"; exit 1; fi
           echo "DODO_PRODUCTS=$(cat "$RUNNER_TEMP/dodo-products.json")"
           if [ "$status" -ne 0 ]; then
-            echo "checkout_error=$(grep 'Checkout check FAILED' "$RUNNER_TEMP/dodo-cli.log" | head -1)" >> "$GITHUB_OUTPUT"
+            reason=$(grep -E 'Checkout check FAILED|Dodo setup failed' "$RUNNER_TEMP/dodo-cli.log" | head -1)
+            echo "checkout_error=${reason:-$(tail -1 "$RUNNER_TEMP/dodo-cli.log")}" >> "$GITHUB_OUTPUT"
           fi
 
       # Written to a file only the runner sees, handed to wrangler, then deleted. Nothing secret is echoed.
@@ -150,7 +154,7 @@ jobs:
             echo "### $CHECKOUT_ERROR" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          echo "Dodo opened a test checkout with the trial."
+          echo "Dodo opened test checkouts with the trial, in US dollars and in rupees."
 
       - name: Summary
         env:
@@ -159,6 +163,6 @@ jobs:
         run: |
           {
             echo "### Dodo $MODE mode connected"
-            echo "- 12 products ready, billing on at https://logbeam.io/billing"
+            echo "- 12 products ready with local-currency prices, billing on at https://logbeam.io/billing"
             if [ "$LIMITS" = true ]; then echo "- Plan limits enforced on the collector"; else echo "- Plan limits NOT enforced yet: every site keeps counting"; fi
           } >> "$GITHUB_STEP_SUMMARY"

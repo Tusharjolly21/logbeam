@@ -7,7 +7,7 @@ import { Icon } from "@/components/landing/icon";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteHeader } from "@/components/landing/site-header";
 import { REPLY_TIME } from "@/lib/marketing/company";
-import { CONTACT_CHANNELS, CONTACT_PAGE, CONTACT_SHORTCUTS, initialTopic } from "@/lib/marketing/contact-page";
+import { CONTACT_CHANNELS, CONTACT_PAGE, CONTACT_SHORTCUTS, initialTopic, isMerchantIcon } from "@/lib/marketing/contact-page";
 import { companyMetadata } from "@/lib/marketing/seo";
 import { turnstileConfig } from "@/lib/turnstile";
 import { ContactForm } from "./contact-form";
@@ -47,9 +47,9 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
               <ul className="card mt-3 divide-y divide-line">
                 {CONTACT_CHANNELS.map((c) => (
                   <li key={c.email} className="flex gap-3.5 p-4">
-                    {c.icon === "polar" ? (
+                    {isMerchantIcon(c.icon) ? (
                       <span aria-hidden className="icon-tile flex size-9 shrink-0 items-center justify-center rounded-[11px]">
-                        <BrandMark id="polar" size={18} />
+                        <BrandMark id={c.icon} size={18} />
                       </span>
                     ) : (
                       <IconTile>

@@ -38,12 +38,14 @@ export async function checkout(form: FormData): Promise<void> {
   if (!input) return fail("invalid_request");
   const h = await headers();
   const returnUrl = `${appUrl(process.env, h)}/billing?checkout=done`;
-  // The buyer's address lets Polar charge in their own currency; the provider leaves it out unless it is a real IP.
+  // The buyer's address and country let the provider charge in their own currency and work out their tax; each is
+  // left out unless it is real (Cloudflare's country is XX when unknown).
   const customerIpAddress = clientIp(h);
+  const customerCountry = h.get("cf-ipcountry");
   // The currency picked on the Billing page, if this buyer may pay in it (never one cheaper than their country's).
-  const currency = checkoutCurrency(h.get("cf-ipcountry"), billing().provider, String(form.get("currency") ?? ""));
+  const currency = checkoutCurrency(customerCountry, billing().provider, String(form.get("currency") ?? ""));
   const result: Result<{ url: string }, CheckoutError> | null = await reach("checkout", () =>
-    billing().service.startCheckout({ workspaceId: workspace.id, customerEmail: user.email, returnUrl, customerIpAddress, currency, ...input }),
+    billing().service.startCheckout({ workspaceId: workspace.id, customerEmail: user.email, returnUrl, customerIpAddress, customerCountry, currency, ...input }),
   );
   if (!result) return fail("checkout_failed");
   if (!result.ok) return fail(result.error);

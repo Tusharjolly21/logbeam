@@ -10,6 +10,7 @@ import { FromPrice } from "@/components/landing/from-price";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteHeader } from "@/components/landing/site-header";
 import { pricingView } from "@/lib/marketing/pricing";
+import { SELLER } from "@/lib/marketing/merchant";
 import { BILLING_FAQ, PRICING_PAGE } from "@/lib/marketing/pricing-page";
 import { companyMetadata, jsonLdScript } from "@/lib/marketing/seo";
 
@@ -34,10 +35,10 @@ export default function PricingPage() {
         </PageIntro>
         <Pricing view={view} />
         <p className="mx-auto mt-6 flex max-w-3xl flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-sm text-muted">
-          Prices show in your own currency (116 currencies) and you can pick another. Pay by card, Apple Pay, Google Pay, UPI in India or Kakao Pay and Naver Pay in Korea.
+          Prices show in your own currency ({SELLER.currencyCount} currencies) and you can pick another. Pay by {SELLER.paymentMethods}.
           <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-            <BrandMark id="polar" size={14} />
-            Polar
+            <BrandMark id={SELLER.id} size={14} />
+            {SELLER.name}
           </span>
           handles checkout, invoices and tax as our merchant of record.
         </p>
