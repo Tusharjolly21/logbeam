@@ -28,6 +28,7 @@ import { GOAL_CREATE_ERRORS, parseGoalInput } from "./goals/validate";
 import type { NoteStore } from "./notes/types";
 import { NOTE_LIMIT_ERROR, parseNoteInput } from "./notes/validate";
 import type { RevenueSummary } from "./revenue/types";
+import { MAX_FEED_LIMIT, type RealtimeSource } from "./realtime/types";
 import type { Filter } from "./stats/filters";
 import type { AnalyticsStore, Row } from "./stats/types";
 
@@ -55,6 +56,9 @@ const money = (r: RevenueSummary): RevenueTotals => ({
   payingCustomers: r.payingCustomers,
 });
 
+/** Pages listed in a live answer: enough for a wide live view, well under the source's cap. */
+export const LIVE_PAGE_LIMIT = 20;
+
 export interface ReaderDeps {
   stats: AnalyticsStore;
   goals: Pick<GoalStore, "list">;
@@ -64,6 +68,8 @@ export interface ReaderDeps {
   crawlers?: CrawlerStats;
   /** Where each site's Google Search Console stands. Left out: Google is not set up on this install. */
   searchConsole?: (siteId: string) => Promise<SearchSource>;
+  /** The Realtime view's source. Left out: no live view on this install. */
+  live?: () => RealtimeSource;
   /** Days are counted in each site's own time zone, like on the dashboard. */
   timeZoneOf?: TimeZoneOf;
   now?: () => Date;
@@ -79,7 +85,7 @@ export interface FilteredAnalyticsReader extends AnalyticsReader {
 }
 
 /** The MCP server's and the Stats API's read port, implemented with the dashboard's own queries so all three always agree. */
-export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, searchConsole, timeZoneOf = utc, now = () => new Date() }: ReaderDeps): FilteredAnalyticsReader {
+export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, searchConsole, live, timeZoneOf = utc, now = () => new Date() }: ReaderDeps): FilteredAnalyticsReader {
   const rangeOf = async (siteId: string, period: Period, at: Date = now()) => toDateRange(period, at, await timeZoneOf(siteId));
   const breakdown = async (siteId: string, period: Period, dimension: Parameters<AnalyticsStore["breakdown"]>[2], limit: number, filters: readonly Filter[] = []) => {
     const range = await rangeOf(siteId, period);
@@ -168,6 +174,16 @@ export function createAnalyticsReader({ stats, goals, funnels, notes, crawlers, 
     async visitors(siteId, period, limit) {
       const range = await rangeOf(siteId, period);
       return { period: resolved(range), visitors: await stats.visitors(siteId, range, limit, 0) };
+    },
+    async live(siteId, feedLimit) {
+      if (!live) return null;
+      const snap = await live().snapshot(siteId, now(), { pageLimit: LIVE_PAGE_LIMIT, feedLimit: Math.min(feedLimit, MAX_FEED_LIMIT) });
+      return {
+        ...snap,
+        feed: snap.feed.map(({ ts, type, name, path, referrer, country, device, browser, visitor, visitorId, person }) => ({
+          ts, type, name, path, referrer, country, device, browser, visitor, visitorId, ...(person ? { person: person.name } : {}),
+        })),
+      };
     },
     async notes(siteId, period) {
       const range = await rangeOf(siteId, period);

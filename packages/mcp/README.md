@@ -25,6 +25,7 @@ A client only sees the tools its token's scopes allow:
 | `get_custom_events` | Event names; then one event's property keys; then one property's values. |
 | `get_revenue` | Net, gross, refunds, purchases, customers, change, revenue per visitor, first-touch attribution by source, landing page or campaign. |
 | `get_recent_visitors` | Most recently active visitors with entry page, source, country and device. |
+| `get_live_visitors` | Who is on the site right now: live count, pages and countries now, a per-minute count for 30 minutes, and each recent visitor's path with every page-to-page move. |
 | `get_notes` | Chart notes (launches, deploys, campaigns) on the days of the window. |
 | `create_goal` | Adds a page or custom event goal. Counts past traffic too. |
 | `create_funnel` | Adds a funnel of 2 to 8 page or event steps. |

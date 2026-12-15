@@ -227,6 +227,49 @@ export interface VisitorReader {
   visitors(siteId: string, period: Period, limit: number): Promise<{ period: ResolvedPeriod; visitors: VisitorSummary[] }>;
 }
 
+/** One page view or custom event in the live feed. Times are ISO strings in UTC. */
+export interface LiveEvent {
+  ts: string;
+  type: "pageview" | "event";
+  /** Custom event name; "" for page views. */
+  name: string;
+  path: string;
+  /** Referrer host; "" for direct or internal navigation. */
+  referrer: string;
+  /** ISO 3166-1 alpha-2, upper case; "" when unknown. */
+  country: string;
+  device: string;
+  browser: string;
+  /** Friendly stable name for the visitor, like "Teal Fox". */
+  visitor: string;
+  /** Opaque; rotates daily for sites in private mode. */
+  visitorId: string;
+  /** Display name of the signed-in person behind the visitor, when the site identifies its users. */
+  person?: string;
+}
+
+/** Who is on a site right now, as the dashboard's Realtime view shows it. */
+export interface LiveSnapshot {
+  /** Server time the snapshot was taken at, ISO. */
+  now: string;
+  /** Visitors with a page view or custom event in this many minutes count as on the site now. */
+  windowMinutes: number;
+  visitors: number;
+  pageviews: number;
+  /** Where active visitors are, by their latest page view. */
+  pages: { path: string; visitors: number }[];
+  countries: { country: string; visitors: number }[];
+  /** Oldest first, one per minute, ending with the current minute. */
+  minutes: { t: string; visitors: number; pageviews: number }[];
+  /** Newest first, up to the last 30 minutes. */
+  feed: LiveEvent[];
+}
+
+export interface LiveReader {
+  /** Null when this install has no live view. */
+  live(siteId: string, feedLimit: number): Promise<LiveSnapshot | null>;
+}
+
 /** A note pinned to one day of a site's charts, like "Launched on Product Hunt". */
 export interface NoteSummary {
   id: string;
@@ -287,7 +330,7 @@ export interface SearchConsoleReader {
 }
 
 /** Everything the tools read, already scoped to one site by the caller. The app implements it with the dashboard's own queries. */
-export type AnalyticsReader = TrafficReader & AiTrafficReader & ConversionReader & EventReader & RevenueReader & VisitorReader & NoteReader & SearchConsoleReader;
+export type AnalyticsReader = TrafficReader & AiTrafficReader & ConversionReader & EventReader & RevenueReader & VisitorReader & LiveReader & NoteReader & SearchConsoleReader;
 
 /**
  * Write side. Only ever adds: nothing an access token does can delete or change what exists.

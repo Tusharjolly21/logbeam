@@ -3,6 +3,7 @@ import { permissions } from "../ports";
 import { registerAiTools } from "./ai";
 import { registerConversionTools } from "./conversions";
 import { registerEventTools } from "./events";
+import { registerLiveTools } from "./live";
 import { registerNoteReadTools, registerNoteWriteTools } from "./notes";
 import { registerRevenueTools } from "./revenue";
 import { registerSearchTools } from "./search";
@@ -16,6 +17,7 @@ export { change, MAX_LIMIT, SITE_NOT_FOUND, toPeriod, type ToolDeps } from "./sh
 export { toMajor } from "./revenue";
 export { MAX_NOTE_TEXT } from "./notes";
 export { MAX_FUNNEL_STEPS } from "./setup";
+export { liveJourneys, LIVE_FEED_LIMIT, MAX_JOURNEYS, type Journey, type JourneyStep, type Move } from "./live";
 
 /**
  * Registers the tools the principal's scopes allow, each bound to its sites. A tool the token may
@@ -31,6 +33,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     registerEventTools(server, deps);
     registerRevenueTools(server, deps);
     registerVisitorTools(server, deps);
+    registerLiveTools(server, deps);
     registerNoteReadTools(server, deps);
     registerSearchTools(server, deps);
   }

@@ -9,6 +9,7 @@ import {
   createAuthenticator,
   createSiteCatalog,
   createWorkspaceDirectory,
+  LIVE_PAGE_LIMIT,
   accessLabel,
   canAdd,
   mcpUrl,
@@ -22,6 +23,7 @@ import { MemoryFunnelStore } from "./funnels/memory-store";
 import { MemoryGoalStore } from "./goals/memory-store";
 import { MemoryNoteStore } from "./notes/memory-store";
 import { MemoryStats, type StoredEvent } from "./stats/memory";
+import { MAX_FEED_LIMIT } from "./realtime/types";
 
 const now = new Date("2026-12-04T15:30:00Z");
 let n = 0;
@@ -160,6 +162,26 @@ describe("analytics reader, wider tools", () => {
     const v = await reader.visitors("s1", week, 2);
     expect(v.visitors).toHaveLength(2);
     expect(v.visitors[0]!.visitorId).toBe("b");
+  });
+});
+
+describe("analytics reader, live visitors", () => {
+  const base = { stats: new MemoryStats([]), goals: { list: async () => [] }, funnels: { list: async () => [] }, notes: { list: async () => [] }, now: () => now };
+  const feedEvent = { id: "e1", ts: "2026-12-04T15:29:00.000Z", type: "pageview" as const, name: "", path: "/pricing", referrer: "google.com", country: "IN", device: "desktop", browser: "Chrome", visitor: "Teal Fox", visitorId: "v1" };
+  const snapshot = { now: now.toISOString(), windowMinutes: 5, visitors: 2, pageviews: 3, pages: [{ path: "/pricing", visitors: 2 }], countries: [{ country: "IN", visitors: 2 }], minutes: [], feed: [{ ...feedEvent, person: { id: "p1", name: "Asha" }, visits: 4 }, { ...feedEvent, id: "e2", visitorId: "v2", visitor: "Amber Owl" }] };
+
+  it("reads the Realtime view's snapshot with a capped feed and gives people by name only", async () => {
+    const asked: unknown[] = [];
+    const reader = createAnalyticsReader({ ...base, live: () => ({ snapshot: async (site, at, options) => (asked.push({ site, at, options }), snapshot) }) });
+    const r = await reader.live("s1", 5_000);
+    expect(asked).toEqual([{ site: "s1", at: now, options: { pageLimit: LIVE_PAGE_LIMIT, feedLimit: MAX_FEED_LIMIT } }]);
+    expect(r).toMatchObject({ visitors: 2, pageviews: 3, pages: snapshot.pages, countries: snapshot.countries });
+    const { id: _id, ...rest } = feedEvent;
+    expect(r!.feed).toEqual([{ ...rest, person: "Asha" }, { ...rest, visitorId: "v2", visitor: "Amber Owl" }]);
+  });
+
+  it("answers null where there is no live view", async () => {
+    expect(await createAnalyticsReader(base).live("s1", 10)).toBeNull();
   });
 });
 

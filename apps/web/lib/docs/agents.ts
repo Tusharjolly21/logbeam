@@ -225,6 +225,7 @@ const ASK: DocSection = {
       rows: [
         ["get_traffic_overview, get_top_pages, get_traffic_sources", "Visitors, page views, sessions, bounce rate and visit time, the top pages and sources, with the change from the period before."],
         ["get_breakdown, get_custom_events, get_recent_visitors", "Any report by country, device, browser, campaign and more; your events; the latest visitors."],
+        ["get_live_visitors", "Who is on your site right now, the page each person is on and where they are going next."],
         ["get_goals, get_funnels, get_revenue", "Conversions, drop-off and time to finish; revenue by source, campaign or landing page."],
         ["get_ai_traffic, get_google_search", "Visits from AI assistants and AI crawler reads; Google Search keywords when Search Console is connected."],
         ["create_goal, create_funnel, add_note", "When you allow adding: set things up for you. They never delete or edit anything."],
