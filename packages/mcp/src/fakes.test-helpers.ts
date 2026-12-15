@@ -1,4 +1,4 @@
-import type { AnalyticsReader, AnalyticsWriter, Authenticator, Period, Principal, SiteCatalog } from "./ports";
+import type { AnalyticsReader, AnalyticsWriter, Authenticator, LiveSnapshot, Period, Principal, SiteCatalog } from "./ports";
 
 export const PRINCIPAL: Principal = { tokenId: "tok1", workspaceId: "ws1", siteIds: ["s1", "s2"], scopes: ["analytics:read"] };
 export const SECRET = "lb_at_good";
@@ -19,6 +19,25 @@ export const fakeSites: SiteCatalog = {
 };
 
 const P = { start: "2026-11-28T00:00:00.000Z", end: "2026-12-05T00:00:00.000Z", interval: "day" as const, time_zone: "UTC" };
+
+/** Two visitors: Teal Fox went / -> /pricing -> /signup and signed up; Amber Owl reloaded /docs and left 9 minutes ago. */
+export const LIVE: LiveSnapshot = {
+  now: "2026-12-04T10:10:00.000Z",
+  windowMinutes: 5,
+  visitors: 1,
+  pageviews: 2,
+  pages: [{ path: "/signup", visitors: 1 }],
+  countries: [{ country: "IN", visitors: 1 }],
+  minutes: [{ t: "2026-12-04T10:10:00.000Z", visitors: 1, pageviews: 2 }],
+  feed: [
+    { ts: "2026-12-04T10:09:30.000Z", type: "event", name: "signup", path: "/signup", referrer: "", country: "IN", device: "desktop", browser: "Chrome", visitor: "Teal Fox", visitorId: "v1", person: "Asha" },
+    { ts: "2026-12-04T10:09:00.000Z", type: "pageview", name: "", path: "/signup", referrer: "", country: "IN", device: "desktop", browser: "Chrome", visitor: "Teal Fox", visitorId: "v1" },
+    { ts: "2026-12-04T10:07:00.000Z", type: "pageview", name: "", path: "/pricing", referrer: "", country: "IN", device: "desktop", browser: "Chrome", visitor: "Teal Fox", visitorId: "v1" },
+    { ts: "2026-12-04T10:06:00.000Z", type: "pageview", name: "", path: "/", referrer: "google.com", country: "IN", device: "desktop", browser: "Chrome", visitor: "Teal Fox", visitorId: "v1" },
+    { ts: "2026-12-04T10:01:00.000Z", type: "pageview", name: "", path: "/docs", referrer: "", country: "", device: "mobile", browser: "Safari", visitor: "Amber Owl", visitorId: "v2" },
+    { ts: "2026-12-04T10:00:00.000Z", type: "pageview", name: "", path: "/docs", referrer: "", country: "", device: "mobile", browser: "Safari", visitor: "Amber Owl", visitorId: "v2" },
+  ],
+};
 
 export type Call = { method: string; siteId: string; period: Period; limit?: number; extra?: unknown };
 
@@ -101,6 +120,11 @@ export function fakeReader(calls: Call[] = []): AnalyticsReader {
         period: P,
         visitors: [{ visitorId: "v1", firstSeen: "2026-12-04T10:00:00Z", lastSeen: "2026-12-04T10:05:00Z", pageviews: 3, events: 1, entryPath: "/", entryReferrer: "", country: "DE", device: "desktop", browser: "Firefox", os: "Linux" }],
       };
+    },
+    async live(siteId, feedLimit) {
+      calls.push({ method: "live", siteId, period: { preset: "24h" }, limit: feedLimit });
+      if (siteId === "s2") return null;
+      return LIVE;
     },
     async googleSearch(siteId, period, limit) {
       calls.push({ method: "googleSearch", siteId, period, limit });

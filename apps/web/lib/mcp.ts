@@ -14,6 +14,7 @@ import { createStatsApi } from "./stats-api";
 import { createExclusionsApi } from "./exclusions-api";
 import { getExclusionStore } from "./exclusions";
 import { getStatsSource } from "./stats";
+import { getRealtimeSource } from "./realtime";
 import { oauth } from "./oauth";
 import { resourceMetadataUrl } from "./oauth-core";
 
@@ -28,7 +29,7 @@ export function accessTokens(): AccessTokenService {
 
 /** Each site's own time zone, so MCP answers count days the way its dashboard does. */
 const timeZoneOf = async (siteId: string) => (await siteStore().getById(siteId))?.timezone ?? "UTC";
-const reader = () => createAnalyticsReader({ stats: getStatsSource(), goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore(), crawlers: getCrawlerStats(), searchConsole: searchSourceFor, timeZoneOf });
+const reader = () => createAnalyticsReader({ stats: getStatsSource(), goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore(), crawlers: getCrawlerStats(), searchConsole: searchSourceFor, live: getRealtimeSource, timeZoneOf });
 const writer = () => createAnalyticsWriter({ goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore(), timeZoneOf });
 
 export function mcpHandler(): Handler {
