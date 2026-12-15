@@ -1,4 +1,4 @@
-import { parseExclusion, ruleIpBits, ruleWithin, type ExclusionStore } from "@logbeam/sites";
+import { ipv6Network, parseExclusion, ruleIpBits, ruleWithin, type Exclusion, type ExclusionStore } from "@logbeam/sites";
 import { ownVisits, ownVisitsRule } from "./exclusions-view";
 
 export type LeaveOutResult = { ok: true; rule: string; replaced: number } | { ok: false; error: string };
@@ -23,4 +23,24 @@ export async function leaveOutOwnVisits(store: ExclusionStore, siteId: string, i
     if (r.kind === "ip" && ruleWithin(r, parsed.value) && ruleIpBits(r)?.bits === 128 && (await store.remove(siteId, r.id))) replaced++;
   }
   return { ok: true, rule: parsed.value.value, replaced };
+}
+
+/** Where someone is, as an own-visit rule: the /64 network for IPv6 (a device moves within it daily), the address for IPv4. */
+export function ownNetwork(ip: string): Exclusion | null {
+  const parsed = parseExclusion("ip", ip);
+  if (!parsed.ok) return null;
+  const rule = parseExclusion("ip", ipv6Network(ip) ?? parsed.value.value);
+  return rule.ok ? rule.value : null;
+}
+
+/**
+ * Keeps a signed-in team member's own visits out of their sites, on whatever network they are on today: the dashboard
+ * calls this every few minutes while it is open, and each site that leaves out its team automatically gets (or
+ * renews) a rule for this network. When the provider moves the household or phone to a new network, the next call
+ * covers that one, and the old rule lapses. Returns the sites now covering it; none when the address is unknown.
+ */
+export async function noteOwnNetwork(store: Pick<ExclusionStore, "noteAuto">, siteIds: readonly string[], ip: string): Promise<string[]> {
+  const rule = ownNetwork(ip);
+  if (!rule || siteIds.length === 0) return [];
+  return store.noteAuto(siteIds, rule);
 }

@@ -12,15 +12,16 @@ import { ExclusionRules, type ExclusionRow } from "./exclusions-form";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Excluded traffic · LogBeam" };
 
-/** Excluded traffic: your own visits in one click, the rules, a row to add one, and the API for scripts. */
+/** Excluded traffic: your team's own visits left out automatically, the rules, a row to add one, and the API for scripts. */
 export default async function ExclusionsPage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
   const { site } = await getSiteForPage(siteId);
   const workspace = await getCurrentWorkspace();
   const canEdit = workspace.role !== "viewer";
-  const stored = await getExclusionStore().list(site.id);
+  const store = getExclusionStore();
+  const [stored, autoSites] = await Promise.all([store.list(site.id), store.autoSites([site.id])]);
   const yourIp = viewerIp(await headers());
-  const rules: ExclusionRow[] = stored.map(({ id, kind, value }) => ({ id, kind, value, coversYou: !!yourIp && ruleCoversIp({ kind, value }, yourIp) }));
+  const rules: ExclusionRow[] = stored.map(({ id, kind, value, auto }) => ({ id, kind, value, auto, coversYou: !!yourIp && ruleCoversIp({ kind, value }, yourIp) }));
   const own = yourIp ? ownVisits(stored, yourIp) : null;
 
   return (
@@ -34,7 +35,7 @@ export default async function ExclusionsPage({ params }: { params: Promise<{ sit
         hint="Matching visits are never stored. A new rule applies within a minute."
         footer={canEdit ? "Rules don't change visits already counted." : "Viewers can see the rules but cannot change them."}
       >
-        <ExclusionRules siteId={site.id} domain={site.domain} rules={rules} own={own} canEdit={canEdit} />
+        <ExclusionRules siteId={site.id} domain={site.domain} rules={rules} own={own} auto={autoSites.has(site.id)} canEdit={canEdit} />
       </SettingsGroup>
 
       <SettingsGroup title="For developers">

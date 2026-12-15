@@ -23,6 +23,30 @@ export interface SiteExclusion extends Exclusion {
   id: string;
   siteId: string;
   createdAt: Date;
+  /**
+   * Made by LogBeam rather than a person: the network a team member was on while using the dashboard, so their own
+   * visits stay out without anyone adding a rule each day (see AUTO_RULE_TTL_MS). Lapses once nobody uses it.
+   */
+  auto: boolean;
+  /** When a team member was last seen on an automatic rule's network; null for rules a person added. */
+  seenAt: Date | null;
+}
+
+/**
+ * How long an automatic own-visit rule keeps working after a team member last used LogBeam from it. Home and mobile
+ * providers hand a released IPv6 /64 or IPv4 address to another customer, so a rule must not outlive its use: the
+ * dashboard renews it every few minutes while open. IPv4 lapses sooner, since a mobile carrier can put many people
+ * behind one address.
+ */
+export const AUTO_RULE_TTL_MS = { v6: 3 * 24 * 3600_000, v4: 24 * 3600_000 } as const;
+
+/** The lifetime of an automatic rule with this value: an IPv6 network or an IPv4 address. */
+export const autoRuleTtlMs = (value: string): number => (value.includes(":") ? AUTO_RULE_TTL_MS.v6 : AUTO_RULE_TTL_MS.v4);
+
+/** Whether a rule still applies at `now`: every rule a person added does; an automatic one until it lapses. */
+export function ruleIsLive(rule: Pick<SiteExclusion, "auto" | "seenAt" | "value">, now: Date): boolean {
+  if (!rule.auto) return true;
+  return !!rule.seenAt && now.getTime() - rule.seenAt.getTime() < autoRuleTtlMs(rule.value);
 }
 
 /** Keeps the per-request check cheap and the cached site small. */
@@ -31,13 +55,24 @@ const MAX_PATTERN = 512;
 
 export type AddExclusionResult = { ok: true; exclusion: SiteExclusion } | { ok: false; error: "duplicate" | "limit" };
 
-/** Persistence port. Postgres in production (db/postgres/029_site_exclusions.sql), memory in tests and demo mode. */
+/** Persistence port. Postgres in production (db/postgres/029_site_exclusions.sql, 040_auto_own_visits.sql), memory in tests and demo mode. */
 export interface ExclusionStore {
-  /** Oldest first. */
+  /** Oldest first. Automatic rules that lapsed are left out. */
   list(siteId: string): Promise<SiteExclusion[]>;
+  /** A person's rule. Adding the value of an automatic rule keeps that rule for good. */
   add(siteId: string, exclusion: Exclusion): Promise<AddExclusionResult>;
   /** Only removes a rule of this site. Returns whether one was removed. */
   remove(siteId: string, id: string): Promise<boolean>;
+  /** Which of these sites leave out their team's own visits automatically. */
+  autoSites(siteIds: readonly string[]): Promise<Set<string>>;
+  /** Switches automatic own-visit rules on or off for a site. Off also removes the automatic rules it made. */
+  setAuto(siteId: string, on: boolean): Promise<void>;
+  /**
+   * Where a team member is now (an IPv6 /64 or an IPv4 address), as an automatic rule on each of these sites that has
+   * them switched on: added, or renewed when already there. Lapsed automatic rules of those sites are removed. A rule a
+   * person added is never touched. Returns the sites it now covers.
+   */
+  noteAuto(siteIds: readonly string[], rule: Exclusion): Promise<string[]>;
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };

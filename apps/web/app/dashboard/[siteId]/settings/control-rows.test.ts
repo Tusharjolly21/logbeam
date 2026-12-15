@@ -3,11 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { OwnVisits } from "@/lib/exclusions-view";
 
-vi.mock("./exclusions/actions", () => ({ addExclusion: vi.fn(), removeExclusion: vi.fn(), leaveOutOwn: vi.fn() }));
+vi.mock("./exclusions/actions", () => ({ addExclusion: vi.fn(), removeExclusion: vi.fn(), leaveOutOwn: vi.fn(), setAutoOwn: vi.fn() }));
 vi.mock("./alerts/actions", () => ({ addAlert: vi.fn(), removeAlert: vi.fn() }));
 vi.mock("./privacy/actions", () => ({ deleteSubjectData: vi.fn() }));
 
-const { ExclusionRules, ownVisitsHint } = await import("./exclusions/exclusions-form");
+const { ExclusionRules, autoOwnHint, ownVisitsHint } = await import("./exclusions/exclusions-form");
 const { AlertRows } = await import("./alerts/alerts-form");
 const { PrivacyRequestForm, deletedSummary } = await import("./privacy/privacy-form");
 
@@ -16,7 +16,7 @@ const render = <P extends object>(c: (p: P) => React.ReactNode, p: P) => renderT
 describe("Excluded traffic rows", () => {
   const ip = "203.0.113.7";
   const v4 = (coverage: OwnVisits["coverage"] = "none"): OwnVisits => ({ ip, network: null, coverage, replaces: 0 });
-  const base = { siteId: "s1", domain: "example.com", canEdit: true };
+  const base = { siteId: "s1", domain: "example.com", canEdit: true, auto: false };
 
   it("no rules: says every visit counts, offers your own address, the device link and the add row", () => {
     const html = render(ExclusionRules, { ...base, rules: [], own: v4() });
@@ -70,6 +70,26 @@ describe("Excluded traffic rows", () => {
     expect(html).not.toContain("Your own visits");
     expect(html).not.toContain("Add a rule");
     expect(html).toContain("Your phone and other browsers");
+    expect(html).not.toContain("Leave out your team automatically");
+  });
+
+  it("offers the automatic switch, off: explains why a rule added today can stop working", () => {
+    const html = render(ExclusionRules, { ...base, rules: [], own: v4() });
+    expect(html).toContain("Leave out your team automatically");
+    expect(html).toContain('aria-checked="false"');
+    expect(html).toContain(autoOwnHint(false));
+  });
+
+  it("automatic switch on: no daily button, and automatic rules say where they came from", () => {
+    const html = render(ExclusionRules, {
+      ...base,
+      auto: true,
+      rules: [{ id: "r1", kind: "ip", value: "2401:4900:1c38:1fc4::/64", coversYou: true, auto: true }],
+      own: { ip: "2401:4900:1c38:1fc4::1", network: "2401:4900:1c38:1fc4::/64", coverage: "lasting", replaces: 0 },
+    });
+    expect(html).toContain('aria-checked="true"');
+    expect(html).not.toContain("Your own visits");
+    expect(html).toContain("automatic, from your team using LogBeam · covers where you are now");
   });
 });
 

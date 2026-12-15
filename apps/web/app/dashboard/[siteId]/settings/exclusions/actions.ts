@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 import { clientIp } from "@/lib/auth-core";
 import { getExclusionStore } from "@/lib/exclusions";
 import { exclusionErrorSentence } from "@/lib/exclusions-view";
-import { leaveOutOwnVisits } from "@/lib/own-visits";
+import { leaveOutOwnVisits, noteOwnNetwork } from "@/lib/own-visits";
 import { editableSite } from "@/lib/site-access";
 
 export interface ExclusionState {
@@ -46,6 +46,21 @@ export async function leaveOutOwn(_prev: ExclusionState, form: FormData): Promis
   if (!access.ok) return { error: access.error };
   const r = await leaveOutOwnVisits(getExclusionStore(), access.siteId, clientIp(await headers()));
   if (!r.ok) return { error: r.error };
+  revalidatePath(`/dashboard/${access.siteId}/settings/exclusions`);
+  return { added: Date.now() };
+}
+
+/**
+ * The "Leave out your team automatically" switch. On, the network of every team member using LogBeam is kept left out
+ * (POST /api/own-network renews it while the dashboard is open); the network of the person switching it on is added at
+ * once. Off removes the automatic rules; rules a person added stay.
+ */
+export async function setAutoOwn(siteId: string, on: boolean): Promise<ExclusionState> {
+  const access = await editableSite(siteId);
+  if (!access.ok) return { error: access.error };
+  const store = getExclusionStore();
+  await store.setAuto(access.siteId, on);
+  if (on) await noteOwnNetwork(store, [access.siteId], clientIp(await headers()));
   revalidatePath(`/dashboard/${access.siteId}/settings/exclusions`);
   return { added: Date.now() };
 }

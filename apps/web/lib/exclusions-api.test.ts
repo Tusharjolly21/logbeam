@@ -97,7 +97,7 @@ describe("/api/v1/exclusions", () => {
   });
 
   it("answers 500 without details when the store fails", async () => {
-    const failing: ExclusionStore = { list: async () => Promise.reject(new Error("db down")), add: async () => Promise.reject(new Error("db down")), remove: async () => false };
+    const failing: ExclusionStore = { ...createMemoryExclusionStore(), list: async () => Promise.reject(new Error("db down")), add: async () => Promise.reject(new Error("db down")) };
     const { call, logger } = setup({ store: failing });
     const res = await call("GET", "write");
     expect(res.status).toBe(500);
