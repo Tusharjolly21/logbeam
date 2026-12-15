@@ -16,7 +16,7 @@ const json = (status: number, body: Record<string, unknown>, headers: Record<str
 
 const bearer = (req: Request) => /^Bearer\s+(\S+)\s*$/i.exec(req.headers.get("authorization") ?? "")?.[1] ?? null;
 
-const view = (e: SiteExclusion) => ({ id: e.id, site_id: e.siteId, kind: e.kind, value: e.value, created_at: e.createdAt.toISOString() });
+const view = (e: SiteExclusion) => ({ id: e.id, site_id: e.siteId, kind: e.kind, value: e.value, auto: e.auto, created_at: e.createdAt.toISOString() });
 
 const ALLOW = "GET, POST";
 

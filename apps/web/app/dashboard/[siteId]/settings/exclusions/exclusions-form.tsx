@@ -1,17 +1,18 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
-import { FileIcon, GlobeIcon, MapIcon, PersonIcon, PhoneIcon, PlusIcon, ServerIcon, ShieldIcon } from "@/components/icons";
+import { FileIcon, GlobeIcon, MapIcon, PeopleIcon, PersonIcon, PhoneIcon, PlusIcon, ServerIcon, ShieldIcon } from "@/components/icons";
 import { Segmented } from "@/components/segmented";
 import { DisclosureRow } from "@/components/settings/disclosure-row";
 import { RemoveMenu } from "@/components/settings/remove-menu";
 import { RowTile, SettingsRow, StatusPill } from "@/components/settings/settings-ui";
+import { Switch } from "@/components/switch";
 import { countryFlag, countryName } from "@/lib/dashboard/labels";
 import type { OwnVisits } from "@/lib/exclusions-view";
 import { ignoreLink } from "@/lib/ignore-link";
-import { addExclusion, leaveOutOwn, removeExclusion, type ExclusionState } from "./actions";
+import { addExclusion, leaveOutOwn, removeExclusion, setAutoOwn, type ExclusionState } from "./actions";
 
 export type ExclusionKind = "ip" | "path" | "country" | "hostname";
 export interface ExclusionRow {
@@ -20,6 +21,8 @@ export interface ExclusionRow {
   value: string;
   /** This rule leaves out the address the viewer is on now. */
   coversYou?: boolean;
+  /** Kept by LogBeam from where the team uses the dashboard, rather than added by a person. */
+  auto?: boolean;
 }
 
 const KINDS: { key: ExclusionKind; label: string; icon: ReactNode; placeholder: string; hint: string }[] = [
@@ -41,6 +44,7 @@ export function ExclusionRules({
   domain,
   rules,
   own,
+  auto,
   canEdit,
 }: {
   siteId: string;
@@ -48,12 +52,15 @@ export function ExclusionRules({
   rules: ExclusionRow[];
   /** Where the viewer is now; null when their address is unknown. */
   own: OwnVisits | null;
+  /** The team's own visits are left out automatically. */
+  auto: boolean;
   canEdit: boolean;
 }) {
   const reduce = useReducedMotion();
   return (
     <>
-      {canEdit && own && <YourVisitsRow siteId={siteId} own={own} />}
+      {canEdit && <AutoOwnRow siteId={siteId} on={auto} />}
+      {canEdit && !auto && own && <YourVisitsRow siteId={siteId} own={own} />}
       <DeviceRow domain={domain} />
       {rules.length === 0 && (
         <SettingsRow icon={<RowTile><ShieldIcon width={16} height={16} /></RowTile>} title="No rules yet" hint="Every visit to this site is counted." />
@@ -82,11 +89,12 @@ function RuleRow({ siteId, rule, canEdit }: { siteId: string; rule: ExclusionRow
   const [state, remove] = useActionState<ExclusionState, FormData>(removeExclusion, {});
   const yours = rule.kind === "ip" && rule.coversYou;
   const where = rule.value.includes("/") ? "covers where you are now" : "your current address";
+  const how = rule.auto ? " · automatic, from your team using LogBeam" : "";
   return (
     <SettingsRow
       icon={<RowTile>{KIND[rule.kind].icon}</RowTile>}
       title={rule.kind === "country" ? `${countryFlag(rule.value)} ${countryName(rule.value)}` : <code className="font-mono text-[0.82rem]">{rule.value}</code>}
-      hint={state.error ? <span className="text-critical">{state.error}</span> : `${KIND[rule.kind].label}${yours ? ` · ${where}` : ""}`}
+      hint={state.error ? <span className="text-critical">{state.error}</span> : `${KIND[rule.kind].label}${how}${yours ? ` · ${where}` : ""}`}
       compact
       control={
         canEdit && (
@@ -103,6 +111,43 @@ function RuleRow({ siteId, rule, canEdit }: { siteId: string; rule: ExclusionRow
           </RemoveMenu>
         )
       }
+    />
+  );
+}
+
+/** What the automatic switch row says, on and off. */
+export function autoOwnHint(on: boolean): string {
+  return on
+    ? "On. Wherever you or your team use LogBeam, at home, at work or on mobile data, that network is left out, and it follows you when your provider changes your address."
+    : "Your provider can change your address overnight, so a rule added today can stop working tomorrow. Turn this on and the network you use LogBeam from stays left out, on every device.";
+}
+
+/**
+ * "Leave out your team automatically": one switch instead of adding your address again every day. While it is on, each
+ * open dashboard reports its network (OwnNetworkPing), and LogBeam keeps a rule for it that lapses once unused.
+ */
+function AutoOwnRow({ siteId, on }: { siteId: string; on: boolean }) {
+  const [value, setValue] = useState(on);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  useEffect(() => setValue(on), [on]);
+  const change = (next: boolean) => {
+    setValue(next);
+    setError(null);
+    start(async () => {
+      const r = await setAutoOwn(siteId, next);
+      if (r.error) {
+        setValue(!next);
+        setError(r.error);
+      }
+    });
+  };
+  return (
+    <SettingsRow
+      icon={<RowTile><PeopleIcon width={16} height={16} /></RowTile>}
+      title="Leave out your team automatically"
+      hint={error ? <span className="text-critical">{error}</span> : autoOwnHint(value)}
+      control={<Switch checked={value} onChange={change} disabled={pending} label="Leave out your team automatically" />}
     />
   );
 }

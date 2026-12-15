@@ -4,7 +4,7 @@ import { poolFor } from "./db";
 
 const g = globalThis as { __logbeamExclusions?: ExclusionStore };
 
-/** Postgres when DATABASE_URL is set (apply db/postgres/029_site_exclusions.sql), memory in demo mode. */
+/** Postgres when DATABASE_URL is set (apply db/postgres/029_site_exclusions.sql and 040_auto_own_visits.sql), memory in demo mode. */
 export function getExclusionStore(env: NodeJS.ProcessEnv = process.env): ExclusionStore {
   if (g.__logbeamExclusions) return g.__logbeamExclusions;
   if (env.DATABASE_URL) g.__logbeamExclusions = createPostgresExclusionStore(poolFor(env.DATABASE_URL));

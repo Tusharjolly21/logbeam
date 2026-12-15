@@ -10,6 +10,7 @@ import { ThemeToggle } from "../theme-toggle";
 import { UserMenu } from "../user-menu";
 import { BAR_CONTROL, BAR_GLYPH } from "@/lib/ui/top-bar";
 import { ShellFrame } from "./shell-frame";
+import { OwnNetworkPing } from "./own-network-ping";
 import { SidebarNav } from "./sidebar-nav";
 
 type SiteRef = { id: string; name: string; domain: string };
@@ -75,6 +76,7 @@ export async function AppShell({
 
   return (
     <ShellFrame sidebar={sidebar} mobileBar={mobileBar}>
+      {session && <OwnNetworkPing />}
       {children}
     </ShellFrame>
   );

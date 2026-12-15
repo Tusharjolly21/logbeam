@@ -162,8 +162,60 @@ describe("compileExclusions", () => {
   });
 });
 
-function storeTests(name: string, make: () => Promise<{ store: ExclusionStore; max: number }>) {
+function storeTests(name: string, make: () => Promise<{ store: ExclusionStore; max: number; age?: (siteId: string, ms: number) => Promise<void> }>) {
   describe(name, () => {
+    it("keeps an automatic rule for the team's network on sites that switched it on, renewing it", async () => {
+      const { store } = await make();
+      const net = { kind: "ip" as const, value: "2401:4900:1c38:1fc4::/64" };
+      expect(await store.noteAuto(["s1", "s2"], net)).toEqual([]);
+      await store.setAuto("s1", true);
+      expect(await store.autoSites(["s1", "s2"])).toEqual(new Set(["s1"]));
+      expect(await store.noteAuto(["s1", "s2"], net)).toEqual(["s1"]);
+      expect(await store.noteAuto(["s1"], net)).toEqual(["s1"]);
+      const rules = await store.list("s1");
+      expect(rules).toHaveLength(1);
+      expect(rules[0]).toMatchObject({ kind: "ip", value: net.value, auto: true });
+      expect(rules[0]!.seenAt).toBeInstanceOf(Date);
+      expect(await store.list("s2")).toEqual([]);
+    });
+
+    it("never touches a person's rule, and adding an automatic rule's value keeps it for good", async () => {
+      const { store } = await make();
+      await store.setAuto("s1", true);
+      await store.add("s1", { kind: "ip", value: "198.51.100.4" });
+      expect(await store.noteAuto(["s1"], { kind: "ip", value: "198.51.100.4" })).toEqual([]);
+      expect((await store.list("s1"))[0]).toMatchObject({ auto: false, seenAt: null });
+      await store.noteAuto(["s1"], { kind: "ip", value: "2001:db8:1:2::/64" });
+      const kept = await store.add("s1", { kind: "ip", value: "2001:db8:1:2::/64" });
+      expect(kept).toMatchObject({ ok: true, exclusion: { auto: false, seenAt: null } });
+      expect(await store.list("s1")).toHaveLength(2);
+    });
+
+    it("switching off removes the automatic rules only", async () => {
+      const { store } = await make();
+      await store.setAuto("s1", true);
+      await store.add("s1", { kind: "country", value: "US" });
+      await store.noteAuto(["s1"], { kind: "ip", value: "2001:db8:1:2::/64" });
+      await store.setAuto("s1", false);
+      expect((await store.list("s1")).map((r) => r.value)).toEqual(["US"]);
+      expect(await store.autoSites(["s1"])).toEqual(new Set());
+    });
+
+    it("lets an automatic rule lapse once nobody renews it, IPv4 sooner than IPv6", async () => {
+      const { store, age } = await make();
+      if (!age) return;
+      await store.setAuto("s1", true);
+      await store.noteAuto(["s1"], { kind: "ip", value: "2001:db8:1:2::/64" });
+      await store.noteAuto(["s1"], { kind: "ip", value: "203.0.113.9" });
+      await age("s1", 2 * 24 * 3600_000);
+      expect((await store.list("s1")).map((r) => r.value)).toEqual(["2001:db8:1:2::/64"]);
+      await age("s1", 2 * 24 * 3600_000);
+      expect(await store.list("s1")).toEqual([]);
+      // Coming back on the same network adds the rule afresh.
+      expect(await store.noteAuto(["s1"], { kind: "ip", value: "203.0.113.9" })).toEqual(["s1"]);
+      expect((await store.list("s1")).map((r) => r.value)).toEqual(["203.0.113.9"]);
+    });
+
     it("adds, lists oldest first, and removes only its own site's rules", async () => {
       const { store } = await make();
       const a = await store.add("s1", { kind: "ip", value: "203.0.113.7" });
@@ -194,7 +246,11 @@ function storeTests(name: string, make: () => Promise<{ store: ExclusionStore; m
   });
 }
 
-storeTests("memory exclusion store", async () => ({ store: createMemoryExclusionStore(4), max: 4 }));
+storeTests("memory exclusion store", async () => {
+  let t = Date.parse("2026-12-15T06:00:00Z");
+  const store = createMemoryExclusionStore(4, () => new Date(t));
+  return { store, max: 4, age: async (_siteId, ms) => void (t += ms) };
+});
 
 // Runs against a real Postgres when TEST_DATABASE_URL is set (CI does); skipped otherwise.
 const url = process.env.TEST_DATABASE_URL;
@@ -206,7 +262,7 @@ describe.skipIf(!url)("postgres exclusion store", () => {
     await setup.query("DROP SCHEMA IF EXISTS exclusions_test CASCADE; CREATE SCHEMA exclusions_test");
     await setup.end();
     pool = new Pool({ connectionString: url, options: "-c search_path=exclusions_test" });
-    for (const f of ["001_auth.sql", "002_sites.sql", "029_site_exclusions.sql"]) await pool.query(sql(f));
+    for (const f of ["001_auth.sql", "002_sites.sql", "029_site_exclusions.sql", "040_auto_own_visits.sql"]) await pool.query(sql(f));
   });
   afterAll(async () => {
     await pool?.end();
@@ -220,7 +276,15 @@ describe.skipIf(!url)("postgres exclusion store", () => {
 
   storeTests("on postgres", async () => {
     await reset();
-    return { store: createPostgresExclusionStore(pool, 4), max: 4 };
+    const age = async (siteId: string, ms: number) => void (await pool.query("UPDATE site_exclusions SET seen_at = seen_at - $2 * interval '1 millisecond' WHERE site_id = $1 AND auto", [siteId, ms]));
+    return { store: createPostgresExclusionStore(pool, 4), max: 4, age };
+  });
+
+  it("switches on sites that already left out an address when the migration runs", async () => {
+    await reset();
+    await pool.query("INSERT INTO site_exclusions (id, site_id, kind, value) VALUES ('a', 's1', 'ip', '2001:db8::/64'), ('b', 's2', 'path', '/admin')");
+    await pool.query(sql("040_auto_own_visits.sql"));
+    expect(await createPostgresExclusionStore(pool).autoSites(["s1", "s2"])).toEqual(new Set(["s1"]));
   });
 
   it("drops a site's rules with the site", async () => {
