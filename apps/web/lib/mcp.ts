@@ -14,7 +14,7 @@ import { createStatsApi } from "./stats-api";
 import { createExclusionsApi } from "./exclusions-api";
 import { getExclusionStore } from "./exclusions";
 import { getStatsSource } from "./stats";
-import { getRealtimeSource } from "./realtime";
+import type { RealtimeSource } from "./realtime/types";
 import { oauth } from "./oauth";
 import { resourceMetadataUrl } from "./oauth-core";
 
@@ -27,9 +27,15 @@ export function accessTokens(): AccessTokenService {
   return g.__logbeamTokens;
 }
 
+/**
+ * The Realtime view's source, loaded on first use: the live modules (and the persons module they reach) stay out of
+ * this module's import graph, so loading the MCP and API routes, and the Worker's startup, do no extra work.
+ */
+const liveSource: RealtimeSource = { snapshot: async (...args) => (await import("./realtime")).getRealtimeSource().snapshot(...args) };
+
 /** Each site's own time zone, so MCP answers count days the way its dashboard does. */
 const timeZoneOf = async (siteId: string) => (await siteStore().getById(siteId))?.timezone ?? "UTC";
-const reader = () => createAnalyticsReader({ stats: getStatsSource(), goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore(), crawlers: getCrawlerStats(), searchConsole: searchSourceFor, live: getRealtimeSource, timeZoneOf });
+const reader = () => createAnalyticsReader({ stats: getStatsSource(), goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore(), crawlers: getCrawlerStats(), searchConsole: searchSourceFor, live: () => liveSource, timeZoneOf });
 const writer = () => createAnalyticsWriter({ goals: getGoalStore(), funnels: getFunnelStore(), notes: getNoteStore(), timeZoneOf });
 
 export function mcpHandler(): Handler {
