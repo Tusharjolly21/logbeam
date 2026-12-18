@@ -54,6 +54,30 @@ describe("buildJourney", () => {
     expect(j.visits[0]).toMatchObject({ referrer: "www.bing.com", durationSeconds: 30 });
   });
 
+  it("says where the visitor is now, as the live feed does, and lists every country latest first", () => {
+    const j = buildJourney([
+      view(at("11:29:53", "2026-12-17"), "/blocks/step-flow", { country: "GB", browser: "Firefox" }),
+      view(at("11:31:00", "2026-12-17"), "/blocks", { country: "GB", browser: "Firefox" }),
+      view(at("01:04:33", "2026-12-18"), "/live-preview/step-flow", { country: "FI", browser: "Firefox" }),
+      view(at("01:05:00", "2026-12-18"), "/live-preview/step-flow", { type: "event", name: "copy", country: "" }),
+    ])!;
+    expect(j.country).toBe("FI");
+    expect(j.countries).toEqual(["FI", "GB"]);
+  });
+
+  it("keeps an earlier country when the latest event has none, and a single country once", () => {
+    const j = buildJourney([view(at("09:00:00"), "/", { country: "DE" }), view(at("09:00:10"), "/a", { country: "" })])!;
+    expect(j).toMatchObject({ country: "DE", countries: ["DE"] });
+  });
+
+  it("uses the latest device, browser and OS, not the first", () => {
+    const j = buildJourney([
+      view(at("09:00:00"), "/", { device: "mobile", browser: "Safari", os: "iOS" }),
+      view(at("12:00:00"), "/a", { device: "desktop", browser: "Firefox", os: "Windows" }),
+    ])!;
+    expect(j).toMatchObject({ device: "desktop", browser: "Firefox", os: "Windows" });
+  });
+
   it("describes where the visitor came from, landed and what they used", () => {
     const j = buildJourney(events)!;
     expect(j).toMatchObject({ firstSeen: at("10:00:00", "2026-12-01"), cameFrom: "www.bing.com", landedOn: "/blog/a", country: "IN", device: "desktop", browser: "Chrome", os: "macOS", purchase: null, goals: [] });

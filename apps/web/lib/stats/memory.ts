@@ -290,10 +290,10 @@ export class MemoryStats implements StatsSource, AiReferralStats, EventStats, Go
         events: new Set(sorted.filter((e) => e.type === "event").map((e) => e.event_id)).size,
         entryPath: entry?.path ?? "",
         entryReferrer: entry ? READ.source(entry) : "",
-        country: first.country,
-        device: first.device,
-        browser: first.browser,
-        os: first.os,
+        country: latest(sorted, (e) => e.country),
+        device: latest(sorted, (e) => e.device),
+        browser: latest(sorted, (e) => e.browser),
+        os: latest(sorted, (e) => e.os),
       };
     });
     rows.sort((a, b) => VISITOR_ORDER[sort](a, b) || Date.parse(b.lastSeen) - Date.parse(a.lastSeen) || compare(a.visitorId, b.visitorId));
@@ -826,6 +826,15 @@ class RevenueRows {
       .sort((a, b) => b.revenueCents - a.revenueCents || b.purchases - a.purchases || compare(a.key, b.key))
       .slice(0, limit);
   }
+}
+
+/** The latest non-empty value of a field across oldest-first events, or "": where the visitor is now. */
+function latest(oldestFirst: readonly StoredEvent[], pick: (e: StoredEvent) => string): string {
+  for (let i = oldestFirst.length - 1; i >= 0; i--) {
+    const value = pick(oldestFirst[i]!);
+    if (value) return value;
+  }
+  return "";
 }
 
 /** Leading comparison per visitor sort, mirroring VISITOR_ORDER in clickhouse.ts. Ties fall to last activity, then id. */

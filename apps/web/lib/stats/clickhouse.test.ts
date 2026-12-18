@@ -236,6 +236,9 @@ describe("ClickHouseStats", () => {
       entryPath: "/", entryReferrer: "www.bing.com", country: "IN", device: "desktop", browser: "Chrome", os: "macOS",
     });
     expect(calls[0]!.query).toContain("GROUP BY visitor_id");
+    // Where they are now (the latest event that says), as the live feed and the profile show it.
+    expect(calls[0]!.query).toContain("argMaxIf(country, ts, country != '') AS country");
+    expect(calls[0]!.query).not.toContain("argMin(country");
     expect(calls[0]!.query_params).toMatchObject({ limit: 25, offset: 50, site: "s1" });
   });
 

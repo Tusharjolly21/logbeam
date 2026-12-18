@@ -358,6 +358,15 @@ describe("MemoryStats visitors", () => {
     expect(rows[1]).toMatchObject({ pageviews: 0, events: 1, entryPath: "" });
   });
 
+  it("shows where a visitor is now when they came from another country before", async () => {
+    const moved = new MemoryStats([
+      ev("2026-12-03T10:00:00Z", "m", "/", "", { country: "GB", browser: "Firefox" }),
+      ev("2026-12-04T01:04:00Z", "m", "/a", "", { country: "FI", browser: "Firefox" }),
+      ev("2026-12-04T01:05:00Z", "m", "/a", "", { type: "event", name: "copy" }),
+    ]);
+    expect((await moved.visitors("s1", range, 10, 0))[0]).toMatchObject({ country: "FI", browser: "Firefox" });
+  });
+
   it("keeps only the visitors who completed a goal, with all of their activity", async () => {
     const signedUp = await stats.visitors("s1", range, 10, 0, { goal: { kind: "event", match: "signup" } });
     expect(signedUp.map((r) => r.visitorId)).toEqual(["c"]);

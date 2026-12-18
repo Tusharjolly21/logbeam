@@ -48,6 +48,8 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
 function Facts({ journey, timeZone, siteDomain }: { journey: Journey; timeZone: string; siteDomain?: string }) {
   const bought = journey.purchase;
   const flag = countryFlag(journey.country);
+  // Countries they came from before the current one (VPN or travel), latest first.
+  const earlier = journey.countries.filter((c) => c !== journey.country);
   const system = journey.browser || journey.os;
   return (
     <dl className="card divide-y divide-line">
@@ -87,7 +89,18 @@ function Facts({ journey, timeZone, siteDomain }: { journey: Journey; timeZone: 
       {journey.country && (
         <Fact icon={<PinIcon />} label="Located in">
           {flag} {countryName(journey.country)}
-          <WorldMap pin={journey.country} values={[{ country: journey.country, value: 1 }]} unit="visitor" label={`World map with a pin on ${countryName(journey.country)}`} className="mt-2.5 w-60 max-w-full" />
+          {earlier.length > 0 && (
+            <span className="mt-0.5 block text-xs font-normal text-muted">
+              Before that: {earlier.map((c) => [countryFlag(c), countryName(c)].filter(Boolean).join(" ")).join(", ")}
+            </span>
+          )}
+          <WorldMap
+            pin={journey.country}
+            values={journey.countries.map((country) => ({ country, value: 1 }))}
+            unit="visitor"
+            label={`World map with a pin on ${countryName(journey.country)}${earlier.length > 0 ? `, also marking ${earlier.map(countryName).join(", ")}` : ""}`}
+            className="mt-2.5 w-60 max-w-full"
+          />
         </Fact>
       )}
       <Fact icon={<CalendarIcon />} label="First seen">
