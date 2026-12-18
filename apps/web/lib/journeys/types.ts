@@ -98,7 +98,10 @@ export interface Journey {
   firstSeen: string;
   cameFrom: string;
   landedOn: string;
+  /** Latest known country, device, browser and OS: the last event that has each (VPN or travel can change them). */
   country: string;
+  /** Every country they came from, latest first; the first is `country`. More than one when they moved or used a VPN. */
+  countries: string[];
   device: string;
   browser: string;
   os: string;

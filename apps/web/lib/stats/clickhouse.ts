@@ -122,6 +122,9 @@ function params(siteId: string, range: DateRange, extra: Record<string, unknown>
   return { site: siteId, start: ts(range.start), end: ts(range.end), tz: range.timeZone, ...extra };
 }
 
+/** A visitor's latest known country, device, browser and OS (where they are now, as the live feed shows). */
+const LATEST_CLIENT = ["country", "device", "browser", "os"].map((c) => `argMaxIf(${c}, ts, ${c} != '') AS ${c}`).join(", ");
+
 /** Leading ORDER BY keys per visitor sort; only these constants go into the SQL text. Ties fall to last activity, then id. */
 const VISITOR_ORDER: Record<VisitorSort, string> = {
   recent: "",
@@ -509,7 +512,7 @@ export class ClickHouseStats implements StatsSource, AiReferralStats, EventStats
               uniqExactIf(event_id, type = 'event') AS events,
               argMinIf(path, ts, type = 'pageview') AS entry_path,
               argMinIf(${SOURCE}, ts, type = 'pageview') AS entry_referrer,
-              argMin(country, ts) AS country, argMin(device, ts) AS device, argMin(browser, ts) AS browser, argMin(os, ts) AS os
+              ${LATEST_CLIENT}
        FROM ${this.table} WHERE ${IN_RANGE} AND type IN ('pageview', 'event')
        GROUP BY visitor_id
        ${converted}

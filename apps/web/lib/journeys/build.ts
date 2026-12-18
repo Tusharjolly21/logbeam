@@ -22,7 +22,8 @@ const cameFromOf = (e: JourneyEvent) => sourceOf(e.referrer, e.host);
  * product-mode visitors keep their id across days). Time on a page is the gap until the next
  * step in the same visit, so the last step of a visit has none. With `matchGoal`, steps that
  * complete a goal are marked. With `purchaseOf`, the journey stops at the first purchase: what
- * came after is not part of how they got there.
+ * came after is not part of how they got there. Country, device, browser and OS are the latest
+ * known (at the purchase, when there is one), so a visitor who moved shows where they are now.
  */
 export function buildJourney(input: readonly JourneyEvent[], { until, matchGoal, purchaseOf }: BuildOptions = {}): Journey | null {
   const seen = new Set<string>();
@@ -75,7 +76,10 @@ export function buildJourney(input: readonly JourneyEvent[], { until, matchGoal,
   });
 
   const firstView = events.find((e) => e.type === "pageview");
-  const client = (pick: (e: JourneyEvent) => string) => events.map(pick).find(Boolean) ?? "";
+  // Where they are and what they use now: the latest event that says, as the live feed shows it.
+  const latestFirst = [...events].reverse();
+  const client = (pick: (e: JourneyEvent) => string) => latestFirst.map(pick).find(Boolean) ?? "";
+  const countries = [...new Set(latestFirst.map((e) => e.country).filter(Boolean))];
   const purchase: Purchase | null = purchaseEvent
     ? { ts: purchaseEvent.ts, path: purchaseEvent.path, amount: paidOf(purchaseEvent)!.amount, afterFirstSeenSeconds: after(purchaseEvent) }
     : null;
@@ -90,7 +94,8 @@ export function buildJourney(input: readonly JourneyEvent[], { until, matchGoal,
     firstSeen: first.ts,
     cameFrom: cameFromOf(firstView ?? first),
     landedOn: firstView?.path ?? "",
-    country: client((e) => e.country),
+    country: countries[0] ?? "",
+    countries,
     device: client((e) => e.device),
     browser: client((e) => e.browser),
     os: client((e) => e.os),
