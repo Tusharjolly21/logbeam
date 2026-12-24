@@ -106,18 +106,18 @@ describe("alert engine", () => {
     const t = engineSetup(() => 100);
     await t.store.add("s1", email);
     expect(await t.engine.run()).toEqual({ checked: 1, fired: 1, failed: 0 });
-    expect(t.delivered[0]).toMatchObject({ visitors: 100, windowMinutes: 30, site: SITE, previousVisitors: null });
+    expect(t.delivered[0]).toMatchObject({ visitors: 100, windowMinutes: 60, site: SITE, previousVisitors: null });
     expect(await t.engine.run()).toEqual({ checked: 0, fired: 0, failed: 0 });
     t.setNow(new Date(now.getTime() + SPIKE_COOLDOWN_MS));
     expect((await t.engine.run()).fired).toBe(1);
   });
 
-  it("counts the last 30 minutes for a spike", async () => {
+  it("counts the last hour for a spike, as often as the hourly job checks", async () => {
     const windows: number[] = [];
     const t = engineSetup((s, e) => (windows.push(e.getTime() - s.getTime()), 99));
     await t.store.add("s1", email);
     expect((await t.engine.run()).fired).toBe(0);
-    expect(windows).toEqual([30 * 60_000]);
+    expect(windows).toEqual([60 * 60_000]);
   });
 
   it("fires a drop only when the day before reached the threshold", async () => {
@@ -174,7 +174,7 @@ describe("alert engine", () => {
     const spans: unknown[] = [];
     await createAlertEngine({ ...base, explain: async (_s, c, p) => (spans.push([c, p]), hn) }).run();
     expect(delivered[0]!.explanation).toBe(hn);
-    expect(spans).toEqual([[explainSpans("spike", 30, now).current, explainSpans("spike", 30, now).previous]]);
+    expect(spans).toEqual([[explainSpans("spike", 60, now).current, explainSpans("spike", 60, now).previous]]);
 
     const again = createMemoryAlertStore();
     await again.add("s1", email);
@@ -209,6 +209,12 @@ describe("alert delivery", () => {
     expect(mailer.outbox[0]).toMatchObject({ subject: "Traffic spike on example.com", category: "traffic_alert" });
     expect(mailer.outbox[0]!.text).toContain("1,234 visitors in the last 30 minutes");
     expect(mailer.outbox[0]!.text).toContain("https://app.logbeam.io/dashboard/s1/realtime");
+  });
+
+  it("says an hour's window in words", async () => {
+    const { mailer, deliver } = setup();
+    await deliver({ ...event({}), windowMinutes: 60 });
+    expect(mailer.outbox[0]!.text).toContain("1,234 visitors in the last hour");
   });
 
   it("also emails the site's confirmed extra addresses, each with a link that stops them", async () => {
@@ -408,10 +414,10 @@ describe("createAlert", () => {
 
 describe("alert settings view", () => {
   it("describes rules and destinations without the URL", () => {
-    expect(alertRule("spike", 1500)).toBe("1,500 or more visitors within 30 minutes");
+    expect(alertRule("spike", 1500)).toBe("1,500 or more visitors within an hour");
     expect(alertRule("drop", 20)).toMatch(/^Fewer than 20 visitors in 24 hours/);
     const row = toAlertRow({ id: "a", siteId: "s1", kind: "spike", threshold: 5, channel: "slack", targetSealed: "sealed", targetHint: "hooks.slack.com", secretSealed: null, createdAt: now, lastFiredAt: now });
-    expect(row).toEqual({ id: "a", kind: "spike", channel: "slack", rule: "5 or more visitors within 30 minutes", destination: "Slack · hooks.slack.com", lastFiredAt: now.toISOString() });
+    expect(row).toEqual({ id: "a", kind: "spike", channel: "slack", rule: "5 or more visitors within an hour", destination: "Slack · hooks.slack.com", lastFiredAt: now.toISOString() });
     expect(JSON.stringify(row)).not.toContain("sealed");
     const mail = { id: "b", siteId: "s1", kind: "spike" as const, threshold: 5, channel: "email" as const, targetSealed: null, targetHint: "", secretSealed: null, createdAt: now, lastFiredAt: null };
     expect(toAlertRow(mail).destination).toBe("Email to the workspace's owners and admins");

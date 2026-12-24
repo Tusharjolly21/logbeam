@@ -39,7 +39,7 @@ export interface HealthRun {
 export const NOTIFY_COOLDOWN_MS = DAY;
 
 /**
- * One pass, every 10 minutes from /api/cron/site-health. Looks only at sites that have gone quiet, have fresh
+ * One pass, hourly from /api/cron/site-health. Looks only at sites that have gone quiet, have fresh
  * refusals, or have an open incident, so a healthy site costs nothing beyond the one grouped activity read.
  *
  * - A live site with a problem gets an incident, and its owners and admins one email (claimed before sending, so

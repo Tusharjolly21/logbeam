@@ -6,16 +6,27 @@ export interface AlertRow {
   id: string;
   kind: AlertKind;
   channel: AlertChannel;
-  /** "500 visitors within 30 minutes". */
+  /** "500 or more visitors within an hour". */
   rule: string;
   /** "Email to owners and admins", or the URL's host. */
   destination: string;
   lastFiredAt: string | null;
 }
 
+/** "an hour", "24 hours", "30 minutes": for "within …". */
+export function windowWords(minutes: number): string {
+  if (minutes === 60) return "an hour";
+  return minutes % 60 === 0 ? `${minutes / 60} hours` : `${minutes} minutes`;
+}
+
+/** "the last hour", "the last 24 hours", "the last 30 minutes". */
+export function lastWindowWords(minutes: number): string {
+  return minutes === 60 ? "the last hour" : `the last ${windowWords(minutes)}`;
+}
+
 export function alertRule(kind: AlertKind, threshold: number): string {
   return kind === "spike"
-    ? `${formatCount(threshold)} or more visitors within ${SPIKE_WINDOW_MINUTES} minutes`
+    ? `${formatCount(threshold)} or more visitors within ${windowWords(SPIKE_WINDOW_MINUTES)}`
     : `Fewer than ${formatCount(threshold)} visitors in ${DROP_WINDOW_MINUTES / 60} hours, after a day at or above it`;
 }
 
