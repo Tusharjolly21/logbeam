@@ -37,7 +37,7 @@ export default async function AlertsPage({ params }: { params: Promise<{ siteId:
 
       <SettingsGroup
         title="Alerts"
-        hint="Checked every 10 minutes, counting visitors like the dashboard does."
+        hint="Checked every hour, counting visitors like the dashboard does."
         footer={canEdit ? undefined : "Viewers can see the alerts but cannot change them."}
       >
         <AlertRows siteId={site.id} alerts={alerts} urlChannels={service.urlChannels} canEdit={canEdit} />

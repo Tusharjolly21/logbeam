@@ -7,6 +7,7 @@ import { emailLogo } from "../brand/files";
 import { reason } from "../insights/text";
 import type { AlertEvent } from "./engine";
 import { assertPublicTarget, type ResolveHost } from "./validate";
+import { lastWindowWords } from "./view";
 
 export interface DeliveryDeps {
   mailer: Mailer;
@@ -29,7 +30,7 @@ const num = (n: number) => n.toLocaleString("en-US");
 /** The sentence every channel leads with. */
 export function headline(e: AlertEvent): string {
   return e.alert.kind === "spike"
-    ? `Traffic spike on ${e.site.domain}: ${num(e.visitors)} visitors in the last ${e.windowMinutes} minutes (alert at ${num(e.alert.threshold)}).`
+    ? `Traffic spike on ${e.site.domain}: ${num(e.visitors)} visitors in ${lastWindowWords(e.windowMinutes)} (alert at ${num(e.alert.threshold)}).`
     : `Traffic drop on ${e.site.domain}: ${num(e.visitors)} visitors in the last 24 hours, down from ${num(e.previousVisitors ?? 0)} the day before (alert below ${num(e.alert.threshold)}).`;
 }
 

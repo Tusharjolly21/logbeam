@@ -151,7 +151,7 @@ function AddAlertRow({ siteId, urlChannels }: { siteId: string; urlChannels: boo
               className="field w-28 text-center font-medium tabular-nums"
               autoComplete="off"
             />
-            <span className="text-muted">{kind === "spike" ? "or more visitors arrive within 30 minutes" : "visitors come in 24 hours"}</span>
+            <span className="text-muted">{kind === "spike" ? "or more visitors arrive within an hour" : "visitors come in 24 hours"}</span>
           </label>
           <AnimatePresence initial={false} mode="wait">
             <motion.p

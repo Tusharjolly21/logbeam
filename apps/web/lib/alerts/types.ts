@@ -12,7 +12,8 @@ export type AlertKind = (typeof ALERT_KINDS)[number];
 export const ALERT_CHANNELS = ["email", "slack", "webhook"] as const;
 export type AlertChannel = (typeof ALERT_CHANNELS)[number];
 
-export const SPIKE_WINDOW_MINUTES = 30;
+/** An hour, matching how often the alerts are checked (hourly, apps/cron): a shorter window would miss spikes between runs. */
+export const SPIKE_WINDOW_MINUTES = 60;
 export const SPIKE_COOLDOWN_MS = 12 * 3_600_000;
 export const DROP_WINDOW_MINUTES = 24 * 60;
 export const DROP_COOLDOWN_MS = 24 * 3_600_000;
