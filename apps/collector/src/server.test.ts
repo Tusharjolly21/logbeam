@@ -30,7 +30,7 @@ describe("readConfig", () => {
     expect(readConfig({ LOGBEAM_HASH_SECRET: "x".repeat(32) }, { database: true, eventsQueue: true })).toMatchObject({ databaseUrl: "", clickhouse: { url: "" } });
   });
   it("defaults to no plan limits and a 60s site cache", () => {
-    expect(readConfig(base)).toMatchObject({ port: 8787, billing: false, siteCacheMs: 60_000, clickhouse: { user: "default", database: "logbeam" } });
+    expect(readConfig(base)).toMatchObject({ port: 8787, billing: false, siteCacheMs: 600_000, clickhouse: { user: "default", database: "logbeam" } });
     expect(readConfig({ ...base, LOGBEAM_BILLING: "1", LOGBEAM_SITE_CACHE_MS: "0" })).toMatchObject({ billing: true, siteCacheMs: 0 });
   });
   it("turns provider webhooks on only with a valid 32-byte secrets key", () => {

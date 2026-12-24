@@ -16,7 +16,7 @@ DATABASE_URL=postgres://… CLICKHOUSE_URL=http://localhost:8123 LOGBEAM_HASH_SE
 | `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_DATABASE` | Where events are inserted (`logbeam.events`) |
 | `LOGBEAM_HASH_SECRET` | Secret for the cookieless visitor hash, at least 32 characters |
 | `LOGBEAM_BILLING=1` | Enforce plan limits (hosted cloud). Off by default, so self-hosted installs have no caps. Turn it on together with billing in the web app (the `DODO_*` variables) |
-| `LOGBEAM_SITE_CACHE_MS` | How long a site is cached (default 60000) |
+| `LOGBEAM_SITE_CACHE_MS` | How long a site, its exclusion rules and revenue keys are cached (default 600000, ten minutes: each Postgres read wakes the database) |
 | `LOGBEAM_TRUST_PROXY=1` | Trust `x-forwarded-for` / `cf-connecting-ip` from a proxy in front. Otherwise the socket address is used |
 | `LOGBEAM_SECRETS_KEY` | 32 random bytes in base64 (`openssl rand -base64 32`), the same value as the web app. Opens the payment providers' signing secrets. Without it `/v1/webhooks` answers 404; a malformed value stops startup |
 | `INGESTD_URL`, `INGESTD_TOKEN` | Optional. Write through the Go ingestion service ([`services/ingestd`](../../services/ingestd/README.md)) instead of straight into ClickHouse, with the token ingestd was started with (32+ characters) |

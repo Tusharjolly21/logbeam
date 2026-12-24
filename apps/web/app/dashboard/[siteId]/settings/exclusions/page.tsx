@@ -32,7 +32,7 @@ export default async function ExclusionsPage({ params }: { params: Promise<{ sit
 
       <SettingsGroup
         title="Rules"
-        hint="Matching visits are never stored. A new rule applies within a minute."
+        hint="Matching visits are never stored. A new rule applies within 10 minutes."
         footer={canEdit ? "Rules don't change visits already counted." : "Viewers can see the rules but cannot change them."}
       >
         <ExclusionRules siteId={site.id} domain={site.domain} rules={rules} own={own} auto={autoSites.has(site.id)} canEdit={canEdit} />

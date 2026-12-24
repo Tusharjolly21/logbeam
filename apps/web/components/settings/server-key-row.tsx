@@ -105,7 +105,7 @@ export function ServerKeyRow({ siteId, existing, canEdit, rotate, revoke: revoke
               <code className="inset min-w-0 flex-1 break-all px-3 py-2 font-mono text-xs">{made.key}</code>
               <CopyButton text={made.key ?? ""} />
             </div>
-            <p className="mt-2 text-xs text-muted">Save it as {envName} where your site runs. Replacing it stops the old one within a minute.</p>
+            <p className="mt-2 text-xs text-muted">Save it as {envName} where your site runs. Replacing it stops the old one within 10 minutes.</p>
           </div>
         </RowBody>
       </Reveal>

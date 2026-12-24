@@ -12,7 +12,7 @@ export function RevenueKeyRow({ siteId, existing, canEdit }: { siteId: string; e
       revoke={revokeRevenueKey}
       emptyHint="Only needed when your own server sends the sales"
       envName="LOGBEAM_REVENUE_KEY"
-      removeText="Sales your server sends with it stop being accepted within a minute, until you add a new key. Sales already recorded stay."
+      removeText="Sales your server sends with it stop being accepted within 10 minutes, until you add a new key. Sales already recorded stay."
       prefixLength={11}
     />
   );
