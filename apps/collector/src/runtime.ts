@@ -27,6 +27,17 @@ import type { IngestdConfig } from "./ingestd";
 
 type Env = Record<string, string | undefined>;
 
+/**
+ * How long a site (with its exclusion rules) and a revenue key are reused before Postgres is asked again. Ten minutes,
+ * not one: every Postgres read wakes the database, and hosted Postgres (Neon) bills, or on its free plan counts against
+ * 100 hours a month, for every minute it is awake. With a one-minute cache, any steady trickle of visits kept it awake
+ * around the clock. A changed origin, a new exclusion rule or a revoked key now applies within ten minutes.
+ */
+export const DEFAULT_SITE_CACHE_MS = 10 * 60_000;
+
+/** At most one site-health signal write per site and signal per collector instance this often. Site health reads them hourly. */
+export const SIGNAL_WRITE_INTERVAL_MS = 30 * 60_000;
+
 export interface RuntimeConfig {
   port: number;
   databaseUrl: string;
@@ -58,7 +69,7 @@ export function readConfig(env: Env = process.env, provided: ProvidedByHost = {}
   const missing = required.filter((k): k is string => k !== null && !env[k]);
   if (missing.length) throw new Error(`collector: missing ${missing.join(", ")}`);
   if (env.LOGBEAM_HASH_SECRET!.length < 32) throw new Error("collector: LOGBEAM_HASH_SECRET must be at least 32 characters");
-  const cache = Number(env.LOGBEAM_SITE_CACHE_MS ?? 60_000);
+  const cache = Number(env.LOGBEAM_SITE_CACHE_MS ?? DEFAULT_SITE_CACHE_MS);
   const secretsKey = parseSecretKey(env.LOGBEAM_SECRETS_KEY);
   if (env.LOGBEAM_SECRETS_KEY && !secretsKey) throw new Error("collector: LOGBEAM_SECRETS_KEY must be 32 bytes in base64 (openssl rand -base64 32)");
   if (env.INGESTD_URL && (env.INGESTD_TOKEN ?? "").length < 32) throw new Error("collector: INGESTD_URL needs INGESTD_TOKEN, the same value as ingestd's (at least 32 characters)");
@@ -73,7 +84,7 @@ export function readConfig(env: Env = process.env, provided: ProvidedByHost = {}
     },
     hashSecret: env.LOGBEAM_HASH_SECRET!,
     billing: env.LOGBEAM_BILLING === "1",
-    siteCacheMs: Number.isFinite(cache) && cache >= 0 ? cache : 60_000,
+    siteCacheMs: Number.isFinite(cache) && cache >= 0 ? cache : DEFAULT_SITE_CACHE_MS,
     secretsKey,
     ingestd: env.INGESTD_URL ? { url: env.INGESTD_URL, token: env.INGESTD_TOKEN! } : null,
   };
@@ -101,8 +112,8 @@ export function buildDeps(cfg: RuntimeConfig, pool: SitePool, log: (msg: string,
     enqueue: (rows) => insertEvents(cfg.clickhouse, rows),
     hashSecret: cfg.hashSecret,
     // Refusals and Product mode tags without ids, for the site health notices: one small write per site and
-    // signal every few minutes at most, and a failure never touches the visit.
-    signal: createSignalRecorder(createPostgresSiteSignalStore(pool), { onError: (e) => log("site signal write failed", e) }),
+    // signal every half hour at most (each write wakes Postgres), and a failure never touches the visit.
+    signal: createSignalRecorder(createPostgresSiteSignalStore(pool), { intervalMs: SIGNAL_WRITE_INTERVAL_MS, onError: (e) => log("site signal write failed", e) }),
     // One line per batch with events left out, so a tag sending something wrong is visible in the logs.
     onRejected: (siteId, rejected) =>
       console.warn(`collector: left out ${rejected.length} event(s) for site ${siteId}: ${[...new Set(rejected.map((r) => r.error))].join(", ")}`),
