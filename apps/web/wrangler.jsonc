@@ -4,7 +4,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "logbeam-web",
-  "main": ".open-next/worker.js",
+  // OpenNext's Worker (.open-next/worker.js) behind the public demo's crawler gate.
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // Served on logbeam.io only (the zone must be in the same Cloudflare account). No *.workers.dev
@@ -34,6 +35,8 @@
   // country it kept the Worker there (cf-placement: local-SIN), and every query crossed the world:
   // realtime polls took 1.5-2 s and sometimes hit their timeout. Change this if the databases move.
   "placement": { "region": "aws:eu-central-1" },
+  // The deployment's id: keeps cached demo pages from outliving the files they point at.
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "observability": { "enabled": true },
   "limits": { "cpu_ms": 30000 }
 }

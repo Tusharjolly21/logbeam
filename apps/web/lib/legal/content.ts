@@ -12,7 +12,7 @@ import { SOURCE_PUBLIC, type IconName } from "../marketing/content";
 /** The address in both documents. Cloudflare Email Routing forwards it to the owner's inbox. */
 export const LEGAL_EMAIL = HELLO_EMAIL;
 /** When either document last changed in substance. Shown at the top of both. */
-export const LEGAL_UPDATED = "2026-12-13";
+export const LEGAL_UPDATED = "2026-12-24";
 /** Days after a first charge, or a yearly renewal, in which a full refund is given on request. */
 export const REFUND_WINDOW_DAYS = 14;
 
@@ -125,13 +125,14 @@ export const PRIVACY: LegalDoc = {
       title: "Cookies",
       blocks: [
         p("**On websites that use LogBeam:** the LogBeam script sets no cookies at all. In the default private mode it also stores nothing else in the browser, so a cookie banner is not needed for LogBeam. In product mode it keeps one random identifier in local storage (see above)."),
-        p("**On logbeam.io:** we use no advertising cookies. We use only these: the first three make the site work, the last is our own LogBeam analytics, which counts visits to logbeam.io in product mode:"),
+        p("**On logbeam.io:** we use no advertising cookies. We use only these: the first four make the site work, the last is our own LogBeam analytics, which counts visits to logbeam.io in product mode:"),
         {
           kind: "table",
           head: ["Name", "What it does", "When"],
           rows: [
             ["lb_session", "Keeps you signed in", "After you sign in, until you sign out or it expires"],
             ["lb_share_unlock", "Remembers that you entered a shared dashboard's password", "Only on password-protected shared dashboards"],
+            ["lb_demo", "Remembers that you opened the live demo, so its filters work for you and not for crawlers. Nothing about you is in it", "For a day after you open the live demo"],
             ["logbeam-theme (local storage)", "Remembers light or dark mode", "When you change the theme"],
             ["lb_aid, lb_sid (local storage)", "A random id and visit id for our own LogBeam analytics, so we can see which visits lead to a sign-up or a purchase. Nothing about you is in it", "When you visit logbeam.io"],
           ],
