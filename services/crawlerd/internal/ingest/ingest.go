@@ -110,17 +110,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "Missing or invalid crawler key. Send it as 'Authorization: Bearer lb_crawl_...'.")
 		return
 	}
-	site, err := h.Keys.SiteForKey(r.Context(), key)
-	switch {
-	case errors.Is(err, ErrUnknownKey):
-		w.Header().Set("WWW-Authenticate", "Bearer")
-		writeError(w, http.StatusUnauthorized, "Unknown or revoked crawler key.")
-		return
-	case err != nil:
-		temporary(w)
-		return
-	}
-
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	if err != nil {
 		var tooBig *http.MaxBytesError
@@ -141,6 +130,23 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Most reports hold no AI crawler (sites send everything that looks like a bot). Those are answered without
+	// looking the key up, so they never wake the database.
+	if !anyCrawler(b.Requests) {
+		writeJSON(w, http.StatusAccepted, response{Ignored: len(b.Requests)})
+		return
+	}
+	site, err := h.Keys.SiteForKey(r.Context(), key)
+	switch {
+	case errors.Is(err, ErrUnknownKey):
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		writeError(w, http.StatusUnauthorized, "Unknown or revoked crawler key.")
+		return
+	case err != nil:
+		temporary(w)
+		return
+	}
+
 	now := h.now()
 	rows := make([]Row, 0, len(b.Requests))
 	for _, q := range b.Requests {
@@ -155,6 +161,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusAccepted, response{Accepted: len(rows), Ignored: len(b.Requests) - len(rows)})
+}
+
+// anyCrawler reports whether a known AI crawler made at least one of the requests.
+func anyCrawler(requests []request) bool {
+	for _, q := range requests {
+		if _, ok := crawlers.Classify(q.UserAgent); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // toRow keeps a request only when a known AI crawler made it, for this site's own host, at a sensible time.

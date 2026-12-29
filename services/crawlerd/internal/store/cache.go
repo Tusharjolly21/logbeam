@@ -9,17 +9,38 @@ import (
 	"github.com/Tusharjolly21/logbeam/services/crawlerd/internal/ingest"
 )
 
-// Cached remembers key lookups so a busy site does not cost a database query per request.
-// Found keys are kept for TTL, unknown keys for a shorter NegativeTTL, and errors are never
-// cached. A revoked key therefore stops working within TTL.
+// Cached remembers key lookups, so reports from a busy site do not each cost a database query.
+//
+// Known and unknown keys are both reused until Expiry says so, and expiring at a set minute of the hour
+// (see HourlyAt) lets every key be refreshed while the database is awake for the hourly jobs anyway. Unknown keys are
+// kept as long as known ones: a server that keeps sending with a revoked key must not keep waking the database either.
+//
+// When the database cannot answer, a known key keeps working from its last answer, so a database outage loses no
+// reports. Errors themselves are never remembered.
 type Cached struct {
-	Inner       ingest.KeyVerifier
-	TTL         time.Duration
-	NegativeTTL time.Duration
-	Now         func() time.Time
+	Inner ingest.KeyVerifier
+	// Expiry returns when an answer obtained at now must be looked up again.
+	Expiry func(now time.Time) time.Time
+	Now    func() time.Time
 
 	mu      sync.Mutex
 	entries map[string]entry
+}
+
+// For expires answers a fixed time after they were obtained.
+func For(ttl time.Duration) func(time.Time) time.Time {
+	return func(now time.Time) time.Time { return now.Add(ttl) }
+}
+
+// HourlyAt expires every answer at the same minute of the hour, so all lookups fall together.
+func HourlyAt(minute int) func(time.Time) time.Time {
+	return func(now time.Time) time.Time {
+		next := now.UTC().Truncate(time.Hour).Add(time.Duration(minute) * time.Minute)
+		if !next.After(now) {
+			next = next.Add(time.Hour)
+		}
+		return next
+	}
 }
 
 type entry struct {
@@ -53,9 +74,11 @@ func (c *Cached) SiteForKey(ctx context.Context, key string) (ingest.Site, error
 	site, err := c.Inner.SiteForKey(ctx, key)
 	switch {
 	case err == nil:
-		c.put(key, entry{site: site, until: now.Add(c.TTL)}, now)
+		c.put(key, entry{site: site, until: c.Expiry(now)}, now)
 	case errors.Is(err, ingest.ErrUnknownKey):
-		c.put(key, entry{unknown: true, until: now.Add(c.NegativeTTL)}, now)
+		c.put(key, entry{unknown: true, until: c.Expiry(now)}, now)
+	case ok && !e.unknown:
+		return e.site, nil
 	}
 	return site, err
 }

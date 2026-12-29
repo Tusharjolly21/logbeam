@@ -21,6 +21,8 @@ Crawlers do not run JavaScript, so the tracking script never sees them. The site
 - The query string and fragment are dropped. Nothing else about the requester (IP, headers) is read or stored.
 - `202 {"accepted": n, "ignored": m}`. `400` bad body, `401` missing or unknown key, `413` too large, `503` with `Retry-After` when the lookup or the insert failed (send the batch again: each request has a stable id, so a retry is counted once).
 
+A report with no AI crawler in it is answered `202` without looking the key up, so an unknown key only gets its `401` once there is something to store. When Postgres is down, a key seen since the service started keeps working from its last lookup.
+
 `GET /healthz` answers `ok`.
 
 ## Configuration
@@ -29,7 +31,7 @@ Crawlers do not run JavaScript, so the tracking script never sees them. The site
 |---|---|
 | `DATABASE_URL` | Postgres with `db/postgres/001`, `002` and `013` applied (keys are looked up here, hashed) |
 | `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_DATABASE` | Where `crawler_requests` lives (`db/clickhouse/002_crawler_requests.sql`) |
-| `LOGBEAM_KEY_CACHE_MS` | How long a key lookup is cached (default 60000). A revoked key stops working within this time |
+| `LOGBEAM_KEY_CACHE_MS` | How long a key lookup is cached. Unset, every key is looked up again at six minutes past the hour, while the database is awake for the hourly jobs. A revoked key stops working within this time (an hour by default) |
 | `PORT` | Default 8788 |
 
 ## Cloudflare
