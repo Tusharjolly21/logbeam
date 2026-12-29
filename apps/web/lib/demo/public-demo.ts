@@ -1,5 +1,8 @@
 import type { Site } from "@logbeam/sites";
 import { LAUNCH } from "../marketing/launch";
+import { PUBLIC_DEMO_PATH, PUBLIC_DEMO_SITE_ID } from "./public-demo-path";
+
+export { PUBLIC_DEMO_PATH, PUBLIC_DEMO_SITE_ID };
 
 /**
  * The public live demo: a made-up app at /dashboard/demo that anyone can click through without an
@@ -7,12 +10,6 @@ import { LAUNCH } from "../marketing/launch";
  * beside the real stores, so a visitor never reads or writes a real site. Writes stay closed because
  * every action and API still checks the signed-in user's workspace, which never holds this site.
  */
-
-/** The demo's site id. Real ids are UUIDs, so this one can never belong to a customer. */
-export const PUBLIC_DEMO_SITE_ID = "demo";
-
-/** The demo dashboard itself. */
-export const PUBLIC_DEMO_PATH = `/dashboard/${PUBLIC_DEMO_SITE_ID}`;
 
 /**
  * Where the website's "Live demo" links point: a short address that forwards to the dashboard. Not a

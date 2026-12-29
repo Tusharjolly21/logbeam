@@ -19,6 +19,7 @@ on:
       - "apps/importd-worker/**"
       - "apps/web/wrangler.jsonc"
       - "apps/web/open-next.config.ts"
+      - "apps/web/worker/**"
       - "apps/web/next.config.ts"
       - "apps/web/package.json"
       - "packages/script/**"

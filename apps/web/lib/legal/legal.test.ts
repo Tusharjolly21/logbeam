@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { K_ANON, K_SESSION } from "@logbeam/script/src/core";
 import { THEME_KEY } from "@/components/theme-toggle";
 import { SESSION_COOKIE } from "../auth-core";
+import { DEMO_COOKIE } from "../demo/demo-gate";
 import { SHARE_UNLOCK_COOKIE } from "../share-access";
 import { SOURCE_PUBLIC } from "../marketing/content";
 import { SUPPORT_EMAIL } from "../marketing/company";
@@ -68,7 +69,7 @@ describe("legal documents", () => {
 
   it("names the real cookies and browser storage the app uses", () => {
     const cookieRows = section(PRIVACY, "cookies")!.blocks.flatMap((b) => (b.kind === "table" ? b.rows.map((r) => r[0]) : []));
-    expect(cookieRows).toEqual([SESSION_COOKIE, SHARE_UNLOCK_COOKIE, `${THEME_KEY} (local storage)`, `${K_ANON}, ${K_SESSION} (local storage)`]);
+    expect(cookieRows).toEqual([SESSION_COOKIE, SHARE_UNLOCK_COOKIE, DEMO_COOKIE, `${THEME_KEY} (local storage)`, `${K_ANON}, ${K_SESSION} (local storage)`]);
   });
 
   it("lists exactly the query parameters the collector keeps", () => {
