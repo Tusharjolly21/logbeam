@@ -15,10 +15,13 @@ import {
   createPostgresExclusionStore,
   createPostgresSiteSignalStore,
   createPostgresSiteStore,
+  createKvMarks,
+  createKvSharedSettings,
   createSignalRecorder,
   createSiteLookup,
   looksLikeRevenueKey,
   revenueKeyLookupSource,
+  type KvNamespace,
   type Pool as SitePool,
 } from "@logbeam/sites";
 import type { CollectorDeps } from "./collect";
@@ -82,11 +85,18 @@ export function readConfig(env: Env = process.env, provided: ProvidedByHost = {}
 /**
  * Builds the collector's dependencies: sites and revenue keys from Postgres through a cache (no per-event query),
  * rows inserted into ClickHouse, and, when billing is on, billing's quota gate (cached per workspace).
+ * With `kv` (Cloudflare), sites come from the copy the website keeps there, and Postgres is only asked when that is
+ * missing or old: visits are counted while the database is down, and do not keep it awake.
  */
-export function buildDeps(cfg: RuntimeConfig, pool: SitePool, log: (msg: string, err?: unknown) => void = console.error): CollectorDeps {
+export function buildDeps(cfg: RuntimeConfig, pool: SitePool, log: (msg: string, err?: unknown) => void = console.error, kv?: KvNamespace): CollectorDeps {
   const sites = createPostgresSiteStore(pool);
   // Each site's exclusion rules load with it and share its cache, so a new rule applies within siteCacheMs.
-  const lookup = createSiteLookup(sites, { ttlMs: cfg.siteCacheMs, exclusions: createPostgresExclusionStore(pool), onError: (e) => log("site lookup failed", e) });
+  const lookup = createSiteLookup(sites, {
+    ttlMs: cfg.siteCacheMs,
+    exclusions: createPostgresExclusionStore(pool),
+    ...(kv ? { shared: createKvSharedSettings(kv) } : {}),
+    onError: (e) => log("site lookup failed", e),
+  });
 
   // Revenue keys are cached the same way, so a revoked key stops working within the cache time.
   const revenueLookup = createSiteLookup(revenueKeyLookupSource(createPostgresRevenueKeyStore(pool)), {
@@ -101,8 +111,8 @@ export function buildDeps(cfg: RuntimeConfig, pool: SitePool, log: (msg: string,
     enqueue: (rows) => insertEvents(cfg.clickhouse, rows),
     hashSecret: cfg.hashSecret,
     // Refusals and Product mode tags without ids, for the site health notices: one small write per site and
-    // signal every few minutes at most, and a failure never touches the visit.
-    signal: createSignalRecorder(createPostgresSiteSignalStore(pool), { onError: (e) => log("site signal write failed", e) }),
+    // signal every half hour at most (each write wakes Postgres), and a failure never touches the visit.
+    signal: createSignalRecorder(createPostgresSiteSignalStore(pool), { ...(kv ? { shared: createKvMarks(kv) } : {}), onError: (e) => log("site signal write failed", e) }),
     // One line per batch with events left out, so a tag sending something wrong is visible in the logs.
     onRejected: (siteId, rejected) =>
       console.warn(`collector: left out ${rejected.length} event(s) for site ${siteId}: ${[...new Set(rejected.map((r) => r.error))].join(", ")}`),

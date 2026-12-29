@@ -18,6 +18,9 @@
       "localConnectionString": "postgres://postgres:postgres@localhost:5432/logbeam"
     }
   ],
+  // Each site's collection settings, written by the website and read by the collector, so visits are counted without
+  // Postgres. The deploy creates the namespace and fills in its id.
+  "kv_namespaces": [{ "binding": "SITE_SETTINGS", "id": "REPLACE_WITH_SITE_SETTINGS_ID" }],
   // Caps POST /v1/events per site and visitor address: 600 a minute in each Cloudflare location,
   // far above what a person browsing sends, low enough to blunt a flood. Answers 429 past it.
   "ratelimits": [

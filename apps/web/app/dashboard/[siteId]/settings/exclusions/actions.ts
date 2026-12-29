@@ -27,7 +27,7 @@ export async function addExclusion(_prev: ExclusionState, form: FormData): Promi
   return { added: Date.now() };
 }
 
-/** Removes one rule of this site. The collector stops applying it within a minute. */
+/** Removes one rule of this site. The collector stops applying it within two minutes. */
 export async function removeExclusion(_prev: ExclusionState, form: FormData): Promise<ExclusionState> {
   const access = await editableSite(form.get("siteId"));
   if (!access.ok) return { error: access.error };

@@ -5,6 +5,7 @@ import {
   cleanOrigin,
   createMemorySiteSignalStore,
   createPostgresSiteSignalStore,
+  createKvMarks,
   createSignalRecorder,
   isRefusalSignal,
   STREAK_GAP_MS,
@@ -176,5 +177,64 @@ describe.skipIf(!url)("postgres signal store", () => {
   it("refuses a signal the code does not know", async () => {
     await reset();
     await expect(createPostgresSiteSignalStore(pool).record("s1", "plan_limit_reached" as never, "", t0)).rejects.toThrow();
+  });
+});
+
+describe("createSignalRecorder with marks shared between collector instances", () => {
+  const HOUR = 60 * MIN;
+  function setup() {
+    let now = t0;
+    const kept = new Map<string, number>();
+    const marks = createKvMarks({
+      get: async (key) => ((kept.get(key) ?? 0) > now.getTime() ? "1" : null),
+      put: async (key, _value, options) => void kept.set(key, now.getTime() + options!.expirationTtl! * 1000),
+    });
+    const writes: string[] = [];
+    const store = { record: async (siteId: string, signal: string) => void writes.push(`${siteId}:${signal}`) };
+    const instance = () => createSignalRecorder(store, { shared: marks, now: () => now });
+    return { writes, instance, at: (ms: number) => (now = at(ms)) };
+  }
+
+  it("writes an unchanged ids answer twice a day, not once per instance", async () => {
+    const { writes, instance, at } = setup();
+    for (let i = 0; i < 5; i++) await instance()("s1", "ids_present");
+    at(11 * HOUR);
+    await instance()("s1", "ids_present");
+    expect(writes).toEqual(["s1:ids_present"]);
+    at(12 * HOUR);
+    await instance()("s1", "ids_present");
+    expect(writes).toHaveLength(2);
+  });
+
+  it("repeats a refusal within the hour it counts as current for", async () => {
+    const { writes, instance, at } = setup();
+    await instance()("s1", "origin_not_allowed");
+    await instance()("s1", "origin_not_allowed");
+    at(30 * MIN);
+    await instance()("s1", "origin_not_allowed");
+    expect(writes).toHaveLength(2);
+  });
+
+  it("notices a fixed tag within half an hour, and does not write on every visit of a mixed site", async () => {
+    const { writes, instance, at } = setup();
+    await instance()("s1", "ids_present");
+    await instance()("s1", "ids_missing");
+    for (let i = 0; i < 5; i++) {
+      await instance()("s1", "ids_present");
+      await instance()("s1", "ids_missing");
+    }
+    expect(writes).toEqual(["s1:ids_present", "s1:ids_missing"]);
+    at(30 * MIN);
+    await instance()("s1", "ids_present");
+    expect(writes.at(-1)).toBe("s1:ids_present");
+  });
+
+  it("falls back to each instance's own interval when the marks fail", async () => {
+    const writes: string[] = [];
+    const down = async () => Promise.reject(new Error("kv down"));
+    const note = createSignalRecorder({ record: async (s, x) => void writes.push(`${s}:${x}`) }, { shared: { has: down, set: down } });
+    await note("s1", "ids_present");
+    await note("s1", "ids_present");
+    expect(writes).toEqual(["s1:ids_present"]);
   });
 });

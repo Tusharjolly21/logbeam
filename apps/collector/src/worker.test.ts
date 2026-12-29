@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createWorker, rateLimit } from "./worker";
 
 const env = {
@@ -128,5 +128,24 @@ describe("collector Worker with the events queue", () => {
   it("answers 503 when the queue refuses, so the client can retry", async () => {
     const res = await createWorker(makePool).fetch(pageview(), { ...env, EVENTS_QUEUE: { send: async () => Promise.reject(new Error("queue down")) } }, ctx());
     expect(res.status).toBe(503);
+  });
+
+  it("keeps counting visits from the shared site settings while Postgres is down", async () => {
+    const kept = new Map<string, string>();
+    const bindings = (sent: unknown[]) => ({
+      ...env,
+      EVENTS_QUEUE: { send: async (body: unknown) => void sent.push(body) },
+      SITE_SETTINGS: { get: async (k: string) => kept.get(k) ?? null, put: async (k: string, v: string) => void kept.set(k, v) },
+    });
+    expect((await createWorker(makePool).fetch(pageview(), bindings([]), ctx())).status).toBe(202);
+
+    // A new instance, as Cloudflare starts all day, with nothing in memory and no database.
+    const query = vi.fn(async () => Promise.reject(new Error("compute time quota exceeded")));
+    const downPool = () => ({ query, connect: query, end: async () => {} }) as unknown as Pool;
+    const sent: unknown[] = [];
+    const res = await createWorker(downPool).fetch(pageview(), bindings(sent), ctx());
+    expect(res.status).toBe(202);
+    expect(sent).toEqual([{ v: 1, rows: [expect.objectContaining({ site_id: "s1", path: "/pricing" })] }]);
+    expect(query).not.toHaveBeenCalled();
   });
 });

@@ -5,6 +5,7 @@ export * from "./snippet";
 export * from "./memory-store";
 export * from "./postgres-store";
 export * from "./lookup";
+export * from "./shared-settings";
 export * from "./revenue-keys";
 export * from "./postgres-revenue-keys";
 export * from "./crawler-keys";
