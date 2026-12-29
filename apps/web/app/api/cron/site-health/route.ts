@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /**
- * Every 10 minutes: finds live sites that stopped being counted or whose visits are refused, tells their owners and
+ * Hourly (apps/cron): finds live sites that stopped being counted or whose visits are refused, tells their owners and
  * admins once, and again when counting is back (lib/site-health). Needs `Authorization: Bearer $CRON_SECRET`, like
  * the other cron routes; 404 when CRON_SECRET is not set.
  */

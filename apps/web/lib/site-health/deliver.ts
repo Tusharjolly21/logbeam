@@ -36,7 +36,7 @@ export function healthEmail(n: HealthNotice, baseUrl: string) {
     heading: t.title,
     paragraphs: [t.body, t.fix],
     action: { label: t.action.label, url: `${baseUrl}${t.action.href}` },
-    footnote: "LogBeam checks every 10 minutes and emails a site's owners, admins and alert list at most once a day about it. We will email again when counting is back.",
+    footnote: "LogBeam checks every hour and emails a site's owners, admins and alert list at most once a day about it. We will email again when counting is back.",
   };
 }
 

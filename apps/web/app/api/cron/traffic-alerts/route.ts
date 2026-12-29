@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /**
- * Every 10 minutes: checks each traffic alert and sends the ones that fire (lib/alerts). Needs
+ * Hourly (apps/cron): checks each traffic alert and sends the ones that fire (lib/alerts). Needs
  * `Authorization: Bearer $CRON_SECRET`, like the other cron routes; 404 when CRON_SECRET is not set.
  */
 async function handle(req: Request) {

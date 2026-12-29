@@ -111,7 +111,7 @@ describe("ownVisitsHint", () => {
 });
 
 describe("Traffic alert rows", () => {
-  const alert = { id: "a1", kind: "spike" as const, channel: "email" as const, rule: "500 or more visitors in 30 minutes", destination: "Email to owners and admins", lastFiredAt: null };
+  const alert = { id: "a1", kind: "spike" as const, channel: "email" as const, rule: "500 or more visitors within an hour", destination: "Email to owners and admins", lastFiredAt: null };
 
   it("no alerts: an empty row and the add row", () => {
     const html = render(AlertRows, { siteId: "s1", alerts: [], urlChannels: true, canEdit: true });

@@ -84,7 +84,7 @@ export function jobRows(j: JobTraces, now: Date): JobRow[] {
     {
       key: "health",
       label: "Site health emails",
-      every: "Every 10 minutes",
+      every: "Hourly",
       lastAt: j.healthEmailAt,
       state: sent(j.healthEmailAt),
       note: j.healthEmailAt ? "Last email to an owner whose site had a problem" : "No site has had a problem yet",

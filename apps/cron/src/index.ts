@@ -20,18 +20,20 @@ export interface CronEnv {
  * Each schedule (as written in wrangler.jsonc) and the routes it runs, in order. Cloudflare allows few schedules per
  * Worker, so jobs on the same cadence share one.
  */
+/** The hourly schedule every recurring job shares. */
+export const HOURLY = "5 * * * *";
+
 export const JOBS: Readonly<Record<string, readonly string[]>> = {
-  // Plan retention and deleted sites' events, daily at 03:17 UTC, off the busy top of the hour.
-  "17 3 * * *": ["/api/cron/retention"],
-  // 80% and 100% quota emails, hourly.
-  "5 * * * *": ["/api/cron/usage-alerts"],
-  // Weekly and monthly email reports, hourly: each goes out at 8 AM in its site's time zone.
-  "35 * * * *": ["/api/cron/email-reports"],
-  // Every 10 minutes: traffic spike and drop alerts, and site health (a live site that stopped counting, or whose
-  // visits are refused, tells its owner).
-  "*/10 * * * *": ["/api/cron/traffic-alerts", "/api/cron/site-health"],
-  // Warehouse export, hourly: each finished UTC day is written once, failures are tried again the next hour.
-  "45 * * * *": ["/api/cron/warehouse-export"],
+  // Plan retention and deleted sites' events, daily, in the same minute as the hourly run so the databases wake once.
+  "5 3 * * *": ["/api/cron/retention"],
+  // Everything else, once an hour in one go. Postgres (Neon) and ClickHouse Cloud both bill while awake and only
+  // fall asleep after a few quiet minutes (ClickHouse after 15): a job every 10 minutes, or four jobs spread over the
+  // hour, kept them awake around the clock. One run an hour lets them sleep the rest of it when no one is visiting.
+  // - 80% and 100% quota emails.
+  // - Weekly and monthly email reports: each goes out at 8 AM in its site's time zone (the first run after it).
+  // - Warehouse export: each finished UTC day is written once, failures are tried again the next hour.
+  // - Traffic spike and drop alerts, then site health (a live site that stopped counting, or whose visits are refused).
+  [HOURLY]: ["/api/cron/usage-alerts", "/api/cron/email-reports", "/api/cron/warehouse-export", "/api/cron/traffic-alerts", "/api/cron/site-health"],
 };
 
 export async function runJob(path: string, env: CronEnv): Promise<string> {
