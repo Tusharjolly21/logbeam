@@ -12,7 +12,8 @@ export function CrawlerKeyRow({ siteId, existing, canEdit }: { siteId: string; e
       revoke={revokeCrawlerKey}
       emptyHint="Your server uses it to report crawler visits"
       envName="LOGBEAM_CRAWLER_KEY"
-      removeText="Your server stops being able to send AI crawler visits within a minute. Crawler visits already recorded stay."
+      removeText="Your server stops being able to send AI crawler visits within an hour. Crawler visits already recorded stay."
+      stopsWithin="an hour"
       prefixLength={13}
     />
   );

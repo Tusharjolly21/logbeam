@@ -202,3 +202,18 @@ func TestStatusOutOfRangeIsStoredAsUnknown(t *testing.T) {
 		t.Fatalf("%+v", sink.rows)
 	}
 }
+
+func TestReportsWithoutAnAICrawlerNeverLookUpTheKey(t *testing.T) {
+	keys := fakeKeys{err: errors.New("must not be asked")}
+	sink := &fakeSink{err: errors.New("must not be called")}
+	body := `{"requests":[{"url":"https://example.com/","user_agent":"Mozilla/5.0 (compatible; bingbot/2.0)"},{"url":"https://example.com/a","user_agent":"AhrefsBot/7.0"}]}`
+	rec := post(newHandler(keys, sink), "Bearer "+testKey, body)
+	if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusAccepted || got != `{"accepted":0,"ignored":2}` {
+		t.Fatalf("%d %s", rec.Code, got)
+	}
+	// One AI crawler in the batch is enough to need the site.
+	mixed := strings.Replace(body, "AhrefsBot/7.0", "GPTBot/1.2", 1)
+	if rec := post(newHandler(keys, sink), "Bearer "+testKey, mixed); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("mixed batch: %d", rec.Code)
+	}
+}

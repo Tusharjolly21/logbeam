@@ -35,6 +35,8 @@ export interface ServerKeyRowProps {
   envName: string;
   /** The remove dialog's sentence: what stops, and what stays. */
   removeText: string;
+  /** How long the services that take the key keep accepting a replaced one. */
+  stopsWithin: string;
   /** How many characters of a new key to show, matching the stored prefix. */
   prefixLength: number;
 }
@@ -43,7 +45,7 @@ export interface ServerKeyRowProps {
  * A site's secret server key as one row: Create key, or its start and date with Replace and Remove in a "more" menu.
  * A new key is shown once, in a panel under the row.
  */
-export function ServerKeyRow({ siteId, existing, canEdit, rotate, revoke: revokeAction, emptyHint, envName, removeText, prefixLength }: ServerKeyRowProps) {
+export function ServerKeyRow({ siteId, existing, canEdit, rotate, revoke: revokeAction, emptyHint, envName, removeText, stopsWithin, prefixLength }: ServerKeyRowProps) {
   const [made, make, making] = useActionState<ServerKeyState, FormData>(rotate, {});
   const [gone, revoke] = useActionState<ServerKeyState, FormData>(revokeAction, {});
   const has = (existing !== null || made.key !== undefined) && !gone.revoked;
@@ -105,7 +107,7 @@ export function ServerKeyRow({ siteId, existing, canEdit, rotate, revoke: revoke
               <code className="inset min-w-0 flex-1 break-all px-3 py-2 font-mono text-xs">{made.key}</code>
               <CopyButton text={made.key ?? ""} />
             </div>
-            <p className="mt-2 text-xs text-muted">Save it as {envName} where your site runs. Replacing it stops the old one within a minute.</p>
+            <p className="mt-2 text-xs text-muted">Save it as {envName} where your site runs. Replacing it stops the old one within {stopsWithin}.</p>
           </div>
         </RowBody>
       </Reveal>

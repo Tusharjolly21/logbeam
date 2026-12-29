@@ -22,8 +22,12 @@ type config struct {
 	port        string
 	databaseURL string
 	clickhouse  store.ClickHouse
-	cacheTTL    time.Duration
+	keyExpiry   func(time.Time) time.Time
 }
+
+// keyRefreshMinute is when remembered keys are looked up again: just after the hourly jobs start at five past
+// (apps/cron), while the database is awake for them. Hosted Postgres bills for every minute it is awake.
+const keyRefreshMinute = 6
 
 func loadConfig(get func(string) string) (config, error) {
 	cfg := config{
@@ -36,7 +40,7 @@ func loadConfig(get func(string) string) (config, error) {
 			Database: orDefault(get("CLICKHOUSE_DATABASE"), "logbeam"),
 			Client:   &http.Client{Timeout: 15 * time.Second},
 		},
-		cacheTTL: time.Minute,
+		keyExpiry: store.HourlyAt(keyRefreshMinute),
 	}
 	if cfg.databaseURL == "" {
 		return cfg, errors.New("DATABASE_URL is required")
@@ -49,7 +53,7 @@ func loadConfig(get func(string) string) (config, error) {
 		if err != nil || n < 0 {
 			return cfg, errors.New("LOGBEAM_KEY_CACHE_MS must be a non-negative number")
 		}
-		cfg.cacheTTL = time.Duration(n) * time.Millisecond
+		cfg.keyExpiry = store.For(time.Duration(n) * time.Millisecond)
 	}
 	return cfg, nil
 }
@@ -75,7 +79,7 @@ func main() {
 	}
 	defer pool.Close()
 
-	keys := &store.Cached{Inner: &store.Postgres{Pool: pool}, TTL: cfg.cacheTTL, NegativeTTL: min(cfg.cacheTTL, 30*time.Second)}
+	keys := &store.Cached{Inner: &store.Postgres{Pool: pool}, Expiry: cfg.keyExpiry}
 	mux := http.NewServeMux()
 	mux.Handle("/v1/crawlers", &ingest.Handler{Keys: keys, Sink: &cfg.clickhouse})
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
