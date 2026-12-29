@@ -1,4 +1,5 @@
 import type { Queryable } from "./postgres-store";
+import type { KvNamespace } from "./shared-settings";
 
 /**
  * What the collector notices about a site's tag, so the site never stops being counted without its owner knowing
@@ -134,9 +135,38 @@ export function createMemorySiteSignalStore(): SiteSignalStore & { all(): SiteSi
   };
 }
 
+/** Remembers for a while, across collector instances, that a signal was written (Cloudflare KV in production). */
+export interface SharedMarks {
+  has(key: string): Promise<boolean>;
+  /** Sets the mark, or replaces it when there is one, to last `ttlMs` from now. */
+  set(key: string, ttlMs: number): Promise<void>;
+}
+
+export function createKvMarks(kv: KvNamespace): SharedMarks {
+  const PREFIX = "mark:";
+  return {
+    has: async (key) => (await kv.get(PREFIX + key)) !== null,
+    // KV keeps nothing for under a minute.
+    set: (key, ttlMs) => kv.put(PREFIX + key, "1", { expirationTtl: Math.max(60, Math.ceil(ttlMs / 1000)) }),
+  };
+}
+
+/** Refusals count as current for an hour (REFUSAL_FRESH_MS in apps/web/lib/site-health), so they repeat within that. */
+export const SIGNAL_INTERVAL_MS = 30 * 60_000;
+/**
+ * Whether a Product mode tag sends visitor ids only matters by which of the two answers came last, within a week, so
+ * the same answer again is rarely news.
+ */
+export const SAME_IDS_ANSWER_MS = 12 * 3_600_000;
+
+const opposite = (signal: SiteSignal): SiteSignal | null =>
+  signal === "ids_missing" ? "ids_present" : signal === "ids_present" ? "ids_missing" : null;
+
 export interface SignalRecorderOptions {
   /** At most one write per site and signal per this many ms, per recorder (each collector instance has one). */
   intervalMs?: number;
+  /** Makes that hold across every instance, and lets an unchanged ids answer rest for SAME_IDS_ANSWER_MS. */
+  shared?: SharedMarks;
   now?: () => Date;
   onError?: (err: unknown) => void;
   /** Bounds the memory of what was written recently. */
@@ -147,14 +177,28 @@ export type SignalRecorder = (siteId: string, signal: SiteSignal, detail?: strin
 
 /**
  * The collector's side: notes a signal without ever slowing down or failing the request it came from. Writes are
- * throttled per site and signal (a busy site costs one small write every few minutes, not one per visit). A failed
- * write is logged and tried again after the same interval, so an outage never adds a failing query to every request.
+ * throttled per site and signal (a busy site costs a few small writes a day, not one per visit), because each one wakes
+ * a sleeping database. A failed write is logged and tried again after the same interval, so an outage never adds a
+ * failing query to every request.
  */
 export function createSignalRecorder(store: Pick<SiteSignalStore, "record">, opts: SignalRecorderOptions = {}): SignalRecorder {
-  const interval = opts.intervalMs ?? 5 * 60_000;
+  const interval = opts.intervalMs ?? SIGNAL_INTERVAL_MS;
   const now = opts.now ?? (() => new Date());
   const maxKeys = opts.maxKeys ?? 10_000;
   const lastWrite = new Map<string, number>();
+
+  /** Whether another instance wrote this signal recently. Marks it as written when not. */
+  async function takenElsewhere(marks: SharedMarks, siteId: string, signal: SiteSignal): Promise<boolean> {
+    const key = `${siteId}:${signal}`;
+    if (await marks.has(key)) return true;
+    const other = opposite(signal);
+    await marks.set(key, other ? SAME_IDS_ANSWER_MS : interval);
+    // The answer changed, so changing back (the owner fixed the tag) is news again, though not for every visit of a
+    // site where some send ids and some do not.
+    if (other && (await marks.has(`${siteId}:${other}`))) await marks.set(`${siteId}:${other}`, interval);
+    return false;
+  }
+
   return async (siteId, signal, detail = "") => {
     const at = now();
     const key = `${siteId}\u0000${signal}`;
@@ -162,6 +206,11 @@ export function createSignalRecorder(store: Pick<SiteSignalStore, "record">, opt
     if (last !== undefined && at.getTime() - last < interval) return;
     if (lastWrite.size >= maxKeys) lastWrite.clear();
     lastWrite.set(key, at.getTime());
+    try {
+      if (opts.shared && (await takenElsewhere(opts.shared, siteId, signal))) return;
+    } catch (err) {
+      opts.onError?.(err); // Each instance still keeps to its own interval.
+    }
     try {
       await store.record(siteId, signal, detail, at);
     } catch (err) {

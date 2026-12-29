@@ -63,6 +63,7 @@ The project key in each request is resolved through a cache (`createSiteLookup` 
 - A site is cached for 60 seconds. New sites work at once; a deleted site, or changed allowed origins or mode, takes effect within that time.
 - Unknown keys are cached for 30 seconds, and malformed keys never reach the database.
 - If Postgres is down, cached sites keep working; an uncached key gets `503` with `retry-after` so the browser retries.
+- On Cloudflare a second copy sits in the `SITE_SETTINGS` KV namespace, shared by every instance (`packages/sites/src/shared-settings.ts`). The website writes it whenever a site or its exclusion rules change, so the collector reads Postgres only for a site it has no copy of, or when the copy is 12 hours old. Visits are counted while the database is down, and they do not keep a database that bills by the minute awake. A change reaches every location within two minutes. The deploy creates the namespace.
 
 Revenue keys go through the same kind of cache (`revenueKeyLookupSource`). Revenue is never held back by plan limits, so a paid order is always recorded. Server events (`src/server-events.ts`) use the same key and checks (`src/server-key.ts`) but do count toward the plan and the rate limit, like browser events.
 
