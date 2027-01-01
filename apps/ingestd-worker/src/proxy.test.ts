@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { containerEnv, forContainer, instanceName, INSTANCES, PORT, waitUntilReady } from "./proxy";
+import { describe, expect, it, vi } from "vitest";
+import { containerEnv, forContainer, instanceName, INSTANCES, PORT, stopOutdated, waitUntilReady, type ReplaceableContainer } from "./proxy";
 
 describe("containerEnv", () => {
   it("passes the settings ingestd reads, with its port, and drops empty ones", () => {
@@ -41,6 +41,67 @@ describe("waitUntilReady", () => {
   it("gives up after the timeout", async () => {
     let t = 0;
     await expect(waitUntilReady(async () => false, { timeoutMs: 500, intervalMs: 100, sleep: async (ms) => void (t += ms), now: () => t })).rejects.toThrow(/did not become ready/);
+  });
+});
+
+describe("stopOutdated", () => {
+  const NEW = "registry/ingestd@sha256:new";
+  const OLD = "registry/ingestd@sha256:old";
+  /** A running container. `exits` is whether it stops by itself on SIGTERM. */
+  function container(image: string | null, { running = true, exits = true } = {}) {
+    const calls: string[] = [];
+    const state = { running };
+    let exited = () => {};
+    const c: ReplaceableContainer = {
+      get running() { return state.running; },
+      images: { base: NEW },
+      inspect: async () => (image === null ? null : { image }),
+      signal: (n) => { calls.push(`signal ${n}`); if (exits) { state.running = false; exited(); } },
+      monitor: () => new Promise<void>((r) => { exited = r; if (!state.running) r(); }),
+      destroy: async () => { calls.push("destroy"); state.running = false; },
+    };
+    return { c, calls };
+  }
+  const never = () => new Promise<void>(() => {});
+
+  it("leaves a container on the deployed image alone", async () => {
+    const { c, calls } = container(NEW);
+    expect(await stopOutdated(c, { drainMs: 1000, sleep: never })).toBe(true);
+    expect(calls).toEqual([]);
+    expect(c.running).toBe(true);
+  });
+  it("has nothing to do when no container runs", async () => {
+    const { c, calls } = container(OLD, { running: false });
+    expect(await stopOutdated(c, { drainMs: 1000, sleep: never })).toBe(true);
+    expect(calls).toEqual([]);
+  });
+  it("lets a container on an earlier image finish its requests and exit", async () => {
+    const { c, calls } = container(OLD);
+    expect(await stopOutdated(c, { drainMs: 1000, sleep: never })).toBe(true);
+    expect(calls).toEqual(["signal 15"]);
+    expect(c.running).toBe(false);
+  });
+  it("stops one that does not exit in time", async () => {
+    const { c, calls } = container(OLD, { exits: false });
+    const waited: number[] = [];
+    expect(await stopOutdated(c, { drainMs: 1000, sleep: async (ms) => void waited.push(ms) })).toBe(true);
+    expect(waited).toEqual([1000]);
+    expect(calls).toEqual(["signal 15", "destroy"]);
+    expect(c.running).toBe(false);
+  });
+  it("asks again later while the container is still starting", async () => {
+    const { c, calls } = container("");
+    expect(await stopOutdated(c, { drainMs: 1000, sleep: never })).toBe(false);
+    expect(calls).toEqual([]);
+  });
+  it("keeps serving when Cloudflare cannot say what is running", async () => {
+    const { c, calls } = container(OLD);
+    c.inspect = async () => { throw new Error("unavailable"); };
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await stopOutdated(c, { drainMs: 1000, sleep: never })).toBe(false);
+    expect(calls).toEqual([]);
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 });
 
