@@ -1,12 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
 import { consumeBatch, ingestClient, type DeadLetterQueue, type QueueBatchLike } from "./consume";
-import { containerEnv, forContainer, instanceName, PORT, waitUntilReady } from "./proxy";
+import { containerEnv, forContainer, instanceName, PORT, stopOutdated, waitUntilReady, type ReplaceableContainer } from "./proxy";
 
 /** The slice of the Durable Object container API this Worker uses (ctx.container). */
-interface ContainerHandle {
-  readonly running: boolean;
-  readonly images: { base: unknown };
-  start(opts: { image: unknown; enableInternet: boolean; env: Record<string, string> }): void;
+interface ContainerHandle extends ReplaceableContainer {
+  start(opts: { image: string; enableInternet: boolean; env: Record<string, string> }): void;
   setInactivityTimeout(ms: number): Promise<void>;
   getTcpPort(port: number): { fetch(request: Request): Promise<Response> };
 }
@@ -19,10 +17,14 @@ export type Env = Record<string, unknown> & { INGESTD: DurableObjectNamespaceLik
 
 /** A container sleeps after this long without batches, and starts again on the next one. */
 const IDLE_MS = 10 * 60 * 1000;
+/** How long a container from an earlier deploy may take to finish what it holds: ingestd gives its batches 60 seconds. */
+const DRAIN_MS = 65_000;
 
 /** One ingestd container. Starts it on the first batch, waits for /healthz, then forwards. */
 export class Ingestd extends DurableObject<Env> {
   private starting: Promise<void> | undefined;
+  /** The running container is known to be this deploy's. A deploy restarts this object, so it asks once per deploy. */
+  private upToDate = false;
 
   override async fetch(request: Request): Promise<Response> {
     this.starting ??= this.ensureStarted().finally(() => {
@@ -44,6 +46,7 @@ export class Ingestd extends DurableObject<Env> {
 
   private async ensureStarted(): Promise<void> {
     const c = this.container();
+    if (!this.upToDate) this.upToDate = await stopOutdated(c, { drainMs: DRAIN_MS });
     if (!c.running) {
       // It needs the internet: ClickHouse Cloud is outside Cloudflare.
       c.start({ image: c.images.base, enableInternet: true, env: containerEnv(this.env) });
